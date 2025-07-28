@@ -19,6 +19,7 @@
 #include "SHERPA/PerturbativePhysics/Matrix_Element_Handler.H"
 #include "SHERPA/Tools/HepMC3_Interface.H"
 #include "PHASIC++/Decays/Decay_Channel.H"
+#include "PHASIC++/Main/Timing_Statistics.H"
 #include "ATOOLS/Math/Random.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/MyStrStream.H"
@@ -239,9 +240,13 @@ bool Sherpa::GenerateOneEvent(bool reset)
     }
   }
 
-  if (m_evt_starttime<0.0) m_evt_starttime=rpa->gen.Timer().RealTime();
+  if (m_evt_starttime<0.0) {
+    m_evt_starttime=rpa->gen.Timer().RealTime();
+    PHASIC::Timing_Statistics::Instance().StartEventGeneration();
+  }
 
   if (reset) p_eventhandler->Reset();
+  PHASIC::Timing_Statistics::Instance().StartEvent();
   if (p_eventhandler->GenerateEvent(p_inithandler->Mode())) {
     if(m_debuginterval>0 && rpa->gen.NumberOfGeneratedEvents()%m_debuginterval==0){
       std::string fname=ToString(rpa->gen.NumberOfGeneratedEvents())+".dat";
@@ -265,7 +270,11 @@ bool Sherpa::GenerateOneEvent(bool reset)
       msg_Debugging()<<"  No Signal_Process Blob found, increasing m_trials by 1\n";
     }
     else {
-      m_trials+=(*blobs->FindFirst(btp::Signal_Process))["Trials"]->Get<double>();
+      Blob *signal(blobs->FindFirst(btp::Signal_Process));
+      m_trials+=(*signal)["Trials"]->Get<double>();
+      // kept events (and repetitions of overweight events, see
+      // Signal_Processes::Treat()) for the Neff/evt and the timing statistics
+      PHASIC::Timing_Statistics::Instance().Kept((*signal)["Overweight_Copy"]!=NULL);
     }
 
     if (msg_LevelIsEvents()) {
@@ -370,8 +379,10 @@ bool Sherpa::SummarizeRun()
               <<" s total ) = "
               << rpa->gen.NumberOfGeneratedEvents()*3600*24/
                  ((size_t) rpa->gen.Timer().RealTime()-m_evt_starttime)
-              <<" evts/day                    "<<std::endl;
-    p_eventhandler->Finish();
+              <<" evts/day ";
+    // Neff/evt and, for TIMING_STATISTICS>0, the timing tables; the cross
+    // sections of Event_Handler::Finish() are printed in between
+    PHASIC::Timing_Statistics::Instance().Report([this]{ p_eventhandler->Finish(); });
   }
   return true;
 }

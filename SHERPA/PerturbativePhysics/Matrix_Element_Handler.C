@@ -31,6 +31,7 @@
 #include <cassert>
 #include <unistd.h>
 #include <cctype>
+#include "PHASIC++/Main/Timing_Statistics.H"
 
 using namespace SHERPA;
 using namespace PHASIC;
@@ -257,6 +258,9 @@ Matrix_Element_Handler::GenerateOneTrialEvent()
     return trial_event_generation_result::zero;
   }
 
+  // timing statistics of the trial, see PHASIC::Timing_Statistics
+  Timing_Statistics &timing(Timing_Statistics::Instance());
+  const Timing_Statistics::Stopwatch trial;
   // if variations are enabled and we do unweighting, we do a pilot run first
   // where no on-the-fly variations are calculated
   Variations_Mode varmode {Variations_Mode::all};
@@ -274,8 +278,10 @@ Matrix_Element_Handler::GenerateOneTrialEvent()
   // try to generate an event for the selected process
   ATOOLS::Weight_Info *info=proc->OneEvent(m_eventmode, varmode);
   p_proc=proc->Selected();
-  if (info==NULL)
+  if (info==NULL) {
+    timing.RejectTrial(trial,false);
     return trial_event_generation_result::zero;
+  }
   m_evtinfo=*info;
   delete info;
 
@@ -290,9 +296,12 @@ Matrix_Element_Handler::GenerateOneTrialEvent()
     const auto maxwt  = p_proc->Integrator()->Max();
     const auto disc   = maxwt * ran->Get();
     if (abswgt < disc) {
+      timing.RejectTrial(trial,true);
       return trial_event_generation_result::zero;
     }
+    timing.AcceptTrial(trial,abswgt>maxwt);
     if (abswgt > maxwt * m_ovwth) {
+      timing.Count(Timing_Statistics::Type::maxoverw);
       Return_Value::IncWarning(METHOD);
       msg_Info() << METHOD<<"(): Point for '" << p_proc->Name()
                  << "' exceeds maximum by "
@@ -305,10 +314,13 @@ Matrix_Element_Handler::GenerateOneTrialEvent()
     }
     if (hasvars && m_pilotrunenabled) {
       // re-run with same rng state and include the calculation of variations
-      // this time
+      // this time; its time is part of the time after acceptance and is also
+      // booked on its own, see PHASIC::Timing_Statistics
+      timing.StartRerun();
       ran->RestoreStatus(1);
       proc->ResetEvent();
       info=proc->OneEvent(m_eventmode, Variations_Mode::all);
+      timing.EndRerun();
       assert(info);
       if (!IsEqual(m_evtinfo.m_weightsmap.Nominal(),
                    info->m_weightsmap.Nominal(), 1e-6) &&
@@ -328,6 +340,8 @@ Matrix_Element_Handler::GenerateOneTrialEvent()
       // unweighting above, such that it is not re-used in the future
       ran->Get();
     }
+  } else {
+    timing.AcceptTrial(trial,false);
   }
 
   // trial event is accepted, apply weight factor

@@ -4,6 +4,7 @@
 #include "PHASIC++/Main/Channel_Creator.H"
 #include "PHASIC++/Main/Event_Reader.H"
 #include "PHASIC++/Main/Process_Integrator.H"
+#include "PHASIC++/Main/Timing_Statistics.H"
 #include "PHASIC++/Selectors/Combined_Selector.H"
 #include "PHASIC++/Channels/FSR_Channels.H"
 #include "PHASIC++/Channels/Rambo.H"
@@ -80,6 +81,9 @@ Phase_Space_Handler::Differential(Process_Integrator *const process,
   m_cmode  = mode;
   p_active = process;
   m_wgtmap = 0.0;
+  // closes the time after acceptance of a vetoed event and sets the current
+  // subprocess of the timing statistics
+  Timing_Statistics::Instance().StartTrial(process);
   // check for failure to generate a meaningful phase space point
   if (p_point == nullptr && !process->Process()->GeneratePoint())
     return 0.0;
@@ -111,7 +115,9 @@ Phase_Space_Handler::Differential(Process_Integrator *const process,
         scales.clear();
         process->Process()->ScaleSetter(true)->SetFixedScale(scales);
         m_psweight=(p_point->LKF()/rpa->Picobarn())/result;
+        Timing_Statistics::Stopwatch timer;
         m_wgtmap=CalculateME(varmode);
+        timer.Lap(Timing_Statistics::Type::ME);
         m_wgtmap*=m_psweight;
         m_enhanceweight=1.;
         p_lab      = process->Momenta();
@@ -120,7 +126,9 @@ Phase_Space_Handler::Differential(Process_Integrator *const process,
       }
       else if (process->Process()->EventReader()->Compute()==2) {
         m_psweight=p_point->LKF()/rpa->Picobarn();
+        Timing_Statistics::Stopwatch timer;
         m_wgtmap=CalculateME(varmode);
+        timer.Lap(Timing_Statistics::Type::ME);
         m_wgtmap*=m_psweight;
         m_enhanceweight=1.;
         p_lab      = process->Momenta();
@@ -137,8 +145,11 @@ Phase_Space_Handler::Differential(Process_Integrator *const process,
       }
     }
     else {
+      Timing_Statistics::Stopwatch timer;
       m_psweight = CalculatePS();
+      timer.Lap(Timing_Statistics::Type::PS);
       m_wgtmap   = CalculateME(varmode);
+      timer.Lap(Timing_Statistics::Type::ME);
       p_active->Process()->SetLastXS(m_wgtmap.Nominal()*m_pspoint.ISSymmetryFactor());
       m_wgtmap  *= m_psweight;
       m_wgtmap  *= (m_enhanceweight = m_psenhance.Factor(p_process->TotalXS()));

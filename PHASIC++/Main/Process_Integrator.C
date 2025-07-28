@@ -5,6 +5,7 @@
 #include "PHASIC++/Main/Color_Integrator.H"
 #include "PHASIC++/Main/Event_Reader.H"
 #include "PHASIC++/Main/Helicity_Integrator.H"
+#include "PHASIC++/Main/Timing_Statistics.H"
 #include "PHASIC++/Process/ME_Generator_Base.H"
 #include "PHASIC++/Channels/Multi_Channel.H"
 #include "ATOOLS/Math/Random.H"
@@ -101,6 +102,8 @@ bool Process_Integrator::Initialize
   p_beamhandler=beamhandler;
   p_isrhandler=isrhandler;
   p_yfshandler=yfshandler;
+  // the overweight is capped at OVERWEIGHT_THRESHOLD, see GetMaxEps()
+  m_ovwth = s["OVERWEIGHT_THRESHOLD"].SetDefault(1e12).Get<double>();
   m_swmode=s["SELECTION_WEIGHT_MODE"].SetDefault(0).Get<int>();
   if (m_swmode>2)
     THROW(fatal_error,"SELECTION_WEIGHT_MODE must be 0, 1 or 2.");
@@ -584,6 +587,91 @@ void Process_Integrator::SetFullUnweightingStats()
   m_effevperev_unenh = m_effevperev*sqr(SumPerSumEnh())/DivEnhAbsPerEnhAbs();
   // no overweights: m_selweight_xs = <|w|>_cut, so SelectionWeight() = m_weightmax*m_enhancefac
   m_selweight_xs = m_sncut > 0 ? m_ssumenhabs/m_sncut : 0.;
+  // no weight above the maximum, hence no repetition for an overweight
+  m_genperacc = 1.;
+  Timing_Statistics &timing(Timing_Statistics::Instance());
+  timing.SetCrossSection(p_proc->ResultsName(), m_ssumenh/m_sn*m_enhancefac);
+  timing.SetChosen(p_proc->ResultsName(), m_effi, m_effevperev,
+                   m_effevperev_unenh, SumPerSumEnh()/m_enhancefac);
+}
+
+Weight_Distribution::Weight_Distribution
+(const Histogram &pos, const Histogram &neg, const double weightmax,
+ const double ovwth):
+  p_all(new Histogram(&pos)), m_pos(pos), m_neg(neg),
+  m_weightmax(weightmax), m_ovwth(ovwth),
+  m_abssum(0.), m_sum(0.), m_sum2(0.), m_fills(0),
+  m_first(-1), m_last(pos.Nbin()+2)
+{
+  *p_all += neg;
+  // Add forward, small numbers first, for numerical stability. The underflow bin
+  // (i=0) is included: its entries are cut-passing points with a weight below
+  // the histogram range, which is entered with the log-centre of a virtual bin
+  // below the lower edge. The overflow bin (i=Nbin+1) is included with its
+  // weight clipped to the maximum.
+  for (int i=0;i<p_all->Nbin()+2;i++) {
+    if (p_all->Value(i)!=0) {
+      //bin middle times count is added
+      double w = BinWeight(i);
+      m_abssum += p_all->Value(i) * w;
+      m_sum2 += p_all->Value(i) * w * w;
+      m_sum += m_pos.Value(i) * w;
+      m_sum -= m_neg.Value(i) * w;
+      m_fills += p_all->Value(i);
+      m_last = i;
+      if (m_first==-1) {
+        m_first = i;
+      }
+    }
+  }
+}
+
+double Weight_Distribution::BinWeight(const int i) const
+{
+  if (exp(log(10.)*(p_all->Xmin()+i*p_all->BinSize())) > m_weightmax) return m_weightmax;
+  return exp(log(10.)*(p_all->Xmin()+(i-0.5)*p_all->BinSize()));
+}
+
+Weight_Distribution::Unweighting Weight_Distribution::Unweight
+(const int i, const double cutxs_abs, const double cutxs2, const double cnt) const
+{
+  Unweighting u;
+  u.max = Min(exp(log(10.)*(p_all->Xmin()+i*p_all->BinSize())),dabs(m_weightmax));
+  // Acceptance probability of the points that passed the cuts: points above
+  // max are always kept (as overweights), the others with |w|/max.
+  u.efficiency = (m_fills-cnt+cutxs_abs/u.max)/m_fills;
+  // Kish statistical dilution of the accepted sample, eq. (39) of arXiv:2506.06203:
+  //   alpha = (sum_i p_i*wt_i)^2 / (sum_j p_j*wt_j^2 * sum_k p_k)
+  //         = alpha_sign * alpha_absolute,
+  //   alpha_sign = (sum w / sum |w|)^2,  alpha_absolute = (sum p|wt|)^2/(sum p wt^2 sum p),
+  // with acceptance probability p and overweight wt (p*wt = w/max).
+  // In units of max^2 the denominator is
+  // (sum_{|w|<max} |w|*max + sum_{|w|>max} w^2) * N_accepted and the numerator
+  // is the signed weight sum, so that sign cancellations dilute as well.
+  const double alpha_denom = (cutxs_abs * u.max + (m_sum2 - cutxs2))
+                             * u.efficiency * (double)m_fills;
+  u.alpha = alpha_denom > 0. ? pow(m_sum, 2) / alpha_denom : 0.;
+  // Selection weight numerator |<w>_cut|/sqrt(alpha) = sqrt(alpha_denom)/N_cut,
+  // written in this form so that it stays finite when positive and negative
+  // weights cancel. With the efficiency the selection weight is
+  // sqrt(alpha_denom)/N_accepted = max * sqrt(<wt^2>_acc).
+  u.selweight_xs = m_fills > 0 ? sqrt(alpha_denom) / m_fills : 0.;
+  return u;
+}
+
+double Weight_Distribution::GeneratedPerAccepted
+(const double max, const int i, const double cutxs_abs, const double nacc) const
+{
+  // The points of the bins up to i are accepted with the probability |w|/max and
+  // give one event each, whose sum is cutxs_abs/max; the points above are always
+  // accepted and repeated min(|w|/max,OVERWEIGHT_THRESHOLD) times on average, see
+  // SHERPA::Signal_Processes::Treat().
+  if (!(nacc>0.) || !(max>0.)) return 1.;
+  double ngen(cutxs_abs/max);
+  for (int k=std::max(i+1,0);k<p_all->Nbin()+2;++k)
+    if (p_all->Value(k)!=0.)
+      ngen+=p_all->Value(k)*ATOOLS::Min(BinWeight(k)/max,m_ovwth);
+  return ATOOLS::Max(1.,ngen/nacc);
 }
 
 void Process_Integrator::SetUnweightingStats(const Histogram &whisto,
@@ -633,22 +721,11 @@ double Process_Integrator::GetMaxEps(double epsilon)
     SetFullUnweightingStats();
     return m_weightmax;
   }
-  std::unique_ptr<Histogram> p_whisto(new Histogram(p_whisto_pos));
-  *p_whisto += *p_whisto_neg;
-
-  double sumabs = 0;
-  int last_filled_bin = p_whisto->Nbin()+2;
-  int first_filled_bin = -1;
-  // ascending for numerical stability
-  for (int i=0;i<p_whisto->Nbin()+2;i++) {
-    if (p_whisto->Value(i)!=0) {
-      sumabs += p_whisto->Value(i) * BinWeight(*p_whisto,i);
-      last_filled_bin = i;
-      if (first_filled_bin==-1) {
-        first_filled_bin = i;
-      }
-    }
-  }
+  // the weights and their sums, also for the epsilon scans of TIMING_STATISTICS
+  const Weight_Distribution wd(*p_whisto_pos,*p_whisto_neg,m_weightmax,m_ovwth);
+  Histogram *p_whisto(&wd.All());
+  const double sumabs(wd.AbsSum());
+  const int last_filled_bin(wd.Last()), first_filled_bin(wd.First());
 
   if (p_whisto->Value(p_whisto->Nbin()+1)!=0)
     msg_Error()<<"WARNING: "<<p_whisto->Value(p_whisto->Nbin()+1)<<" weights of subprocess "
@@ -677,6 +754,11 @@ double Process_Integrator::GetMaxEps(double epsilon)
     SetFullUnweightingStats();
     return m_weightmax;
   }
+
+  // the epsilon scans for the tables of TIMING_STATISTICS
+  Timing_Statistics &timing(Timing_Statistics::Instance());
+  if (timing.Enabled()) timing.ScanMaxEpsilon(*this,wd);
+  timing.SetCrossSection(p_proc->ResultsName(), wd.Sum()/p_whisto->Fills()*m_enhancefac);
 
   double fin_w_max;
   // bootstrap: for -epsilon = N.f the median of the maxima of N samples of a
@@ -725,6 +807,22 @@ double Process_Integrator::GetMaxEps(double epsilon)
     fin_w_max = Min(exp(log(10.)*(p_whisto->Xmin()+i*p_whisto->BinSize())),dabs(m_weightmax));
   }
   SetUnweightingStats(*p_whisto,fin_w_max);
+  // the points below the maximum as in SetUnweightingStats(), the bins up to
+  // ibelow (BinWeight() rises with the bin), for the repetitions of the
+  // overweights of unweighted events and the timing statistics
+  int ibelow(-1);
+  double sumabs_below(0.);
+  for (int k=0;k<p_whisto->Nbin()+2;k++) {
+    if (BinWeight(*p_whisto,k)>fin_w_max) break;
+    ibelow=k;
+    sumabs_below+=p_whisto->Value(k) * BinWeight(*p_whisto,k);
+  }
+  const bool unweighted(ToType<int>(rpa->gen.Variable("EVENT_GENERATION_MODE"))==1);
+  m_genperacc = unweighted ?
+    wd.GeneratedPerAccepted(fin_w_max,ibelow,sumabs_below,m_effi*wd.Fills()) : 1.;
+  timing.SetChosen(p_proc->ResultsName(), m_effi, m_effevperev,
+                   m_effevperev_unenh, SumPerSumEnh()/m_enhancefac);
+  if (timing.Enabled()) timing.SetCappedFraction(p_proc->ResultsName(),wd,ibelow,fin_w_max);
   return fin_w_max;
 }
 
@@ -790,6 +888,14 @@ void Process_Integrator::SetUpEnhance(const int omode)
   } else {
     SetMax(m_weightmax);
     SetFullUnweightingStats();
+  }
+  // Weighted events are not unweighted: the generated events of this subprocess are
+  // its cut-passing points with their weights, so that the efficiency is 1 and the
+  // statistical dilution is that of the weights, see Timing_Statistics::Report().
+  if (ToType<int>(rpa->gen.Variable("EVENT_GENERATION_MODE"))==0) {
+    const std::vector<double> weighted(TotalEffiAndEffEvPerEv(0));
+    Timing_Statistics::Instance().SetChosen(p_proc->ResultsName(), weighted[0], weighted[1],
+                                            weighted[2], SumPerSumEnh()/m_enhancefac);
   }
 }
 

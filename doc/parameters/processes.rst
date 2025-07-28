@@ -467,7 +467,8 @@ subprocess, including the enhancement of :ref:`Enhance_Function`.
 ``Max_Epsilon`` can be chosen between 0 (fully unweighted) and 1 (fully
 weighted). The default is 0.001. If all weights have the same sign and no
 enhancement is used, ``Max_Epsilon`` can be read as the maximal fraction
-of the cross section carried by overweighted events.
+of the cross section carried by overweighted events. See
+:ref:`Timing_statistics` for finding a suitable epsilon value.
 
 .. _NLO_Mode:
 
