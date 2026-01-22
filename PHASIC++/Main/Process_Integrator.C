@@ -22,6 +22,48 @@
 using namespace PHASIC;
 using namespace ATOOLS;
 
+double Process_Integrator::SumPerSumEnh() const
+{
+  return m_ssumenh!=0. ? m_ssum/m_ssumenh : 1.;
+}
+
+double Process_Integrator::DivEnhAbsPerEnhAbs() const
+{
+  return m_ssumenhabs>0. ? m_ssumdivenhabs/m_ssumenhabs : SqrPerEnhSqr();
+}
+
+double Process_Integrator::SqrPerEnhSqr() const
+{
+  return m_ssumenhsqr>0. ? m_ssumsqr/m_ssumenhsqr : 1.;
+}
+
+void Process_Integrator::Group_Stats::AddSubprocess
+(const double selw_cut_i, const double selw_acc_i, const double xsec_i,
+ const double xsec_unenh_i, const double effevperev_unenh_i)
+{
+  selw_cut+=selw_cut_i;
+  selw_acc+=selw_acc_i;
+  xsec+=xsec_i;
+  xsec_unenh+=xsec_unenh_i;
+  if (xsec_unenh_i!=0.)
+    kish_unenh+=sqr(xsec_unenh_i)/(effevperev_unenh_i*selw_acc_i);
+}
+
+double Process_Integrator::Group_Stats::Efficiency() const
+{
+  return selw_cut!=0. ? selw_acc/selw_cut : 0.;
+}
+
+double Process_Integrator::Group_Stats::EffEvPerEv() const
+{
+  return selw_acc!=0. ? sqr(xsec/selw_acc) : 0.;
+}
+
+double Process_Integrator::Group_Stats::UnenhancedEffEvPerEv() const
+{
+  return selw_acc!=0. && kish_unenh!=0. ? sqr(xsec_unenh)/(selw_acc*kish_unenh) : 0.;
+}
+
 // weight-histogram bins per 10 decades (IB_WHBINS)
 static int s_whbins(100);
 static int s_genresdir(0);
@@ -34,8 +76,9 @@ Process_Integrator::Process_Integrator(Process_Base *const proc):
   m_n(0), m_itmin(0), m_itmax(1000000), m_max(0.), m_weightmax(0.), m_totalxs(0.),
   m_totalsum (0.), m_totalsumsqr(0.), m_totalerr(0.), m_ssum(0.), m_ssumenh(0.),
   m_ssumenhabs(0.), m_ssumsqr(0.), m_ssumenhsqr(0.), m_smax(0.), m_ssigma2(0.), m_wmin(0.),
+  m_ssumdivenhabs(0.),
   m_mssum(0.), m_mssumsqr(0.), m_mssumenh(0.), m_mssumenhabs(0.), m_mssumenhsqr(0.),
-  m_msn(0.), m_msncut(0.), m_sn(0), m_sncut(0), m_son(1),
+  m_msn(0.), m_msncut(0.), m_mssumdivenhabs(0.), m_sn(0), m_sncut(0), m_son(1),
   m_external_selectionweight(-1), // -1: not set
   m_writeout(false),
   p_whisto_pos(NULL),
@@ -140,6 +183,56 @@ double Process_Integrator::TotalResult() const
   return m_ssigma2+s2?(m_totalsum+s2*m_ssum/m_sn)/(m_ssigma2+s2):0.0;
 }
 
+std::vector<double> Process_Integrator::TotalEffiAndEffEvPerEv(bool unweighted) const
+{
+  std::vector<double> totaleffiandeffevperev(3,-1.0);
+  if (p_proc->IsGroup()) {
+    Group_Stats group;
+    for (size_t i(0);i<p_proc->Size();++i) {
+      const std::vector<double> proci_totaleffiandeffevperev = (*p_proc)[i]->Integrator()->TotalEffiAndEffEvPerEv(unweighted);
+      const double proci_effevperev = proci_totaleffiandeffevperev[1];
+      if (proci_effevperev==-1.0) {
+        msg_Debugging()<<METHOD<<"(): no non-zero weight yet for "
+                       <<(*p_proc)[i]->Name()<<", skipped.\n";
+        continue;
+      }
+      const double proci_effi = proci_totaleffiandeffevperev[0];
+      if (proci_effevperev == 0. || proci_effi == 0.) continue;
+      const double proci_xsec = (*p_proc)[i]->Integrator()->GetSSumEnh()/m_sn;
+      const double proci_selw_acc = dabs(proci_xsec)/sqrt(proci_effevperev);
+      const double proci_xsec_unenh = (*p_proc)[i]->Integrator()->GetSSum()/m_sn;
+      const double proci_effevperev_unenh = proci_totaleffiandeffevperev[2];
+      if (proci_xsec_unenh!=0. && proci_effevperev_unenh<=0.)
+        THROW(critical_error, METHOD+"(): Neff/N of the unenhanced weights "
+              +ToString(proci_effevperev_unenh)+" for '"+(*p_proc)[i]->Name()
+              +"' with a cross section of its events.");
+      group.AddSubprocess(proci_selw_acc/proci_effi, proci_selw_acc, proci_xsec,
+                          proci_xsec_unenh, proci_effevperev_unenh);
+    }
+    if (group.selw_cut!=0) {
+      totaleffiandeffevperev[0] = group.Efficiency();
+      totaleffiandeffevperev[1] = group.EffEvPerEv();
+      totaleffiandeffevperev[2] = group.UnenhancedEffEvPerEv();
+    }
+    return totaleffiandeffevperev;
+  }
+  if (m_sncut == 0) return totaleffiandeffevperev;
+  const double meanweight = m_ssumenh/m_sncut;
+  const double meanabsweight = m_ssumenhabs/m_sncut;
+  const double meansqrweight = m_ssumenhsqr/m_sncut;
+  // [1] of the enhanced weights, [2] of the unenhanced weights, see SumPerSumEnh()
+  if (unweighted) {
+    totaleffiandeffevperev[0] = meanabsweight/m_smax;
+    totaleffiandeffevperev[1] = pow(meanweight,2)/pow(meanabsweight,2);
+    totaleffiandeffevperev[2] = totaleffiandeffevperev[1]*sqr(SumPerSumEnh())/DivEnhAbsPerEnhAbs();
+  } else {
+    totaleffiandeffevperev[0] = 1;
+    totaleffiandeffevperev[1] = pow(meanweight,2)/meansqrweight;
+    totaleffiandeffevperev[2] = sqr(m_ssum/m_sncut)/(m_ssumsqr/m_sncut);
+  }
+  return totaleffiandeffevperev;
+}
+
 double Process_Integrator::TotalVar() const
 {
   if (m_nin==1 && m_nout==2) return 0.;
@@ -173,7 +266,7 @@ void Process_Integrator::OptimizeSubResult(const double &s2)
     m_totalsum+=s2*m_ssum/m_sn;
     m_totalsumsqr+=sqr(s2)/vij2;
   }
-  m_ssum=m_ssumenh=m_ssumenhabs=m_ssumsqr=m_ssumenhsqr=0.0;
+  m_ssum=m_ssumenh=m_ssumenhabs=m_ssumsqr=m_ssumenhsqr=m_ssumdivenhabs=0.0;
   m_sn=0;
   m_sncut=0;
   if (p_colint!=NULL) p_colint->Optimize();
@@ -252,11 +345,12 @@ bool Process_Integrator::ReadInXSecs(const std::string &path)
     m_ssumenh = m_ssum;
     m_ssumenhsqr = m_ssumsqr;
     m_ssumenhabs = dabs(m_ssumenh);
+    m_ssumdivenhabs = m_ssumenhabs;
     m_sncut = m_sn;
   } else {
     *from>>name>>m_totalxs>>m_weightmax>>m_totalerr>>m_totalsum>>m_totalsumsqr
 	 >>m_n>>m_ssum>>m_ssumenh>>m_ssumenhabs>>m_ssumsqr>>m_ssumenhsqr>>m_smax>>m_ssigma2>>m_sn>>m_sncut>>m_wmin
-	 >>m_son>>dummy>>dummy>>vn;
+	 >>m_son>>m_ssumdivenhabs>>dummy>>dummy>>vn;
   }
   if (name!=fname) THROW(fatal_error,"Corrupted results file");
   if (vn>100) {
@@ -339,7 +433,7 @@ void Process_Integrator::WriteOutXSecs(const std::string &path)
   *outfile<<fname<<"  "<<m_totalxs<<"  "<<m_weightmax<<"  "
 	 <<m_totalerr<<" "<<m_totalsum<<" "<<m_totalsumsqr<<" "
 	 <<m_n<<" "<<m_ssum<<" "<<m_ssumenh<<" "<<m_ssumenhabs<<" "<<m_ssumsqr<<" "<<m_ssumenhsqr<<" "<<m_smax<<" "
-	 <<m_ssigma2<<" "<<m_sn<<" "<<m_sncut<<" "<<m_wmin<<" "<<m_son<<" "
+	 <<m_ssigma2<<" "<<m_sn<<" "<<m_sncut<<" "<<m_wmin<<" "<<m_son<<" "<<m_ssumdivenhabs<<" "
 	 <<-1<<" "<<-1<<"\n"<<m_vsn.size()<<"\n";
   for (size_t i(0);i<m_vsn.size();++i)
     *outfile<<m_vsmax[i]<<" "<<m_vsum[i]<<" "
@@ -379,17 +473,21 @@ void Process_Integrator::SetTotal(const int mode)
     if (p_proc->NIn()==1) {
       msg_Info()<<om::bold<<p_proc->ResultsName()<<om::reset<<" : "<<om::blue<<om::bold
                 <<m_totalxs<<" GeV"<<om::reset<<" +- ( "<<om::red
-                <<m_totalerr<<" GeV = "<<dabs(m_totalerr/m_totalxs)*100.
-                <<" %"<<om::reset<<" ) "<<om::bold<<" exp. eff: "
-                <<om::red<<(100.*dabs(m_totalxs/m_weightmax))<<" %"<<om::reset<<std::endl;
+                <<m_totalerr<<" GeV = "<<dabs(m_totalerr/m_totalxs)*100.;
     }
     else {
       msg_Info()<<om::bold<<p_proc->ResultsName()<<om::reset<<" : "<<om::blue<<om::bold
                 <<m_totalxs*rpa->Picobarn()<<" pb"<<om::reset<<" +- ( "<<om::red
-                <<m_totalerr*rpa->Picobarn()<<" pb = "<<dabs(m_totalerr/m_totalxs)*100.
-                <<" %"<<om::reset<<" ) "<<om::bold<<" exp. eff: "
-                <<om::red<<(100.*dabs(m_totalxs/m_weightmax))<<" %"<<om::reset<<std::endl;
+                <<m_totalerr*rpa->Picobarn()<<" pb = "<<dabs(m_totalerr/m_totalxs)*100.;
     }
+    const std::vector<double> meaneffiandeffevperev = TotalEffiAndEffEvPerEv(1);
+    msg_Info()<<" %"<<om::reset<<" ) "<<om::bold<<" exp. eff: "
+	      <<om::red<<(100.*meaneffiandeffevperev[0])<<" % "<<om::reset
+	      <<om::bold<<" Neff/N: "<<om::brown<<meaneffiandeffevperev[1]<<om::reset;
+    if (Enhanced())
+      msg_Info()<<om::bold<<", of unenhanced weights: "<<om::brown<<meaneffiandeffevperev[2]
+                <<om::reset;
+    msg_Info()<<std::endl;
   }
 }
 
@@ -407,6 +505,8 @@ void Process_Integrator::SetFullUnweightingStats()
   }
   // per cut-passing point
   m_effi         = (m_sncut > 0 && m_weightmax != 0.) ? m_ssumenhabs/m_sncut/m_weightmax : 0.;
+  m_effevperev   = m_ssumenhabs != 0. ? pow(m_ssumenh/m_ssumenhabs,2) : 0.;
+  m_effevperev_unenh = m_effevperev*sqr(SumPerSumEnh())/DivEnhAbsPerEnhAbs();
   // no overweights: m_selweight_xs = <|w|>_cut, so SelectionWeight() = m_weightmax*m_enhancefac
   m_selweight_xs = m_sncut > 0 ? m_ssumenhabs/m_sncut : 0.;
 }
@@ -414,14 +514,16 @@ void Process_Integrator::SetFullUnweightingStats()
 void Process_Integrator::SetUnweightingStats(const Histogram &whisto,
                                              const double w_max)
 {
-  // summed: w^2 and count of the points
-  double sumsqr(0.), n(0.);
+  // summed: w, w^2 and count of the points
+  double sum(0.), sumsqr(0.), n(0.);
   // summed for |w|<w_max: |w|, w^2 and count of the points
   double sumabs_below(0.), sumsqr_below(0.), n_below(0.);
   for (int i=0;i<whisto.Nbin()+2;i++) {
     if (whisto.Value(i)==0) continue;
     const double w(BinWeight(whisto,i));
     sumsqr += whisto.Value(i) * w * w;
+    sum += p_whisto_pos->Value(i) * w;
+    sum -= p_whisto_neg->Value(i) * w;
     n += whisto.Value(i);
     if (w<=w_max) {
       sumabs_below += whisto.Value(i) * w;
@@ -439,6 +541,12 @@ void Process_Integrator::SetUnweightingStats(const Histogram &whisto,
   //          = (sum w)^2 / ((sum_{|w|<w_max} |w|*w_max + sum_{|w|>w_max} w^2) * sum p)
   //          = (sum w)^2 / alpha_denom
   const double alpha_denom = (sumabs_below * w_max + sumsqr_above) * m_effi * n;
+  m_effevperev = alpha_denom > 0. ? pow(sum, 2) / alpha_denom : 0.;
+  const double alpha_denom_unenh = (DivEnhAbsPerEnhAbs() * sumabs_below * w_max
+                                    + SqrPerEnhSqr() * sumsqr_above)
+                                   * m_effi * n;
+  m_effevperev_unenh = alpha_denom_unenh > 0. ?
+    pow(SumPerSumEnh() * sum, 2) / alpha_denom_unenh : 0.;
   // m_selweight_xs = |<w>_cut|/sqrt(Neff/N), see Process_Integrator.H; the signed
   // sum cancels, so that it stays defined when positive and negative weights cancel
   m_selweight_xs = sqrt(alpha_denom) / n;
@@ -551,9 +659,7 @@ void Process_Integrator::SetUpEnhance(const int omode)
   if (p_proc->IsGroup()) {
     //this is the only place where m_max is calculated for groups
     m_max=0.0;
-    // m_effi: mean of the children's Efficiency(), weighted with selw_cut,
-    // since Efficiency() is per cut-passing point
-    double sum_selw_cut=0.0, sum_selw_acc=0.0;
+    Group_Stats group;
     const int wmode = ToType<int>(rpa->gen.Variable("EVENT_GENERATION_MODE"));
     for (size_t i(0);i<p_proc->Size();++i) {
       Process_Integrator *child((*p_proc)[i]->Integrator());
@@ -562,15 +668,33 @@ void Process_Integrator::SetUpEnhance(const int omode)
       // ATOOLS::Max(): for weighted events children without points return -1
       const double selw_cut=ATOOLS::Max(child->SelectionWeight(wmode), 0.0)
                             *child->CutEfficiency();
-      sum_selw_cut+=selw_cut;
-      sum_selw_acc+=child->Efficiency()*selw_cut;
+      const double selw_acc(child->Efficiency()*selw_cut);
+      const double child_effevperev = child->EffEvPerEv();
+      if (child_effevperev < 0.)
+        THROW(critical_error, METHOD+"(): EffEvPerEv="+ToString(child_effevperev)
+              +" (uninitialized) for '"+(*p_proc)[i]->Name()
+              +"'; SetUpEnhance may not have been called.");
+      const double xsec((child->TotalResult() >= 0. ? 1. : -1.)
+                        *sqrt(child_effevperev)*selw_acc);
+      const double xsec_unenh(child->SumPerSumEnh()*xsec);
+      const double child_effevperev_unenh(child->UnenhancedEffEvPerEv());
+      if (xsec_unenh!=0. && child_effevperev_unenh<=0.)
+        THROW(critical_error, METHOD+"(): Neff/N of the unenhanced weights "
+              +ToString(child_effevperev_unenh)+" for '"+(*p_proc)[i]->Name()
+              +"' with accepted events.");
+      group.AddSubprocess(selw_cut, selw_acc, xsec, xsec_unenh,
+                          child_effevperev_unenh);
     }
-    // m_effi becomes the unweighting efficiency of the group
-    m_effi = sum_selw_cut != 0. ? sum_selw_acc/sum_selw_cut : 0.;
+    m_effi = group.Efficiency();
+    m_effevperev = group.EffEvPerEv();
+    m_effevperev_unenh = group.UnenhancedEffEvPerEv();
     if ((omode || p_proc->Parent()==p_proc) && p_whisto_pos) {
       msg_Info()<<"  reduce max for "<<p_proc->ResultsName()<<" to "
 	      <<m_max/m_weightmax<<" ( eps = "<<m_maxeps<<" -> exp. eff "
-	      << m_effi<<" ) "<<std::endl;
+	      << m_effi<<", Neff/N "
+	      << m_effevperev;
+      if (Enhanced()) msg_Info()<<", of unenhanced weights "<<m_effevperev_unenh;
+      msg_Info()<<" ) "<<std::endl;
     }
     return;
   }
@@ -579,7 +703,9 @@ void Process_Integrator::SetUpEnhance(const int omode)
     if (omode || msg->LevelIsTracking()) {
       msg_Info()<<"  reduce max for "<<p_proc->ResultsName()<<" to "
                 <<max/m_weightmax<<" ( eps = "<<m_maxeps<<" -> exp. eff "
-                <<  m_effi <<" ) "<<std::endl;
+                <<  m_effi <<", Neff/N " << m_effevperev;
+      if (Enhanced()) msg_Info()<<", of unenhanced weights "<<m_effevperev_unenh;
+      msg_Info()<<" ) "<<std::endl;
     }
     SetMax(max);
   } else {
@@ -623,6 +749,7 @@ void Process_Integrator::AddPoint(const double value)
   m_mssumenhsqr += sqr(value);
   m_mssum    += value/enhance;
   m_mssumsqr += sqr(value/enhance);
+  m_mssumdivenhabs += dabs(value)/sqr(enhance);
 #else
   m_sn++;
   if (dabs(value)!=0) m_sncut++;
@@ -631,6 +758,7 @@ void Process_Integrator::AddPoint(const double value)
   m_ssumenhsqr += sqr(value);
   m_ssum    += value/enhance;
   m_ssumsqr += sqr(value/enhance);
+  m_ssumdivenhabs += dabs(value)/sqr(enhance);
 #endif
   double max=dabs(value)/dabs(p_proc->Last())*
     ATOOLS::Max(p_proc->LastPlus(),-p_proc->LastMinus());
@@ -664,6 +792,7 @@ void Process_Integrator::Reset(const int mode)
   m_n=0;
   m_totalxs=m_totalsum=m_totalsumsqr=m_totalerr=0.0;
   m_smax=m_weightmax=m_max=m_wmin=m_ssigma2=m_ssumsqr=m_ssum=m_ssumenh=m_ssumenhabs=m_ssumenhsqr=0.0;
+  m_ssumdivenhabs=0.0;
   m_sn=0;
   m_sncut=0;
   m_son=1;
@@ -738,15 +867,16 @@ void Process_Integrator::SetPSHandler(const double &maxerr,const std::string eob
 void Process_Integrator::MPICollect
 (std::vector<double> &sv,std::vector<double> &mv,size_t &i)
 {
-  sv.resize(7*(i+1));
+  sv.resize(8*(i+1));
   mv.resize(2*(i+1));
-  sv[7*i+0]=m_msn;
-  sv[7*i+1]=m_msncut;
-  sv[7*i+2]=m_mssum;
-  sv[7*i+3]=m_mssumenh;
-  sv[7*i+4]=m_mssumenhabs;
-  sv[7*i+5]=m_mssumenhsqr;
-  sv[7*i+6]=m_mssumsqr;
+  sv[8*i+0]=m_msn;
+  sv[8*i+1]=m_msncut;
+  sv[8*i+2]=m_mssum;
+  sv[8*i+3]=m_mssumenh;
+  sv[8*i+4]=m_mssumenhabs;
+  sv[8*i+5]=m_mssumenhsqr;
+  sv[8*i+6]=m_mssumsqr;
+  sv[8*i+7]=m_mssumdivenhabs;
   mv[2*i+0]=m_weightmax;
   mv[2*i+1]=m_smax;
   ++i;
@@ -758,13 +888,14 @@ void Process_Integrator::MPICollect
 void Process_Integrator::MPIReturn
 (std::vector<double> &sv,std::vector<double> &mv,size_t &i)
 {
-  m_msn=sv[7*i+0];
-  m_msncut=sv[7*i+1];
-  m_mssum=sv[7*i+2];
-  m_mssumenh=sv[7*i+3];
-  m_mssumenhabs=sv[7*i+4];
-  m_mssumenhsqr=sv[7*i+5];
-  m_mssumsqr=sv[7*i+6];
+  m_msn=sv[8*i+0];
+  m_msncut=sv[8*i+1];
+  m_mssum=sv[8*i+2];
+  m_mssumenh=sv[8*i+3];
+  m_mssumenhabs=sv[8*i+4];
+  m_mssumenhsqr=sv[8*i+5];
+  m_mssumsqr=sv[8*i+6];
+  m_mssumdivenhabs=sv[8*i+7];
   m_weightmax=mv[2*i+0];
   m_smax=mv[2*i+1];
   ++i;
@@ -795,7 +926,9 @@ void Process_Integrator::MPISync(const int mode)
   m_ssumenhsqr+=m_mssumenhsqr;
   m_ssum+=m_mssum;
   m_ssumsqr+=m_mssumsqr;
+  m_ssumdivenhabs+=m_mssumdivenhabs;
   m_msn=m_msncut=m_mssumenh=m_mssumenhabs=m_mssumenhsqr=m_mssum=m_mssumsqr=0.0;
+  m_mssumdivenhabs=0.0;
 #endif
   if (p_colint!=NULL) p_colint->MPISync();
   p_proc->MPISync(mode);
@@ -857,8 +990,8 @@ void Process_Integrator::ReadResults()
                  <<" were written by a Sherpa version before 3.1 and contain incomplete"
                  <<" information about the enhancement, the cut efficiency and the sign"
                  <<" of the weights. Assuming no enhancement and weights of equal"
-                 <<" sign: the process selection for unweighted events may be off,"
-                 <<" and the narrow weight histogram"
+                 <<" sign: the process selection for unweighted events and all"
+                 <<" Neff/N estimates may be off, and the narrow weight histogram"
                  <<" limits the maximum-weight reduction (very small values of"
                  <<" Max_Epsilon, and all values for subprocesses below about 0.4 fb,"
                  <<" have no effect). Re-run the integration to"
