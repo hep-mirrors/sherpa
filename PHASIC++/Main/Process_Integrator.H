@@ -48,12 +48,13 @@ namespace PHASIC {
     cls::scheme m_colorscheme;
     hls::scheme m_helicityscheme;
 
-    double m_threshold, m_enhancefac, m_maxeps, m_rsfac, m_effi = -1;
+    double m_threshold, m_enhancefac, m_maxeps, m_rsfac, m_effi = -1, m_effevperev=-1;
+    double m_effevperev_unenh = -1;
     // Selection weight for unweighted events SelectionWeight() = m_selweight_xs*m_enhancefac/m_effi,
     //   m_selweight_xs = |<w>_cut|/sqrt(Neff/N) = <|w|>_cut/sqrt(Neff/N of |w|),
     // <w>_cut the mean enhanced weight of the cut-passing points, Neff/N the Kish
-    // dilution of the unweighted sample. It minimises the uncertainty of the
-    // total cross section per generated event.
+    // dilution of the unweighted sample (m_effevperev). It minimises the
+    // uncertainty of the total cross section per generated event.
     // SelectionWeight() = m_weightmax*m_enhancefac for full unweighting.
     double m_selweight_xs = 0.;
     // selection weight for unweighted events of processes that are not integrated
@@ -64,7 +65,10 @@ namespace PHASIC {
 
     double m_max, m_weightmax, m_totalxs, m_totalsum, m_totalsumsqr, m_totalerr;
     double m_ssum, m_ssumenh, m_ssumenhabs, m_ssumenhsqr, m_ssumsqr, m_smax, m_ssigma2, m_wmin;
+    // sum |v|/e^2 = sum |w/e|, see DivEnhAbsPerEnhAbs()
+    double m_ssumdivenhabs;
     double m_mssum, m_mssumenh, m_mssumenhabs, m_mssumenhsqr, m_mssumsqr, m_msn, m_msncut;
+    double m_mssumdivenhabs;
 
     std::vector<double> m_vsmax, m_vsum;
     std::vector<long unsigned int> m_vsn;
@@ -80,20 +84,48 @@ namespace PHASIC {
     std::shared_ptr<Helicity_Integrator> p_helint;
 
     double Sigma2() const;
-    // Sets m_effi and m_selweight_xs for the case of full unweighting
+    // Sets m_effi, m_effevperev, m_effevperev_unenh and m_selweight_xs for the case of full unweighting
     // against m_weightmax.
     void SetFullUnweightingStats();
-    // m_effi and m_selweight_xs against w_max from the weight histogram
+    // m_effi, Neff/N and m_selweight_xs against w_max from the weight histogram
     void SetUnweightingStats(const ATOOLS::Histogram &whisto, const double w_max);
     // weight of the points in bin i of the weight histogram: its log-centre
     // (underflow: of a virtual bin below the lower edge), at most m_weightmax
     double BinWeight(const ATOOLS::Histogram &whisto, const int i) const;
+
+    // Points are sampled, unweighted and selected with the enhanced weights
+    // v = e*w (v: value in AddPoint(), e: EnhanceWeight()); the events carry
+    // sign(v)*m_max/e below m_max and v/e above. Their Neff/N follows from that
+    // of v with these ratios of the current step (all 1 without an enhancement):
+    // sum(v/e)/sum(v)
+    double SumPerSumEnh() const;
+    // sum(|v|/e^2)/sum(|v|), used as the mean 1/e^2 of the points below the maximum
+    double DivEnhAbsPerEnhAbs() const;
+    // sum(v^2/e^2)/sum(v^2), used as the mean 1/e^2 of the overweights
+    double SqrPerEnhSqr() const;
+
+    // efficiency and Neff/N of a group from those of its subprocesses
+    struct Group_Stats {
+      double selw_cut=0., selw_acc=0., xsec=0., xsec_unenh=0., kish_unenh=0.;
+      void AddSubprocess(const double selw_cut_i, const double selw_acc_i,
+                         const double xsec_i, const double xsec_unenh_i,
+                         const double effevperev_unenh_i);
+      // mean of the efficiencies weighted with selw_cut, since the
+      // efficiency is per cut-passing point
+      double Efficiency() const;
+      double EffEvPerEv() const;
+      double UnenhancedEffEvPerEv() const;
+    };
 
   public:
 
     double TotalSigma2() const;
     double TotalResult() const;
     double TotalVar() const;
+    // of the current step, for weighted or unweighted (against the maximum of the
+    // step) events: [0] unweighting efficiency, [1] Neff/N of the enhanced weights,
+    // [2] Neff/N of the unenhanced weights; all -1 without a non-zero weight
+    std::vector<double> TotalEffiAndEffEvPerEv(bool unweighted) const;
 
   public:
 
@@ -184,6 +216,8 @@ namespace PHASIC {
     inline const ATOOLS::Vec4D_Vector &Momenta() const { return p_momenta;  }
     inline ATOOLS::Vec4D_Vector       &Momenta()       { return p_momenta;  }
 
+    inline double   GetSSum() const        { return m_ssum;       }
+    inline double   GetSSumEnh() const     { return m_ssumenh;    }
     // of the current step
     inline double   CutEfficiency() const
     { return m_sn ? double(m_sncut)/double(m_sn) : 0.; }
@@ -205,6 +239,13 @@ namespace PHASIC {
     inline hls::scheme HelicityScheme() const { return m_helicityscheme; }
 
     inline double Efficiency() const { return m_effi; }
+    inline double EffEvPerEv() const { return m_effevperev; }
+    // Neff/N of the unenhanced weights;
+    // EffEvPerEv() is that of the enhanced distribution
+    inline double UnenhancedEffEvPerEv() const { return m_effevperev_unenh; }
+    // in the current step
+    inline bool Enhanced() const
+    { return m_ssum!=m_ssumenh || m_ssumsqr!=m_ssumenhsqr; }
 
     inline void SetBeam(BEAM::Beam_Spectra_Handler *const beam) 
     { p_beamhandler=beam; }
