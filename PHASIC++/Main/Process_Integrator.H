@@ -48,27 +48,46 @@ namespace PHASIC {
     cls::scheme m_colorscheme;
     hls::scheme m_helicityscheme;
 
-    double m_threshold, m_enhancefac, m_maxeps, m_rsfac;
+    double m_threshold, m_enhancefac, m_maxeps, m_rsfac, m_effi = -1;
+    // Selection weight for unweighted events SelectionWeight() = m_selweight_xs*m_enhancefac/m_effi,
+    //   m_selweight_xs = |<w>_cut|/sqrt(Neff/N) = <|w|>_cut/sqrt(Neff/N of |w|),
+    // <w>_cut the mean enhanced weight of the cut-passing points, Neff/N the Kish
+    // dilution of the unweighted sample. It minimises the uncertainty of the
+    // total cross section per generated event.
+    // SelectionWeight() = m_weightmax*m_enhancefac for full unweighting.
+    double m_selweight_xs = 0.;
+    // selection weight for unweighted events of processes that are not integrated
+    // themselves (MC@NLO B and R); SelectionWeight() returns it if set
+    double m_external_selectionweight;
 
     long unsigned int m_n, m_itmin, m_itmax;
 
     double m_max, m_weightmax, m_totalxs, m_totalsum, m_totalsumsqr, m_totalerr;
-    double m_ssum, m_ssumsqr, m_smax, m_ssigma2, m_wmin;
-    double m_mssum, m_mssumsqr, m_msn;
+    double m_ssum, m_ssumenh, m_ssumenhabs, m_ssumenhsqr, m_ssumsqr, m_smax, m_ssigma2, m_wmin;
+    double m_mssum, m_mssumenh, m_mssumenhabs, m_mssumenhsqr, m_mssumsqr, m_msn, m_msncut;
 
     std::vector<double> m_vsmax, m_vsum;
     std::vector<long unsigned int> m_vsn;
 
-    long unsigned int m_sn, m_son;
+    long unsigned int m_sn, m_son, m_sncut;
 
     bool m_writeout;
 
-    ATOOLS::Histogram *p_whisto;
+    ATOOLS::Histogram *p_whisto_pos;
+    ATOOLS::Histogram *p_whisto_neg;
 
     std::shared_ptr<Color_Integrator>    p_colint;
     std::shared_ptr<Helicity_Integrator> p_helint;
 
     double Sigma2() const;
+    // Sets m_effi and m_selweight_xs for the case of full unweighting
+    // against m_weightmax.
+    void SetFullUnweightingStats();
+    // m_effi and m_selweight_xs against w_max from the weight histogram
+    void SetUnweightingStats(const ATOOLS::Histogram &whisto, const double w_max);
+    // weight of the points in bin i of the weight histogram: its log-centre
+    // (underflow: of a virtual bin below the lower edge), at most m_weightmax
+    double BinWeight(const ATOOLS::Histogram &whisto, const int i) const;
 
   public:
 
@@ -165,6 +184,9 @@ namespace PHASIC {
     inline const ATOOLS::Vec4D_Vector &Momenta() const { return p_momenta;  }
     inline ATOOLS::Vec4D_Vector       &Momenta()       { return p_momenta;  }
 
+    // of the current step
+    inline double   CutEfficiency() const
+    { return m_sn ? double(m_sncut)/double(m_sn) : 0.; }
     inline double   Sum() const     { return m_totalsum;    }
     inline double   SumSqr() const  { return m_totalsumsqr; }
     inline long int Points() const  { return m_n+m_sn;      }
@@ -181,6 +203,8 @@ namespace PHASIC {
 
     inline cls::scheme ColorScheme() const    { return m_colorscheme;    }
     inline hls::scheme HelicityScheme() const { return m_helicityscheme; }
+
+    inline double Efficiency() const { return m_effi; }
 
     inline void SetBeam(BEAM::Beam_Spectra_Handler *const beam) 
     { p_beamhandler=beam; }
@@ -218,7 +242,10 @@ namespace PHASIC {
 
     inline std::string ResultPath() const { return m_resultpath; }
 
-    inline ATOOLS::Histogram *WeightHisto() const { return p_whisto; }
+    inline ATOOLS::Histogram *WeightHisto() const { ATOOLS::Histogram *p_whisto = new ATOOLS::Histogram(p_whisto_pos); *p_whisto += *p_whisto_neg; return p_whisto; }
+    inline ATOOLS::Histogram *WeightHistoPos() const { return p_whisto_pos; }
+    inline ATOOLS::Histogram *WeightHistoNeg() const { return p_whisto_neg; }
+    inline void SetExternalSelectionWeight(double new_weight)    { m_external_selectionweight=new_weight;    }
 
   };// end of class Process_Integrator
 

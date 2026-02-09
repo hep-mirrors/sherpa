@@ -209,6 +209,15 @@ bool Matrix_Element_Handler::GenerateOneEvent()
   psum.resize(m_procs.size());
   for (size_t i(0);i<m_procs.size();++i)
     psum[i]=m_sum+=m_procs[i]->Integrator()->SelectionWeight(m_eventmode);
+  // else m_procs[0] would be selected with the weight factor 0/0; checked only
+  // here, when events are requested, so that integration-only runs finish
+  if (!(m_sum>0.0))
+    THROW(fatal_error,"Sum of selection weights is "+ToString(m_sum)+
+          ". No process can be selected, i.e. all processes have zero cross"
+          " section or the integration provided no information for the process"
+          " selection. The latter is the case for PSI:MAXOPT=0, where the"
+          " weight maximum is reset at the end of the optimisation and no point"
+          " is sampled afterwards. Increase PSI:MAXOPT and re-integrate.");
 
   // generate trial events until we accept one
   for (size_t n(1);true;++n) {
