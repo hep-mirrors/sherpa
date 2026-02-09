@@ -457,6 +457,8 @@ the fraction of the cross section represented by corresponding events
 is at most the epsilon factor times the total cross section. In other
 words, the relative contribution of overweighted events to the
 inclusive cross section is at most epsilon.
+The weights enter with their absolute value and include the enhancement of
+:ref:`Enhance_Function`. The maximum is determined per partonic subprocess.
 
 .. _NLO_Mode:
 

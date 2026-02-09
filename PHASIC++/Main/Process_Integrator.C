@@ -22,6 +22,7 @@
 using namespace PHASIC;
 using namespace ATOOLS;
 
+// weight-histogram bins per 10 decades (IB_WHBINS)
 static int s_whbins(100);
 static int s_genresdir(0);
 
@@ -31,11 +32,14 @@ Process_Integrator::Process_Integrator(Process_Base *const proc):
   m_nin(0), m_nout(0), m_smode(0), m_swmode(0),
   m_threshold(0.), m_enhancefac(1.0), m_maxeps(0.0), m_rsfac(1.0),
   m_n(0), m_itmin(0), m_itmax(1000000), m_max(0.), m_weightmax(0.), m_totalxs(0.),
-  m_totalsum (0.), m_totalsumsqr(0.), m_totalerr(0.), m_ssum(0.), 
-  m_ssumsqr(0.), m_smax(0.), m_ssigma2(0.), m_wmin(0.),
-  m_mssum(0.), m_mssumsqr(0.), m_msn(0.), m_sn(0), m_son(1),
+  m_totalsum (0.), m_totalsumsqr(0.), m_totalerr(0.), m_ssum(0.), m_ssumenh(0.),
+  m_ssumenhabs(0.), m_ssumsqr(0.), m_ssumenhsqr(0.), m_smax(0.), m_ssigma2(0.), m_wmin(0.),
+  m_mssum(0.), m_mssumsqr(0.), m_mssumenh(0.), m_mssumenhabs(0.), m_mssumenhsqr(0.),
+  m_msn(0.), m_msncut(0.), m_sn(0), m_sncut(0), m_son(1),
+  m_external_selectionweight(-1), // -1: not set
   m_writeout(false),
-  p_whisto(NULL)
+  p_whisto_pos(NULL),
+  p_whisto_neg(NULL)
 {
   m_colorscheme=cls::sum;
   m_helicityscheme=hls::sum;
@@ -65,18 +69,30 @@ bool Process_Integrator::Initialize
 
 Process_Integrator::~Process_Integrator()
 {
-  if (p_whisto!=NULL) delete p_whisto;
+  if (p_whisto_pos!=NULL) delete p_whisto_pos;
+  if (p_whisto_neg!=NULL) delete p_whisto_neg;
 }
 
 double Process_Integrator::SelectionWeight(const int mode) const
 {
   if (p_proc->EventReader()) return m_max*m_enhancefac;
   if (!p_proc->IsGroup()) {
-    if (mode!=0) return m_max*m_enhancefac;
-    // No points: not integrated (e.g. the MC@NLO B processes) or reset by
-    // SetTotal because the result is zero. -1 is only a non-zero placeholder
-    // for the weight ratios in Matrix_Element_Handler and MCatNLO_Process,
-    // it is never used to select a subprocess.
+    if (mode!=0) {
+      if (m_external_selectionweight != -1) {
+	return m_external_selectionweight;
+      }
+      // see m_selweight_xs in Process_Integrator.H
+      if (m_effi < 0.) {
+        THROW(critical_error, METHOD+"(): m_effi="+ToString(m_effi)+" (uninitialized sentinel) for '"
+	      +p_proc->Name()+"'; SetUpEnhance may not have been called.");
+      }
+      if (m_effi == 0. || m_selweight_xs == 0.) return 0.;
+      return m_selweight_xs * m_enhancefac / m_effi;
+    }
+    // No points: never integrated (MC@NLO B and R processes) or reset by
+    // SetTotal because the total is zero. -1 is only a non-zero placeholder
+    // that cancels as -1/-1 in the event weight (MCatNLO_Process::OneEvent,
+    // Matrix_Element_Handler).
     if (m_n+m_sn==0.0) return -1.0;
     if (m_totalxs==0.0) return 0.0;
     double selweight = m_swmode==0 ?
@@ -113,8 +129,12 @@ double Process_Integrator::TotalSigma2() const
 
 double Process_Integrator::TotalResult() const
 { 
+  // Simple averaging mode: mean over all events accumulated so far across all cycles and the current step.
+  // m_smode=0 is currently not changeable, the cases below are not used.
   if (m_smode==0) return m_n+m_sn?(m_totalsum+m_ssum)/(m_n+m_sn):0.0;
+  // Inverse-variance-weighted mode, but no historical data yet (first cycle): use current step only.
   if (m_ssigma2==0.0) return m_sn?m_ssum/m_sn:0.0; 
+  // Current step has fewer than 2 events, so Sigma2 is undefined: fall back to history-only estimate.
   if (m_sn<2) return m_ssigma2?m_totalsum/m_ssigma2:0.0; 
   double s2(Sigma2());
   return m_ssigma2+s2?(m_totalsum+s2*m_ssum/m_sn)/(m_ssigma2+s2):0.0;
@@ -141,6 +161,7 @@ double Process_Integrator::TotalVar() const
 void Process_Integrator::OptimizeSubResult(const double &s2)
 {
   m_n+=m_sn;
+  //only m_totalsum and m_totalsumsqr are needed accumulated over all optimisation cycles to get the final cross section result and error estimate.
   if (m_smode==0) {
     m_totalsum+=m_ssum;
     m_totalsumsqr+=m_ssumsqr;
@@ -152,8 +173,9 @@ void Process_Integrator::OptimizeSubResult(const double &s2)
     m_totalsum+=s2*m_ssum/m_sn;
     m_totalsumsqr+=sqr(s2)/vij2;
   }
-  m_ssum=m_ssumsqr=0.0;
+  m_ssum=m_ssumenh=m_ssumenhabs=m_ssumsqr=m_ssumenhsqr=0.0;
   m_sn=0;
+  m_sncut=0;
   if (p_colint!=NULL) p_colint->Optimize();
   if (p_proc->IsGroup())
     for (size_t i(0);i<p_proc->Size();++i)
@@ -185,9 +207,13 @@ void Process_Integrator::SetMomenta(const Cluster_Amplitude &ampl)
 
 void Process_Integrator::InitWeightHistogram()
 {
-  if (p_whisto) {
-    delete p_whisto; 
-    p_whisto=0;
+  if (p_whisto_pos) {
+    delete p_whisto_pos;
+    p_whisto_pos=0;
+  }
+  if (p_whisto_neg) {
+    delete p_whisto_neg;
+    p_whisto_neg=0;
   }
 
   double av(dabs(TotalResult()));
@@ -199,9 +225,10 @@ void Process_Integrator::InitWeightHistogram()
   /* If av=0, then subprocess at hand does not contribute.
      In this case, set av to arbitrary value to avoid nans in 
      following histogram */
-  if (IsZero(av)) av=1.;
+  if (av==0.) av=1.;
   av = exp(log(10.)*int(log(av)/log(10.)+0.5));
-  p_whisto = new Histogram(10,av*1.e-4,av*1.e6,s_whbins);
+  p_whisto_pos = new Histogram(10,av*1.e-100,av*1.e30,13*s_whbins);
+  p_whisto_neg = new Histogram(10,av*1.e-100,av*1.e30,13*s_whbins);
   if (p_proc->IsGroup())
     for (size_t i(0);i<p_proc->Size();++i)
       (*p_proc)[i]->Integrator()->InitWeightHistogram();
@@ -211,15 +238,26 @@ bool Process_Integrator::ReadInXSecs(const std::string &path)
 {
   if (p_proc->EventReader()) return true;
   std::string fname(p_proc->ResultsName());
-  std::string integration_sherpa_version(p_pshandler->IntegrationSherpaVersion());
+  const std::string integration_sherpa_version(p_pshandler->IntegrationSherpaVersion());
   size_t vn;
   std::string name, dummy;
   My_In_File from(path+"/"+fname);
   if (!from.Open()) return false;
   from->precision(16);
-  *from>>name>>m_totalxs>>m_weightmax>>m_totalerr>>m_totalsum>>m_totalsumsqr
-      >>m_n>>m_ssum>>m_ssumsqr>>m_smax>>m_ssigma2>>m_sn>>m_wmin
-      >>m_son>>dummy>>dummy>>vn;
+  if (integration_sherpa_version=="before 3.1") {
+    *from>>name>>m_totalxs>>m_weightmax>>m_totalerr>>m_totalsum>>m_totalsumsqr
+	 >>m_n>>m_ssum>>m_ssumsqr>>m_smax>>m_ssigma2>>m_sn>>m_wmin
+	 >>m_son>>dummy>>dummy>>vn;
+    // no enhancement, cut or sign information before 3.1
+    m_ssumenh = m_ssum;
+    m_ssumenhsqr = m_ssumsqr;
+    m_ssumenhabs = dabs(m_ssumenh);
+    m_sncut = m_sn;
+  } else {
+    *from>>name>>m_totalxs>>m_weightmax>>m_totalerr>>m_totalsum>>m_totalsumsqr
+	 >>m_n>>m_ssum>>m_ssumenh>>m_ssumenhabs>>m_ssumsqr>>m_ssumenhsqr>>m_smax>>m_ssigma2>>m_sn>>m_sncut>>m_wmin
+	 >>m_son>>dummy>>dummy>>vn;
+  }
   if (name!=fname) THROW(fatal_error,"Corrupted results file");
   if (vn>100) {
     msg_Error()<<METHOD<<"(): Invalid vn in '"<<fname<<"'."<<std::endl;
@@ -263,11 +301,30 @@ bool Process_Integrator::ReadInXSecs(const std::string &path)
 
 void Process_Integrator::ReadInHistogram(std::string dir)
 {
-  std::string integration_sherpa_version(p_pshandler->IntegrationSherpaVersion());
+  const std::string integration_sherpa_version(p_pshandler->IntegrationSherpaVersion());
   std::string filename = dir+"/"+p_proc->ResultsName();
-  if (!FileExists(filename)) return;
-  if (p_whisto) delete p_whisto; 
-  p_whisto = new Histogram(filename);	
+  if (integration_sherpa_version=="before 3.1") {
+    // no sign information before 3.1: all entries get the sign of the total
+    if (!FileExists(filename)) return;
+    if (p_whisto_pos) delete p_whisto_pos;
+    if (p_whisto_neg) delete p_whisto_neg;
+    p_whisto_pos = new Histogram(filename);
+    p_whisto_neg = new Histogram(p_whisto_pos);
+    // reset one of the two histograms to not double count the weights
+    if (TotalResult()>0)
+      p_whisto_neg->Reset();
+    else
+      p_whisto_pos->Reset();
+  } else {
+    if (!FileExists(filename+"_pos")) return;
+    if (!FileExists(filename+"_neg"))
+      THROW(fatal_error,"Weight histogram "+filename+"_neg is missing while "
+            +filename+"_pos exists. The results are corrupted, please re-integrate.");
+    if (p_whisto_pos) delete p_whisto_pos;
+    if (p_whisto_neg) delete p_whisto_neg;
+    p_whisto_pos = new Histogram(filename+"_pos");
+    p_whisto_neg = new Histogram(filename+"_neg");
+  }
   if (p_proc->IsGroup())
     for (size_t i(0);i<p_proc->Size();++i)
       (*p_proc)[i]->Integrator()->ReadInHistogram(dir);
@@ -281,8 +338,8 @@ void Process_Integrator::WriteOutXSecs(const std::string &path)
   outfile->precision(16);
   *outfile<<fname<<"  "<<m_totalxs<<"  "<<m_weightmax<<"  "
 	 <<m_totalerr<<" "<<m_totalsum<<" "<<m_totalsumsqr<<" "
-	 <<m_n<<" "<<m_ssum<<" "<<m_ssumsqr<<" "<<m_smax<<" "
-	 <<m_ssigma2<<" "<<m_sn<<" "<<m_wmin<<" "<<m_son<<" "
+	 <<m_n<<" "<<m_ssum<<" "<<m_ssumenh<<" "<<m_ssumenhabs<<" "<<m_ssumsqr<<" "<<m_ssumenhsqr<<" "<<m_smax<<" "
+	 <<m_ssigma2<<" "<<m_sn<<" "<<m_sncut<<" "<<m_wmin<<" "<<m_son<<" "
 	 <<-1<<" "<<-1<<"\n"<<m_vsn.size()<<"\n";
   for (size_t i(0);i<m_vsn.size();++i)
     *outfile<<m_vsmax[i]<<" "<<m_vsum[i]<<" "
@@ -296,7 +353,8 @@ void Process_Integrator::WriteOutXSecs(const std::string &path)
 
 void Process_Integrator::WriteOutHistogram(std::string dir)
 {
-  if (p_whisto) p_whisto->Output(dir+"/"+p_proc->ResultsName());	
+  if (p_whisto_pos) p_whisto_pos->Output(dir+"/"+p_proc->ResultsName()+"_pos");
+  if (p_whisto_neg) p_whisto_neg->Output(dir+"/"+p_proc->ResultsName()+"_neg");
   if (p_proc->IsGroup())
     for (size_t i(0);i<p_proc->Size();++i)
       (*p_proc)[i]->Integrator()->WriteOutHistogram(dir);
@@ -335,9 +393,111 @@ void Process_Integrator::SetTotal(const int mode)
   }
 }
 
+double Process_Integrator::BinWeight(const Histogram &whisto, const int i) const
+{
+  if (exp(log(10.)*(whisto.Xmin()+i*whisto.BinSize())) > m_weightmax) return m_weightmax;
+  return exp(log(10.)*(whisto.Xmin()+(i-0.5)*whisto.BinSize()));
+}
+
+void Process_Integrator::SetFullUnweightingStats()
+{
+  if (m_weightmax == 0. && m_sncut > 0) {
+    THROW(critical_error, METHOD+"(): m_weightmax=0 but m_sncut="+ToString(m_sncut)+" for '"
+	  +p_proc->Name()+"'; upstream max-weight may be wrong.");
+  }
+  // per cut-passing point
+  m_effi         = (m_sncut > 0 && m_weightmax != 0.) ? m_ssumenhabs/m_sncut/m_weightmax : 0.;
+  // no overweights: m_selweight_xs = <|w|>_cut, so SelectionWeight() = m_weightmax*m_enhancefac
+  m_selweight_xs = m_sncut > 0 ? m_ssumenhabs/m_sncut : 0.;
+}
+
+void Process_Integrator::SetUnweightingStats(const Histogram &whisto,
+                                             const double w_max)
+{
+  // summed: w^2 and count of the points
+  double sumsqr(0.), n(0.);
+  // summed for |w|<w_max: |w|, w^2 and count of the points
+  double sumabs_below(0.), sumsqr_below(0.), n_below(0.);
+  for (int i=0;i<whisto.Nbin()+2;i++) {
+    if (whisto.Value(i)==0) continue;
+    const double w(BinWeight(whisto,i));
+    sumsqr += whisto.Value(i) * w * w;
+    n += whisto.Value(i);
+    if (w<=w_max) {
+      sumabs_below += whisto.Value(i) * w;
+      sumsqr_below += whisto.Value(i) * pow(w,2);
+      n_below += whisto.Value(i);
+    }
+  }
+  const double sumsqr_above(sumsqr-sumsqr_below), n_above(n-n_below);
+  // Acceptance probability of the points that passed the cuts: points above
+  // w_max are always kept (as overweights), the others with |w|/w_max.
+  m_effi = (n_above+sumabs_below/w_max)/n;
+  // Neff/N (Kish) of the accepted sample, eq. (39) of arXiv:2506.06203, with
+  // acceptance probability p and overweight wt (p*wt = w/w_max) of a point of weight w:
+  //   Neff/N = (sum p*wt)^2 / (sum p*wt^2 * sum p)
+  //          = (sum w)^2 / ((sum_{|w|<w_max} |w|*w_max + sum_{|w|>w_max} w^2) * sum p)
+  //          = (sum w)^2 / alpha_denom
+  const double alpha_denom = (sumabs_below * w_max + sumsqr_above) * m_effi * n;
+  // m_selweight_xs = |<w>_cut|/sqrt(Neff/N), see Process_Integrator.H; the signed
+  // sum cancels, so that it stays defined when positive and negative weights cancel
+  m_selweight_xs = sqrt(alpha_denom) / n;
+}
+
 double Process_Integrator::GetMaxEps(double epsilon)
 {
-  if (!p_whisto) return m_weightmax;
+  if (!p_whisto_pos) {
+    SetFullUnweightingStats();
+    return m_weightmax;
+  }
+  std::unique_ptr<Histogram> p_whisto(new Histogram(p_whisto_pos));
+  *p_whisto += *p_whisto_neg;
+
+  double sumabs = 0;
+  int last_filled_bin = p_whisto->Nbin()+2;
+  int first_filled_bin = -1;
+  // ascending for numerical stability
+  for (int i=0;i<p_whisto->Nbin()+2;i++) {
+    if (p_whisto->Value(i)!=0) {
+      sumabs += p_whisto->Value(i) * BinWeight(*p_whisto,i);
+      last_filled_bin = i;
+      if (first_filled_bin==-1) {
+        first_filled_bin = i;
+      }
+    }
+  }
+
+  if (p_whisto->Value(p_whisto->Nbin()+1)!=0)
+    msg_Error()<<"WARNING: "<<p_whisto->Value(p_whisto->Nbin()+1)<<" weights of subprocess "
+               <<p_proc->ResultsName()<<" are above the weight histogram range;"
+               <<" their weight is taken as the maximum weight."<<std::endl;
+
+  // check of the range of InitWeightHistogram(); tracking only, as the narrow
+  // range of results before 3.1 fails it for almost every subprocess
+  if (msg_LevelIsTracking()) {
+    const int margin(ATOOLS::Max(1,int(1./p_whisto->BinSize())));
+    if (first_filled_bin<margin)
+      msg_Tracking()<<METHOD<<"(): lower edge of the weight histogram of "
+                    <<p_proc->ResultsName()<<" is within a decade of the lowest"
+                    <<" weight (bin "<<first_filled_bin<<" of "<<p_whisto->Nbin()
+                    <<")."<<std::endl;
+    if (last_filled_bin>p_whisto->Nbin()-margin)
+      msg_Tracking()<<METHOD<<"(): upper edge of the weight histogram of "
+                    <<p_proc->ResultsName()<<" is within a decade of the highest"
+                    <<" weight (bin "<<last_filled_bin<<" of "<<p_whisto->Nbin()
+                    <<")."<<std::endl;
+  }
+
+  if (sumabs==0) {
+    const int wmode = ToType<int>(rpa->gen.Variable("EVENT_GENERATION_MODE"));
+    if (wmode!=0) msg_Error()<<"Warning: The weight histogram for "<< p_proc->ResultsName() << " is empty. Partial unweighting is not possible."<<std::endl;
+    SetFullUnweightingStats();
+    return m_weightmax;
+  }
+
+  double fin_w_max;
+  // bootstrap: for -epsilon = N.f the median of the maxima of N samples of a
+  // fraction 0.f of the points
   if (epsilon<=-1.) {
     int nsamples(-epsilon), npoints(p_whisto->Fills());
     npoints*=-(epsilon-int(epsilon));
@@ -357,49 +517,74 @@ double Process_Integrator::GetMaxEps(double epsilon)
 #ifdef USING__MPI
     mpi->Allreduce(&maxs[maxs.size()/2],1,MPI_DOUBLE,MPI_MAX);
 #endif
-    return maxs[maxs.size()/2];
+    fin_w_max = maxs[maxs.size()/2];
+    if (fin_w_max<=0.)
+      THROW(fatal_error,"Max_Epsilon = "+ToString(epsilon)+" samples no weight of '"
+            +p_proc->ResultsName()+"': for Max_Epsilon <= -1, -Max_Epsilon = N.f"
+            " takes the median maximum of N samples of a fraction 0.f of the"
+            " points, so 0.f must not be 0.");
   }
-
-  double res = dabs(TotalResult());
-  double pxs = res*epsilon*p_whisto->Fills();
-  double cutxs = 0.;
-  double cnt = 0.;
-
-  for (int i=p_whisto->Nbin()+1;i>0;i--) {
-    cutxs+= p_whisto->Value(i) * 
-      exp(log(10.)*(p_whisto->Xmin()+(i-0.5)*p_whisto->BinSize()));
-    cnt+= p_whisto->Value(i);
-    double twmax = exp(log(10.)*(p_whisto->Xmin()+(i-1)*p_whisto->BinSize()));
-    if (cutxs-cnt*twmax>pxs) {
-      return Min(exp(log(10.)*(p_whisto->Xmin()+i*p_whisto->BinSize())),dabs(m_weightmax));
+  else {
+    // the lowest bin edge with at least 1-epsilon of the |w| below it; starts
+    // one empty bin below the first filled one (i=-1 for the underflow), so
+    // that epsilon>=1 gives the fully weighted limit
+    const double pxs = sumabs*(1-epsilon);
+    double sumabs_below = 0.;
+    int i(first_filled_bin-1);
+    for (;i<last_filled_bin+1;i++) {
+      if (i>=0) sumabs_below+= p_whisto->Value(i) * BinWeight(*p_whisto,i);
+      if (sumabs_below>=pxs) break;
     }
+    if (i==last_filled_bin+1) {
+      SetFullUnweightingStats();
+      return m_weightmax;
+    }
+    fin_w_max = Min(exp(log(10.)*(p_whisto->Xmin()+i*p_whisto->BinSize())),dabs(m_weightmax));
   }
-  return m_weightmax;
+  SetUnweightingStats(*p_whisto,fin_w_max);
+  return fin_w_max;
 }
 
 void Process_Integrator::SetUpEnhance(const int omode) 
 {
   if (p_proc->EventReader()) return;
-  if (m_maxeps!=0.0 && !p_proc->IsGroup()) {
-    double max(GetMaxEps(m_maxeps));
-    if (omode || msg->LevelIsTracking())
-      msg_Info()<<"  reduce max for "<<p_proc->ResultsName()<<" to "
-		<<max/m_weightmax<<" ( eps = "<<m_maxeps<<" -> exp. eff "
-                <<dabs(m_totalxs/max)<<" ) "<<std::endl;
-    SetMax(max);
-  }
   if (p_proc->IsGroup()) {
     //this is the only place where m_max is calculated for groups
     m_max=0.0;
+    // m_effi: mean of the children's Efficiency(), weighted with selw_cut,
+    // since Efficiency() is per cut-passing point
+    double sum_selw_cut=0.0, sum_selw_acc=0.0;
+    const int wmode = ToType<int>(rpa->gen.Variable("EVENT_GENERATION_MODE"));
     for (size_t i(0);i<p_proc->Size();++i) {
-      (*p_proc)[i]->Integrator()->SetUpEnhance(msg_LevelIsTracking());
-      m_max+=(*p_proc)[i]->Integrator()->Max();
+      Process_Integrator *child((*p_proc)[i]->Integrator());
+      child->SetUpEnhance(msg_LevelIsTracking());
+      m_max+=child->Max();
+      // ATOOLS::Max(): for weighted events children without points return -1
+      const double selw_cut=ATOOLS::Max(child->SelectionWeight(wmode), 0.0)
+                            *child->CutEfficiency();
+      sum_selw_cut+=selw_cut;
+      sum_selw_acc+=child->Efficiency()*selw_cut;
     }
-    if (omode || p_proc->Parent()==p_proc)
-      if (p_whisto)
-    msg_Info()<<"  reduce max for "<<p_proc->ResultsName()<<" to "
+    // m_effi becomes the unweighting efficiency of the group
+    m_effi = sum_selw_cut != 0. ? sum_selw_acc/sum_selw_cut : 0.;
+    if ((omode || p_proc->Parent()==p_proc) && p_whisto_pos) {
+      msg_Info()<<"  reduce max for "<<p_proc->ResultsName()<<" to "
 	      <<m_max/m_weightmax<<" ( eps = "<<m_maxeps<<" -> exp. eff "
-	      <<dabs(m_totalxs/m_max)<<" ) "<<std::endl;
+	      << m_effi<<" ) "<<std::endl;
+    }
+    return;
+  }
+  if (m_maxeps!=0.0) {
+    double max(GetMaxEps(m_maxeps));
+    if (omode || msg->LevelIsTracking()) {
+      msg_Info()<<"  reduce max for "<<p_proc->ResultsName()<<" to "
+                <<max/m_weightmax<<" ( eps = "<<m_maxeps<<" -> exp. eff "
+                <<  m_effi <<" ) "<<std::endl;
+    }
+    SetMax(max);
+  } else {
+    SetMax(m_weightmax);
+    SetFullUnweightingStats();
   }
 }
 
@@ -432,10 +617,18 @@ void Process_Integrator::AddPoint(const double value)
   double enhance = p_pshandler->EnhanceWeight();
 #ifdef USING__MPI
   m_msn++;
+  if (dabs(value)!=0) m_msncut++;
+  m_mssumenh    += value;
+  m_mssumenhabs += dabs(value);
+  m_mssumenhsqr += sqr(value);
   m_mssum    += value/enhance;
   m_mssumsqr += sqr(value/enhance);
 #else
   m_sn++;
+  if (dabs(value)!=0) m_sncut++;
+  m_ssumenh    += value;
+  m_ssumenhabs += dabs(value);
+  m_ssumenhsqr += sqr(value);
   m_ssum    += value/enhance;
   m_ssumsqr += sqr(value/enhance);
 #endif
@@ -443,9 +636,10 @@ void Process_Integrator::AddPoint(const double value)
     ATOOLS::Max(p_proc->LastPlus(),-p_proc->LastMinus());
   if (max>m_weightmax)  m_weightmax  = max;
   if (max>m_smax) m_smax = max;
-  if (p_whisto) {
-    if(value!=0.) p_whisto->Insert(max);
-    else p_whisto->Insert(1.0,0.0);
+  if (p_whisto_pos) {
+    if(value>0.)  p_whisto_pos->Insert(max);
+    else if(value<0.)  p_whisto_neg->Insert(max);
+    else p_whisto_pos->Insert(1.0,0.0);
   }
   if (p_colint!=NULL) p_colint->AddPoint(value);
   p_proc->AddPoint(value);
@@ -469,8 +663,9 @@ void Process_Integrator::Reset(const int mode)
 {
   m_n=0;
   m_totalxs=m_totalsum=m_totalsumsqr=m_totalerr=0.0;
-  m_smax=m_weightmax=m_max=m_wmin=m_ssigma2=m_ssumsqr=m_ssum=0.0;
+  m_smax=m_weightmax=m_max=m_wmin=m_ssigma2=m_ssumsqr=m_ssum=m_ssumenh=m_ssumenhabs=m_ssumenhsqr=0.0;
   m_sn=0;
+  m_sncut=0;
   m_son=1;
   m_vsmax.clear(); 
   m_vsn.clear();   
@@ -543,11 +738,15 @@ void Process_Integrator::SetPSHandler(const double &maxerr,const std::string eob
 void Process_Integrator::MPICollect
 (std::vector<double> &sv,std::vector<double> &mv,size_t &i)
 {
-  sv.resize(3*(i+1));
+  sv.resize(7*(i+1));
   mv.resize(2*(i+1));
-  sv[3*i+0]=m_msn;
-  sv[3*i+1]=m_mssum;
-  sv[3*i+2]=m_mssumsqr;
+  sv[7*i+0]=m_msn;
+  sv[7*i+1]=m_msncut;
+  sv[7*i+2]=m_mssum;
+  sv[7*i+3]=m_mssumenh;
+  sv[7*i+4]=m_mssumenhabs;
+  sv[7*i+5]=m_mssumenhsqr;
+  sv[7*i+6]=m_mssumsqr;
   mv[2*i+0]=m_weightmax;
   mv[2*i+1]=m_smax;
   ++i;
@@ -559,9 +758,13 @@ void Process_Integrator::MPICollect
 void Process_Integrator::MPIReturn
 (std::vector<double> &sv,std::vector<double> &mv,size_t &i)
 {
-  m_msn=sv[3*i+0];
-  m_mssum=sv[3*i+1];
-  m_mssumsqr=sv[3*i+2];
+  m_msn=sv[7*i+0];
+  m_msncut=sv[7*i+1];
+  m_mssum=sv[7*i+2];
+  m_mssumenh=sv[7*i+3];
+  m_mssumenhabs=sv[7*i+4];
+  m_mssumenhsqr=sv[7*i+5];
+  m_mssumsqr=sv[7*i+6];
   m_weightmax=mv[2*i+0];
   m_smax=mv[2*i+1];
   ++i;
@@ -572,7 +775,8 @@ void Process_Integrator::MPIReturn
 
 void Process_Integrator::MPISync(const int mode)
 {
-  if (p_whisto) p_whisto->MPISync();
+  if (p_whisto_pos) p_whisto_pos->MPISync();
+  if (p_whisto_neg) p_whisto_neg->MPISync();
 #ifdef USING__MPI
   if (mode==0) {
     size_t i(0), j(0);
@@ -585,9 +789,13 @@ void Process_Integrator::MPISync(const int mode)
     MPIReturn(sv,mv,j);
   }
   m_sn+=m_msn;
+  m_sncut+=m_msncut;
+  m_ssumenh+=m_mssumenh;
+  m_ssumenhabs+=m_mssumenhabs;
+  m_ssumenhsqr+=m_mssumenhsqr;
   m_ssum+=m_mssum;
   m_ssumsqr+=m_mssumsqr;
-  m_msn=m_mssum=m_mssumsqr=0.0;
+  m_msn=m_msncut=m_mssumenh=m_mssumenhabs=m_mssumenhsqr=m_mssum=m_mssumsqr=0.0;
 #endif
   if (p_colint!=NULL) p_colint->MPISync();
   p_proc->MPISync(mode);
@@ -643,6 +851,23 @@ void Process_Integrator::ReadResults()
   // sets IntegrationSherpaVersion() for the reads below
   p_pshandler->ReadInProperties(m_resultpath+"/"+p_proc->Generator()->Name()+"/MC_"+fname);
   if (!ReadInXSecs(m_resultpath+"/"+p_proc->Generator()->Name()+"/XS_"+fname)) return;
+  if (p_pshandler->IntegrationSherpaVersion()=="before 3.1") {
+    if (ToType<int>(rpa->gen.Variable("EVENT_GENERATION_MODE"))!=0)
+      msg_Error()<<METHOD<<"(): WARNING: the integration results for "<<fname
+                 <<" were written by a Sherpa version before 3.1 and contain incomplete"
+                 <<" information about the enhancement, the cut efficiency and the sign"
+                 <<" of the weights. Assuming no enhancement and weights of equal"
+                 <<" sign: the process selection for unweighted events may be off,"
+                 <<" and the narrow weight histogram"
+                 <<" limits the maximum-weight reduction (very small values of"
+                 <<" Max_Epsilon, and all values for subprocesses below about 0.4 fb,"
+                 <<" have no effect). Re-run the integration to"
+                 <<" remove these limitations."<<std::endl;
+    else
+      msg_Tracking()<<METHOD<<"(): results for "<<fname<<" predate Sherpa 3.1,"
+                    <<" the expected efficiency includes the cut efficiency."
+                    <<std::endl;
+  }
   ReadInHistogram(m_resultpath+"/"+p_proc->Generator()->Name()+"/WD_"+fname);
   p_pshandler->ReadIn(m_resultpath+"/"+p_proc->Generator()->Name()+"/MC_"+fname);
   SetTotal(0); 
