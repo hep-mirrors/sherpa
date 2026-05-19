@@ -105,10 +105,14 @@ namespace PHASIC {
     double SqrPerEnhSqr() const;
 
     // efficiency and Neff/N of a group from those of its subprocesses
+    // selw_acc: the accepted events N_i of the subprocesses, kish: their terms
+    // sigma_i^2/(alpha_i*N_i) of the Kish dilution of the combined sample,
+    // (sum sigma)^2/(sum N_i * sum sigma_i^2/(alpha_i*N_i))
     struct Group_Stats {
-      double selw_cut=0., selw_acc=0., xsec=0., xsec_unenh=0., kish_unenh=0.;
+      double selw_cut=0., selw_acc=0., xsec=0., kish=0., xsec_unenh=0., kish_unenh=0.;
       void AddSubprocess(const double selw_cut_i, const double selw_acc_i,
-                         const double xsec_i, const double xsec_unenh_i,
+                         const double xsec_i, const double kish_i,
+                         const double xsec_unenh_i,
                          const double effevperev_unenh_i);
       // mean of the efficiencies weighted with selw_cut, since the
       // efficiency is per cut-passing point
@@ -126,6 +130,21 @@ namespace PHASIC {
     // step) events: [0] unweighting efficiency, [1] Neff/N of the enhanced weights,
     // [2] Neff/N of the unenhanced weights; all -1 without a non-zero weight
     std::vector<double> TotalEffiAndEffEvPerEv(bool unweighted) const;
+
+    // SELECTION_WEIGHT_MODE sets the power p of the Kish statistical dilution alpha
+    // in the process selection weight, w_sel ~ |sigma|/alpha^p, for weighted as well
+    // as (partially) unweighted events:
+    //   0 (default): p=1/2, minimal uncertainty of the total cross section per
+    //                generated event (for weighted events the Kleiss multi-channel
+    //                optimum sqrt(<w^2>) = |<w>|/sqrt(alpha)),
+    //   1:           p=0, number of events proportional to |sigma|,
+    //   2:           p=1, equal number of effective events per |sigma|.
+    static double SelectionAlphaExponent(const size_t swmode);
+    // alpha^p, with sqrt() for mode 0 so that the default is unchanged.
+    static double SelectionAlphaPower(const double alpha, const size_t swmode);
+    // alpha^(2p-1), for the Kish dilution of a mixture of subprocesses.
+    // = (alpha^p)^2/alpha: allocation squared times the Kish 1/alpha.
+    static double SelectionKishPower(const double alpha, const size_t swmode);
 
   public:
 

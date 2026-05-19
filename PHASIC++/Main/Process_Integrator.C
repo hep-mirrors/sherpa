@@ -39,11 +39,12 @@ double Process_Integrator::SqrPerEnhSqr() const
 
 void Process_Integrator::Group_Stats::AddSubprocess
 (const double selw_cut_i, const double selw_acc_i, const double xsec_i,
- const double xsec_unenh_i, const double effevperev_unenh_i)
+ const double kish_i, const double xsec_unenh_i, const double effevperev_unenh_i)
 {
   selw_cut+=selw_cut_i;
   selw_acc+=selw_acc_i;
   xsec+=xsec_i;
+  kish+=kish_i;
   xsec_unenh+=xsec_unenh_i;
   if (xsec_unenh_i!=0.)
     kish_unenh+=sqr(xsec_unenh_i)/(effevperev_unenh_i*selw_acc_i);
@@ -56,7 +57,7 @@ double Process_Integrator::Group_Stats::Efficiency() const
 
 double Process_Integrator::Group_Stats::EffEvPerEv() const
 {
-  return selw_acc!=0. ? sqr(xsec/selw_acc) : 0.;
+  return selw_acc*kish!=0. ? sqr(xsec)/(selw_acc*kish) : 0.;
 }
 
 double Process_Integrator::Group_Stats::UnenhancedEffEvPerEv() const
@@ -101,6 +102,8 @@ bool Process_Integrator::Initialize
   p_isrhandler=isrhandler;
   p_yfshandler=yfshandler;
   m_swmode=s["SELECTION_WEIGHT_MODE"].SetDefault(0).Get<int>();
+  if (m_swmode>2)
+    THROW(fatal_error,"SELECTION_WEIGHT_MODE must be 0, 1 or 2.");
   static bool minit(false);
   if (!minit) {
     // weight histo bin number
@@ -116,10 +119,38 @@ Process_Integrator::~Process_Integrator()
   if (p_whisto_neg!=NULL) delete p_whisto_neg;
 }
 
+double Process_Integrator::SelectionAlphaExponent(const size_t swmode)
+{
+  return swmode==0 ? 0.5 : (swmode==1 ? 0. : 1.);
+}
+
+// The powers of alpha for the exponents of SelectionAlphaExponent(), written out
+// without pow(): exact, and for mode 0 identical to sqrt().
+double Process_Integrator::SelectionAlphaPower(const double alpha, const size_t swmode)
+{
+  switch (swmode) {
+  case 0: return sqrt(alpha);
+  case 1: return 1.;
+  case 2: return alpha;
+  }
+  THROW(fatal_error,"SELECTION_WEIGHT_MODE must be 0, 1 or 2.");
+}
+
+double Process_Integrator::SelectionKishPower(const double alpha, const size_t swmode)
+{
+  switch (swmode) {
+  case 0: return 1.;
+  case 1: return 1./alpha;
+  case 2: return alpha;
+  }
+  THROW(fatal_error,"SELECTION_WEIGHT_MODE must be 0, 1 or 2.");
+}
+
 double Process_Integrator::SelectionWeight(const int mode) const
 {
   if (p_proc->EventReader()) return m_max*m_enhancefac;
   if (!p_proc->IsGroup()) {
+    //mode: weighted=0, unweighted=1, partially=2
     if (mode!=0) {
       if (m_external_selectionweight != -1) {
 	return m_external_selectionweight;
@@ -130,7 +161,16 @@ double Process_Integrator::SelectionWeight(const int mode) const
 	      +p_proc->Name()+"'; SetUpEnhance may not have been called.");
       }
       if (m_effi == 0. || m_selweight_xs == 0.) return 0.;
-      return m_selweight_xs * m_enhancefac / m_effi;
+      double selweight = m_selweight_xs / m_effi;
+      // SELECTION_WEIGHT_MODE 1 and 2: rescale to |<w>_cut|/alpha^p, using
+      // m_selweight_xs*sqrt(m_effevperev) = |<w>_cut|. For mode 2 this diverges when
+      // positive and negative weights cancel; alpha=0 (exact cancellation) is
+      // excluded from the selection.
+      if (m_swmode!=0) {
+        if (m_effevperev <= 0.) return 0.;
+        selweight *= sqrt(m_effevperev)/SelectionAlphaPower(m_effevperev,m_swmode);
+      }
+      return selweight * m_enhancefac;
     }
     // No points: never integrated (MC@NLO B and R processes) or reset by
     // SetTotal because the total is zero. -1 is only a non-zero placeholder
@@ -138,9 +178,21 @@ double Process_Integrator::SelectionWeight(const int mode) const
     // Matrix_Element_Handler).
     if (m_n+m_sn==0.0) return -1.0;
     if (m_totalxs==0.0) return 0.0;
-    double selweight = m_swmode==0 ?
-      sqrt((m_n+m_sn-1) * sqr(TotalVar()) + sqr(TotalResult())) :
-      dabs(m_totalxs);
+    // SELECTION_WEIGHT_MODE, see SelectionAlphaExponent(): with the second moment
+    // W2 = (N-1)*Var + sigma^2 ~ <w^2> and the Kish dilution alpha = sigma^2/W2 of
+    // the weighted sample, w_sel = |sigma|/alpha^p is
+    //   0: sqrt(W2), optimal variance reduction a la Kleiss multi-channel,
+    //   1: |sigma|, sampling according to the cross section,
+    //   2: W2/|sigma|, equal number of effective events per cross section.
+    // All modes assume the same computational time per event for all processes.
+    const double W2 = (m_n+m_sn-1) * sqr(TotalVar()) + sqr(TotalResult());
+    double selweight;
+    if (m_swmode==0) selweight = sqrt(W2);
+    else if (m_swmode==1) selweight = dabs(m_totalxs);
+    else {
+      if (TotalResult()==0.0) return 0.0;
+      selweight = W2/dabs(TotalResult());
+    }
     return selweight*m_enhancefac;
   }
   double sw(0.0);
@@ -199,14 +251,37 @@ std::vector<double> Process_Integrator::TotalEffiAndEffEvPerEv(bool unweighted) 
       const double proci_effi = proci_totaleffiandeffevperev[0];
       if (proci_effevperev == 0. || proci_effi == 0.) continue;
       const double proci_xsec = (*p_proc)[i]->Integrator()->GetSSumEnh()/m_sn;
-      const double proci_selw_acc = dabs(proci_xsec)/sqrt(proci_effevperev);
+      // Weight of the subprocess in the averages below: the number of trial points
+      // that pass the cuts, i.e. its selection weight times its cut efficiency,
+      //   w_sel,i * eps_cut,i = |<w>_all,i| / (eff_i * alpha_i^p),
+      // with p set by SELECTION_WEIGHT_MODE (see SelectionAlphaExponent()), which is
+      // why <w> is normalised to all trial points (m_sn) here and not to the
+      // cut-passing ones. Accepted events per subprocess are then
+      // N_i = eff_i * w_i ~ |sigma_i|/alpha_i^p and their Kish term
+      // sigma_i^2/(alpha_i*N_i) = N_i*alpha_i^(2p-1), see Group_Stats.
+      double proci_selw = dabs(proci_xsec)/SelectionAlphaPower(proci_effevperev,m_swmode)/proci_effi;
+      double proci_nacc = proci_effi*proci_selw;
+      double proci_kish = proci_nacc*SelectionKishPower(proci_effevperev,m_swmode);
+      if (!unweighted) {
+        // Weighted events (proci_effi=1): the selection weight |<w>_all|/alpha_all^p
+        // uses the dilution of all trial points, alpha_all = eps_cut*alpha, including
+        // those that fail the cuts, which are not generated. The generated events
+        // are then N_i = eps_cut*|<w>_all|/(eps_cut*alpha)^p, which differs from
+        // the |<w>_all|/alpha^p above by eps_cut^(1-p), i.e. between subprocesses
+        // with different cut efficiencies.
+        const double proci_epscut = (*p_proc)[i]->Integrator()->CutEfficiency();
+        proci_nacc = proci_epscut*dabs(proci_xsec)
+                     /SelectionAlphaPower(proci_epscut*proci_effevperev,m_swmode);
+        proci_selw = proci_nacc;
+        proci_kish = sqr(proci_xsec)/(proci_effevperev*proci_nacc);
+      }
       const double proci_xsec_unenh = (*p_proc)[i]->Integrator()->GetSSum()/m_sn;
       const double proci_effevperev_unenh = proci_totaleffiandeffevperev[2];
       if (proci_xsec_unenh!=0. && proci_effevperev_unenh<=0.)
         THROW(critical_error, METHOD+"(): Neff/N of the unenhanced weights "
               +ToString(proci_effevperev_unenh)+" for '"+(*p_proc)[i]->Name()
               +"' with a cross section of its events.");
-      group.AddSubprocess(proci_selw_acc/proci_effi, proci_selw_acc, proci_xsec,
+      group.AddSubprocess(proci_selw, proci_nacc, proci_xsec, proci_kish,
                           proci_xsec_unenh, proci_effevperev_unenh);
     }
     if (group.selw_cut!=0) {
@@ -674,15 +749,19 @@ void Process_Integrator::SetUpEnhance(const int omode)
         THROW(critical_error, METHOD+"(): EffEvPerEv="+ToString(child_effevperev)
               +" (uninitialized) for '"+(*p_proc)[i]->Name()
               +"'; SetUpEnhance may not have been called.");
+      // |sigma_i| ~ N_i*alpha_i^p with N_i = selw_acc the accepted events and p
+      // set by SELECTION_WEIGHT_MODE, see SelectionAlphaExponent(); the Kish term
+      // of the group, sigma_i^2/(alpha_i*N_i), is N_i*alpha_i^(2p-1)
       const double xsec((child->TotalResult() >= 0. ? 1. : -1.)
-                        *sqrt(child_effevperev)*selw_acc);
+                        *SelectionAlphaPower(child_effevperev,m_swmode)*selw_acc);
+      const double kish(selw_acc*SelectionKishPower(child_effevperev,m_swmode));
       const double xsec_unenh(child->SumPerSumEnh()*xsec);
       const double child_effevperev_unenh(child->UnenhancedEffEvPerEv());
       if (xsec_unenh!=0. && child_effevperev_unenh<=0.)
         THROW(critical_error, METHOD+"(): Neff/N of the unenhanced weights "
               +ToString(child_effevperev_unenh)+" for '"+(*p_proc)[i]->Name()
               +"' with accepted events.");
-      group.AddSubprocess(selw_cut, selw_acc, xsec, xsec_unenh,
+      group.AddSubprocess(selw_cut, selw_acc, xsec, kish, xsec_unenh,
                           child_effevperev_unenh);
     }
     m_effi = group.Efficiency();
