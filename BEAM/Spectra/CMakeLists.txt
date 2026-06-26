@@ -1,6 +1,7 @@
 set(Spectra_SOURCES Monochromatic.C
                     Gaussian.C
                     Laser_Backscattering.C
+                    Interpolated.C
                     EPA.C
                     EPA_FF.C
                     Pomeron.C
@@ -10,6 +11,7 @@ set(Spectra_SOURCES Monochromatic.C
 set(Spectra_HEADERS Monochromatic.H
                     Gaussian.H
                     Laser_Backscattering.H
+                    Interpolated.H
                     EPA.H
                     EPA_FF.H
                     Pomeron.H
