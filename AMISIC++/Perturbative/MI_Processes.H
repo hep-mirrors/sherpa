@@ -28,7 +28,7 @@ namespace AMISIC {
     double                m_muR_fac, m_muF_fac, m_muR2, m_muF2, m_pdfnorm;
     double                m_pt0, m_pt02, m_ptmin, m_ptmin2, m_ptmax2, m_Emin;
     std::array<double, 2> m_xmin, m_xmax, m_Q2min, m_resx;
-    double                m_ecms, m_S, m_S_lab, m_lastxs, m_triggerxs;
+    double                m_ecms, m_S, m_S_lab, m_lastxs, m_triggerxs, m_pt2;
     double                m_xshard;
     bool                  m_printit;
     
@@ -57,11 +57,12 @@ namespace AMISIC {
     // {alpha_S, alpha alpha_S, alpha}^2 |M_ij(shat,that,uhat)|^2
     /////////////////////////////////////////////////////////////////////////
     double operator()();
-    double operator()(const double & shat,const double & that,
-		      const double & uhat,
+    double operator()(MI_Integrator & integrator);
+    double operator()(const double & shat,const double & that,const double & uhat,
 		      const double & x1,const double & x2);
     void   CalcScales(const double & shat,const double & that,
 		      const double & uhat);
+    void   CalcScales(const double & pt2);
     int    FillHardScatterBlob(ATOOLS::Blob *& blob,const double & pt2veto=-1.);
     double MakeTriggerBlob(ATOOLS::Blob *& blob);
     /////////////////////////////////////////////////////////////////////////

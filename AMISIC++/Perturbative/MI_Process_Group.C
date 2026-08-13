@@ -61,13 +61,46 @@ FilterTriggerProcesses(vector<int> triggers,list<MI_Process *> * triggerprocs) {
 
 
 double MI_Process_Group::
-operator()(const double & shat,const double & that,const double & uhat) {
+operator()(const double & pt2, const double & s, MI_Integrator & integrator) {
   ///////////////////////////////////////////////////////////////////////////
   // This calculates dsigma/dpt^2 in units of 1/GeV^4
   // It is given by
   // pi/shat^2 * f_1(x_1) f_2(x_2) * alpha_{S,QED}^2 *
   //             |ME|^2 * [pt^2/(pt^2+pt0^2)]^2
   // where the last term regularises the t/u-channel singluarities
+  ///////////////////////////////////////////////////////////////////////////;
+  std::array<double,2> integrationPoints = integrator.GenerateRandomNumbers();
+  double maxmass = 0., tot = 0.;
+  for (list<MI_Process * >::iterator mit=m_processes.begin();
+       mit!=m_processes.end();mit++) {
+        for(int i = 2; i < 4; i++) {
+          if((*mit)->Flav(i).Mass() > 0.) maxmass = ATOOLS::Max(maxmass,(*mit)->Flav(i).Mass()); //For the moment we only consider only one massive outgoing particle, if there are two, we take the more massive one.
+        }
+    // std::cout<<"Process: "<<(*mit)->Name()<<", maxmass = "<<maxmass<<" S "<<s<<"\n";
+    integrator.GetKinematicsCache().clear();
+    if(!integrator.MakeKinematics(pt2, s, maxmass, integrationPoints)) continue;
+    // THROW(fatal_error,"MakeKinematics in MI_Process_Group::operator()!");
+    m_shat = integrator.SHat(); m_that = integrator.THat(); m_uhat = integrator.UHat();
+    PreCalculate();
+    double xs, Ehat = sqrt(m_shat);
+    // std::cout<<"Ehat: "<<Ehat<<"\n";
+    if (!(*mit)->AllowedKinematics(Ehat)) continue;
+    double pref = ( m_pref/sqr(m_shat) * Coupling() *
+		SoftCorrection(m_that*m_uhat/m_shat) );
+    tot += xs = ( ATOOLS::Max(0.,p_pdf[0]->GetXPDF((*mit)->Flav(0))) *
+		  ATOOLS::Max(0.,p_pdf[1]->GetXPDF((*mit)->Flav(1))) *
+		  pref * (**mit)() );
+    (*mit)->SetLast(xs);
+    // std::cout<<"Cross section: "<<xs<<"\n";
+  }
+  if (std::isnan(tot)) tot = 0.;
+  m_lastxs = tot;
+  return m_lastxs;
+}
+
+
+double MI_Process_Group::
+operator()(const double & shat,const double & that,const double & uhat) {
   ///////////////////////////////////////////////////////////////////////////
   m_shat = shat; m_that = that; m_uhat = uhat;
   PreCalculate();

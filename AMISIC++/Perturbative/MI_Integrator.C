@@ -4,13 +4,14 @@
 #include "AMISIC++/Tools/Lookup_Tables.H"
 #include "AMISIC++/Tools/MI_Parameters.H"
 #include "ATOOLS/Org/Run_Parameter.H"
+// #include "ATOOLS/Phys/Particle.H"
 
 using namespace AMISIC;
 using namespace ATOOLS;
 
 MI_Integrator::MI_Integrator(MI_Processes * procs) :
   p_procs(procs), m_pt2min(1.), m_xsmax(-1.),
-  m_MCpoints(10000) { }
+  m_MCpoints(10000), m_ranPoints{-1.,-1.}, m_mass(-1.), m_kinematicsCache() { }
 
 void MI_Integrator::Initialize(PDF::ISR_Handler * isr) {
   ////////////////////////////////////////////////////////////////////////////
@@ -42,7 +43,8 @@ bool MI_Integrator::TrialEvent(const double & s,Matter_Overlap * mo) {
   size_t trials    = 0;
   do {
     m_pt2 = 1./(invpt2min-ran->Get()*pt2vol);
-    if (MakeKinematics(m_pt2,s))
+    std::cout<<"TrialEvent: pt2 = "<<m_pt2<<", s = "<<s<<"\n";
+    if (MakeKinematics(m_pt2,s, 0., GenerateRandomNumbers()))
       wt  = (*p_procs)()*m_yvol*sqr(m_pt2)*pt2vol/m_xsmax;
     else wt = 0.;
     if (trials>100) return false;
@@ -52,7 +54,7 @@ bool MI_Integrator::TrialEvent(const double & s,Matter_Overlap * mo) {
 }
 
 double MI_Integrator::
-operator()(const double & s,Matter_Overlap * mo,const double & b) {
+operator()(const double & s,Matter_Overlap * mo,const double & b, const double & mass) {
   ////////////////////////////////////////////////////////////////////////////
   // MC-integrated total cross setion sigma_hard in 1/GeV^2
   // 1/(16 pi) int dpt^2 int_{-ymax}^{+ymax} dy_1 dy_2  dsigma/dpt^2
@@ -61,8 +63,11 @@ operator()(const double & s,Matter_Overlap * mo,const double & b) {
   //                |M(shat,that,uhat)|^2 / shat^2
   ////////////////////////////////////////////////////////////////////////////
   if (4.*m_pt2min>=(1.-1.e-6)*s) return 0.;
-  double invpt2min = 1./m_pt2min, invpt2max = 4./s;
-  double pt2vol    = invpt2min-invpt2max; // s/4.-m_pt2min;  //
+  double mass2 = sqr(mass);
+  // for(size_t i = 2; i < 4; i++) if(flavs[i].IsMassive()) m_mass = flavs[i].Mass(), m_mass2 = sqr(m_mass);
+  double pt2max = sqr(s-mass2)/(4.*s);
+  double invpt2min = 1./m_pt2min, invpt2max = 1./pt2max;
+  double pt2vol    = invpt2min-invpt2max;
   double sum  = 0., sum2 = 0., xsec = 0., uncert = 1.e12, xs;
   double mowt = mo ? ( mo->IsDynamic() ? 0. : (*mo)(b)) : 1.;
   unsigned int sumtrials = 0.;
@@ -71,10 +76,12 @@ operator()(const double & s,Matter_Overlap * mo,const double & b) {
     // Select pt^2 according to 1/pt^4 and calculate the Jacobean
     ////////////////////////////////////////////////////////////////////////
     m_pt2  = 1./(invpt2min-ran->Get()*pt2vol); // m_pt2min + ran->Get()*pt2vol;
+    // std::cout<<"Operator called with pt2 = "<<m_pt2<<", s = "<<s<<"\n";
     ////////////////////////////////////////////////////////////////////////
     // Fix the rest of the kinematics: rapidities, x's, Mandelstams.
     ////////////////////////////////////////////////////////////////////////
-    if (MakeKinematics(m_pt2,s)) {
+    if (MakeKinematics(m_pt2,s, mass, GenerateRandomNumbers())) {
+      // THROW(fatal_error,"MakeKinematics in MI_Integrator::operator()!");
       if (mo && mo->IsDynamic()) {
 	mo->FixDynamicRadius(m_x[0],m_x[1]);
 	mowt = (*mo)(b);
@@ -101,21 +108,48 @@ operator()(const double & s,Matter_Overlap * mo,const double & b) {
 
 
 bool MI_Integrator::
-MakeKinematics(const double & pt2,const double & s) {
+MakeKinematics(const double & pt2,const double & s, const double & mass, std::array<double,2> rand) {
+  // std::cout<<"MakeKinematics was called with pt2 = "<<pt2<<", s = "<<s<<" Valid: "<<m_valid<<" mass: "<<m_mass<<"\n";
+  // std::cout << std::setprecision(17)
+  //         << "mass=" << mass
+  //         << " m_mass=" << m_mass
+  //         << " pt2=" << pt2
+  //         << " m_pt2=" << m_pt2
+  //         << " valid=" << m_valid
+  //         << std::endl;
   ////////////////////////////////////////////////////////////////////////////
-  // We select the two rapidities of the two outgoing massless particles
-  // flat in the full interval and hit-or-miss by making sure the x values
-  // are inside the allowed range:
-  //  x_{1,2} = xT/2 * [exp(+/- y1) + exp(+/- y2)] with xT = (4pt^2/S)^0.5.
+  // Kinematics for 2 to 2, with one massive outgoing particle
   ////////////////////////////////////////////////////////////////////////////
+  // for(size_t i = 2; i < 4; i++) if(flavs[i].IsMassive()) m_mass = flavs[i].Mass();
+  if(m_mass == mass && m_valid && m_pt2 == pt2) return true;
+  for (const auto &cache : m_kinematicsCache) {
+    if (cache.pt2 == pt2 && cache.s == s && cache.mass == mass && cache.rand == rand) {
+      m_pt2 = cache.pt2;
+      m_s = cache.s;
+      m_mass = cache.mass;
+      m_ranPoints = cache.rand;
+      m_valid = cache.allowed;
+      m_shat = cache.shat;
+      m_that = cache.that;
+      m_uhat = cache.uhat;
+      return cache.allowed;
+    }
+  }
+  // std::cout<<"DID NOT RETURN EARLY"<<std::endl;
+  double mass2 = sqr(mass);
   m_pt2     = pt2;
-  double xt = sqrt(4.*m_pt2/s);
-  if (xt>1.) return false;
+  m_s = s;
+  double m_mt2 = m_pt2+mass2;
+  double xt = (sqrt(m_pt2)+sqrt(m_mt2))/sqrt(s);
+  if (xt>1.){m_kinematicsCache.push_back({pt2, s, mass, rand, false, -1, -1, -1}); return false;}
   //////////////////////////////////////////////////////////////////////////
   // Generate two trial rapidities and keep the integration volume.
   ////////////////////////////////////////////////////////////////////////////
   double ymax = log(1./xt*(1.+sqrt(1.-xt*xt)));
-  for (size_t i=0;i<2;i++) m_y[i] = ymax*(-1.+2.*ran->Get());
+  for (size_t i=0;i<2;i++) {
+    if((rand[i]<0.)||(rand[i]>1.)) THROW(fatal_error,"Random numbers in MI_Integrator::MakeKinematics() not set!");
+    m_y[i] = ymax*(-1.+2.*rand[i]);
+  }
   m_yvol = sqr(2.*ymax);
   ////////////////////////////////////////////////////////////////////////////
   // Obtain Bjorken-x from the trial rapidities and make sure they are
@@ -130,13 +164,22 @@ MakeKinematics(const double & pt2,const double & s) {
   ////////////////////////////////////////////////////////////////////////////
   if (m_x[0]<=m_xmin[0] || m_x[0]>=m_xmax[0] ||
       m_x[1]<=m_xmin[1] || m_x[1]>=m_xmax[1] ||
-      m_x[0]*m_x[1]<=xt*xt) return false;
+      m_x[0]*m_x[1]<=xt*xt) {m_kinematicsCache.push_back({pt2, s, mass, rand, false, -1, -1, -1}); return false;}
   ////////////////////////////////////////////////////////////////////////////
   // Mandelstams for the exact matrix element.
   ////////////////////////////////////////////////////////////////////////////
-  m_cost = sqrt(1.-Min(1.,(xt*xt)/(m_x[0]*m_x[1])));
   m_shat = m_x[0] * m_x[1] * s;
-  m_that = -0.5 * m_shat * (1.-m_cost);
-  m_uhat = -0.5 * m_shat * (1.+m_cost);
+  m_cost = sqrt(1.-Min(1.,4*m_shat*m_pt2/sqr(m_shat-mass2)));
+  m_that = -0.5 * (m_shat-mass2) * (1.-m_cost);
+  m_uhat = -0.5 * (m_shat-mass2) * (1.+m_cost);
+  // std::cout<<"m_shat: "<<m_shat<<"m_that: "<<m_that<<"m_uhat: "<<m_uhat<<"\n";
+  m_kinematicsCache.push_back({pt2, s, mass, rand, true, m_shat, m_that, m_uhat});
   return true;
+}
+
+std::array<double,2> MI_Integrator::GenerateRandomNumbers()
+{
+    m_ranPoints[0] = ran->Get();
+    m_ranPoints[1] = ran->Get();
+    return m_ranPoints;
 }

@@ -3,6 +3,7 @@
 
 #include "AMISIC++/Perturbative/MI_Process.H"
 #include "AMISIC++/Tools/MI_Parameters.H"
+#include "AMISIC++/Perturbative/MI_Integrator.H"
 #include "MODEL/Main/Model_Base.H"
 #include "MODEL/Main/Running_AlphaQED.H"
 #include "MODEL/Main/Running_AlphaS.H"
@@ -36,8 +37,8 @@ namespace AMISIC {
     virtual void FilterTriggerProcesses(std::vector<int> triggers,
 					std::list<MI_Process *> * triggerprocs);
     
-    virtual double operator()(const double & shat,const double & that,
-			      const double & uhat);
+    virtual double operator()(const double & pt2, const double & s,MI_Integrator & integrator);
+    virtual double operator()(const double & shat,const double & that,const double & uhat);
     virtual MI_Process * SelectProcess();
 
     inline const std::string & Name() const{ return m_name; }
@@ -53,6 +54,7 @@ namespace AMISIC {
     inline void SetScale(const double & scale)              { m_scale  = scale; }
     inline void SetPT02(const double & pt02)                { m_pt02   = pt02; }
   };
+  class MI_Integrator;
 
   class MI_GG_Processes: public MI_Process_Group {
   private:

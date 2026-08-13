@@ -36,6 +36,7 @@ namespace AMISIC {
     double MakeHardScatterBlob(ATOOLS::Blob * blob);
     void   DefinePossibleNext();
     int    SelectPT2();
+    int    SelectPT2(const double m_mass);
     void   CopyPrefabricatedBlob(ATOOLS::Blob * blob);
     
     bool m_ana;

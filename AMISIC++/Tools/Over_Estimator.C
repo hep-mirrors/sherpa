@@ -60,6 +60,7 @@ void Over_Estimator::UpdateS(const double & s,const double & pt02,const double &
 }
 
 void Over_Estimator::FixMaximum(MI_Processes * procs,axis * sbins) {
+  std::cout<<"Got to fix maximum"<<std::endl;
   ////////////////////////////////////////////////////////////////////////////
   // Looping over all relevant s values from the Sudakov tables in the 
   // MI_Processes to fill a look-up table of maxima.

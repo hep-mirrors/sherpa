@@ -149,7 +149,40 @@ double MI_Processes::operator()() {
   double uhat = m_integrator.UHat();
   double x1   = m_integrator.X(0);
   double x2   = m_integrator.X(1);
-  return (*this)(shat,that,uhat,x1,x2);
+  m_pt2 = m_integrator.PT2();
+  // std::cout<<"PT2: "<<m_pt2<<"\n";
+  // THROW(fatal_error,"MI_Processes::operator()");
+  return (*this)(m_integrator);
+}
+
+double MI_Processes::
+operator()(MI_Integrator & integrator) {
+  ///////////////////////////////////////////////////////////////////////////
+  // Return the total parton-level scattering cross section, summed over all
+  // contributing processes.  
+  // Note: This implicitly assumes that the PDFs have already been set.
+  ///////////////////////////////////////////////////////////////////////////
+  m_lastxs   = 0.;
+  // std::cout<<"PT2 at the second step: "<<m_pt2<<"\n";
+  double x1 = integrator.X(0), x2 = integrator.X(1);
+  if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
+      x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]) return 0.;
+  CalcScales(m_pt2);
+  // double pt2 = (that*uhat/shat);
+  CalcPDFs(x1,x2);
+  /////////////////////////////////////////////////////////////////////////
+  // This is the sum over the matrix elements, grouped by parton content:
+  // [x_1 f_i(x_1, mu^2) x_2 f(x_2, mu^2)]  [pi / shat^2] *
+  //         {alpha_S, alpha alpha_S, alpha}^2 |M_ij(shat,that,uhat)|^2
+  // where the couplings alpha reflect the string/eletromagnetic coupling
+  // and the |M_{ij}|^2 are given by the operators of the underlying
+  // XS_Base realised e.g. in QCD_Processes.C, and include colour factors.
+  /////////////////////////////////////////////////////////////////////////
+  for (auto mig : m_groups) {
+    mig->SetScale(m_muR2);
+    m_lastxs += (*mig)(m_pt2, m_S, m_integrator);
+  }
+  return m_lastxs;
 }
 
 double MI_Processes::
@@ -282,6 +315,28 @@ CalcScales(const double & shat,const double & that,const double & uhat) {
   // Scale choices - at the moment it is only pT
   ///////////////////////////////////////////////////////////////////////////
   double pt2 = that*uhat/shat;
+  switch (m_muR_scheme) {
+  case scale_scheme::PT_with_Raps:
+    THROW(fatal_error,"Scale scheme PT_with_Raps not implemented yet!")
+  case scale_scheme::PT:
+  default:
+    m_muR2 = m_muR_fac*(pt2 + m_pt02);
+  }
+
+  switch (m_muF_scheme) {
+  case scale_scheme::PT_with_Raps:
+    THROW(fatal_error,"Scale scheme PT_with_Raps not implemented yet!")
+  case scale_scheme::PT:
+  default:
+    m_muF2 = m_muF_fac*pt2;
+  }
+}
+
+void MI_Processes::
+CalcScales(const double & pt2) {
+  ///////////////////////////////////////////////////////////////////////////
+  // Scale choices - at the moment it is only pT
+  ///////////////////////////////////////////////////////////////////////////
   switch (m_muR_scheme) {
   case scale_scheme::PT_with_Raps:
     THROW(fatal_error,"Scale scheme PT_with_Raps not implemented yet!")
