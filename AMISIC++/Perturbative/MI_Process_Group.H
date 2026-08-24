@@ -13,16 +13,27 @@
 #include <array>
 
 namespace AMISIC {
+  struct Cache {
+    double mass;
+    double shat, that, uhat;
+    std::array<double,2> x;
+  };
   class MI_Process_Group {
   protected:
     std::string        m_name;
     scale_scheme       m_muR_scheme;
     double             m_muR_fac, m_muF_fac;
-    double             m_lastxs, m_pt02, m_shat, m_that, m_uhat, m_scale, m_pref;
+    double             m_lastxs, m_pt02, m_shat, m_that, m_uhat, m_scale, m_pref, m_mass;
 
     MODEL::One_Running_AlphaS * p_alphaS;
     MODEL::Running_AlphaQED * p_alpha;
     std::array<PDF::PDF_Base *, 2> p_pdf;
+    double m_muF2;
+    std::array<double,2> m_Q2min;
+    std::vector<Cache> m_cache;
+
+    std::map<int, double> pdf1_cache;
+    std::map<int, double> pdf2_cache;
 
     std::list<XS_Base * >    m_me2s;
     std::list<MI_Process * > m_processes;
@@ -37,8 +48,9 @@ namespace AMISIC {
     virtual void FilterTriggerProcesses(std::vector<int> triggers,
 					std::list<MI_Process *> * triggerprocs);
     
-    virtual double operator()(const double & pt2, const double & s,MI_Integrator & integrator);
-    virtual double operator()(const double & shat,const double & that,const double & uhat);
+    virtual double operator()(const double & pt2, const double & s,MI_Integrator & integrator, std::array<double,2> integrationPoints = {-99,-99});
+    virtual double Integrated(const double & pt2, const double & s,MI_Integrator & integrator, std::array<double,2> integrationPoints = {-99,-99});
+    // virtual double operator()(const double & shat,const double & that,const double & uhat);
     virtual MI_Process * SelectProcess();
 
     inline const std::string & Name() const{ return m_name; }
@@ -53,6 +65,7 @@ namespace AMISIC {
     inline void SetAlpha(MODEL::Running_AlphaQED  * alp)    { p_alpha  = alp; }
     inline void SetScale(const double & scale)              { m_scale  = scale; }
     inline void SetPT02(const double & pt02)                { m_pt02   = pt02; }
+    void SetPDFScale(const double & muF2,const std::array<double,2> & Q2min){m_muF2 = muF2;m_Q2min = Q2min;}
   };
   class MI_Integrator;
 

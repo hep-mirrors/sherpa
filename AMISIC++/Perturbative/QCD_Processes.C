@@ -725,6 +725,7 @@ XS_gg_g3S1_oct::XS_gg_g3S1_oct(const ATOOLS::Flavour_Vector & flavs): XS_Base(),
 
 void XS_gg_g3S1_oct::Calc(const double & s,const double & t,const double & u) 
 {
+//   std::cout<<" s + t + u = "<<s+t+u<<'\n';
   double all = Quarkonium::Calc::gg_g3S1_oct(s,t,u,Q.mass2);
   m_lastxs =  all*m_pref;
 }

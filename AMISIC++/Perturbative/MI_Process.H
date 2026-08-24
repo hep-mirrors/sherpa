@@ -46,17 +46,18 @@ namespace AMISIC {
     std::string                  m_name;
     ATOOLS::Momenta_Stretcher    m_stretcher;
     std::vector<ATOOLS::Flavour> m_flavs;
-    std::vector<double>          m_masses, m_masses2;
     std::vector<ATOOLS::Vec4D>   m_momenta;
     XS_Base*                     p_me2;
     double                       m_Emin, m_sumInMasses, m_sumOutMasses;
     double                       m_lastxs;
-    bool                         m_masslessIS, m_massive;
+    bool                         m_masslessIS;
 
     const bool AllowedRemnants(std::array<std::shared_ptr
 			       <REMNANTS::Remnant_Base>,2> remnants) const;
     void MasslessISKinematics(MI_Integrator* integrator);
   public:
+    bool m_massive;
+    std::vector<double>          m_masses, m_masses2;
     explicit MI_Process(const std::vector<ATOOLS::Flavour>& flavs);
     ~MI_Process();
     ///////////////////////////////////////////////////////////////////////////

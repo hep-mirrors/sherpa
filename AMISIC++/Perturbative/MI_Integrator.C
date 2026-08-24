@@ -4,6 +4,7 @@
 #include "AMISIC++/Tools/Lookup_Tables.H"
 #include "AMISIC++/Tools/MI_Parameters.H"
 #include "ATOOLS/Org/Run_Parameter.H"
+#include <chrono>
 // #include "ATOOLS/Phys/Particle.H"
 
 using namespace AMISIC;
@@ -45,7 +46,7 @@ bool MI_Integrator::TrialEvent(const double & s,Matter_Overlap * mo) {
     m_pt2 = 1./(invpt2min-ran->Get()*pt2vol);
     std::cout<<"TrialEvent: pt2 = "<<m_pt2<<", s = "<<s<<"\n";
     if (MakeKinematics(m_pt2,s, 0., GenerateRandomNumbers()))
-      wt  = (*p_procs)()*m_yvol*sqr(m_pt2)*pt2vol/m_xsmax;
+      wt  = (*p_procs).Integrated()*sqr(m_pt2)*pt2vol/m_xsmax;
     else wt = 0.;
     if (trials>100) return false;
     ++trials;
@@ -80,13 +81,14 @@ operator()(const double & s,Matter_Overlap * mo,const double & b, const double &
     ////////////////////////////////////////////////////////////////////////
     // Fix the rest of the kinematics: rapidities, x's, Mandelstams.
     ////////////////////////////////////////////////////////////////////////
+    GetKinematicsCache().clear();
     if (MakeKinematics(m_pt2,s, mass, GenerateRandomNumbers())) {
       // THROW(fatal_error,"MakeKinematics in MI_Integrator::operator()!");
       if (mo && mo->IsDynamic()) {
 	mo->FixDynamicRadius(m_x[0],m_x[1]);
 	mowt = (*mo)(b);
       }
-      xs = (*p_procs)() * m_yvol * pt2vol * sqr(m_pt2);
+      xs = (*p_procs).Integrated()* pt2vol * sqr(m_pt2); //m_yvol is the culprit.
       if (xs>m_xsmax) m_xsmax = xs;
       sum  += xs * mowt;
       sum2 += sqr(xs * mowt);
@@ -121,27 +123,35 @@ MakeKinematics(const double & pt2,const double & s, const double & mass, std::ar
   // Kinematics for 2 to 2, with one massive outgoing particle
   ////////////////////////////////////////////////////////////////////////////
   // for(size_t i = 2; i < 4; i++) if(flavs[i].IsMassive()) m_mass = flavs[i].Mass();
-  if(m_mass == mass && m_valid && m_pt2 == pt2) return true;
+  static double elapsed = 0.;
+  auto start = std::chrono::high_resolution_clock::now();
   for (const auto &cache : m_kinematicsCache) {
     if (cache.pt2 == pt2 && cache.s == s && cache.mass == mass && cache.rand == rand) {
       m_pt2 = cache.pt2;
       m_s = cache.s;
       m_mass = cache.mass;
       m_ranPoints = cache.rand;
-      m_valid = cache.allowed;
       m_shat = cache.shat;
       m_that = cache.that;
       m_uhat = cache.uhat;
+      for(size_t i = 0; i < 2; i++){
+        m_x[i] = cache.x[i];
+        m_y[i] = cache.y[i];
+      }
+      m_yvol = cache.yvol;
       return cache.allowed;
     }
   }
   // std::cout<<"DID NOT RETURN EARLY"<<std::endl;
+  bool allowed = false;
   double mass2 = sqr(mass);
+  //  if(mass2!=0.) std::cout<<"MASS: "<<mass2<<"\n";
   m_pt2     = pt2;
   m_s = s;
-  double m_mt2 = m_pt2+mass2;
-  double xt = (sqrt(m_pt2)+sqrt(m_mt2))/sqrt(s);
-  if (xt>1.){m_kinematicsCache.push_back({pt2, s, mass, rand, false, -1, -1, -1}); return false;}
+  double mt2 = m_pt2+mass2;
+  double xt = (sqrt(m_pt2)+sqrt(mt2))/sqrt(s);
+  // double xtalt = sqrt(4.*m_pt2/s);
+  if (xt>1.){m_kinematicsCache.push_back({pt2, s, mass, rand, allowed, -1, -1, -1, 0.,  {-1,-1},{-1,-1}}); std::cout<<"Kinematics not allowed! xt: "<<xt<<std::endl; return false;}
   //////////////////////////////////////////////////////////////////////////
   // Generate two trial rapidities and keep the integration volume.
   ////////////////////////////////////////////////////////////////////////////
@@ -156,24 +166,29 @@ MakeKinematics(const double & pt2,const double & s, const double & mass, std::ar
   // still smaller than the residual x in the remnants.  Will enter the
   // exact PDF calculation in the exact differential cross section.
   ////////////////////////////////////////////////////////////////////////////
-  m_x[0] = xt * (exp( m_y[0]) + exp( m_y[1]))/2.;
-  m_x[1] = xt * (exp(-m_y[0]) + exp(-m_y[1]))/2.;
+  m_x[0] = (sqrt(mt2) *exp( m_y[0]) + sqrt(pt2)*exp( m_y[1]))/sqrt(s);
+  m_x[1] = (sqrt(mt2) *exp(-m_y[0]) + sqrt(pt2)*exp(-m_y[1]))/sqrt(s);
+  // double m_x1 = xtalt*(exp(m_y[0])+exp(m_y[1]))/2.;
+  // double m_x2 = xtalt*(exp(-m_y[0])+exp(-m_y[1]))/2.;
   ////////////////////////////////////////////////////////////////////////////
   // TODO: Misses term for incoming masses, we will hope for the best by
   //       treating them as massless - that could be improved in the future.
   ////////////////////////////////////////////////////////////////////////////
   if (m_x[0]<=m_xmin[0] || m_x[0]>=m_xmax[0] ||
       m_x[1]<=m_xmin[1] || m_x[1]>=m_xmax[1] ||
-      m_x[0]*m_x[1]<=xt*xt) {m_kinematicsCache.push_back({pt2, s, mass, rand, false, -1, -1, -1}); return false;}
+      m_x[0]*m_x[1]<xt*xt) {
+        m_kinematicsCache.push_back({pt2, s, mass, rand, allowed, -1, -1, -1, 0., {-1,-1},{-1,-1}});
+        return false;}
   ////////////////////////////////////////////////////////////////////////////
   // Mandelstams for the exact matrix element.
   ////////////////////////////////////////////////////////////////////////////
+  allowed = true;
   m_shat = m_x[0] * m_x[1] * s;
   m_cost = sqrt(1.-Min(1.,4*m_shat*m_pt2/sqr(m_shat-mass2)));
   m_that = -0.5 * (m_shat-mass2) * (1.-m_cost);
   m_uhat = -0.5 * (m_shat-mass2) * (1.+m_cost);
   // std::cout<<"m_shat: "<<m_shat<<"m_that: "<<m_that<<"m_uhat: "<<m_uhat<<"\n";
-  m_kinematicsCache.push_back({pt2, s, mass, rand, true, m_shat, m_that, m_uhat});
+  m_kinematicsCache.push_back({pt2, s, mass, rand, allowed, m_shat, m_that, m_uhat, m_yvol, {m_x[0],m_x[1]}, {m_y[0],m_y[1]}});
   return true;
 }
 

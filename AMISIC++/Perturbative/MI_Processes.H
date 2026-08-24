@@ -57,9 +57,10 @@ namespace AMISIC {
     // {alpha_S, alpha alpha_S, alpha}^2 |M_ij(shat,that,uhat)|^2
     /////////////////////////////////////////////////////////////////////////
     double operator()();
-    double operator()(MI_Integrator & integrator);
-    double operator()(const double & shat,const double & that,const double & uhat,
-		      const double & x1,const double & x2);
+    double operator()(const double pt2, std::array<double,2> integrationPoints);
+    double Integrated();
+    // double operator()(const double & shat,const double & that,const double & uhat,
+		//       const double & x1,const double & x2);
     void   CalcScales(const double & shat,const double & that,
 		      const double & uhat);
     void   CalcScales(const double & pt2);

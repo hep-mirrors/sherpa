@@ -277,17 +277,24 @@ int Single_Collision_Handler::SelectPT2() {
   //   overestimated differential cross section dsigma/dpt2,
   //   if accepted 0 is returned. 
   ///////////////////////////////////////////////////////////////////////////
+  int trials = 0;
   while (true) {
     m_pt2 = p_overestimator->TrialPT2(m_pt2);
     if (m_pt2<=m_pt2min)  return -1;
     if (m_pt2<=m_nextpt2) { m_pt2 = m_nextpt2; return 1; }
     if (!p_integrator->MakeKinematics(m_pt2,m_S,0.,p_integrator->GenerateRandomNumbers())) continue;
-    p_overlap->FixDynamicRadius(p_integrator->X(0),p_integrator->X(1));
+    // p_overlap->FixDynamicRadius(0.2,0.75);
+    // double before = p_overlap->m_dynradius2;
+    p_overlap->FixDynamicRadius(p_integrator->X(0),p_integrator->X(1)); //Check this, it does not seem to do anything
+    // double after = p_overlap->m_dynradius2;
+    // if(before!=after) std::cout<<"Before vs after: "<<before<<" "<<after<<"\n";
     double wt = ( p_processes->PDFnorm()*(*p_processes)()/
 		  (*p_overestimator)(m_pt2,p_integrator->Yvol()) *
 		  (*p_overlap)(m_b) );
     if (m_ana) AnalyseWeight(wt);
     if (wt>=ran->Get()) break;
+    if(trials>1000000) THROW(fatal_error, "SelectPT2 loop stuck");
+    trials++;
   }
   return 0;
 }

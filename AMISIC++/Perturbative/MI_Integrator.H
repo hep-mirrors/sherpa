@@ -15,14 +15,12 @@ namespace AMISIC {
 
 namespace AMISIC {
   struct KinematicsCache {
-    double pt2;
-    double s;
-    double mass;
+    double pt2, s, mass;
     std::array<double,2> rand;
     bool   allowed;
-    double shat;
-    double that;
-    double uhat;
+    double shat, that, uhat;
+    double yvol;
+    std::array<double,2> x, y;
   };
   class MI_Integrator {
   private:
@@ -39,7 +37,7 @@ namespace AMISIC {
     void   Initialize(PDF::ISR_Handler * isr);
     double operator()(const double & s,Matter_Overlap * mo,const double & b,  const double & m_mass = 0.);
     bool   TrialEvent(const double & s,Matter_Overlap * mo);
-    bool   MakeKinematics(const double & pt2, const double & s, const double & mass = 0., std::array<double,2> rand = {-1,-1});
+    bool   MakeKinematics(const double & pt2, const double & s, const double & mass = 0., std::array<double,2> rand = {-2,-2});
     std::array<double,2>   GenerateRandomNumbers();
 
     inline void SetPT2min(const double & pt2min) { m_pt2min = pt2min; }

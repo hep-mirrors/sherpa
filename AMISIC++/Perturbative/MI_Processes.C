@@ -6,6 +6,7 @@
 #include "ATOOLS/Org/Run_Parameter.H"
 #include "ATOOLS/Org/Exception.H"
 #include "ATOOLS/Org/Message.H"
+#include <chrono>
 
 using namespace AMISIC;
 using namespace ATOOLS;
@@ -119,7 +120,7 @@ bool MI_Processes::InitializeAllProcesses() {
   // - octet production gg -> MQQ^(8)+g, qqbar->MQQ^(8)+g etc.
   MI_Parameters flags;
   if(flags["QuarkoniaOn"]!=0) {
-    std::cout<<"\33[031m"<<"Quarkonia turned on in MPI"<<"\033[0m"<<std::endl;
+    std::cout<<"\33[031m"<<"Quarkonia is on in MPI"<<"\033[0m"<<std::endl;
     m_groups.push_back(new MI_Quarkonium_Processes());}
   // We could also add production of gauge bosons:
   // - qqbar->Z, qqbar'->W
@@ -139,24 +140,24 @@ void MI_Processes::FilterTriggerProcesses() {
 }
 
 
-double MI_Processes::operator()() {
-  ///////////////////////////////////////////////////////////////////////////
-  // Assuming the mandelstam parameters etc. have already been determined
-  // in the integrator, we can just call extract them.
-  ///////////////////////////////////////////////////////////////////////////
-  double shat = m_integrator.SHat();
-  double that = m_integrator.THat();
-  double uhat = m_integrator.UHat();
-  double x1   = m_integrator.X(0);
-  double x2   = m_integrator.X(1);
-  m_pt2 = m_integrator.PT2();
-  // std::cout<<"PT2: "<<m_pt2<<"\n";
-  // THROW(fatal_error,"MI_Processes::operator()");
-  return (*this)(m_integrator);
-}
+// double MI_Processes::operator()() {
+//   ///////////////////////////////////////////////////////////////////////////
+//   // Assuming the mandelstam parameters etc. have already been determined
+//   // in the integrator, we can just call extract them.
+//   ///////////////////////////////////////////////////////////////////////////
+//   double shat = m_integrator.SHat();
+//   double that = m_integrator.THat();
+//   double uhat = m_integrator.UHat();
+//   double x1   = m_integrator.X(0);
+//   double x2   = m_integrator.X(1);
+//   // std::cout<<"PT2: "<<m_pt2<<"\n";
+//   // THROW(fatal_error,"MI_Processes::operator()");
+//   return (*this)(m_integrator);
+// }
 
 double MI_Processes::
-operator()(MI_Integrator & integrator) {
+operator()() {
+  m_pt2 = m_integrator.PT2();
   ///////////////////////////////////////////////////////////////////////////
   // Return the total parton-level scattering cross section, summed over all
   // contributing processes.  
@@ -164,12 +165,20 @@ operator()(MI_Integrator & integrator) {
   ///////////////////////////////////////////////////////////////////////////
   m_lastxs   = 0.;
   // std::cout<<"PT2 at the second step: "<<m_pt2<<"\n";
-  double x1 = integrator.X(0), x2 = integrator.X(1);
-  if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
-      x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]) return 0.;
+  // std::cout<<"X1: "<<x1<<" X2: "<<x2<<"\n";
   CalcScales(m_pt2);
   // double pt2 = (that*uhat/shat);
-  CalcPDFs(x1,x2);
+  // CalcPDFs(x1,x2);
+  m_integrator.GetKinematicsCache().clear();
+  // std::cout<<"GOT HERE TO MI_PROCESS OPERATOR\n";
+  // std::cout<<"POINTS: "<<m_integrator.GetPoints()[0]<<"\n";
+  if (!m_integrator.MakeKinematics(m_pt2, m_S, 0., m_integrator.GetPoints())) {
+    return 0.;
+  }
+  double x1 = m_integrator.X(0);
+  double x2 = m_integrator.X(1);
+  if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
+      x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]) return 0.;
   /////////////////////////////////////////////////////////////////////////
   // This is the sum over the matrix elements, grouped by parton content:
   // [x_1 f_i(x_1, mu^2) x_2 f(x_2, mu^2)]  [pi / shat^2] *
@@ -180,25 +189,32 @@ operator()(MI_Integrator & integrator) {
   /////////////////////////////////////////////////////////////////////////
   for (auto mig : m_groups) {
     mig->SetScale(m_muR2);
-    m_lastxs += (*mig)(m_pt2, m_S, m_integrator);
+    mig->SetPDFScale(m_muF2, m_Q2min);
+    // std::cout<<"GROUP NAME: "<<(*mig).Name()<<'\n';
+    m_lastxs += (*mig)(m_pt2, m_S, m_integrator, m_integrator.GetPoints());
+    // std::cout<<"Total cross section for the group: "<<m_lastxs<<'\n';
   }
+  //  THROW(fatal_error,"Stopping here");
+  // std::cout<<"Second time X1: "<<x1<<" X2: "<<x2<<"\n";
+  // std::cout<<"FROM NORMAL: "<<m_lastxs<<'\n';
   return m_lastxs;
 }
 
 double MI_Processes::
-operator()(const double & shat,const double & that,const double & uhat,
-	   const double & x1,const double & x2) {
+operator()(const double pt2, std::array<double,2> integrationPoints) {
   ///////////////////////////////////////////////////////////////////////////
   // Return the total parton-level scattering cross section, summed over all
   // contributing processes.  
   // Note: This implicitly assumes that the PDFs have already been set.
   ///////////////////////////////////////////////////////////////////////////
   m_lastxs   = 0.;
+  CalcScales(pt2);
+  m_integrator.GetKinematicsCache().clear();
+  // m_integrator.MakeKinematics(pt2, m_S, 0., m_integrator.GenerateRandomNumbers());
+  double x1 = m_integrator.X(0);
+  double x2 = m_integrator.X(1);
   if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
       x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]) return 0.;
-  CalcScales(shat,that,uhat);
-  double pt2 = (that*uhat/shat);
-  CalcPDFs(x1,x2);
   /////////////////////////////////////////////////////////////////////////
   // This is the sum over the matrix elements, grouped by parton content:
   // [x_1 f_i(x_1, mu^2) x_2 f(x_2, mu^2)]  [pi / shat^2] *
@@ -209,7 +225,42 @@ operator()(const double & shat,const double & that,const double & uhat,
   /////////////////////////////////////////////////////////////////////////
   for (auto mig : m_groups) {
     mig->SetScale(m_muR2);
-    m_lastxs += (*mig)(shat,that,uhat);
+    mig->SetPDFScale(m_muF2, m_Q2min);
+    m_lastxs += (*mig)(pt2, m_S, m_integrator, m_integrator.GetPoints());
+  }
+  return m_lastxs;
+}
+
+double MI_Processes::
+Integrated() {
+  m_pt2 = m_integrator.PT2();
+  ///////////////////////////////////////////////////////////////////////////
+  // Return the total parton-level scattering cross section, summed over all
+  // contributing processes.  
+  // Note: This implicitly assumes that the PDFs have already been set.
+  ///////////////////////////////////////////////////////////////////////////
+  m_lastxs   = 0.;
+  CalcScales(m_pt2);
+  m_integrator.GetKinematicsCache().clear();
+  if (!m_integrator.MakeKinematics(m_pt2, m_S, 0., m_integrator.GetPoints())) {
+    return 0.;
+  }
+  double x1 = m_integrator.X(0);
+  double x2 = m_integrator.X(1);
+  if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
+      x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]) return 0.;
+  /////////////////////////////////////////////////////////////////////////
+  // This is the sum over the matrix elements, grouped by parton content:
+  // [x_1 f_i(x_1, mu^2) x_2 f(x_2, mu^2)]  [pi / shat^2] *
+  //         {alpha_S, alpha alpha_S, alpha}^2 |M_ij(shat,that,uhat)|^2
+  // where the couplings alpha reflect the string/eletromagnetic coupling
+  // and the |M_{ij}|^2 are given by the operators of the underlying
+  // XS_Base realised e.g. in QCD_Processes.C, and include colour factors.
+  /////////////////////////////////////////////////////////////////////////
+  for (auto mig : m_groups) {
+    mig->SetScale(m_muR2);
+    mig->SetPDFScale(m_muF2, m_Q2min);
+    m_lastxs += (*mig).Integrated(m_pt2, m_S, m_integrator, m_integrator.GetPoints());
   }
   return m_lastxs;
 }
@@ -222,6 +273,20 @@ int MI_Processes::FillHardScatterBlob(Blob *&  blob,const double & pt2veto) {
   ///////////////////////////////////////////////////////////////////////////
   MI_Process * proc = SelectProcess();
   if (proc==nullptr) msg_Error()<<"Warning in "<<METHOD<<": no proc selected.\n";
+  double maxmass = 0.;
+  double firstpt2 = m_integrator.PT2();
+  double masssquared = m_integrator.SHat() + m_integrator.THat() + m_integrator.UHat();
+  // std::cout<<"1 Process: "<<proc->Name()<<" m^2 ?= s+t+u:  "<<sqr(maxmass)<<" ?="<<masssquared<<'\n';
+  
+  for(int i = 2; i < proc->m_masses.size(); i++)
+    {
+      if(proc->Flav(i).Mass()>maxmass) maxmass = proc->Flav(i).Mass();
+    }
+  if(!m_integrator.MakeKinematics(m_pt2, m_S, maxmass, m_integrator.GetPoints())) return 0;
+  masssquared = m_integrator.SHat() + m_integrator.THat() + m_integrator.UHat();
+  // std::cout<<"2 Process: "<<proc->Name()<<" m^2 ?= s+t+u:  "<<sqr(maxmass)<<" ?="<<masssquared<<'\n';
+ double secondpt2 = m_integrator.PT2();
+ if(firstpt2 != secondpt2) THROW(fatal_error, "Wrong pt2");
   if (proc==nullptr ||
       !proc->MakeKinematics(&m_integrator,p_remnants) ||
       !proc->SetColours()) return 0;

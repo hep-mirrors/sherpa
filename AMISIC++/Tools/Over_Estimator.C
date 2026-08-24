@@ -88,7 +88,8 @@ void Over_Estimator::FixMaximum(MI_Processes * procs,axis * sbins) {
       if (xt*xt > m_xmax[0]*m_xmax[1]) continue;
       double yvol   = sqr(2.*log(1./xt*(1.+sqrt(1.-xt*xt))));
       double approx = ApproxME(pt2,xt);
-      double exact  = (*procs)(4.*pt2,-2.*pt2,-2.*pt2,xt,xt);
+      std::array<double,2> ys = {0.,0.}; //gives x1 = x2;
+      double exact  = (*procs)(pt2, ys);
       ///////////////////////////////////////////////////////////////////////
       // In both the approximate and the exact ME we factor out an appoximated,
       // regularised (with m_pt02) t-channel propagator and the rapidity
