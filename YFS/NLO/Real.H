@@ -5,8 +5,10 @@
 #include "PHASIC++/Process/Tree_ME2_Base.H"
 #include "PHASIC++/Process/Virtual_ME2_Base.H"
 #include "PHASIC++/Process/External_ME_Args.H"
+#include "PHASIC++/Process/Process_Base.H"
 #include "PHASIC++/Scales/Scale_Setter_Base.H"
 #include "YFS/Main/YFS_Base.H"
+#include "YFS/NLO/ME_Compare.H"
 
 
 namespace PHASIC {
@@ -32,12 +34,25 @@ public:
   // void InitME(MODEL::Model_Base *const model);
   double Calc(const ATOOLS::Vec4D_Vector momenta);
    PHASIC::Tree_ME2_Base     *p_real_me;
+   PHASIC::Tree_ME2_Base     *p_real_me2;
   double Calc_R(const ATOOLS::Vec4D_Vector& p);
+  double Calc_External(const ATOOLS::Vec4D_Vector& p);
   MODEL::Coupling_Map m_cpls;
   PHASIC::Scale_Setter_Base *p_scale;
   PHASIC::Tree_ME2_Base* p_born_me;
   double m_sym, m_factor;
+  bool m_check, m_writemom;
+  int m_nmom, m_fill;
   Flavour_Vector m_flavs;
+
+  ME_Compare *p_cmp;
+
+  PHASIC::Process_Base *p_realproc;
+  ATOOLS::Cluster_Amplitude *p_ampl;
+  inline bool FailCut() {return m_failcut;}
+  inline void SetProc(PHASIC::Process_Base *realproc) {p_realproc=realproc;}
+   ATOOLS::Cluster_Amplitude *CreateAmplitude
+    (const ATOOLS::Vec4D_Vector &p) const;
 };
 }
 
