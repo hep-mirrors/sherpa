@@ -52,10 +52,12 @@ FSR::FSR()
   m_use_crude = s["FSR_CRU"].Get<int>();
   m_eikonal_mode = s["FSR_EIK"].Get<int>();
   m_fixed_ngamma = s["FSR_NGAMMA"].Get<int>();
-  p_fsrFormFact = std::make_unique<YFS::YFS_Form_Factor>();
+  p_fsrFormFact = new YFS::YFS_Form_Factor();
 }
 
-FSR::~FSR() = default;
+FSR::~FSR() {
+  if(p_fsrFormFact) delete p_fsrFormFact;
+}
 
 bool FSR::Initialize(YFS::Dipole &dipole) {
   p_dipole = &dipole;
@@ -107,14 +109,14 @@ bool FSR::Initialize(YFS::Dipole &dipole) {
   m_p1p2 = m_dipole[0] * m_dipole[1];
   m_mu1 = 1. - sqr(m_beta1);
   m_mu2 = 1. - sqr(m_beta2);
-  m_gammaFF  = p_dipole->m_gamma;
-  m_gammapFF = p_dipole->m_gammap;
-  if (m_use_massive_nbar) m_nbar = -m_gammaFF * log(m_fsrcut);
-  else m_nbar = -m_gammapFF * log(m_fsrcut);
+  m_g  = p_dipole->m_gamma;
+  m_gp = p_dipole->m_gammap;
+  if (m_use_massive_nbar) m_nbar = -m_g * log(m_fsrcut);
+  else m_nbar = -m_gp * log(m_fsrcut);
   if (IsBad(m_nbar)) {
     PRINT_VAR(m_dipole);
-    PRINT_VAR(m_gammaFF);
-    PRINT_VAR(m_gammapFF);
+    PRINT_VAR(m_g);
+    PRINT_VAR(m_gp);
     PRINT_VAR(m_mass);
     PRINT_VAR(m_QF2);
     PRINT_VAR(m_betaf);
@@ -300,14 +302,6 @@ bool FSR::MakeFSR() {
       return false;
     }
     RescalePhotons();
-    if (!(m_photonSum.E() < sqrt(m_dip_sp))) {
-      msg_Debugging()<<METHOD<<"(): photon sum "<<m_photonSum.E()
-                     <<" GeV exceeds the dipole mass "<<sqrt(m_dip_sp)
-                     <<" GeV; rescale factor was "<<m_xfact<<"\n";
-      RejectEvent();
-      m_cut = 4;
-      return false;
-    }
     m_sQ = m_dip_sp * m_yy;
     m_sX = m_sQ*(1.+m_photonSum[0]+0.25*m_photonSum*m_photonSum);
     if ( (m_sQ) < smin || m_sX < smin ) {
@@ -456,22 +450,6 @@ bool FSR::YFS_FORM(){
   m_r1 = p_dipole->GetGhost(0);
   m_r2 = p_dipole->GetGhost(1);
   m_sQ = m_Q*m_Q;
-
-  // Rest-frame energies of the GHOSTS, built from the ghost masses that are
-  // passed alongside them below. Using energies derived from m_mass[] (the
-  // flavour masses) with m_r1/m_r2's own masses mixes two sources, and then
-  // E^2 - m^2 can go negative -- which is impossible for a single four-vector,
-  // and is what A4()'s sqrt(En2^2 - mass2^2) turns into a NaN.
-  //
-  // Falls back to the symmetric sqrt(sQ)/2 below threshold, where the pair
-  // rest frame does not exist. That is the pre-existing behaviour and is at
-  // least finite; a dipole with sQ < (m1+m2)^2 is a separate problem.
-  const double mr1(m_r1.Mass()), mr2(m_r2.Mass());
-  double Er1(0.5*sqrt(m_sQ)), Er2(0.5*sqrt(m_sQ));
-  if (m_sQ > sqr(mr1 + mr2)) {
-    Er1 = (m_sQ + mr1*mr1 - mr2*mr2)/(2.*sqrt(m_sQ));
-    Er2 = (m_sQ + mr2*mr2 - mr1*mr1)/(2.*sqrt(m_sQ));
-  }
   CalculateBetaBar();
   m_q1q2 = m_dipole[0]*m_dipole[1];
   double Eqq = 0.5*sqrt(m_sQ);
@@ -489,7 +467,7 @@ bool FSR::YFS_FORM(){
       m_BtiQcru = p_fsrFormFact->BVirtT(m_r1, m_r2);
     } 
     else{
-      m_BtiXcru = p_fsrFormFact->BVR_cru(m_r1 * m_r2, YFS::Leg(m_r1), YFS::Leg(m_r2), m_Emin);
+      m_BtiXcru = p_fsrFormFact->BVR_cru(m_r1 * m_r2, m_r1[0], m_r2[0], m_r1.Mass(), m_r2.Mass(), m_Emin);
       // Jadach always uses the symmetric EQQ=0.5*sqrt(svarQ) for
       // BOTH particles' energy in the Q-scale crude evaluation, not the
       // ghosts' own (recoil-asymmetric) energies - confirmed via
@@ -497,7 +475,7 @@ bool FSR::YFS_FORM(){
       // KKMC to only ~1.8e-6 at soft-photon kinematics, growing to ~6.3e-5 at
       // harder/more asymmetric photon configurations, while Eqq,Eqq matches
       // to 9 sig figs at both (2026-08-05).
-      m_BtiQcru = p_fsrFormFact->BVR_cru(m_r1 * m_r2, YFS::Leg(Er1, mr1), YFS::Leg(Er2, mr2), m_EminQ);
+      m_BtiQcru = p_fsrFormFact->BVR_cru(m_r1 * m_r2, Eqq, Eqq, m_r1.Mass(), m_r2.Mass(), m_EminQ);
     }
   }
   else {
@@ -508,11 +486,10 @@ bool FSR::YFS_FORM(){
     else{
       m_BtiXcru = p_fsrFormFact->BVR_full(m_r1 * m_r2, m_r1[0], m_r2[0], m_r1.Mass(), m_r2.Mass(), m_Emin, m_photonMass, 0);
       // Same EQQ,EQQ convention fix as the BVR_cru branch above - see its comment.
-      // Same Eq1/Eq2 reasoning as the BVR_cru branch above.
-      m_BtiQcru = p_fsrFormFact->BVR_full(m_r1 * m_r2, Er1, Er2, mr1, mr2, m_EminQ, m_photonMass, 0);
+      m_BtiQcru = p_fsrFormFact->BVR_full(m_r1 * m_r2, Eqq, Eqq, m_r1.Mass(), m_r2.Mass(), m_EminQ, m_photonMass, 0);
     }
   }
-  m_volmc = m_gammapFF*log(1./m_fsrcut);
+  m_volmc = m_gp*log(1./m_fsrcut);
   // Reset before the branch. m_DelYFS and m_delvol are only assigned inside
   // the m_hidephotons==1 arm, but m_YFS_IR below reads m_DelYFS
   // unconditionally, so with HIDE_PHOTONS != 1 it used to pick up whatever the
@@ -592,6 +569,7 @@ void FSR::HidePhotons() {
   m_photons = ph;
   // m_photonspreboost = phboost;
   p_dipole->AddPhotonsToDipole(m_photons);
+  p_dipole->SetSudakovs(m_yini,m_zini);
 }
 
 void FSR::HidePhotons(Vec4D_Vector &k){

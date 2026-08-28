@@ -1,6 +1,4 @@
 #include "YFS/Main/YFS_Form_Factor.H"
-
-#include <algorithm>
 #include "ATOOLS/Math/MathTools.H"
 #include "ATOOLS/Org/Scoped_Settings.H"
 
@@ -27,6 +25,9 @@ using namespace METOOLS;
 
 
 YFS_Form_Factor::YFS_Form_Factor() {
+  // p_virt is only assigned in NLO_Base; left uninitialised it holds garbage, so the
+  // (p_virt?...) guard in BVirtGeneralEps passed and IRscale() segfaulted.
+  p_virt = nullptr;
     rpa->gen.AddCitation(1,"YFS Form Factor as implemented in \\cite{Jadach:1999vf}");
 }
 
@@ -45,16 +46,16 @@ double YFS_Form_Factor::BVR_full(double p1p2, double E1, double E2,
   double rho = sqrt(1 - sqr(m12 / p1p2));
   t1 = (p1p2 * A(p1p2, Mas1, Mas2) - 1) * log(4 * sqr(Kmax / MasPhot));
   if ( mode == 0 ) {
-    t2 = p1p2 * A4(p1p2, Leg(E1, Mas1), Leg(E2, Mas2));
+    t2 = p1p2 * A4(p1p2, E1, E2, Mas1, Mas2);
   }
   else if(mode==1) {
     // alpi = 1./137.03599976000001/M_PI;
     t1 = (p1p2 * A(p1p2, Mas1, Mas2)) * log(4 * sqr(Kmax / MasPhot));
-    t2 = p1p2 * A4(p1p2, Leg(E1, Mas1), Leg(E2, Mas2));
+    t2 = p1p2 * A4(p1p2, E1, E2, Mas1, Mas2);
     
     }
     else {
-      AA4 = A4(p1p2, Leg(E1, Mas1), Leg(E2, Mas2));
+      AA4 = A4(p1p2, E1, E2, Mas1, Mas2);
       t2 = AA4 * p1p2;
   }
   double t3 = Mas1 * Mas1 * A4_eq(E1, Mas1) + Mas2 * Mas2 * A4_eq(E2, Mas2);
@@ -82,7 +83,21 @@ double YFS_Form_Factor::BVR_full(double p1p2, double E1, double E2,
 DivArrD YFS_Form_Factor::BVR_full_eps(YFS::Dipole &d,  double Kmax, int mode) {
   // if(m_tchannel==2) return BVirtTEps(d,Kmax);
   Vec4D p1,p2;
-  d.LegsBeforeRadiation(p1, p2);
+  if(d.Type()==dipoletype::initial){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else if(d.Type()==dipoletype::final){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else if(d.Type()==dipoletype::ifi){
+    p1 = d.GetBornMomenta(1);
+    p2 = d.GetBornMomenta(0);
+  }
+  else{
+    msg_Error()<<"Unknown Dipole type"<<std::endl;
+  }
   const double p1p2 = p1*p2;
   const  double E1 = p1.E();
   const double E2 = p2.E();
@@ -101,15 +116,15 @@ DivArrD YFS_Form_Factor::BVR_full_eps(YFS::Dipole &d,  double Kmax, int mode) {
   DivArrD massph(0,-1,0,0,0,0);
   t1 = (p1p2 * A(p1p2, Mas1, Mas2) - 1) * (massph-log(4.*M_PI*sqr(irloop)/4./Kmax/epsloop));
   if ( mode == 0 ) {
-    t2 = p1p2 * A4(p1p2, Leg(E1, Mas1), Leg(E2, Mas2));
+    t2 = p1p2 * A4(p1p2, E1, E2, Mas1, Mas2);
   }
   else if(mode==1) {
     t1 = (p1p2 * A(p1p2, Mas1, Mas2)) * (massph-log(4.*M_PI*sqr(irloop)/4./Kmax/epsloop));
-    t2 = p1p2 * A4(p1p2, Leg(E1, Mas1), Leg(E2, Mas2));
+    t2 = p1p2 * A4(p1p2, E1, E2, Mas1, Mas2);
     
     }
     else {
-      AA4 = A4(p1p2, Leg(E1, Mas1), Leg(E2, Mas2));
+      AA4 = A4(p1p2, E1, E2, Mas1, Mas2);
       t2 = AA4 * p1p2;
   }
   double t3 = Mas1 * Mas1 * A4_eq(E1, Mas1) + Mas2 * Mas2 * A4_eq(E2, Mas2);
@@ -136,13 +151,6 @@ DivArrD YFS_Form_Factor::BVR_full_eps(YFS::Dipole &d,  double Kmax, int mode) {
   return m_alpi * (t1 + t2 + 0.5 * t3);
 }
 
-
-
-double YFS_Form_Factor::BVR_decay(double M, double ml, double ks) {
-  if (M <= 0. || ml <= 0. || ks <= 0.) return 0.;
-  const double L = log(M/ml);
-  return m_alpi*( 2.*(L - 1.)*log(2.*ks/M) + 1.5*L - sqr(M_PI)/6. + 1. );
-}
 
 
 double YFS_Form_Factor::BVR_full(Vec4D p1, Vec4D p2,  double Kmax, double MasPhot, int mode) {
@@ -187,7 +195,21 @@ double YFS_Form_Factor::BVR_full(YFS::Dipole &d, double omega) {
   }
   double R, V;
   Vec4D p1,p2;
-  d.LegsBeforeRadiation(p1, p2);
+  if(d.Type()==dipoletype::initial){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else if(d.Type()==dipoletype::final){
+    p1 = d.GetMomenta(0);
+    p2 = d.GetMomenta(1);
+  }
+  else if(d.Type()==dipoletype::ifi){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetMomenta(1);
+  }
+  else{
+    msg_Error()<<"Unknown Dipole type"<<std::endl;
+  }
   R =  BVR_full(p1 * p2, p1.E(), p2.E(), p1.Mass(), p2.Mass(), omega, m_photonMass, 0);
   // R = BVR_full_eps(d, omega, 0).Finite();
   V =  BVirtGeneralEps(d,omega).Finite();
@@ -220,12 +242,11 @@ double YFS_Form_Factor::BVR_full(Vec4D p1, Vec4D p2, double omega) {
   return (R+V);
 }
 
-double YFS_Form_Factor::BVR_cru(double p1p2, const Leg &l1, const Leg &l2,
-                                double Kmax) {
-  const double E1 = l1.E, E2 = l2.E, Mas1 = l1.m, Mas2 = l2.m;
+double YFS_Form_Factor::BVR_cru(double p1p2, double E1, double E2,
+                                double Mas1, double Mas2, double Kmax) {
   // m_btilcru = m_alpi*(p1p2*BVR_A(p1p2,Mas1,Mas2))
   double t1 = (p1p2 * A(p1p2, Mas1, Mas2)) * log(4.*sqr(Kmax / m_photonMass));
-  double t2 = p1p2 * A4(p1p2, Leg(E1, Mas1), Leg(E2, Mas2));
+  double t2 = p1p2 * A4(p1p2, E1, E2, Mas1, Mas2);
   if (IsBad(t1) || IsBad(t2)) {
     msg_Error() << METHOD << "\n" << "YFS Form Factor is NaN"
                 << "\n T1    = " << t1
@@ -243,7 +264,7 @@ double YFS_Form_Factor::BVR_cru(double p1p2, const Leg &l1, const Leg &l2,
 double YFS_Form_Factor::BVR_cru(Vec4D p1, Vec4D p2, double Kmax) {
   // m_btilcru = m_alpi*(p1p2*BVR_A(p1p2,Mas1,Mas2))
   double t1 = (p1*p2 * A(p1,p2)) * log(4.*sqr(Kmax / m_photonMass));
-  double t2 = p1*p2 * A4(p1*p2, Leg(p1), Leg(p2));
+  double t2 = p1*p2 * A4(p1*p2, p1.E(), p2.E(), p1.Mass(), p2.Mass());
   if (IsBad(t1) || IsBad(t2)) {
     msg_Error() << METHOD << "\n" << "YFS Form Factor is NaN"
                 << "\n T1    = " << t1
@@ -312,13 +333,18 @@ double YFS_Form_Factor::Zij(double eta, double yi, double yj) {
 }
 
 
-double YFS_Form_Factor::A4(double p1p2, Leg l1, Leg l2) {
-  // Order by |p|^2, which Leg guarantees is non-negative. Swapping whole Legs
-  // keeps each energy with its own mass; the old code swapped four loose
-  // doubles by hand.
-  if (l1.P2() < l2.P2()) std::swap(l1, l2);
-  const double En1 = l1.E, mass1 = l1.m;
-  const double En2 = l2.E, mass2 = l2.m;
+double YFS_Form_Factor::A4(double p1p2, double En1, double En2,
+                           double mass1, double mass2) {
+  double p1s = En1 * En1 - mass1 * mass1;
+  double p2s = En2 * En2 - mass2 * mass2;
+  if (p1s < p2s ) {
+    double tempM1 = mass1;
+    double tempE1 = En1;
+    En1 = En2;
+    mass1 = mass2;
+    En2 = tempE1;
+    mass2 = tempM1;
+  }
   double Ep = En1 + En2;
   double Em = En1 - En2;
   double sm = mass1 + mass2;
@@ -430,7 +456,17 @@ double YFS_Form_Factor::BVV_full(const ATOOLS::Vec4D p1, const ATOOLS::Vec4D p2,
 
 double YFS_Form_Factor::BVV_full(YFS::Dipole &d, double MasPhot, double Kmax, int mode) {
   Vec4D p1,p2;
-  d.LegsBeforeRadiation(p1, p2);
+  if(d.Type()==dipoletype::initial){
+    p1 = d.GetNewMomenta(0);
+    p2 = d.GetNewMomenta(1);
+  }
+  else if(d.Type()==dipoletype::final || d.Type()==dipoletype::ifi){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else{
+    msg_Error()<<"Unknown Dipole type"<<std::endl;
+  }
   return BVV_full_impl(p1, p2, d.GetMass(0), d.GetMass(1), MasPhot, mode);
 }
 
@@ -438,7 +474,34 @@ DivArrD YFS_Form_Factor::BVV_full_eps(YFS::Dipole &d, double Kmax, int mode){
   // for dim-reg
   // DivArrc {UV, IR, IR^2, finite, eps, eps^2, 0}
   Vec4D p1,p2;
-  d.LegsBeforeRadiation(p1, p2);
+  if(d.Type()==dipoletype::initial){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else if(d.Type()==dipoletype::final){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else if(d.Type()==dipoletype::ifi){
+    // Both legs from the SAME (Born) configuration, matching BVV_full() -- whose
+    // finite part this is the dim-reg counterpart of -- and BVR_full(), which
+    // builds the exponentiated Y that this subtraction has to cancel.
+    // Previously leg 0 was taken from GetNewMomenta() and leg 1 from
+    // GetBornMomenta(), i.e. from two different kinematic configurations:
+    // NLO_Base builds these dipoles as MakeDipolesIF(m_flavs, pp, m_plab) with
+    // mom=pp (mapped, post-emission) and born=m_plab (Born), and Dipole::Boost()
+    // has no ifi branch, so m_newmomenta stays at pp and the two genuinely
+    // differ once a photon is emitted. For an IF dipole p1*p2 is essentially the
+    // t (or u) Mandelstam, so mixing configurations shifts t and u
+    // asymmetrically -- a forward-backward-asymmetric error in the virtual
+    // subtraction, invisible at LO because CalculateVirtualSubEps() is only
+    // reached once NLO is switched on.
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else{
+    msg_Error()<<"Unknown Dipole type"<<std::endl;
+  }
   double t2, t3;
   DivArrD t1;
   DivArrD massph(0,-1,0,0,0,0);
@@ -539,6 +602,7 @@ double YFS_Form_Factor::WW_s(Vec4D p1, Vec4D p2) {
   else {
     t2 = t2 + M_PI * M_PI * beta / 2.;
   }
+  // PRINT_VAR(ReB2pi);
   // if(exp(m_alpi*(t1+t2+t3)) > 50) return 1;
   return exp(m_alpi * (t1 + t2 + t3));
 }
@@ -618,25 +682,12 @@ double YFS_Form_Factor::BVV_WW(const ATOOLS::Vec4D_Vector born, const ATOOLS::Ve
       // - p2q1/(p2k*q1k) +p2q2/(p2k*q2k));
       // eikff = 2*q1q2/(q1k*q2k) -sqr(m_wm.Mass()/q1k) -sqr(m_wp.Mass()/q2k);
       // eikii = 2*p1p2/(p1k*p2k) -sqr(m_beam1.Mass()/p1k) -sqr(m_beam2.Mass()/p2k);
+      // PRINT_VAR(eikii/(m_beam1/p1k-m_beam2/p2k).Abs2());
       eikii = -(m_beam1 / p1k - m_beam2 / p2k).Abs2();
       eikff = -(m_wm / q1k - m_wp / q2k).Abs2();
       eikif = 2 * (m_beam1 / p1k - m_beam2 / p2k) * (m_wm / q1k - m_wp / q2k);
       weik *= 1 + (eikif) / (eikii + eikff);
     }
-  }
-  static bool once(true);
-  if (once && msg_LevelIsDebugging()) {
-    once = false;
-    msg_Out() << "=== BVV_WW breakdown (MasPhot=" << MasPhot
-              << ", Kmax=" << Kmax << ") ===\n"
-              << "  m_ww_s (exp(B(W-,W+)) * WW_s) = " << m_ww_s << "\n"
-              << "  rel (WW_t t/u combination)    = " << rel << "\n"
-              << "  m_ww_t                        = " << m_ww_t << "\n"
-              << "  m_ww_u                        = " << m_ww_u << "\n"
-              << "  exp(rel + t - u)              = " << exp(rel + m_ww_t - m_ww_u) << "\n"
-              << "  weik (real-photon eikonal)    = " << weik << "\n"
-              << "  product                       = "
-              << m_ww_s * exp(rel + m_ww_t - m_ww_u) * weik << std::endl;
   }
   return m_ww_s * exp(rel + m_ww_t - m_ww_u) * weik;
 }
@@ -675,7 +726,21 @@ double YFS_Form_Factor::BVirtT(Vec4D p1, Vec4D p2,  double kmax){
 
 double YFS_Form_Factor::BVirtT(YFS::Dipole &d, double kmax){
  Vec4D p1,p2;
- d.LegsBeforeRadiation(p1, p2);
+  if(d.Type()==dipoletype::initial){
+    p1 = d.GetNewMomenta(0);
+    p2 = d.GetNewMomenta(1);
+  }
+  else if(d.Type()==dipoletype::final){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else if(d.Type()==dipoletype::ifi){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else{
+    msg_Error()<<"Unknown Dipole type"<<std::endl;
+  }
   double m1 = d.GetMass(0);
   double m2 = d.GetMass(1);
   if(IsZero(kmax)) kmax=m1*m2;
@@ -701,16 +766,19 @@ double YFS_Form_Factor::BVirtT(YFS::Dipole &d, double kmax){
     Complex form;
     Flavour fl1 = d.GetFlav(0);
     Flavour fl2 = d.GetFlav(1);
+    // PRINT_VAR(d.m_thetai*p1+d.m_thetaj*p2);
     double s = (p1+p2).Abs2();
     double crossterm = ((d.m_thetai*p1+d.m_thetaj*p2).Abs2());
     if(fl1==fl2){
       form = 1./8.*B0(s, m1*m1, m2*m2);
       // form += -8.*(m1*m1)*C0(m1*m1, s, m2*m2,0,m1*m1,m2*m2);
+      // PRINT_VAR(B0(s, m1*m1, m2*m2));
     //   // PRINT_VAR(C0(m1*m1, 0, m1*m1,0, m1*m1, m1*m1));
     }
     else{
       form = 2*(p1*p2)*C0(m1*m1, s, m2*m2,0,m1*m1,m2*m2);
       form += 0.25*B0(s, m1*m1, m2*m2);
+      // PRINT_VAR(B0(crossterm, m1*m1, m2*m2));
     }
     form*=m_alpi;
     // // PRINT_VAR(fl1);
@@ -723,7 +791,21 @@ double YFS_Form_Factor::BVirtT(YFS::Dipole &d, double kmax){
 
 DivArrD YFS_Form_Factor::BVirtTEps(YFS::Dipole &d, double kmax){
    Vec4D p1,p2;
-   d.LegsBeforeRadiation(p1, p2);
+  if(d.Type()==dipoletype::initial){
+    p1 = d.GetNewMomenta(0);
+    p2 = d.GetNewMomenta(1);
+  }
+  else if(d.Type()==dipoletype::final){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else if(d.Type()==dipoletype::ifi){
+    p1 = d.GetNewMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else{
+    msg_Error()<<"Unknown Dipole type"<<std::endl;
+  }
   double m1 = d.GetMass(0);
   double m2 = d.GetMass(1);
   if(IsZero(kmax)) kmax=m1*m2;
@@ -752,16 +834,19 @@ DivArrD YFS_Form_Factor::BVirtTEps(YFS::Dipole &d, double kmax){
     Complex form;
     Flavour fl1 = d.GetFlav(0);
     Flavour fl2 = d.GetFlav(1);
+    // PRINT_VAR(d.m_thetai*p1+d.m_thetaj*p2);
     double s = (p1+p2).Abs2();
     double crossterm = ((d.m_thetai*p1+d.m_thetaj*p2).Abs2());
     if(fl1==fl2){
       form = 1./8.*B0(s, m1*m1, m2*m2);
       // form += -8.*(m1*m1)*C0(m1*m1, s, m2*m2,0,m1*m1,m2*m2);
+      // PRINT_VAR(B0(s, m1*m1, m2*m2));
     //   // PRINT_VAR(C0(m1*m1, 0, m1*m1,0, m1*m1, m1*m1));
     }
     else{
       form = 2*(p1*p2)*C0(m1*m1, s, m2*m2,0,m1*m1,m2*m2);
       form += 0.25*B0(s, m1*m1, m2*m2);
+      // PRINT_VAR(B0(crossterm, m1*m1, m2*m2));
     }
     form*=m_alpi;
     // // PRINT_VAR(fl1);
@@ -805,7 +890,21 @@ double YFS_Form_Factor::IFForFac(YFS::Dipole &d, double omega){
 
 double YFS_Form_Factor::R1(YFS::Dipole &d){
   Vec4D p1,p2;
-  d.LegsBeforeRadiation(p1, p2);
+  if(d.Type()==dipoletype::initial){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else if(d.Type()==dipoletype::final){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else if(d.Type()==dipoletype::ifi){
+    p1 = d.GetBornMomenta(1);
+    p2 = d.GetBornMomenta(0);
+  }
+  else{
+    msg_Error()<<"Unknown Dipole type"<<std::endl;
+  }
   double R = BVR_full(p1 * p2, p1.E(), p2.E(), p1.Mass(), p2.Mass(), sqrt(m_s)/2., m_photonMass, 0);
   double V = BVirtT(p1, p2, sqrt(m_s) / 2.);
   if(m_tchannel==3) V = BVirtGeneral(d);
@@ -875,7 +974,21 @@ return (t1+0.5/xlam*t2).real();
 
 double YFS_Form_Factor::BVirtGeneral(YFS::Dipole &d, double Kmax){
   Vec4D p1,p2;
-  d.LegsBeforeRadiation(p1, p2);
+  if(d.Type()==dipoletype::initial){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else if(d.Type()==dipoletype::final){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else if(d.Type()==dipoletype::ifi){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else{
+    THROW(fatal_error, "Unknown Dipole Type");
+  }
   m_m1 = d.GetMass(0);
   m_m2 = d.GetMass(1);
   double a0 = A(p1*p2, m_m1, m_m2);
@@ -884,6 +997,14 @@ double YFS_Form_Factor::BVirtGeneral(YFS::Dipole &d, double Kmax){
   form += A1(p1, p2);
   form += -p1*p2*a2;
   // if(fabs(form)> 1e4 ){
+  //   msg_Out()<<"Form = "<<form<<std::endl
+  //            <<"p1 = "<<p1<<std::endl
+  //            <<"p2 = "<<p2<<std::endl
+  //            <<"p1.Theta() = "<<p1.Theta()<<std::endl
+  //            <<"p2.Theta() = "<<p2.Theta()<<std::endl
+  //            <<"a0 = "<<a0<<std::endl
+  //            <<"a1 = "<<A1(p1,p2)<<std::endl
+  //            <<"a2 = "<<a2<<std::endl;
   // }
   if(IsBad(form)){
     msg_Error()<<"YFS Btilde is NaN"<<std::endl
@@ -901,7 +1022,21 @@ double YFS_Form_Factor::BVirtGeneral(YFS::Dipole &d, double Kmax){
 
 DivArrD YFS_Form_Factor::BVirtGeneralEps(YFS::Dipole &d, double Kmax){
   Vec4D p1,p2;
-  d.LegsBeforeRadiation(p1, p2);
+  if(d.Type()==dipoletype::initial){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else if(d.Type()==dipoletype::final){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else if(d.Type()==dipoletype::ifi){
+    p1 = d.GetBornMomenta(0);
+    p2 = d.GetBornMomenta(1);
+  }
+  else{
+    THROW(fatal_error, "Unknown Dipole Type");
+  }
   const double m1 = d.GetMass(0);
   const double m2 = d.GetMass(1);
   m_m1 = m1;

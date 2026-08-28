@@ -32,10 +32,10 @@ double YFS_Base::ExternalFormFactor(const Vec4D_Vector &p,
                                     const Flavour_Vector &fl,
                                     const size_t &nin)
 {
-  // Stub. The pion form factor lands in its own merge request; until then this
-  // is the identity, which is what the real implementation returns whenever the
-  // form factor is switched off.
-  return 1.;
+  if (p_pionff==nullptr)
+    p_pionff = std::unique_ptr<ATOOLS::FormFactor>(new ATOOLS::FormFactor());
+  if (!p_pionff->On()) return 1.;
+  return p_pionff->Eval(p,fl,nin);
 }
 
 
@@ -60,23 +60,6 @@ void YFS_Base::RegisterDefaults(){
   s["HIDE_PHOTONS"].SetDefault(1);
   s["FULL_FORM"].SetDefault(1);
   s["WW_FORM"].SetDefault(0);
-  // Which YFS scheme to use for a W+W- -> 4f final state.
-  //   flat : exponentiate the four external fermions. Correct for photons
-  //          softer than Gamma_W, where the W lives too briefly to be resolved.
-  //   pole : exponentiate the pole expansion -- a production stage with the
-  //          W's as charged emitters and a decay stage per W. Correct for
-  //          photons harder than Gamma_W. This is the YFSWW3 picture.
-  s["WW_Scheme"].SetDefault(wwscheme::flat);
-  // Put the W's exactly on M_W before building the pole-expansion dipoles,
-  // rather than letting them carry the invariant mass of their own decay
-  // products. The leading-pole approximation strictly wants on shell; the
-  // difference is an LPA ambiguity worth measuring rather than choosing.
-  s["WW_OnShell"].SetDefault(0);
-  // Whether the pole expansion also drives photon emission, or only the form
-  // factor. With it off the production-stage W pair does not radiate, so the
-  // pole scheme changes the exponent alone and the two halves of the scheme
-  // can be measured separately. Only read when WW_Scheme is pole.
-  s["WW_Pole_Emission"].SetDefault(1);
   s["WW_BETAT"].SetDefault(0.382);
   s["CHECK_MASS_REG"].SetDefault(0);
   s["CHECK_POLES"].SetDefault(0);
@@ -103,32 +86,10 @@ void YFS_Base::RegisterDefaults(){
   s["HARD_MIN"].SetDefault(0.);
   s["PHOTON_MASS"].SetDefault(0.1);
   s["CEEX"].SetDefault(0);
-  s["CEEX_WEIGHT"].SetDefault(0);
-  /*
-    Where CEEX's virtual comes from. The default reproduces what the code did
-    implicitly - CEEX's own when no loop provider exists - but now says so, and
-    refuses rather than proceeding when that choice cannot be right.
-  */
-  s["CEEX_Virtual"].SetDefault(ceexvirt::ceex);
   s["Collinear_Real"].SetDefault(0);
   s["CLUSTERING_THRESHOLD"].SetDefault(10);
   s["TChannel"].SetDefault(0);
   s["NLO_Weight_Breakdown"].SetDefault(0);
-  s["Ladder_Weights"].SetDefault(0);
-  s["Dump_Dipoles"].SetDefault(0);
-  s["CHECK_INVARIANTS"].SetDefault(0);
-  /*
-    NLO diagnostics. Off by default, read through Settings rather than the
-    environment for the same reason as the CEEX ones: a run has to be
-    reproducible from its card alone.
-  */
-  s["REAL_STAB"].SetDefault(0);        // @@@ RSTAB / @@@ MAPQ
-  s["PHOTON_DUMP"].SetDefault(0);      // @@@ PHC, per-photon contributions
-  s["BETA_RECURSION"].SetDefault(0);   // @@@ BETA2, hand vs recursive beta_2
-  s["COMIX_AMPS"].SetDefault(0);       // @@@ CAMP, Comix helicity amplitudes
-  s["ULP_CHECK"].SetDefault(0);        // last-digit sensitivity of the real
-  s["ROT_CHECK"].SetDefault(0);        // rotation invariance as an error bar
-  s["SOFT_SCAN"].SetDefault(0.0);      // rel. deviation that triggers SoftScan
   s["No_Born"].SetDefault(0);
   s["No_Sub"].SetDefault(0);
   s["Sub_Mode"].SetDefault(submode::global);
@@ -154,7 +115,7 @@ void YFS_Base::RegisterDefaults(){
   // Yisr, Yfsr AND Yint alike, so the IF cutoff belongs on the same scale.
   //
   // 0 therefore means "use FSR::Initialize()'s m_Emin", which is IR_CUTOFF/2.
-  s["IFI_Omega"].SetDefault(1e-5);
+  s["IFI_Omega"].SetDefault(0.);
   // Diagnostic clamp on the per-photon IF reweight, OFF by default (<= 0).
   // RealIFWeight cancels against beta_1 exactly, so clamping is not a safety
   // net - it injects a residue exactly where it fires. Only for bisecting.
@@ -171,7 +132,6 @@ void YFS_Base::RegisterDefaults(){
   s["Fixed_Order"].SetDefault(fixed_order::full);
   s["SKIP_NEG_WEIGHTS"].SetDefault(false);
   s["NLO_FSR_PHOTONS"].SetDefault(true);
-  s["NLO_FSR_FROM_EVENT"].SetDefault(0);
   s["MIN_PHOTON"].SetDefault<int>(-1);
   s["FB_Analysis"].SetDefault(false);
   s["FB_Analysis_KF"].SetDefault<int>(0);
@@ -197,9 +157,6 @@ void YFS_Base::RegisterSettings(){
   m_hidephotons=s["HIDE_PHOTONS"].Get<int>();
   m_fullform = s["FULL_FORM"].Get<int>();
   m_formWW = s["WW_FORM"].Get<int>();
-  m_wwscheme = s["WW_Scheme"].Get<wwscheme::code>();
-  m_wwonshell = s["WW_OnShell"].Get<int>();
-  m_wwpoleemission = s["WW_Pole_Emission"].Get<int>();
   m_betatWW = s["WW_BETAT"].Get<double>();
   m_check_mass_reg = s["CHECK_MASS_REG"].Get<int>();
   m_check_poles = s["CHECK_POLES"].Get<int>();
@@ -233,14 +190,9 @@ void YFS_Base::RegisterSettings(){
   m_hardmin = s["HARD_MIN"].Get<double>();
   m_photonMass = s["PHOTON_MASS"].Get<double>();
   m_useceex = s["CEEX"].Get<int>();
-  m_ceex_weight = s["CEEX_WEIGHT"].Get<int>();
-  m_ceexvirtsrc = s["CEEX_Virtual"].Get<ceexvirt::code>();
   m_coll_real = s["Collinear_Real"].Get<bool>();
   m_resonace_max = s["CLUSTERING_THRESHOLD"].Get<double>();
   m_nlo_weight_breakdown = s["NLO_Weight_Breakdown"].Get<int>();
-  m_ladder_weights = s["Ladder_Weights"].Get<int>();
-  m_dump_dipoles = s["Dump_Dipoles"].Get<int>();
-  m_check_invariants = s["CHECK_INVARIANTS"].Get<bool>();
   m_no_born_setting = s["No_Born"].Get<int>();
   m_no_born = m_no_born_setting;
   m_no_subtraction = s["No_Sub"].Get<int>();
@@ -274,7 +226,6 @@ void YFS_Base::RegisterSettings(){
   m_fixedOrder = s["Fixed_Order"].Get<fixed_order::code>();
   m_skipNegWeights = s["SKIP_NEG_WEIGHTS"].Get<bool>();
   m_nlo_fsr_photons = s["NLO_FSR_PHOTONS"].Get<bool>();
-  m_nlo_fsr_from_event = s["NLO_FSR_FROM_EVENT"].Get<int>();
   m_mingammaN = s["MIN_PHOTON"].Get<int>();
   m_fb_analysis = s["FB_Analysis"].Get<bool>();
   m_fb_kf = s["FB_Analysis_KF"].Get<int>();
@@ -291,48 +242,6 @@ void YFS_Base::RegisterSettings(){
   if (m_use_model_alpha) m_rescale_alpha = 1.;//m_rescale_alpha = alpha0/m_alpha;
   else m_rescale_alpha = m_alpha / s_model->ScalarConstant("alpha_QED");
   m_alpi = m_alpha/M_PI;
-}
-
-std::istream &YFS::operator>>(std::istream &str, ceexvirt::code &sc)
-{
-  std::string tag;
-  str>>tag;
-  if      (tag=="ceex"     || tag=="CEEX"     || tag=="0") sc=ceexvirt::ceex;
-  else if (tag=="external" || tag=="External" || tag=="1") sc=ceexvirt::external;
-  else if (tag=="helicity" || tag=="Helicity" || tag=="2") sc=ceexvirt::helicity;
-  else THROW(fatal_error, "Unknown YFS CEEX_Virtual '"+tag
-                          +"'; use ceex, external or helicity.");
-  return str;
-}
-
-std::ostream &YFS::operator<<(std::ostream &str, const ceexvirt::code &sc)
-{
-  switch (sc) {
-  case ceexvirt::ceex:     return str<<"ceex";
-  case ceexvirt::external: return str<<"external";
-  case ceexvirt::helicity: return str<<"helicity";
-  }
-  return str<<"unknown";
-}
-
-std::istream &YFS::operator>>(std::istream &str, wwscheme::code &sc)
-{
-  std::string tag;
-  str>>tag;
-  sc=wwscheme::flat;
-  if      (tag.find("Pole")!=std::string::npos) sc=wwscheme::pole;
-  else if (tag.find("pole")!=std::string::npos) sc=wwscheme::pole;
-  else if (tag.find("1")!=std::string::npos)    sc=wwscheme::pole;
-  else if (tag.find("Flat")!=std::string::npos) sc=wwscheme::flat;
-  else if (tag.find("flat")!=std::string::npos) sc=wwscheme::flat;
-  else if (tag.find("0")!=std::string::npos)    sc=wwscheme::flat;
-  else THROW(fatal_error, "Unknown YFS WW_Scheme '"+tag+"'; use flat or pole.");
-  return str;
-}
-
-std::ostream &YFS::operator<<(std::ostream &str, const wwscheme::code &sc)
-{
-  return str<<(sc==wwscheme::pole?"pole":"flat");
 }
 
 std::istream &YFS::operator>>(std::istream &str,submode::code &sub)

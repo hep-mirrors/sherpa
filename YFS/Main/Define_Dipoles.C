@@ -1,5 +1,4 @@
 #include "YFS/Main/Define_Dipoles.H"
-#include "ATOOLS/Math/Poincare.H"
 #include "ATOOLS/Org/Exception.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Phys/Blob.H"
@@ -9,7 +8,6 @@
 #include "MODEL/Main/Single_Vertex.H"
 #include "ATOOLS/Org/CXXFLAGS_PACKAGES.H"
 #include <algorithm>
-#include <iomanip>
 #include <limits>
 #include <set>
 #ifdef USING__LOOPTOOLS
@@ -24,130 +22,354 @@ using namespace std;
 Define_Dipoles::Define_Dipoles() {
   m_in = 2; // This is fine in YFS. It will not work for any other inital state multiplicity
   m_softphotonSum = {0., 0., 0., 0.};
-  p_yfsFormFact = std::make_unique<YFS::YFS_Form_Factor>();
+  p_yfsFormFact = new YFS::YFS_Form_Factor();
 }
 
 Define_Dipoles::~Define_Dipoles() {
-  if (m_pole_tried > 0)
-    msg_Info() << "YFS WW pole expansion: " << m_pole_built << " / "
-               << m_pole_tried << " events inside the leading-pole window ("
-               << (100.*m_pole_built)/m_pole_tried << " %); the rest used the "
-               << "flat four-fermion dipoles.\n";
-  if (m_recoil_tried > 0)
-    msg_Info() << "YFS WW production recoil: " << m_recoil_massfail << " / "
-               << m_recoil_tried << " rejected on the W-mass check.\n";
+  if(p_yfsFormFact) delete p_yfsFormFact;
 }
 
 
 void Define_Dipoles::MakeDipolesII(ATOOLS::Flavour_Vector const &fl, ATOOLS::Vec4D_Vector const &mom, ATOOLS::Vec4D_Vector const &born) {
   m_N_born_Gamma=1;
-  for(auto f: fl) if(f.IsPhoton()) m_N_born_Gamma+=1;
   if(!HasISR()) return;
-  if (m_flav_label_fl != fl) {
-    m_flav_label.clear();
-    for(size_t i(0); i<fl.size(); ++i) m_flav_label[fl[i]] = i;
-    m_flav_label_fl = fl;
+  if ((mom.size() < 2 || fl.size() < 2) ) {
+    msg_Out()<<"Dipole type is  =  "<<dipoletype::initial<<std::endl
+             <<" mom.size() =  "<<mom.size()<<std::endl
+             <<" fl.size() =  "<<fl.size()<<std::endl
+             <<" born.size() =  "<<born.size()<<std::endl;
+    THROW(fatal_error, "Incorrect dipole size in YFS for initial-initial dipole");
   }
+  ATOOLS::Flavour_Vector dipoleFlav;
+  ATOOLS::Vec4D_Vector dipoleMom;
+  Dipole_Vector dipoles;
+  m_test_dip.clear();
+  m_flav_label.clear();
   m_softphotonSum *= 0;
   m_out = fl.size() - m_in;
+  m_olddipoles.clear();
+  m_dipolesII.clear();
   m_bornmomenta = born;
-  m_set.BuildInitial(fl, mom, born, m_alpha);
-  // BuildInitial leaves no dipole if the initial state carries no charge.
-  if (m_set.HasII()) { m_g = m_set.II().m_gamma; m_gp = m_set.II().m_gammap; }
+  Dipole_II(fl, mom);
+  for(auto f: fl) if(f.IsPhoton()) m_N_born_Gamma+=1;  
 }
 
 
 void Define_Dipoles::MakeDipolesIF(ATOOLS::Flavour_Vector const &fl, ATOOLS::Vec4D_Vector const mom, ATOOLS::Vec4D_Vector const born) {
-  if (m_mode == yfsmode::fsr) return;
-  if (!HasFSR()) return;
-  if (mom.size() != fl.size())
-    THROW(fatal_error, "Incorrect dipole size in YFS for initial-final dipoles");
-  m_set.BuildIF(fl, mom, born, m_alpha);
+  if(m_mode==yfsmode::fsr) return;
+  if ((mom.size() != fl.size())) {
+    msg_Out()<<"Dipole type is  =  "<<dipoletype::ifi<<std::endl
+             <<" mom.size() =  "<<mom.size()<<std::endl
+             <<" fl.size() =  "<<fl.size()<<std::endl
+             <<" born.size() =  "<<born.size()<<std::endl;
+    THROW(fatal_error, "Incorrect dipole size in YFS for initial-final dipole");
+  }
+  if (!HasFSR() ) return;
+  ATOOLS::Flavour_Vector dipoleFlav;
+  ATOOLS::Vec4D_Vector dipoleMom;
+  Dipole_Vector dipoles;
+  m_out = fl.size() - m_in;
+  m_dipolesIF.clear();
+  Dipole_IF(fl, mom, born);
 }
 
 void Define_Dipoles::MakeDipolesFF(ATOOLS::Flavour_Vector const &fl, ATOOLS::Vec4D_Vector const &mom, ATOOLS::Vec4D_Vector const &born) {
-  // Never built FF dipoles - only the charged/neutral bookkeeping, which is
-  // reported by operator<< and used nowhere else. MakeDipoles builds them.
+  if ((mom.size() != fl.size())) {
+    msg_Out()<<"Dipole type is  =  "<<dipoletype::ifi<<std::endl
+             <<" mom.size() =  "<<mom.size()<<std::endl
+             <<" fl.size() =  "<<fl.size()<<std::endl
+             <<" born.size() =  "<<born.size()<<std::endl;
+    THROW(fatal_error, "Incorrect dipole size in YFS for final-final dipole");
+  }
+  ATOOLS::Flavour_Vector dipoleFlav;
+  ATOOLS::Vec4D_Vector dipoleMom;
+  Dipole_Vector dipoles;
+  m_test_dip.clear();
+  m_flav_label.clear();
+  m_softphotonSum *= 0;
+  m_out = fl.size() - m_in;
+  m_olddipoles.clear();
+  m_dipolesFF.clear();
+  m_bornmomenta = born;
   Dipole_FF(fl, mom);
 }
 
 void Define_Dipoles::MakeDipoles(ATOOLS::Flavour_Vector const &fl, ATOOLS::Vec4D_Vector const &mom, ATOOLS::Vec4D_Vector const &born ) {
-  if ((mom.size() != fl.size()) || (born.size() != fl.size()))
-    THROW(fatal_error, "Incorrect dipole size in YFS for final-state dipoles");
-  if (m_flav_label_fl != fl) {
-    m_flav_label.clear();
-    for(size_t i(0); i<fl.size(); ++i) m_flav_label[fl[i]] = i;
-    m_flav_label_fl = fl;
+  if ((mom.size() != fl.size()) || (born.size() != fl.size())) {
+    msg_Out()<<"Dipole type is  =  "<<dipoletype::final<<std::endl
+             <<" mom.size() =  "<<mom.size()<<std::endl
+             <<" fl.size() =  "<<fl.size()<<std::endl
+             <<" born.size() =  "<<born.size()<<std::endl;
+    THROW(fatal_error, "Incorrect dipole size in YFS for final-final dipole");
   }
+  ATOOLS::Flavour_Vector dipoleFlav;
+  ATOOLS::Vec4D_Vector dipoleMom;
+  Dipole_Vector dipoles;
+  m_test_dip.clear();
+  m_flav_label.clear();
+  m_softphotonSum *= 0;
   m_bornmomenta = born;
   m_out = fl.size() - m_in;
-  if (!HasFSR()) return;
-  m_set.BuildFinal(fl, mom, born, m_alpha,
-                   [this](const YFS::Dipole &D) {
-                     return ResonanceWidthDistance(const_cast<YFS::Dipole&>(D));
-                   });
-  Dipole_FF(fl, mom);
-}
-
-bool Define_Dipoles::MakeDipolesPole(ATOOLS::Flavour_Vector const &fl,
-                                     ATOOLS::Vec4D_Vector const &mom,
-                                     ATOOLS::Vec4D_Vector const &born) {
-  if (m_wwscheme != wwscheme::pole) return false;
-  if (!HasFSR()) return false;
-  const bool built(m_set.BuildPole(fl, mom, born, m_alpha, m_wwonshell != 0,
-                                   m_resonace_max, m_wwpoleemission != 0));
-  ++m_pole_tried;
-  if (built) ++m_pole_built;
-  m_pole_active = built;
-  return built;
-}
-
-
-bool Define_Dipoles::ApplyPoleRecoil(ATOOLS::Vec4D_Vector &plab) {
-  if (!m_pole_active) return false;
-  ++m_recoil_tried;
-  YFS::DipoleView ff(m_set.FF());
-  if (ff.size() != 1) return false;
-  Dipole &D(ff[0]);
-  const DipoleSet::WWLegs &w(m_set.WW());
-
-  // BuildPole adds the pair as (W-, W+), so leg 0 carries w.lm/w.nm and leg 1
-  // carries w.lp/w.np.
-  const Vec4D oldw[2] = {D.GetMomenta(0),    D.GetMomenta(1)};
-  const Vec4D neww[2] = {D.GetNewMomenta(0), D.GetNewMomenta(1)};
-  const std::size_t dau[2][2] = {{w.lm, w.nm}, {w.lp, w.np}};
-
-  for (int i(0); i < 2; ++i) {
-    const double m2o(oldw[i].Abs2()), m2n(neww[i].Abs2());
-    if (m2o <= 0. || m2n <= 0.) return false;
-    if (!IsEqual(sqrt(m2o), sqrt(m2n), 1e-6)) {
-      ++m_recoil_massfail;
-      if (m_recoil_massfail < 4)
-        msg_Error() << METHOD << ": W mass not preserved by the dipole recoil, "
-                    << sqrt(m2o) << " -> " << sqrt(m2n)
-                    << " GeV; rejecting the event.\n";
-      return false;
+  m_olddipoles.clear();
+  m_dipolesFF.clear();
+  int fsrc=0;
+  for (int i = 2; i < fl.size(); ++i) if(fl[i].Charge()!=0) fsrc++;
+  // m_dipolesIF.clear();
+  for(size_t i = 0; i < fl.size(); ++i)
+  {
+    m_flav_label[fl[i]] = i;
+  }
+  if (!HasFSR() ) return;
+  if (fl.size() == 4) {
+    Flavour_Vector ff;
+    Vec4D_Vector mm, bm;
+    m_flav_label[fl[2]] = 2;
+    m_flav_label[fl[3]] = 3;
+    for(size_t i = 2; i < fl.size(); i++) {
+      if(fl[i].IntCharge()!=0){
+        ff.push_back(fl[i]);
+        mm.push_back(mom[i]);
+        bm.push_back(m_bornmomenta[i]);
+      }
     }
-    Poincare toRest(oldw[i]), fromNew(neww[i]);
-    for (int j(0); j < 2; ++j) {
-      Vec4D p(plab[dau[i][j]]);
-      toRest.Boost(p);        // into the pre-emission W rest frame
-      fromNew.BoostBack(p);   // out along the post-emission W
-      plab[dau[i][j]] = p;
+    if(ff.size()==0) return;
+    Dipole D(ff, mm, bm, dipoletype::final,m_alpha);
+    D.SetResonance(true);
+    D.SetFlavLab(2,3);
+    Dipole_FF(ff, mm);
+    m_dipolesFF.push_back(D);
+    return;
+  }
+  map<ATOOLS::Flavour, ATOOLS::Vec4D>::iterator itr;
+  if (m_dip.size() != 0) {
+    for (auto a : m_dip) {
+      Get4Mom(fl, mom); // makes map for flavour momentum
+      Flavour_Vector ff;
+      Flavour f;
+      Vec4D_Vector mm, bm;
+      for(size_t i = 2; i < fl.size(); ++i)
+      {
+        f = fl[i];
+        if (f.Charge()!=0) {
+          ff.push_back(f);
+          mm.push_back(m_test_dip[f]);
+          bm.push_back(m_born_dip[f]);
+          m_flav_label[f] = i;
+          if (!IsEqual(f.Mass(), m_test_dip[f].Mass(), 1e-5)) {
+            msg_Error() << "Incorrect mass mapping in dipole" << std::endl
+                        << "Flavour mass is " << f.Mass() << std::endl
+                        << "Four-Momentum mass is " << m_test_dip[f].Mass() << std::endl;
+          }
+          if (ff.size() == 2) break;
+        }
+      }
+      Dipole D(ff, mm, bm, dipoletype::final,m_alpha);
+      Dipole_FF(ff, mm);
+      if(fsrc==2)  {
+        D.SetResonance(true);
+        D.SetFlavLab(2,3);
+      }
+      else IsResonant(D);
+      m_dipolesFF.push_back(D);
+      msg_Debugging() << "Added " << ff << " to dipole " << a << std::endl;
     }
   }
-  return true;
+  else {
+    Get4Mom(fl, mom);
+    int N = 0; // number of leptons minus the inital state
+    for(int i=2; i < fl.size(); i++){
+      if (fl[i].Charge()!=0) N += 1;
+    }
+    if (N == 2) {
+      //only two leptons in final state
+      // one dipole
+      Flavour_Vector ff;
+      Vec4D_Vector mm, bm;
+      std::vector<int> id;
+      for(size_t i = 2; i < fl.size(); i++) {
+        if (fl[i].Charge()!=0) {
+          ff.push_back(fl[i]);
+          mm.push_back(mom[i]);
+          bm.push_back(m_bornmomenta[i]);
+          id.push_back(i);
+        }
+      }
+      Dipole D(ff, mm, bm, dipoletype::final,m_alpha);
+      if(fsrc==2)  D.SetResonance(true);
+      else IsResonant(D);
+      Dipole_FF(ff, mm);
+      D.SetFlavLab(id[0],id[1]);
+      m_dipolesFF.push_back(D);
+      return;
+    }
+    // N > 2 charged final-state particles: one dipole per unique pair, each
+    // built exactly once. The labels are positions in fl/mom, so neutral
+    // final-state particles cannot shift the mapping, and an odd N is treated
+    // like any other (the previous perfect-matching enumeration returned no
+    // pairings at all for odd N, and duplicated every pair three times for
+    // N = 6).
+    std::vector<int> charged_id;
+    for(int i = 2; i < fl.size(); i++) {
+      if (fl[i].Charge()!=0) charged_id.push_back(i);
+    }
+    for(size_t a = 0; a < charged_id.size(); a++) {
+      for(size_t b = a+1; b < charged_id.size(); b++) {
+        const int d1(charged_id[a]), d2(charged_id[b]);
+        Flavour_Vector ff{fl[d1], fl[d2]};
+        Vec4D_Vector mm{mom[d1], mom[d2]};
+        Vec4D_Vector bm{m_bornmomenta[d1], m_bornmomenta[d2]};
+        Dipole D(ff, mm, bm, dipoletype::final,m_alpha);
+        D.SetFlavLab(d1,d2);
+        m_dipolesFF.push_back(D);
+        msg_Debugging() << "Added " << ff << " to dipole (" << d1 << "," << d2 << ")" << std::endl;
+      }
+    }
+    // Every pair is needed for the virtual/form-factor sums, but a charged
+    // particle may enter photon generation and the real eikonal current only
+    // once. The radiating subset is flagged here.
+    SelectResonantDipoles();
+    // The charged/neutral out-particle lists describe the final state, not an
+    // individual pair, so fill them once. Dipole_FF clears them on entry, so
+    // the old per-dipole call left only the last pair behind.
+    Flavour_Vector fsflav;
+    Vec4D_Vector fsmom;
+    for(int i = 2; i < fl.size(); i++) {
+      fsflav.push_back(fl[i]);
+      fsmom.push_back(mom[i]);
+    }
+    Dipole_FF(fsflav, fsmom);
+  }
 }
 
+void Define_Dipoles::CreateAllDipoles(
+    const ATOOLS::Flavour_Vector& flavors,
+    const ATOOLS::Vec4D_Vector& momenta,
+    const ATOOLS::Vec4D_Vector& born_momenta) {
+    
+    if (momenta.size() != flavors.size() || momenta.size() != born_momenta.size()) {
+        THROW(fatal_error, "Inconsistent vector sizes in CreateAllDipoles");
+    }
+    
+    ResetAllDipoleState();
+    m_bornmomenta = born_momenta;
+    m_out = flavors.size() - INITIAL_STATE_PARTICLES;
+    
+    for (size_t i = 0; i < flavors.size(); ++i) {
+        m_flav_label[flavors[i]] = i;
+    }
+    
+    auto initial_particles = ExtractInitialStateCharged(flavors, momenta, born_momenta);
+    auto final_particles = ExtractFinalStateCharged(flavors, momenta, born_momenta);
+    
+    if (HasISR() && initial_particles.size() >= 2) {
+        CreateInitialDipoles(initial_particles);
+    }
+    
+    if (HasFSR() && final_particles.size() >= 2) {
+        CreateFinalDipoles(final_particles);
+    }
+    
+    if (HasISR() && HasFSR()) {
+        CreateInitialFinalDipoles(initial_particles, final_particles);
+    }
+}
 
+void Define_Dipoles::CreateInitialDipoles(
+    const std::vector<ParticleInfo>& initial_particles) {
+    
+    CleanInParticles();
+    m_dipolesII.clear();
+    
+    if (initial_particles.size() != 2) {
+        msg_Error() << "Expected exactly 2 initial particles for II dipole, got "
+                   << initial_particles.size() << std::endl;
+        return;
+    }
+    
+    Dipole dipole = CreateDipole(
+        initial_particles[0],
+        initial_particles[1],
+        dipoletype::initial);
+    
+    m_g = dipole.m_gamma;
+    m_gp = dipole.m_gammap;
+    
+    m_dipolesII.push_back(dipole);
+    m_olddipoles.push_back(dipole);
+}
 
+void Define_Dipoles::CreateFinalDipoles(
+    const std::vector<ParticleInfo>& final_particles) {
+    
+    CleanOutParticles();
+    m_dipolesFF.clear();
+    
+    // Special handling for exactly 2 final-state particles
+    bool is_two_body = (final_particles.size() == 2);
+    
+    // Create all unique pairs
+    for (size_t i = 0; i < final_particles.size(); ++i) {
+        for (size_t j = i + 1; j < final_particles.size(); ++j) {
+            
+            Dipole dipole = CreateDipole(
+                final_particles[i],
+                final_particles[j],
+                dipoletype::final);
+            
+            // Set resonance
+            if (is_two_body) {
+                dipole.SetResonance(true);
+            } else {
+                IsResonant(dipole);
+            }
+            
+            // Update bookkeeping
+            ATOOLS::Flavour_Vector flavors = {
+                final_particles[i].flavor,
+                final_particles[j].flavor
+            };
+            ATOOLS::Vec4D_Vector momenta = {
+                final_particles[i].momentum,
+                final_particles[j].momentum
+            };
+            // Dipole_FF(flavors, momenta);
+            
+            m_dipolesFF.push_back(dipole);
+        }
+    }
+}
 
+void Define_Dipoles::CreateInitialFinalDipoles(
+    const std::vector<ParticleInfo>& initial_particles,
+    const std::vector<ParticleInfo>& final_particles) {
+    
+    CleanInParticles();
+    m_dipolesIF.clear();
+    
+    // Create all initial-final combinations
+    for (const auto& initial : initial_particles) {
+        for (const auto& final : final_particles) {
+            
+            Dipole dipole = CreateDipole(
+                initial,
+                final,
+                dipoletype::ifi);
+            
+            dipole.SetResonance(false);  // IF dipoles are never resonant
+            m_dipolesIF.push_back(dipole);
+        }
+    }
+}
 
-
-
-
-
-
+void Define_Dipoles::ResetAllDipoleState() {
+    m_test_dip.clear();
+    m_flav_label.clear();
+    m_softphotonSum *= 0;
+    m_olddipoles.clear();
+    m_dipolesII.clear();
+    m_dipolesFF.clear();
+    m_dipolesIF.clear();
+}
 
 void Define_Dipoles::Get4Mom(ATOOLS::Flavour_Vector const &fl, ATOOLS::Vec4D_Vector mom) {
   Vec4D_Vector P;
@@ -166,7 +388,22 @@ void Define_Dipoles::Get4Mom(ATOOLS::Flavour_Vector const &fl, ATOOLS::Vec4D_Vec
 }
 
 
-
+void Define_Dipoles::Dipole_II(ATOOLS::Flavour_Vector const &fl, ATOOLS::Vec4D_Vector const &mom) {
+  CleanInParticles();
+  Flavour_Vector ff;
+  Vec4D_Vector mm, bm;
+  for(size_t i = 0; i < 2; i++) {
+    ff.push_back(fl[i]);
+    mm.push_back(mom[i]);
+    bm.push_back(m_bornmomenta[i]);
+  }
+  Dipole D(ff, mm, bm, dipoletype::initial,m_alpha);
+  m_g=D.m_gamma;
+  m_gp=D.m_gammap;
+  D.SetFlavLab(0, 1);
+  m_olddipoles.push_back(D);
+  m_dipolesII.push_back(D);
+}
 
 
 void Define_Dipoles::Dipole_FF(ATOOLS::Flavour_Vector const &fl, ATOOLS::Vec4D_Vector const &mom) {
@@ -190,7 +427,38 @@ void Define_Dipoles::Dipole_FF(ATOOLS::Flavour_Vector const &fl, ATOOLS::Vec4D_V
 
 
 
+void Define_Dipoles::Dipole_IF(ATOOLS::Flavour_Vector const &fl, ATOOLS::Vec4D_Vector const &mom, ATOOLS::Vec4D_Vector const &born) {
+  CleanInParticles();
+  if (fl.size() != mom.size()) {
+    THROW(fatal_error, "Inconsistent flavour vector for Dipole_IF Momenta");
+  }
+  Flavour_Vector ff;
+  Vec4D_Vector mm, bm;
+  //create IF dipoles
+    for(size_t i = 0; i < 2; ++i)
+    {
+      for(size_t j = 2; j < fl.size(); ++j)
+      {
+        if(fl[i].IntCharge()==0) continue;
+        if(fl[j].IntCharge()==0) continue;
+        ff.clear();
+        mm.clear();
+        bm.clear();
+        ff.push_back(fl[i]);
+        ff.push_back(fl[j]);
 
+        mm.push_back(mom[i]);
+        mm.push_back(mom[j]);
+
+
+        bm.push_back(born[i]);
+        bm.push_back(born[j]);
+        Dipole D(ff, mm, bm, dipoletype::ifi,m_alpha);
+        D.SetResonance(false);
+        m_dipolesIF.push_back(D);
+      }
+    }
+}
 
 
 
@@ -198,20 +466,16 @@ double Define_Dipoles::CalculateRealSub(const Vec4D &k) {
   double sub(0);
   // if(FixedOrder()!=fixed_order::full) return sub;
   Vec4D eik{0.,0.,0.,0.};
-  // A dipole always has exactly 2 legs (enforced in Dipole's constructor).
-  // D.GetBornMomenta().size() as the loop bound calls the by-value overload,
-  // heap-copying a fresh Vec4D_Vector on every iteration of what is a
-  // per-candidate-photon loop -- pure waste for a bound that is always 2.
-  for (auto &D : m_set.ByType(dipoletype::initial)) {
-    for(size_t i = 0; i < 2; ++i)
+  for (auto &D : m_dipolesII) {
+    for(size_t i = 0; i < D.GetBornMomenta().size(); ++i)
     {
        Vec4D p = D.GetMomenta(i);
       eik += D.m_Q[i]*p/(p*k);
     }
   }
-  for (auto &D : m_set.FF()) {
+  for (auto &D : m_dipolesFF) {
      if(!D.IsResonance()) continue;
-    for(size_t i = 0; i < 2; ++i)
+    for(size_t i = 0; i < D.GetBornMomenta().size(); ++i)
     {
       Vec4D p = D.GetMomenta(i);
       eik += -D.m_Q[i]*p/(p*k);
@@ -223,7 +487,7 @@ double Define_Dipoles::CalculateRealSub(const Vec4D &k) {
 
 double Define_Dipoles::CalculateRealSubIF(const Vec4D &k) {
   double sub(0);
-  for (auto &D : m_set.IF()){
+  for (auto &D : m_dipolesIF){
     if(m_massless_sub) sub += D.EikonalMassless(k, D.GetMomenta(0), D.GetMomenta(1));
     else sub +=  D.Eikonal(k, D.GetMomenta(0), D.GetMomenta(1));
   }
@@ -235,15 +499,15 @@ double Define_Dipoles::CalculateVirtualSub() {
   double sub(0);
   if(m_tchannel>=2) return CalculateVirtualSubTchannel();
   if(m_dim_reg==1) return CalculateVirtualSubEps();
-  for (auto &D : m_set.ByType(dipoletype::initial)) {
+  for (auto &D : m_dipolesII) {
     sub += D.ChargeNorm()*p_yfsFormFact->BVirtGeneral(D, sqrt(m_s) / 2.);
   }
-  for (auto &D : m_set.FF()) {
+  for (auto &D : m_dipolesFF) {
     if(m_mode==yfsmode::fsr) sub += -D.m_QiQj*p_yfsFormFact->BVV_full(D, m_photonMass, sqrt(m_s) / 2., 3);
     else sub += D.ChargeNorm()*p_yfsFormFact->BVirtGeneral(D, sqrt(m_s) / 2.);
   }
 
-  for (auto &D : m_set.IF()){
+  for (auto &D : m_dipolesIF){
     // change to + for IFI terms
     // Note Born momenta are redifined
     // for IFI terms.
@@ -254,18 +518,18 @@ double Define_Dipoles::CalculateVirtualSub() {
 
 double Define_Dipoles::CalculateVirtualSubEps() {
   DivArrD sub(0);
-  for (auto &D : m_set.ByType(dipoletype::initial)) {
+  for (auto &D : m_dipolesII) {
     sub += D.ChargeNorm()*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3);
-    if(IsBad(sub.Finite())) msg_Error()<<"YFS subtraction is Nan For dipole:"<<D<<std::endl;
+  if(IsBad(sub.Finite())) msg_Error()<<"YFS subtraction is Nan For dipole:"<<D<<std::endl;
   }
-  for (auto &D : m_set.FF()) {
+  for (auto &D : m_dipolesFF) {
     if(D.IsFinite()) continue;
     if(m_mode==yfsmode::fsr) sub += -D.m_QiQj*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3);
     else sub += D.ChargeNorm()*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3);
     if(IsBad(sub.Finite())) msg_Error()<<"YFS subtraction is Nan For dipole:"<<D<<std::endl;
   }
 
-  for (auto &D : m_set.IF()){
+  for (auto &D : m_dipolesIF){
     if(D.IsFinite()) continue;
     sub += D.ChargeNorm()*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3);
     if(IsBad(sub.Finite())) {
@@ -279,18 +543,18 @@ double Define_Dipoles::CalculateVirtualSubEps() {
 
 double Define_Dipoles::CalculateVVSubEps() {
   DivArrD sub(0);
-  for (auto &D : m_set.ByType(dipoletype::initial)) {
+  for (auto &D : m_dipolesII) {
     sub += D.ChargeNorm()*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3);
   if(IsBad(sub.Finite())) msg_Error()<<"YFS subtraction is Nan For dipole:"<<D<<std::endl;
   }
-  for (auto &D : m_set.FF()) {
+  for (auto &D : m_dipolesFF) {
     if(D.IsFinite()) continue;
     if(m_mode==yfsmode::fsr) sub += -D.m_QiQj*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3);
     else sub += D.ChargeNorm()*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3);
     if(IsBad(sub.Finite())) msg_Error()<<"YFS subtraction is Nan For dipole:"<<D<<std::endl;
   }
 
-  for (auto &D : m_set.IF()){
+  for (auto &D : m_dipolesIF){
     if(D.IsFinite()) continue;
     sub += D.ChargeNorm()*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3);
     if(IsBad(sub.Finite())) {
@@ -310,16 +574,16 @@ double Define_Dipoles::CalculateRealVirtualSubEps(const Vec4D &k) {
   // otherwise beta_1^1 does not vanish in the soft limit.
   DivArrD sub(0);
   if(m_tchannel>=2) return CalculateVirtualSubTchannel();
-  for (auto &D : m_set.ByType(dipoletype::initial)) {
+  for (auto &D : m_dipolesII) {
     sub += D.ChargeNorm()*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3);
   }
-  for (auto &D : m_set.FF()) {
+  for (auto &D : m_dipolesFF) {
     if(D.IsFinite()) continue;
     if(m_mode==yfsmode::fsr) sub += -D.m_QiQj*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3);
     else sub += D.ChargeNorm()*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3);
   }
 
-  for (auto &D : m_set.IF()){
+  for (auto &D : m_dipolesIF){
     // change to + for IFI terms
     // Note Born momenta are redifined
     // for IFI terms.
@@ -335,180 +599,53 @@ double Define_Dipoles::CalculateRealVirtualSubEps(const Vec4D &k) {
 double Define_Dipoles::FormFactorSum(){
   double form = 0;
 
-  for(auto &D: m_set.ByType(dipoletype::initial)){
+  for(auto &D: m_dipolesII){
     form+= D.ChargeNorm()*p_yfsFormFact->BVR_full(D, sqrt(m_s)/2);
   }
   // if(!m_hidephotons){
-      for(auto &D: m_set.FF()){
+      for(auto &D: m_dipolesFF){
         form+= D.ChargeNorm()*p_yfsFormFact->BVR_full(D, sqrt(D.Sprime())/2); 
-        form-= CoulombSubtraction(D);
       }
     // }
-  form += FormFactorSumIF();
-  form += FormFactorSumDecay();
-  return form;
-}
-
-// The decay-stage term of the pole expansion: one (W, charged lepton) dipole
-// per W, each evaluated at half that W's own invariant mass. Empty in the flat
-// scheme, where there is no decay stage.
-//
-// The cutoff is sqrt(D.Sprime())/2 -- the maximum photon energy in the decaying
-// W's rest frame -- which is what makes this reproduce eq (12) of
-// hep-ph/0302065 rather than an arbitrary fraction of it. The production stage
-// above uses sqrt(s)/2 for the same reason: each stage's soft integral runs to
-// its own kinematic limit, and the two stages are separately charge conserving,
-// so each is separately free of the photon mass.
-double Define_Dipoles::CoulombSubtraction(YFS::Dipole &D){
-  // eq (9) of hep-ph/9606429. The YFS virtual B for a pair of massive charged
-  // particles contains the Coulomb singularity: as their relative velocity
-  // beta -> 0 it diverges like pi/(4 beta), so exp(2a ReB) is unbounded near
-  // threshold. That regime is not something the exponentiation can describe --
-  // it is resummed separately, here by YFS::Coulomb using the width-regulated
-  // Fadin-Khoze-Martin-Stirling form -- so the singular piece is removed from
-  // the exponent to avoid both the divergence and the double counting:
-  //
-  //   B'(beta) = B(beta) - (pi/4beta) theta(beta_t - beta)
-  //
-  // The exponent this sum builds is 2a ReB + 2a Btilde, so the amount to
-  // remove is 2a * pi/(4 beta) = a pi / (2 beta).
-  //
-  // beta_t = 0.382 (YFS: WW_BETAT) is the paper's transition velocity, fixed by
-  // requiring the O(a^2) Coulomb term (pi a/beta)^2/12 to stay below 0.03%
-  // above it. Above beta_t the Coulomb series is an ordinary part of the
-  // perturbative expansion and needs no special treatment.
-  //
-  // Only for a pair of massive charged vector bosons, i.e. only in the pole
-  // expansion: in the flat scheme the final-state pair is light fermions, this
-  // regime never arises, and subtracting would remove something real.
-  if (m_wwscheme != wwscheme::pole) return 0.;
-  if (!D.GetFlav(0).IsVector() || !D.GetFlav(1).IsVector()) return 0.;
-  const double sp(D.Sprime());
-  if (sp <= 0.) return 0.;
-  const double m1s(sqr(D.GetMass(0))), m2s(sqr(D.GetMass(1)));
-  const double arg(1. - 2.*(m1s + m2s)/sp + sqr((m1s - m2s)/sp));
-  if (arg <= 0.) return 0.;
-  const double beta(sqrt(arg));
-  if (beta >= m_betatWW || beta <= 0.) return 0.;
-  return m_alpha*M_PI/(2.*beta);
-}
-
-
-double Define_Dipoles::FormFactorSumDecay(){
-  double form = 0;
-  for(auto &D: m_set.Decay()){
-    // Leg 0 is the resonance, leg 1 its charged daughter -- BuildPole adds
-    // them in that order.
-    const double M(D.GetMass(0)), ml(D.GetMass(1));
-    // Soft cutoff: the largest photon energy this decay can produce in the
-    // resonance rest frame, (M^2 - ml^2)/2M. The whole soft integral then sits
-    // in the exponent, matching what the production stage does with sqrt(s)/2.
-    if (M <= ml) continue;
-    const double ks((M*M - ml*ml)/(2.*M));
-    form += fabs(D.m_QiQj)*p_yfsFormFact->BVR_decay(M, ml, ks);
-  }
-  return form;
-}
-
-void Define_Dipoles::DumpDipoles(){
-  static bool done_pole(false), done_flat(false);
-  bool &done(m_pole_active ? done_pole : done_flat);
-  if (done) return;
-  done = true;
-
-  auto line = [this](YFS::Dipole &D, const std::string &type, double omega) {
-    double y(0.);
-    if (type == "DEC") {
-      const double M(D.GetMass(0)), ml(D.GetMass(1));
-      if (M > ml) y = fabs(D.m_QiQj)*p_yfsFormFact->BVR_decay(M, ml, omega);
-    } else if (type == "IF") {
-      y = m_ifisub == 1
-              ? D.ChargeNorm()*p_yfsFormFact->IFForFac(D, IFIOmega()) : 0.;
-    } else {
-      y = D.ChargeNorm()*p_yfsFormFact->BVR_full(D, omega);
+  if(m_ifisub==1){
+    // IFForFac = Btilda + t-channel virtual, i.e. KKMC's TForFac, and
+    // ChargeNorm() = -QiQj*thetaij reproduces KKMC's +/- pattern across its
+    // four TForFac calls (KKceex.cxx:315). +ChargeNorm is also what
+    // TFormFactor() and every CalculateVirtualSub*() use on these same
+    // dipoles, so at NLO the exponentiated IF form factor and the IF virtual
+    // subtracted from the one-loop ME now carry the same sign.
+    //
+    // omega is sqrt(s)/2 -- one cutoff shared by all four pairs, as in KKMC,
+    // and the same maximal choice the II term above makes. It was
+    // sqrt(D.Sprime())/2, which for an initial-final pair is
+    // (s/2)(1 -+ beta cos theta) and so is ANGLE-DEPENDENT: a soft cutoff odd
+    // in cos(theta) manufactures A_FB by construction. That, not the
+    // interference, was supplying essentially all of Sherpa's asymmetry.
+    // Measured standalone at 0.7 GeV, |cos| < 0.55 (YFS/Tools/IFI_Budget.C):
+    //
+    //   assembly                              A_FB(mu+)
+    //   -ChargeNorm, omega = sqrt(Sprime)/2    -0.01614   <- was live here
+    //   +ChargeNorm, omega = sqrt(Sprime)/2    +0.01614
+    //   +ChargeNorm, omega = sqrt(s)/2         -0.00056   <- this line
+    //   KKMC CEEX2 / BabaYaga measured         -0.0103 / -0.0110
+    //   Sherpa measured, before this change    -0.01605
+    //
+    // The -0.01614 reproduces the measured -0.01605, i.e. the whole of the old
+    // asymmetry came from this one line, and it was a cutoff artifact whose
+    // sign had been flipped to make it land near KKMC.
+    //
+    // A_FB is exactly linear in log(omega) and crosses KKMC's -0.0103 at
+    // omega ~ 56 MeV, which is not a scale in the problem: no common cutoff is
+    // a prediction. The remaining gap to KKMC is the real interference, which
+    // KKMC gets from summing over photon partitions in the CEEX amplitude and
+    // which Sherpa can only get on the emission side -- see RealIFWeight() and
+    // the IFI_Real switch.
+    for(auto &D: m_dipolesIF){
+      form += D.ChargeNorm()*p_yfsFormFact->IFForFac(D, IFIOmega());
     }
-    msg_Info() << "  " << std::setw(3) << type
-               << "  (" << D.GetFlav(0) << "," << D.GetFlav(1) << ")"
-               << "  legs=(" << D.Left() << "," << D.Right() << ")"
-               << "  QiQj=" << D.m_QiQj
-               << "  ChargeNorm=" << D.ChargeNorm()
-               << "  decay=" << (D.IsDecayAllowed() ? "yes" : "no ")
-               << "  radiates=" << (type == "FF" ? (D.IsResonance() ? "yes" : "no ") : "n/a")
-               << "  omega=" << omega << " GeV"
-               << "  Y=" << y
-               << std::endl;
-  };
-
-  msg_Info() << "YFS dipole set (YFS: Dump_Dipoles), " << m_set.size()
-             << " dipoles"
-             << (m_wwscheme == wwscheme::pole
-                     ? (m_pole_active ? " [pole applied]" : " [fell back to flat]")
-                     : "")
-             << ":" << std::endl;
-  msg_Info() << "  scheme: " << m_wwscheme
-             << (m_wwscheme == wwscheme::pole && m_wwonshell ? " (W's on shell)" : "")
-             << std::endl;
-  for (auto &D : m_set.ByType(dipoletype::initial)) line(D, "II", sqrt(m_s)/2.);
-  for (auto &D : m_set.FF())                        line(D, "FF", sqrt(D.Sprime())/2.);
-  for (auto &D : m_set.Decay()) {
-    const double M(D.GetMass(0)), ml(D.GetMass(1));
-    line(D, "DEC", M > ml ? (M*M - ml*ml)/(2.*M) : 0.);
-    msg_Info() << "        (M=" << M << " GeV, m_l=" << ml << " GeV)"
-               << std::endl;
-  }
-  // IF dipoles only contribute to the form factor when IFI_Sub is on, so say
-  // so rather than printing a cutoff that is not being used.
-  for (auto &D : m_set.IF())
-    line(D, "IF", m_ifisub == 1 ? IFIOmega() : 0.);
-  if (m_set.FF().empty())
-    msg_Info() << "  (no final-state dipoles: fewer than two charged out-legs)"
-               << std::endl;
-  msg_Info() << "  sum Y = " << FormFactorSum()
-             << "   form factor = " << FormFactor() << std::endl;
-}
-
-
-double Define_Dipoles::FormFactorSumIF(){
-  if(m_ifisub!=1) return 0.;
-  double form = 0;
-  // IFForFac = Btilda + t-channel virtual, i.e. KKMC's TForFac, and
-  // ChargeNorm() = -QiQj*thetaij reproduces KKMC's +/- pattern across its
-  // four TForFac calls (KKceex.cxx:315). +ChargeNorm is also what
-  // TFormFactor() and every CalculateVirtualSub*() use on these same
-  // dipoles, so at NLO the exponentiated IF form factor and the IF virtual
-  // subtracted from the one-loop ME now carry the same sign.
-  //
-  // omega is sqrt(s)/2 -- one cutoff shared by all four pairs, as in KKMC,
-  // and the same maximal choice the II term above makes. It was
-  // sqrt(D.Sprime())/2, which for an initial-final pair is
-  // (s/2)(1 -+ beta cos theta) and so is ANGLE-DEPENDENT: a soft cutoff odd
-  // in cos(theta) manufactures A_FB by construction. That, not the
-  // interference, was supplying essentially all of Sherpa's asymmetry.
-  // Measured standalone at 0.7 GeV, |cos| < 0.55 (YFS/Tools/IFI_Budget.C):
-  //
-  //   assembly                              A_FB(mu+)
-  //   -ChargeNorm, omega = sqrt(Sprime)/2    -0.01614   <- was live here
-  //   +ChargeNorm, omega = sqrt(Sprime)/2    +0.01614
-  //   +ChargeNorm, omega = sqrt(s)/2         -0.00056   <- this line
-  //   KKMC CEEX2 / BabaYaga measured         -0.0103 / -0.0110
-  //   Sherpa measured, before this change    -0.01605
-  //
-  // The -0.01614 reproduces the measured -0.01605, i.e. the whole of the old
-  // asymmetry came from this one line, and it was a cutoff artifact whose
-  // sign had been flipped to make it land near KKMC.
-  //
-  // A_FB is exactly linear in log(omega) and crosses KKMC's -0.0103 at
-  // omega ~ 56 MeV, which is not a scale in the problem: no common cutoff is
-  // a prediction. The remaining gap to KKMC is the real interference, which
-  // KKMC gets from summing over photon partitions in the CEEX amplitude and
-  // which Sherpa can only get on the emission side -- see RealIFWeight() and
-  // the IFI_Real switch.
-  for(auto &D: m_set.IF()){
-    form += D.ChargeNorm()*p_yfsFormFact->IFForFac(D, IFIOmega());
   }
   return form;
 }
-
 
 double Define_Dipoles::IFIOmega() const {
   // Soft cutoff for the IF form factor. It must be ONE scale for all four
@@ -577,7 +714,7 @@ double Define_Dipoles::RealIFWeight(const ATOOLS::Vec4D_Vector &photons) {
   // Yisr, Yfsr and Yint. Still scan IFI_Omega and check the answer is flat
   // before believing a number: that is the observable statement that the
   // exponent and these photons are cancelling each other.
-  if (!m_ifireal || m_set.IF().empty()) return 1.;
+  if (!m_ifireal || m_dipolesIF.empty()) return 1.;
   const double omega = IFIOmega();
   double w(1.);
   for (const auto &k : photons) {
@@ -610,10 +747,7 @@ double Define_Dipoles::RealIFWeight(const ATOOLS::Vec4D_Vector &photons) {
 }
 
 double Define_Dipoles::FormFactor(){
-  return FormFactor(FormFactorSum());
-}
-
-double Define_Dipoles::FormFactor(double form){
+  double form = FormFactorSum();
   if(FixedOrder()==fixed_order::nlo){
     return 1.+form;
   }
@@ -623,10 +757,10 @@ double Define_Dipoles::FormFactor(double form){
 
 double Define_Dipoles::TFormFactor(){
   double form = 0;
-  for(auto &D: m_set.ByType(dipoletype::initial)){
+  for(auto &D: m_dipolesII){
     form+= D.ChargeNorm()*p_yfsFormFact->R1(D);
   }
-    for(auto &D: m_set.FF()){
+    for(auto &D: m_dipolesFF){
       form += D.ChargeNorm()*p_yfsFormFact->R1(D);
   }
   if(m_ifisub==1){
@@ -637,7 +771,7 @@ double Define_Dipoles::TFormFactor(){
     // whenever TChannel changed, which is why the IF treatment appeared entangled
     // with a switch that has nothing to do with it. Both FormFactorSum() and
     // TFormFactor() now give the IF dipoles the same object.
-    for(auto &D: m_set.IF()){
+    for(auto &D: m_dipolesIF){
       form += D.ChargeNorm()*p_yfsFormFact->IFForFac(D, IFIOmega());
     }
   }
@@ -656,18 +790,18 @@ double Define_Dipoles::CalculateVirtualSubTchannel(){
   double sub(0);
   // Vec4D_Vector pvirt;
   // std::vector<double> z,th;
-  // pvirt.push_back((*m_set.II()).GetNewMomenta(0));
-  // pvirt.push_back((*m_set.II()).GetNewMomenta(1));
-  // pvirt.push_back(m_set.FF()[0].GetBornMomenta(0));
-  // pvirt.push_back(m_set.FF()[0].GetBornMomenta(1));
+  // pvirt.push_back(m_dipolesII[0].GetNewMomenta(0));
+  // pvirt.push_back(m_dipolesII[0].GetNewMomenta(1));
+  // pvirt.push_back(m_dipolesFF[0].GetBornMomenta(0));
+  // pvirt.push_back(m_dipolesFF[0].GetBornMomenta(1));
   // th.push_back(1);
   // th.push_back(1);
   // th.push_back(-1);
   // th.push_back(-1);
-  // z.push_back((*m_set.II()).m_Qi);
-  // z.push_back((*m_set.II()).m_Qj);
-  // z.push_back(m_set.FF()[0].m_Qi);
-  // z.push_back(m_set.FF()[0].m_Qj);
+  // z.push_back(m_dipolesII[0].m_Qi);
+  // z.push_back(m_dipolesII[0].m_Qj);
+  // z.push_back(m_dipolesFF[0].m_Qi);
+  // z.push_back(m_dipolesFF[0].m_Qj);
   // // double m1 = pvirt[0].Mass();
   // // double m2 = pvirt[1].Mass();
   // // double m3 = pvirt[2].Mass();
@@ -705,13 +839,14 @@ double Define_Dipoles::CalculateVirtualSubTchannel(){
   // //     // PRINT_VAR(etaij*YFSij);
   //   }
   // }
-  for (auto &D : m_set.ByType(dipoletype::initial)){
+  // PRINT_VAR(count);
+  for (auto &D : m_dipolesII){
     sub += D.ChargeNorm()*p_yfsFormFact->BVirtT(D,sqrt(m_s) / 2.);
   }
-  for (auto &D : m_set.FF()){
+  for (auto &D : m_dipolesFF){
     sub += D.ChargeNorm()*p_yfsFormFact->BVirtT(D,sqrt(m_s) / 2.);
   }
-  for (auto &D : m_set.IF()){
+  for (auto &D : m_dipolesIF){
     sub += D.ChargeNorm()*p_yfsFormFact->BVirtT(D,sqrt(m_s) / 2.);
   }
   // clearcache();
@@ -721,7 +856,7 @@ double Define_Dipoles::CalculateVirtualSubTchannel(){
 double Define_Dipoles::CalculateVirtualSubTchannelEps() {
   DivArrD sub(0);
   DivArrD massph(0,-1.,0,0,0,0);
-  for (auto &D : m_set.ByType(dipoletype::initial)) {
+  for (auto &D : m_dipolesII) {
     sub += D.ChargeNorm()*p_yfsFormFact->BVirtTEps(D,sqrt(m_s) / 2.);
     #ifdef USING__LOOPTOOLS
       //ii term
@@ -734,12 +869,12 @@ double Define_Dipoles::CalculateVirtualSubTchannelEps() {
       DivArrD c0 = (-massph-log(4.*M_PI*sqr(irloop)/m1/m2/epsloop));
     #endif
   }
-  for (auto &D : m_set.FF()) {
+  for (auto &D : m_dipolesFF) {
     if(m_mode==yfsmode::fsr) sub += -D.m_QiQj*p_yfsFormFact->BVirtTEps(D,sqrt(m_s) / 2.);
     else sub += D.ChargeNorm()*p_yfsFormFact->BVirtTEps(D,sqrt(m_s) / 2.);
   }
 
-  for (auto &D : m_set.IF()){
+  for (auto &D : m_dipolesIF){
     // change to + for IFI terms
     // Note Born momenta are redifined
     // for IFI terms.
@@ -761,15 +896,15 @@ double Define_Dipoles::CalculateVirtualSubTchannelEps() {
 
 double Define_Dipoles::CalculateRealVirtualSub(const Vec4D & k) {
   double sub(0);
-  for (auto &D : m_set.ByType(dipoletype::initial)) {
+  for (auto &D : m_dipolesII) {
     sub += -D.m_QiQj*p_yfsFormFact->BVV_full(D.GetNewMomenta(0), D.GetNewMomenta(1), m_photonMass, sqrt(m_s) / 2., 3);
   }
-  for (auto &D : m_set.FF()) {
+  for (auto &D : m_dipolesFF) {
     sub += -D.m_QiQj*p_yfsFormFact->BVV_full(D.GetOldMomenta(0), D.GetOldMomenta(1), m_photonMass, sqrt(m_s) / 2., 3);
 
   }
 
-  for (auto &D : m_set.IF()){
+  for (auto &D : m_dipolesIF){
     // change to + for IFI terms
     // Note Born momenta are redifined
     // for IFI terms.
@@ -781,15 +916,15 @@ double Define_Dipoles::CalculateRealVirtualSub(const Vec4D & k) {
 
 double Define_Dipoles::CalculateEEX(){
   double eex=0;
-  for (auto &D: m_set.ByType(dipoletype::initial)){
+  for (auto &D: m_dipolesII){
     D.SetRealOnly(m_real_only);
     eex += D.EEX(m_betaorder);
   }
-  for (auto &D: m_set.FF()){
+  for (auto &D: m_dipolesFF){
     D.SetRealOnly(m_real_only);
     eex += D.EEX(m_betaorder);
   }
-  for (auto &D: m_set.IF()){
+  for (auto &D: m_dipolesIF){
     D.SetRealOnly(m_real_only);
     eex += D.EEX(m_betaorder);
   }
@@ -807,10 +942,10 @@ double Define_Dipoles::CalculateEEXVirtual(){
 // YFS_Handler::GenerateWeight when no exact VV provider exists.
 double Define_Dipoles::CalculateEEXVirtual(int betaorder){
   double vint{1.}, vfin{1};
-  for (auto &D: m_set.ByType(dipoletype::initial)){
+  for (auto &D: m_dipolesII){
     vint*=1+D.VirtualEEX(betaorder);
   }
-  for (auto &D: m_set.FF()){
+  for (auto &D: m_dipolesFF){
     vfin*=1+D.VirtualEEX(betaorder);
   }
   return vint*vfin;
@@ -818,16 +953,17 @@ double Define_Dipoles::CalculateEEXVirtual(int betaorder){
 
 double Define_Dipoles::EEXRealVirtual(const Vec4D &k){
   double eex = 0;
-  // Order 2 is beta1^(1): the real-virtual term. It used to be written into
-  // the dipole as D.m_betaorder before the call; it is an argument now.
-  for(auto &D: m_set.ByType(dipoletype::initial)){
-    eex += D.Beta1(k, 2)/D.Eikonal(k);
+  for(auto &D: m_dipolesII){
+    D.m_betaorder = 2;
+    eex += D.Beta1(k)/D.Eikonal(k);
   }
-  for(auto &D: m_set.FF()){
-    eex += D.Beta1(k, 2)/D.Eikonal(k);
+  for(auto &D: m_dipolesFF){
+    D.m_betaorder = 2;
+    eex += D.Beta1(k)/D.Eikonal(k);
   }
-  // for(auto &D: m_set.IF()){
-  //   eex += D.Beta1(k, 2)/D.Eikonal(k);
+  // for(auto &D: m_dipolesIF){
+  //   D.m_betaorder = 2;
+  //   eex += D.Beta1(k)/D.Eikonal(k);
   // }
   if(IsNan(eex)) return 0;
   return eex;
@@ -835,13 +971,13 @@ double Define_Dipoles::EEXRealVirtual(const Vec4D &k){
 
 double Define_Dipoles::CalculateRealSubEEX(const Vec4D &k) {
   double sub(0);
-  for (auto &D : m_set.ByType(dipoletype::initial)) {
+  for (auto &D : m_dipolesII) {
     sub += D.Eikonal(k, D.GetBornMomenta(0), D.GetBornMomenta(1));
   }
-  for (auto &D : m_set.FF()) {
+  for (auto &D : m_dipolesFF) {
     sub += D.Eikonal(k, D.GetBornMomenta(0), D.GetBornMomenta(1));
   }
-  // for (auto &D : m_set.IF()) {
+  // for (auto &D : m_dipolesIF) {
   //   sub += D.Eikonal(k, D.GetBornMomenta(0), D.GetBornMomenta(1));
   // }
 
@@ -864,6 +1000,7 @@ void Define_Dipoles::CleanOutParticles() {
 }
 
 void Define_Dipoles::CleanUp() {
+  m_dipoles.clear();
 }
 
 double Define_Dipoles::CalculateFlux(const Vec4D &k){
@@ -886,7 +1023,7 @@ double Define_Dipoles::CalculateFlux(const Vec4D &k){
     msg_Error()<<"Unknown dipole type in "<<METHOD<<std::endl;
   }
   if(fluxtype==dipoletype::initial){
-    for (auto &D : m_set.ByType(dipoletype::initial)) {
+    for (auto &D : m_dipolesII) {
       QX = D.GetNewMomenta(0)+D.GetNewMomenta(1);
       Q =  D.GetBornMomenta(0)+D.GetBornMomenta(1);
       sq = (QX).Abs2(); 
@@ -898,7 +1035,7 @@ double Define_Dipoles::CalculateFlux(const Vec4D &k){
   }
   if(fluxtype==dipoletype::final){
     flux=0;
-    for (auto &D : m_set.FF()) {
+    for (auto &D : m_dipolesFF) {
       Q  = D.GetBornMomenta(0)+D.GetBornMomenta(1);
       QX = D.GetNewMomenta(0)+D.GetNewMomenta(1);
       sq = (Q).Abs2();
@@ -906,7 +1043,7 @@ double Define_Dipoles::CalculateFlux(const Vec4D &k){
       flux += (sq/sx);
       // flux = Propagator(sx)/Propagator(sq);
     }
-    return flux/m_set.FF().size();
+    return flux/m_dipolesFF.size();
   }
   return flux;
 }
@@ -917,7 +1054,7 @@ double Define_Dipoles::CalculateFlux(const Vec4D &k, dipoletype::code &fluxtype)
   Vec4D Q,QX;
   if(m_noflux==1) return 1;
   if(fluxtype==dipoletype::initial){
-    for (auto &D : m_set.ByType(dipoletype::initial)) {
+    for (auto &D : m_dipolesII) {
       QX = D.GetNewMomenta(0)+D.GetNewMomenta(1);
       Q =  D.GetMomenta(0)+D.GetMomenta(1);
       sq = (Q).Abs2(); 
@@ -929,7 +1066,7 @@ double Define_Dipoles::CalculateFlux(const Vec4D &k, dipoletype::code &fluxtype)
   }
   if(fluxtype==dipoletype::final){
     flux=0;
-    for (auto &D : m_set.FF()) {
+    for (auto &D : m_dipolesFF) {
       Q  = D.GetBornMomenta(0)+D.GetBornMomenta(1);
       QX = D.GetNewMomenta(0)+D.GetNewMomenta(1);
       sq = (Q).Abs2();
@@ -937,7 +1074,7 @@ double Define_Dipoles::CalculateFlux(const Vec4D &k, dipoletype::code &fluxtype)
       flux += (sq/sx);
       // flux = Propagator(sx)/Propagator(sq);
     }
-    return flux/m_set.FF().size();
+    return flux/m_dipolesFF.size();
   }
   return flux;
 }
@@ -951,7 +1088,7 @@ double Define_Dipoles::CalculateFlux(const Vec4D &k, const Vec4D &kk){
   fluxtype1 = WhichResonant(k);
   fluxtype2 = WhichResonant(kk);
   if(fluxtype1==dipoletype::initial && fluxtype2==dipoletype::initial){
-    for (auto &D : m_set.ByType(dipoletype::initial)) {
+    for (auto &D : m_dipolesII) {
       QX = D.GetNewMomenta(0)+D.GetNewMomenta(1);
       Q =  D.GetMomenta(0)+D.GetMomenta(1);
       sq = Q.Abs2();
@@ -961,7 +1098,7 @@ double Define_Dipoles::CalculateFlux(const Vec4D &k, const Vec4D &kk){
     }
   }
   else if(fluxtype1==dipoletype::final && fluxtype2==dipoletype::final){
-    for (auto &D : m_set.FF()) {
+    for (auto &D : m_dipolesFF) {
       Q = D.GetBornMomenta(0)+D.GetBornMomenta(1);
       QX = D.GetMomenta(0)+D.GetMomenta(1);
       sq = (Q).Abs2();
@@ -971,14 +1108,14 @@ double Define_Dipoles::CalculateFlux(const Vec4D &k, const Vec4D &kk){
     return flux;
   }
   else if(fluxtype1==dipoletype::initial && fluxtype2==dipoletype::final){
-    for (auto &D : m_set.ByType(dipoletype::initial)) {
+    for (auto &D : m_dipolesII) {
       QX = D.GetNewMomenta(0)+D.GetNewMomenta(1);
       Q =  D.GetMomenta(0)+D.GetMomenta(1);
       sq = Q.Abs2();
       sx = (Q-k).Abs2();
       flux = sx/sq;
     }
-    for (auto &D : m_set.FF()) {
+    for (auto &D : m_dipolesFF) {
       Q = D.GetBornMomenta(0)+D.GetBornMomenta(1);
       QX = D.GetMomenta(0)+D.GetMomenta(1);
       sq = (Q).Abs2();
@@ -987,14 +1124,14 @@ double Define_Dipoles::CalculateFlux(const Vec4D &k, const Vec4D &kk){
    }
   }
   else if(fluxtype1==dipoletype::final && fluxtype2==dipoletype::initial){
-    for (auto &D : m_set.ByType(dipoletype::initial)) {
+    for (auto &D : m_dipolesII) {
       QX = D.GetNewMomenta(0)+D.GetNewMomenta(1);
       Q =  D.GetMomenta(0)+D.GetMomenta(1);
       sq = Q.Abs2();
       sx = (Q-kk).Abs2();
       flux = sx/sq;
     }
-    for (auto &D : m_set.FF()) {
+    for (auto &D : m_dipolesFF) {
       Q = D.GetBornMomenta(0)+D.GetBornMomenta(1);
       QX = D.GetMomenta(0)+D.GetMomenta(1);
       sq = (Q).Abs2();
@@ -1037,7 +1174,63 @@ double Define_Dipoles::ResonanceWidthDistance(YFS::Dipole &D) {
   return mdist;
 }
 
-
+void Define_Dipoles::SelectResonantDipoles() {
+  // m_dipolesFF holds every unique pair of charged final-state particles, which
+  // is what the virtual and form-factor sums want. Photon generation
+  // (YFS_Handler::CalculateFSR) and the real eikonal current
+  // (CalculateRealSub) must instead see each charged particle exactly once,
+  // otherwise a leg radiates -- and is boosted -- more than once. So the
+  // radiating subset has to be a matching of the charged final state, and that
+  // is what IsResonance() flags.
+  //
+  // Selection is greedy over two passes. Same-flavour opposite-charge pairs are
+  // the physical dipoles and are matched first, most resonant first, so that
+  // with several candidates of one flavour the pairing closest to a resonance
+  // of the process wins. A second pass pairs whatever is left by opposite
+  // charge alone, so no charged leg is dropped when the flavours do not pair up.
+  for (auto &D : m_dipolesFF) D.SetResonance(false);
+  std::set<int> used;
+  for (int pass(0); pass < 2; ++pass) {
+    std::vector<std::pair<double, size_t> > cand;
+    for (size_t i(0); i < m_dipolesFF.size(); ++i) {
+      Dipole &D(m_dipolesFF[i]);
+      if (D.m_QiQj >= 0) continue;                      // opposite charges only
+      if (pass == 0 && !D.IsDecayAllowed()) continue;    // same flavour first
+      if (used.count(D.Left()) || used.count(D.Right())) continue;
+      cand.push_back(std::make_pair(ResonanceWidthDistance(D), i));
+    }
+    std::stable_sort(cand.begin(), cand.end());
+    for (size_t c(0); c < cand.size(); ++c) {
+      Dipole &D(m_dipolesFF[cand[c].second]);
+      if (used.count(D.Left()) || used.count(D.Right())) continue;
+      D.SetResonance(true);
+      used.insert(D.Left());
+      used.insert(D.Right());
+      msg_Debugging() << METHOD << "(): radiating dipole (" << D.Left() << ","
+                      << D.Right() << ") " << D.m_flavs[0] << D.m_flavs[1]
+                      << " pass=" << pass << " |m-M|/Gamma=" << cand[c].first
+                      << std::endl;
+    }
+  }
+  std::set<int> legs;
+  for (auto &D : m_dipolesFF) {
+    legs.insert(D.Left());
+    legs.insert(D.Right());
+  }
+  for (auto l : legs) {
+    if (used.count(l)) continue;
+    static bool warned(false);
+    if (!warned) {
+      msg_Error() << METHOD << "(): charged final-state particle at position "
+                  << l << " enters no radiating dipole, so the final-state "
+                  << "eikonal current does not conserve charge. This is "
+                  << "expected for an odd number of charged final-state "
+                  << "particles. Further warnings suppressed." << std::endl;
+      warned = true;
+    }
+    msg_Debugging() << METHOD << "(): unpaired charged leg at " << l << std::endl;
+  }
+}
 
 void Define_Dipoles::IsResonant(YFS::Dipole &D) {
 double mass_d = (D.GetBornMomenta(0) + D.GetBornMomenta(1)).Mass();
@@ -1080,7 +1273,7 @@ bool Define_Dipoles::CheckResonant(YFS::Dipole &D) {
 }
 
 bool Define_Dipoles::IsResonant() {
-  for(auto &D: m_set.FF()){
+  for(auto &D: m_dipolesFF){
     double mass_d = (D.GetBornMomenta(0) + D.GetBornMomenta(1)).Mass();
     double mdist;
     for (auto it = m_proc_restab_map.begin(); it != m_proc_restab_map.end(); ++it) {
@@ -1097,10 +1290,10 @@ bool Define_Dipoles::IsResonant() {
 
 bool Define_Dipoles::CheckResonant(){
   bool isres = false;
-  for(auto &D: m_set.ByType(dipoletype::initial)){
+  for(auto &D: m_dipolesII){
     if(CheckResonant(D)) isres=true;
   }
-  for(auto &D: m_set.FF()){
+  for(auto &D: m_dipolesFF){
     if(CheckResonant(D)) isres=true;
   }
   return isres;
@@ -1144,12 +1337,12 @@ dipoletype::code Define_Dipoles::WhichResonant(const Vec4D &k){
   double mdistisr(10000), mdistfsr(100000),mdistifi(100000);
   double mindis(10000);
   dipoletype::code min(dipoletype::initial);
-  for(auto &D: m_set.ByType(dipoletype::initial)){
+  for(auto &D: m_dipolesII){
     mdistisr = ResonantDist(D,k);
     mindis = mdistisr;
     min = dipoletype::initial;
   }
-  for(auto &D: m_set.FF()){
+  for(auto &D: m_dipolesFF){
     mdistfsr = ResonantDist(D,k);  
     if(mdistfsr < mdistisr){
       min = dipoletype::final;

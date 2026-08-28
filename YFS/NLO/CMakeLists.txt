@@ -1,14 +1,15 @@
 set(YFSNLO_SOURCES NLO_Base.C
-                 NLO_Checks.C
                  ME_Compare.C
-                 Real_Correction.C
+                 Real.C
+                 RealReal.C
                  RealVirtual.C
                  Virtual.C
                  VirtualVirtual.C)
 
 set(YFSNLO_HEADERS  NLO_Base.H
                  ME_Compare.H
-                 Real_Correction.H
+                 Real.H
+                 RealReal.H
                  RealVirtual.H
                  Virtual.H
                  VirtualVirtual.H)

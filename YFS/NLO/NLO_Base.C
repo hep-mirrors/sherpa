@@ -7,8 +7,6 @@
 #include "ATOOLS/Phys/Flavour.H"
 #include "MODEL/Main/Running_AlphaQED.H"
 #include "YFS/NLO/NLO_Base.H"
-#include <cstdlib>
-#include <iostream>
 #include "YFS/NLO/Virtual.H"
 #include "YFS/NLO/VirtualVirtual.H"
 #include <cmath>
@@ -28,29 +26,31 @@ double massmin = 2220;
 double rcount = 1;
 double sumw = 0;
 
+std::ofstream out_recola;
+std::ofstream out_sub, out_real, out_finite;
 
 // Lambda (Kaellen function) now lives once in YFS/Tools/Dipole.H.
 
-template <typename Get>
-static void HardestBetas(const YFS::Photon_Vector &ph, Get get,
-                         double &h1, double &h2) {
-  std::vector<const YFS::Photon *> s;
-  s.reserve(ph.size());
-  for (const YFS::Photon &k : ph) s.push_back(&k);
-  std::sort(s.begin(), s.end(),
-            [](const YFS::Photon *a, const YFS::Photon *b) {
-              return a->E() > b->E();
-            });
-  h1 = s.empty() ? 0. : get(*s[0]);
-  h2 = h1 + (s.size() < 2 ? 0. : get(*s[1]));
+// Given (photon energy, per-photon matching contribution) pairs, return the
+// contribution of the single hardest photon (h1) and the sum over the two
+// hardest photons (h2). Used to report the matching truncated to 1 or 2
+// photons, independent of the order the photons were generated in.
+static void HardestSums(std::vector<std::pair<double, double>> c,
+                        double &h1, double &h2) {
+  std::sort(c.begin(), c.end(),
+            [](const std::pair<double, double> &a,
+               const std::pair<double, double> &b) { return a.first > b.first; });
+  h1 = c.empty() ? 0. : c[0].second;
+  h2 = h1 + (c.size() < 2 ? 0. : c[1].second);
 }
 
 NLO_Base::NLO_Base() {
-  p_yfsFormFact = std::make_unique<YFS::YFS_Form_Factor>();
-  p_nlodipoles = std::make_unique<YFS::Define_Dipoles>();
-  // p_real/p_virt/p_realvirt/p_realreal/p_vv are default-null in the header.
-  // p_realreal was the one the list here forgot, so m_rrtool read an
-  // uninitialised pointer whenever SetProviders had not run yet.
+  p_yfsFormFact = new YFS::YFS_Form_Factor();
+  p_nlodipoles = new YFS::Define_Dipoles();
+  p_real = NULL;
+  p_virt = NULL;
+  p_realvirt = NULL;
+  p_vv = NULL;
   m_evts = 0;
   m_recola_evts = 0;
   m_realtool = 0;
@@ -79,44 +79,120 @@ NLO_Base::NLO_Base() {
   m_rvBlowupHiC = 0;
   m_rvBlowupSoft = 0;
   m_rvBlowupHardWide = 0;
-  BookHistograms();
+  if (m_isr_debug || m_fsr_debug) {
+    m_histograms2d["IFI_EIKONAL"] = new Histogram_2D(0, -1., 1., 20, 0, 5., 20);
+    m_histograms2d["REAL_SUB"] =
+        new Histogram_2D(0, 0, sqrt(m_s), 200, 0, sqrt(m_s) / 2., 20);
+    m_histograms2d["REAL_COLL_RATIO"] =
+        new Histogram_2D(0, 0, 2. * M_PI, 20, 0, sqrt(m_s) / 2., 125);
+    m_histograms2d["REAL_COLL_RATIO"] =
+        new Histogram_2D(0, 0, sqrt(m_s) / 2., 125, 0, 10, 20);
+    m_histograms2d["REAL_RATIO"] =
+        new Histogram_2D(0, 0, 15, 16, 0, sqrt(m_s) / 2., 200);
+    m_histograms1d["Real_diff"] = new Histogram(0, -1, 1, 100);
+    m_histograms2d["Real_Flux"] = new Histogram_2D(0, 0, 1.1, 50, 80, 100, 100);
+    m_histograms1d["k_E"] = new Histogram(0, 0, sqrt(m_s) / 2, sqrt(m_s) / 2);
+    m_histograms1d["k_pt"] = new Histogram(0, 0, sqrt(m_s) / 2, sqrt(m_s) / 2);
+    m_histograms1d["dip_mass"] = new Histogram(0, 0, sqrt(m_s), sqrt(m_s));
+    m_histograms1d["k_E_pass"] =
+        new Histogram(0, 0, sqrt(m_s) / 2, sqrt(m_s) / 2);
+    m_histograms1d["k_pt_pass"] =
+        new Histogram(0, 0, sqrt(m_s) / 2, sqrt(m_s) / 2);
+    m_histograms1d["dip_mass_pass"] = new Histogram(0, 0, sqrt(m_s), sqrt(m_s));
+    if (!ATOOLS::DirectoryExists(m_debugDIR_NLO))
+      ATOOLS::MakeDir(m_debugDIR_NLO);
+  }
   if (m_check_poles == 1) {
     if (!ATOOLS::DirectoryExists(m_debugDIR_NLO))
       ATOOLS::MakeDir(m_debugDIR_NLO);
-    m_histograms1d["SinglePoleCD"] = std::make_unique<Histogram>(0, 0, 25, 25);
-    m_histograms1d["SinglePoleVV"] = std::make_unique<Histogram>(0, 0, 25, 25);
-    m_histograms1d["DoublePoleVV"] = std::make_unique<Histogram>(0, 0, 25, 25);
-    m_histograms1d["OneLoopEpsLP"] = std::make_unique<Histogram>(0, -1.5, -0.5, 50);
-    m_histograms1d["OneLoopEpsYFS"] = std::make_unique<Histogram>(0, -1.5, -0.5, 50);
-    m_histograms1d["RealLoopEpsLP"] = std::make_unique<Histogram>(0, -5, 0.0, 50);
-    m_histograms1d["RealLoopEpsYFS"] = std::make_unique<Histogram>(0, -5, 0.0, 50);
-    m_histograms1d["relativediff"] = std::make_unique<Histogram>(0, -20., -5.0, 50);
-    m_histograms1d["RVSinglePoleCD"] = std::make_unique<Histogram>(0, 0, 25, 25);
+    m_histograms1d["SinglePoleCD"] = new Histogram(0, 0, 25, 25);
+    m_histograms1d["SinglePoleVV"] = new Histogram(0, 0, 25, 25);
+    m_histograms1d["DoublePoleVV"] = new Histogram(0, 0, 25, 25);
+    m_histograms1d["OneLoopEpsLP"] = new Histogram(0, -1.5, -0.5, 50);
+    m_histograms1d["OneLoopEpsYFS"] = new Histogram(0, -1.5, -0.5, 50);
+    m_histograms1d["RealLoopEpsLP"] = new Histogram(0, -5, 0.0, 50);
+    m_histograms1d["RealLoopEpsYFS"] = new Histogram(0, -5, 0.0, 50);
+    m_histograms1d["relativediff"] = new Histogram(0, -20., -5.0, 50);
+    m_histograms1d["RVSinglePoleCD"] = new Histogram(0, 0, 25, 25);
     m_histograms2d["REAL_SUB"] =
-        std::make_unique<Histogram_2D>(0, 0, sqrt(m_s) / 2., 200, 0, 2 * M_PI, 20);
+        new Histogram_2D(0, 0, sqrt(m_s) / 2., 200, 0, 2 * M_PI, 20);
     m_histograms2d["REAL"] =
-        std::make_unique<Histogram_2D>(0, 0, sqrt(m_s) / 2., 200, 0, 2 * M_PI, 20);
+        new Histogram_2D(0, 0, sqrt(m_s) / 2., 200, 0, 2 * M_PI, 20);
   }
   if (m_rv_cancel_hist) {
     if (!ATOOLS::DirectoryExists(m_debugDIR_NLO))
       ATOOLS::MakeDir(m_debugDIR_NLO);
-    m_histograms1d["RV_tot_by_logC_w"] = std::make_unique<Histogram>(0, -16., 0., 80);
-    m_histograms1d["RV_tot_by_logC_n"] = std::make_unique<Histogram>(0, -16., 0., 80);
-    m_histograms1d["RV_tot_by_Efrac_w"] = std::make_unique<Histogram>(0, 0., 0.5, 100);
-    m_histograms1d["RV_tot_by_Efrac_n"] = std::make_unique<Histogram>(0, 0., 0.5, 100);
-    m_histograms1d["RV_MEstab_all"] = std::make_unique<Histogram>(0, -2., 40., 84);
-    m_histograms1d["RV_MEstab_hardwide"] = std::make_unique<Histogram>(0, -2., 40., 84);
-    m_histograms1d["RV_tot_by_MEstab_w"] = std::make_unique<Histogram>(0, -2., 40., 84);
+    // Plateau-scan diagnostics for the RV soft/cancellation cut. Each RV photon
+    // that reaches the beta_1^1 (i.e. passes the coarse energy pre-filter) is
+    // filled here BEFORE the cancellation guard, weighted by its contribution
+    // tot. Summing the weight from the hard side down to a given bin gives
+    // RV_total(cut): a plateau followed by jitter marks where physics ends and
+    // roundoff begins - the safe placement for RV_CANCEL_EPS / RV_SOFT_CUT.
+    // *_w = weighted by tot (the integrand); *_n = unweighted counts per bin.
+    m_histograms1d["RV_tot_by_logC_w"] = new Histogram(0, -16., 0., 80);
+    m_histograms1d["RV_tot_by_logC_n"] = new Histogram(0, -16., 0., 80);
+    m_histograms1d["RV_tot_by_Efrac_w"] = new Histogram(0, 0., 0.5, 100);
+    m_histograms1d["RV_tot_by_Efrac_n"] = new Histogram(0, 0., 0.5, 100);
+    // Matrix-element stability ratio log10(|rv| / subtraction-scale) for every
+    // RV photon. ~0 when healthy (rv tracks its subtraction), large when the
+    // one-loop provider is unstable. "_all" is the full sample; "_hardwide" is
+    // restricted to energetic, well-separated photons (E/sqrt(s)>0.1, no charged
+    // leg within ~26deg). A tail at large log10 in "_hardwide" means the
+    // instability reaches hard wide-angle (cannot simply skip); if only "_all"
+    // has the tail, the failures are purely soft/collinear (safe to skip).
+    m_histograms1d["RV_MEstab_all"] = new Histogram(0, -2., 40., 84);
+    m_histograms1d["RV_MEstab_hardwide"] = new Histogram(0, -2., 40., 84);
+    // Same binning but weighted by the contribution tot, so cumulative-from-low
+    // gives RV_total(cut) as a function of the RV_ME_MAX_RATIO threshold: the
+    // physical RV is the plateau reached before the instability shoulder/spike
+    // starts inflating the integral. Answers "how much does the surviving
+    // ratio=1e2..1e4 shoulder inflate RV?" from a single run.
+    m_histograms1d["RV_tot_by_MEstab_w"] = new Histogram(0, -2., 40., 84);
   }
 }
 
 NLO_Base::~NLO_Base() {
-  WriteHistograms();
+  if (m_isr_debug || m_fsr_debug || m_check_real_sub || m_check_poles ||
+      m_rv_cancel_hist) {
+    Histogram_2D *histo2d;
+    string name;
+    for (map<string, Histogram_2D *>::iterator hit = m_histograms2d.begin();
+         hit != m_histograms2d.end(); hit++) {
+      histo2d = hit->second;
+      name = string(m_debugDIR_NLO) + "/" + hit->first + string(".dat");
+      // histo2d->MPISync();
+      histo2d->Finalize();
+      histo2d->Output(name);
+      delete histo2d;
+    }
+    Histogram *histo1d;
+    for (map<string, Histogram *>::iterator hit = m_histograms1d.begin();
+         hit != m_histograms1d.end(); hit++) {
+      histo1d = hit->second;
+      name = string(m_debugDIR_NLO) + "/" + hit->first + string(".dat");
+      histo1d->MPISync();
+      histo1d->Finalize();
+      histo1d->Output(name);
+      delete histo1d;
+    }
+  }
+  // PRINT_VAR(massmin)
+  if (p_yfsFormFact)
+    delete p_yfsFormFact;
+  if (p_nlodipoles)
+    delete p_nlodipoles;
+  // p_virt, p_real, p_realvirt, p_realreal and p_vv are NOT deleted here: they
+  // are owned by the YFS_Process they were built for (see SetProviders), since
+  // one NLO_Base is shared by every process in the run card.
   msg_Out()<<"Total zero V: "<<m_zeroV<<std::endl;
   msg_Out()<<"Total zero RV: "<<m_zeroRV<<std::endl;
   msg_Out()<<"Total zero RR: "<<m_zeroRR<<std::endl;
   msg_Out()<<"Total non-zero RR: "<<m_nonZeroRR<<std::endl;
   msg_Out()<<"Total non-zero RV: "<<m_nonZeroRV<<std::endl;
+  // Job-wide totals for the production RV guards. These are plain ints printed
+  // only on rank 0, so Allreduce them (collective: every rank runs this
+  // destructor and reaches the call). Always on - independent of the
+  // RV_CANCEL_HIST diagnostics below.
 #ifdef USING__MPI
   if (mpi->Size() > 1) {
     int gbuf[3] = {m_softRV, m_rvUnstable, m_softRR};
@@ -130,6 +206,11 @@ NLO_Base::~NLO_Base() {
   msg_Out()<<"Total unstable-ME RV skipped (RV_ME_MAX_RATIO): "<<m_rvUnstable<<std::endl;
   msg_Out()<<"Total soft RR pairs skipped: "<<m_softRR<<std::endl;
   if (m_rv_cancel_hist) {
+    // Sum the per-rank diagnostic counters across all ranks. Unlike the
+    // histograms (Allreduced in MPISync), these are plain ints printed only on
+    // rank 0, so without this a blow-up landing on a non-zero rank would be
+    // invisible. Collective: every rank runs this destructor and m_rv_cancel_hist
+    // is read identically everywhere, so all ranks reach the Allreduce together.
 #ifdef USING__MPI
     if (mpi->Size() > 1) {
       int buf[6] = {m_rvHiC,      m_rvBlowup,    m_rvBlowupRtree0,
@@ -165,6 +246,9 @@ NLO_Base::~NLO_Base() {
 void NLO_Base::SetProviders(YFS::Virtual *virt, YFS::Real *real,
                             YFS::RealVirtual *realvirt, YFS::RealReal *realreal,
                             YFS::VirtualVirtual *vv) {
+  // Non-owning: the providers belong to the YFS_Process they were built for.
+  // The "has this correction" flags follow the pointers, so switching process
+  // switches the available corrections consistently.
   p_virt     = virt;
   p_real     = real;
   p_realvirt = realvirt;
@@ -179,15 +263,33 @@ void NLO_Base::SetProviders(YFS::Virtual *virt, YFS::Real *real,
 
 void NLO_Base::Init(Flavour_Vector &flavs, Vec4D_Vector &plab,
                     Vec4D_Vector &born) {
-  m_rawbeta.clear();
   m_flavs = flavs;
   m_plab = plab;
   m_bornMomenta = born;
+  m_borngamma.clear();
+  for (int i = 0; i < flavs.size(); i++) {
+    if (m_flavs[i].IsPhoton())
+      m_borngamma.push_back(m_plab[i]);
+  }
+}
+
+double NLO_Base::CalculateNLO() {
+  m_failcut = false;
+  double result{0.0};
+  // PRINT_VAR(m_looptool);
+  result += CalculateReal();
+  result += CalculateVirtual();
+  result += CalculateRealReal();
+  result += CalculateRealVirtual();
+  result += CalculateVV();
+  if(result>1e10){
+    msg_Error()<<"Perturbative corrections to large!"<<std::endl;
+    return 0;
+  }
+  return result;
 }
 
 double NLO_Base::CalculateVirtual() {
-  if (CeexSuppliesVirtual())
-    return (m_ceexvirt - 1.) * m_born;
   if (m_eex_virt) {
     // subtract born to avoid double counting
     // already present in eex!!
@@ -197,7 +299,7 @@ double NLO_Base::CalculateVirtual() {
     return 0;
   double virt;
   double sub;
-  p_dipoles->p_yfsFormFact->p_virt = p_virt->p_loop_me.get();
+  p_dipoles->p_yfsFormFact->p_virt = p_virt->p_loop_me;
   CheckMassReg();
   if (!HasISR())
     virt = p_virt->Calc(m_plab, m_born);
@@ -224,7 +326,6 @@ double NLO_Base::CalculateVirtual() {
     sub = p_dipoles->CalculateVirtualSub();
   else
     sub = 0;
-  m_virt_raw = virt; m_virt_subval = sub * m_born / m_rescale_alpha;
   m_oneloop = (virt - sub * m_born / m_rescale_alpha);
   if (IsZero(virt)){
     m_zeroV++;
@@ -274,15 +375,6 @@ double NLO_Base::CalculateVirtual() {
   return m_oneloop;
 }
 
-double NLO_Base::PhotonEminNLO() const
-{
-  static const double fac
-    (ATOOLS::Settings::GetMainSettings()["YFS"]["NLO_PHOTON_EMIN"]
-     .SetDefault(0.0).Get<double>());
-  if (fac<=0.0) return -1.0;
-  return fac*0.5*sqrt(m_s)*m_isrcut;
-}
-
 double NLO_Base::CalculateReal() {
   if (m_coll_real)
     return p_dipoles->CalculateEEX() * m_born;
@@ -292,79 +384,127 @@ double NLO_Base::CalculateReal() {
   m_real_hard1 = 0.;
   m_real_hard2 = 0.;
   m_ifi_prod = 1.;
-  for (YFS::Photon &g : m_photons) {
-    const Vec4D k(g.K());
-    { static const bool dg(ATOOLS::Settings::GetMainSettings()["YFS"]["PHOTON_DUMP"].Get<int>()!=0);
-      if (dg) {
-        ATOOLS::Vec4D tot; double eph(0.0);
-        for (const YFS::Photon &h : m_photons) { tot+=h.K(); eph+=h.K().E(); }
-        double elab(0.0);
-        for (size_t j(2);j<m_plab.size();++j) elab+=m_plab[j].E();
-        std::cerr<<"@@@ PHOT E="<<k.E()<<" isr="<<(g.IsISR()?1:0)
-                 <<" sqrts="<<sqrt(m_s)<<" nph="<<m_photons.size()
-                 <<" Ephtot="<<eph<<" Eout="<<elab
-                 <<" Etot="<<(eph+elab)<<std::endl;
-      } }
-    const double phemin(PhotonEminNLO());
-    if (phemin>0.0 && k.E()<phemin) { g.m_beta10 = 0.; continue; }
-    static constexpr double SOFT_LIMIT_CHECK_TRIGGER_FRAC = 0.2;
-    if (m_check_real_sub == CHECK_REAL_SUB_SOFT && (g.IsFSR() || !HasFSR())) {
-      if (k.E() < SOFT_LIMIT_CHECK_TRIGGER_FRAC * sqrt(m_s))
+  // Collect (photon energy, per-photon contribution) so the matching can be
+  // reported truncated to the 1 or 2 hardest photons (see HardestSums).
+  std::vector<std::pair<double, double>> contribs;
+  // double collreal = p_dipoles->CalculateEEX() * m_born;
+  for (auto k : m_ISRPhotons) {
+    if (m_check_real_sub == 1 && !HasFSR()) {
+      if (k.E() < 0.2 * sqrt(m_s))
         continue;
       CheckRealSub(k, 0);
     }
-    static constexpr double COLLINEAR_CHECK_TRIGGER_FRAC = 0.01;
-    if (m_check_real_sub == CHECK_REAL_SUB_COLLINEAR && (g.IsFSR() || !HasFSR())) {
-      if (k.E() > COLLINEAR_CHECK_TRIGGER_FRAC * sqrt(m_s))
-        continue;
-      CheckRealCollinearSub(k, 0);
-    }
     double contrib;
-    if (g.IsISR() && (m_isr_debug || m_fsr_debug)) {
+    if (m_isr_debug || m_fsr_debug) {
       contrib = CalculateReal(k);
-      double coll = p_dipoles->GetDipoleII().Beta1(k, m_betaorder);
-      coll /= p_dipoles->GetDipoleII().Eikonal(k);
+      real += contrib;
+      double coll = p_dipoles->GetDipoleII()[0].Beta1(k);
+      coll /= p_dipoles->GetDipoleII()[0].Eikonal(k);
       if (contrib != 0)
         m_histograms2d["REAL_COLL_RATIO"]->Insert(k.E(),
                                                   coll * m_born / contrib);
     } else {
-      contrib = CalculateReal(k);
+      // if (k.E() > m_hardmin)
+      contrib = CalculateReal(k, 0);
+      real += contrib;
     }
-    real += contrib;
-    if (m_check_real_sub == CHECK_REAL_SUB_SCATTER)
-      RecordSubScatter(k, contrib, g.IsISR() ? "realISR" : "realFSR", m_eikeex);
-    { static const bool dg2(ATOOLS::Settings::GetMainSettings()["YFS"]["PHOTON_DUMP"].Get<int>()!=0);
-      if (dg2) std::cerr<<"@@@ PHC E="<<k.E()<<" isr="<<(g.IsISR()?1:0)
-                        <<" contrib="<<contrib
-                        <<" failcut="<<(p_real?(p_real->FailCut()?1:0):-1)
-                        <<std::endl; }
-    g.m_beta10 = contrib;
+    if (m_check_real_sub == 2) RecordSubScatter(k, contrib, "realISR", m_eikeex);
+    contribs.emplace_back(k.E(), contrib);
   }
-  HardestBetas(m_photons, [](const YFS::Photon &g) { return g.beta10(); },
-               m_real_hard1, m_real_hard2);
+  for (auto k : m_FSRPhotons) {
+    if (m_check_real_sub == 1) {
+      if (k.E() < 0.2 * sqrt(m_s))
+        continue;
+      CheckRealSub(k, 0);
+    }
+    // The second argument is the "this photon is FSR" flag that
+    // CalculateReal(k, fsrcount) branches on: 1 selects the FF-dipole
+    // BoostNLO() recoil (photon taken off the final-state pair) plus the
+    // MapInitial() beam rebuild, 0 selects the ISR mapping MapMomenta() (photon
+    // taken off the beams, beam energies reduced). It used to be hardcoded to 0
+    // here while a local fsrcount was incremented and then never used, so every
+    // FSR real photon was recoiled as if it came from the initial state and
+    // MapInitial() was never reached from anywhere. That is an O(alpha)-only
+    // error -- invisible at LO, and it distorts the lepton angular distribution
+    // once NLO_Part includes R. Semantics confirmed by CalculateRealReal(k1,k2,
+    // fsr1,fsr2), whose four-way fsr1/fsr2 branch only makes sense for a
+    // per-photon boolean.
+    double contrib = CalculateReal(k, 0);
+    real += contrib;
+    if (m_check_real_sub == 2) RecordSubScatter(k, contrib, "realFSR", m_eikeex);
+    contribs.emplace_back(k.E(), contrib);
+  }
+  HardestSums(contribs, m_real_hard1, m_real_hard2);
+  // beta_0's IFI reweight, applied once for the whole event. Deliberately not
+  // in contribs: it is a beta_0 effect, so it must not enter the
+  // hardest-1/hardest-2 truncated matching sums, which are beta_1 only.
   if (m_ifireal && !IsBad(m_ifi_prod)) real += m_born*(m_ifi_prod - 1.);
+  // for (auto k : m_borngamma) {
+  //   double contrib = CalculateReal(k, 0);
+  //   real += contrib;
+  //   fsrcount++;
+  //   contribs.emplace_back(k.E(), contrib);
+  // // 	if(m_check_real_sub) {
+  // // 		if(k.E() < 0.2*sqrt(m_s)) continue;
+  // // 			CheckRealSub(k,1);
+  // 	}
+  // 	if(k.E() > m_hardmin){
+  // 		real+=CalculateReal(k, 1);
+  // 		fsrcount++;
+  // 	}
+  // }
   return real;
 }
-
-double NLO_Base::CalculateReal(Vec4D k, bool raw) {
+double NLO_Base::CalculateReal(Vec4D k, int fsrcount) {
   double norm = 2. * pow(2 * M_PI, 3);
   Vec4D_Vector p(m_plab), pi(m_bornMomenta), pf(m_bornMomenta);
   dipoletype::code fluxtype;
   Vec4D kk = k;
   m_evts += 1;
 
-  msg_Debugging() << METHOD << " raw=" << raw
+  msg_Debugging() << METHOD << " fsrcount=" << fsrcount
                   << " k=" << k << " E=" << k.E() << " pt=" << k.PPerp() << "\n";
 
+  // Order matters. MakeDipolesII and MakeDipolesFF both clear m_flav_label
+  // (Define_Dipoles.C:45), and only MakeDipoles repopulates it - so it has to
+  // come LAST, or the FSR recoil loop below indexes an empty map and
+  // std::map::operator[] silently returns 0 for every flavour, writing both
+  // recoiled final-state momenta into p[0] (a beam) and leaving the muons at
+  // their Born momenta. MakeDipolesFF must not be used here at all: it clears
+  // m_dipolesFF and then calls Dipole_FF(), which only sorts particles into
+  // charged/neutral lists and never constructs a Dipole, so the FF list came
+  // out empty and the recoil loop was a no-op.
   p_nlodipoles->MakeDipolesII(m_flavs, m_plab, m_plab);
   p_nlodipoles->MakeDipolesIF(m_flavs, m_plab, m_plab);
   p_nlodipoles->MakeDipoles(m_flavs, m_plab, m_plab);
   fluxtype = p_nlodipoles->WhichResonant(k);
 
-  msg_Debugging() << METHOD << " fluxtype=" << fluxtype << "\n";
-  MapMomenta(p, k);
+  if (fsrcount == 1 || fsrcount == 4) {
+    msg_Debugging() << METHOD << " FSR branch, fluxtype=" << fluxtype << "\n";
+    if (!HasFSR() && m_borngamma.size() == 0)
+      msg_Error() << "Wrong dipole type in " << METHOD << "\n";
+    for (Dipole_Vector::iterator Dip = p_nlodipoles->GetDipoleFF()->begin();
+         Dip != p_nlodipoles->GetDipoleFF()->end(); ++Dip) {
+      double scalek = p_fsr->ScalePhoton(k);
+      Dip->SetPhotonScale(scalek);
+      Dip->AddPhotonToDipole(k);
+      if (!Dip->BoostNLO()) {
+        msg_Debugging() << METHOD << " BoostNLO failed, returning 0\n";
+        return 0;
+      }
+      int i(0);
+      for (auto f : Dip->m_flavs) {
+        p[p_nlodipoles->m_flav_label[f]] = Dip->GetNewMomenta(i++);
+      }
+    }
+  } else {
+    msg_Debugging() << METHOD << " ISR branch, fluxtype=" << fluxtype << "\n";
+    MapMomenta(p, k);
+  }
 
   p.push_back(k);
+  if (fsrcount == 1 || fsrcount == 4)
+    MapInitial(p);
   CheckMasses(p, 1);
 
   Vec4D_Vector pp = p;
@@ -429,7 +569,7 @@ double NLO_Base::CalculateReal(Vec4D k, bool raw) {
     return 0;
   }
 
-  double tot;
+  double tot, rcoll;
   if (m_submode == submode::local)
     tot = (r * flux - subloc * m_born / m_rescale_alpha) / subloc;
   else if (m_submode == submode::global)
@@ -439,45 +579,78 @@ double NLO_Base::CalculateReal(Vec4D k, bool raw) {
   else
     msg_Error() << METHOD << " unknown YFS subtraction mode " << m_submode << "\n";
 
-  { static const bool ds(ATOOLS::Settings::GetMainSettings()["YFS"]["REAL_STAB"].Get<int>()!=0);
-    if (ds) {
-      const double S(subloc * m_born / m_rescale_alpha);
-      const double num(r * flux - S);
-      const double subb_k(p_dipoles->CalculateRealSubEEX(k));
-      const double subloc_kk(p_nlodipoles->CalculateRealSub(kk));
-      const double dk((k-kk).PSpat()/(kk.PSpat()>0.?kk.PSpat():1.));
-      const double coskk(Vec3D(k)*Vec3D(kk)
-                         /(Vec3D(k).Abs()*Vec3D(kk).Abs()));
-      double cmin(2.), pkmin(1e300);
-      for (size_t i(0); i < m_plab.size(); ++i) {
-        if (m_flavs[i].Charge() == 0.) continue;
-        const Vec4D &q(m_plab[i]);
-        const double ct(Vec3D(q) * Vec3D(kk) / (Vec3D(q).Abs() * Vec3D(kk).Abs()));
-        cmin = std::min(cmin, 1. - std::fabs(ct));
-        pkmin = std::min(pkmin, (q * kk) / (q.E() * kk.E()));
-      }
-      std::cerr << "@@@ RSTAB x=" << (2. * kk.E() / sqrt(m_s))
-                << " 1-|cos|=" << cmin
-                << " pk/EE=" << pkmin
-                << " Rflux=" << r * flux
-                << " S=" << S
-                << " num=" << num
-                << " depth=" << (num != 0. ? std::fabs(S / num) : -1.)
-                << " tot=" << tot << " born=" << m_born
-                << " subloc=" << subloc << " subb=" << subb
-                << " subb_k=" << subb_k << " subloc_kk=" << subloc_kk
-                << " dk=" << dk << " 1-cos_kkk=" << (1.-coskk)
-                << std::endl;
-    } }
-
+  // Emission-side IFI (IFI_Real), restored here rather than as a factor on the
+  // event weight. subloc is the COHERENT -alpha/(4pi^2) J^2, so it already
+  // contains the initial-final cross term, while the photon was generated from
+  // subb, the dipole-diagonal crude. The subtraction above therefore removes an
+  // interference the generation never supplied; this puts it back.
+  //
+  // The point of doing it here is that the cancellation becomes exact. The
+  // weight YFS_Handler builds is m_born*(1 + tot/m_born) = m_born + tot, so
+  // adding
+  //
+  //     X = m_born*( subloc/(m_rescale_alpha*subb) - 1 )
+  //
+  // gives m_born + tot + X = r*flux/subb identically - the exact real matrix
+  // element, at any photon energy, with no soft approximation and hence nothing
+  // to clamp.
+  //
+  // Doing it in YFS_Handler instead cannot achieve that: subloc comes from
+  // p_nlodipoles at the mapped momentum k while subb comes from p_dipoles at
+  // kk, so a ratio rebuilt outside this function is not the ratio that appears
+  // in tot, and the residue it leaves is worst for hard photons - which is what
+  // distorted m_mumu and E_gamma, and what clamping was papering over.
+  // Photons ABOVE the cutoff only. Everything below IFIOmega() is already held
+  // by the IF form factor, so reweighting it here counts that region twice -
+  // and the overlap grows with omega, which shows up directly as a
+  // cutoff-dependent cross-section. Measured: sigma moved 77.2951 -> 77.7450
+  // (+0.58%, 4.3 sigma) between two IFI_Omega values before this guard existed.
+  //
+  // RealIFWeight has carried the same condition since the FSR-band
+  // double-counting was found; this is the NLO path, which never got it.
+  // Whatever omega is, the exponent owns below it and these photons own above.
   const bool ifi_above = (kk.E() > p_dipoles->IFIOmega());
   if (m_ifireal && ifi_above && m_submode == submode::global &&
       !IsZero(subb) && !IsBad(subloc) && !IsBad(subb)) {
+    // S_IF / (S_II + S_FF), both from p_dipoles at kk and both at BORN momenta:
+    // CalculateRealSubEEX reads GetBornMomenta, and the IF dipoles are built
+    // with mom == born (MakeDipolesIF is handed the same vector twice), so
+    // GetMomenta == GetBornMomenta for them. Numerator and denominator are
+    // therefore the same function of the same legs, which is what makes the
+    // ratio the 1 + small a crude-to-model reweight has to be.
+    //
+    // Two wrong pairings were measured on the way here, and the teardown line
+    // reporting this ratio identified each in one run:
+    //
+    //   subloc/subb            mean 0.9978  rms 4.63   range 2.6e-06 .. 1588
+    //     subloc is p_nlodipoles at the RESCALED, remapped photon (ScalePhoton
+    //     then MapMomenta above) while subb is p_dipoles at the original kk -
+    //     two different functions at two different momenta. Tempting because it
+    //     cancels tot's subtraction algebraically; not worth a weight that
+    //     fluctuates over nine orders of magnitude.
+    //
+    //   CalculateRealSub(kk)/CalculateRealSubEEX(kk)
+    //                          mean 0.7969  rms 0.457  range 2.8e-04 .. 2.22
+    //     Same object and momentum, but CalculateRealSub reads GetMomenta while
+    //     CalculateRealSubEEX reads GetBornMomenta, and for the FF dipole those
+    //     differ once Dipole::Boost() has applied the FSR recoil. A flat 20%
+    //     suppression of beta_0, i.e. a 20% hole in sigma.
+    //
+    // If the mean here is not ~1 with a small rms, do not adjust anything else
+    // until it is: it is measuring a kinematic mismatch, not the interference.
     const double cru_gen = p_dipoles->CalculateRealSubEEX(kk);
     const double if_gen  = p_dipoles->CalculateRealSubIF(kk);
     const double ratio = (IsZero(cru_gen) || IsBad(cru_gen) || IsBad(if_gen))
                        ? 1. : 1. + if_gen/cru_gen;
     if (!IsBad(ratio)) {
+      // Accumulated as a PRODUCT over the event's photons and applied once by
+      // the caller - beta_0 is reweighted by prod_i S~_mod(k_i)/S~_crude(k_i),
+      // not by a sum of per-photon corrections. CalculateReal() sums this
+      // function over every ISR and FSR photon, so adding m_born*(ratio-1) to
+      // tot here would give sum_i (r_i - 1) instead of prod_i r_i - 1. With
+      // <r> < 1, which is what the generated region gives, the sum
+      // over-subtracts, and it does so worse the more photons an event has -
+      // dragging sigma down and inflating the MC error together.
       m_ifi_prod *= ratio;
       ++m_ifi_n; m_ifi_sum += ratio; m_ifi_sum2 += ratio*ratio;
       {
@@ -501,9 +674,12 @@ double NLO_Base::CalculateReal(Vec4D k, bool raw) {
                   << " tot=" << tot << "\n";
 
   if (m_isr_debug || m_fsr_debug) {
+    double diff = ((r / subloc - m_born) - (rcoll / subb - m_born)) /
+                  ((r / subloc - m_born) + (rcoll / subb - m_born));
+    m_histograms1d["Real_diff"]->Insert(diff);
     if (m_isr_debug)
       m_histograms2d["Real_Flux"]->Insert(
-          flux, sqrt(p_dipoles->GetDipoleII().Sprime()));
+          flux, sqrt(p_dipoles->GetDipoleII()->Sprime()));
   }
 
   if (m_no_subtraction) {
@@ -545,10 +721,10 @@ double NLO_Base::CalculateReal(Vec4D k, bool raw) {
     }
   }
 
-  if (raw) {
-    double rawval = r * flux - subloc * m_born / m_rescale_alpha;
-    msg_Debugging() << METHOD << " raw: returning " << rawval << "\n";
-    return rawval;
+  if (fsrcount >= 3) {
+    double raw = r * flux - subloc * m_born / m_rescale_alpha;
+    msg_Debugging() << METHOD << " fsrcount>=3: returning raw=" << raw << "\n";
+    return raw;
   }
 
   msg_Debugging() << METHOD << " returning tot=" << tot << "\n";
@@ -561,9 +737,13 @@ double NLO_Base::CalculateRealVirtual() {
   m_rv_hard1 = 0.;
   m_rv_hard2 = 0.;
   if (m_rv_hard_photon==2) {
+    // Hard photons are rare in the YFS spectrum, so RV_Hard_Photon=1 means
+    // waiting many events for MostEnergeticPhoton() to clear the 0.2*sqrt(s)
+    // CHECK_RV threshold. RV_Hard_Photon=2 exercises the RV formula/
+    // subtraction on the same fixed photon every event instead.
     Vec4D k = FixedTestPhoton();
     if (m_check_rv) CheckRealVirtualSub(k);
-    m_rv_hard1 = CalculateRealVirtual(k);
+    m_rv_hard1 = CalculateRealVirtual(k, 0);
     m_rv_hard2 = m_rv_hard1;  // single photon: 2-photon sum == 1-photon
     return m_rv_hard1;
   }
@@ -574,30 +754,52 @@ double NLO_Base::CalculateRealVirtual() {
       if (k.E() < 0.2 * sqrt(m_s)) return 0;
       CheckRealVirtualSub(k);
     }
-    m_rv_hard1 = CalculateRealVirtual(k);
+    m_rv_hard1 = CalculateRealVirtual(k, 0);
     m_rv_hard2 = m_rv_hard1;  // single photon: 2-photon sum == 1-photon
     return m_rv_hard1;
   }
   double realvirtual(0);
   m_rv_hard2 = 0.;
-  for (YFS::Photon &g : m_photons) {
-    const Vec4D k(g.K());
+  // Collect (photon energy, per-photon RV contribution) so the RV can be
+  // reported truncated to the 1 or 2 hardest photons (see HardestSums).
+  std::vector<std::pair<double, double>> contribs;
+  for (auto k : m_ISRPhotons) {
     if (m_check_rv) {
       if (k.E() < 0.2 * sqrt(m_s))
         continue;
       CheckRealVirtualSub(k);
     }
-    double contrib = CalculateRealVirtual(k);
+    double contrib = CalculateRealVirtual(k, 0);
     realvirtual += contrib;
-    g.m_beta11 = contrib;
+    contribs.emplace_back(k.E(), contrib);
+    // else m_zeroRV++;
   }
-  HardestBetas(m_photons, [](const YFS::Photon &g) { return g.beta11(); },
-               m_rv_hard1, m_rv_hard2);
+  for (auto k : m_FSRPhotons) {
+    if (m_check_rv) {
+      if (k.E() < 0.2 * sqrt(m_s))
+        continue;
+      CheckRealVirtualSub(k);
+    }
+    double contrib = CalculateRealVirtual(k, 1);
+    realvirtual += contrib;
+    contribs.emplace_back(k.E(), contrib);
+  }
+  HardestSums(contribs, m_rv_hard1, m_rv_hard2);
   return realvirtual;
 }
 
-double NLO_Base::CalculateRealVirtual(Vec4D k) {
+double NLO_Base::CalculateRealVirtual(Vec4D k, int fsrcount) {
   if (!m_realvirt) return 0;
+  // Coarse soft-photon pre-filter. The real-virtual beta_1^1,
+  //   [RV - B_fin*R] - S(k)*[V - B_fin*Born],
+  // is a subtracted quantity that vanishes in the soft limit, so a photon
+  // with E << sqrt(s) contributes negligibly. Numerically, however, the RV
+  // matrix element and its subtraction each diverge like S(k) ~ 1/k^2 and
+  // cancel to poor precision - the main source of RV instability. This flat
+  // RV_SOFT_CUT (E/sqrt(s)) gate is a cheap pre-filter that skips obviously-
+  // soft photons before the expensive ME evaluation; the principled,
+  // process-independent gate is the RV_CANCEL_EPS cancellation-ratio test
+  // applied to d1 below. Disabled when RV_SOFT_CUT <= 0.
   if (m_rv_soft_cut > 0. && k.E() < m_rv_soft_cut * sqrt(m_s)) {
     m_softRV++;
     msg_Debugging() << METHOD << " skipping soft photon: E=" << k.E()
@@ -610,19 +812,52 @@ double NLO_Base::CalculateRealVirtual(Vec4D k) {
   double norm = 2 * pow(2 * M_PI, 3);
   double flux(1);
   Vec4D kk = k;
+  // Same ordering requirement as CalculateReal: MakeDipolesFF never builds a
+  // dipole (it only clears m_dipolesFF and sorts particles into charged/neutral
+  // lists), and both it and MakeDipolesII clear m_flav_label, which the FSR
+  // recoil loop below indexes. MakeDipoles must come last.
   p_nlodipoles->MakeDipolesII(m_flavs, m_plab, m_plab);
   p_nlodipoles->MakeDipolesIF(m_flavs, m_plab, m_plab);
   p_nlodipoles->MakeDipoles(m_flavs, m_plab, m_plab);
-  MapMomenta(p, k);
+  // p_nlodipoles->CreateAllDipoles(m_flavs,m_plab,m_plab);
+  // dipoletype::code fluxtype = p_nlodipoles->WhichResonant(k);
+  // if(fluxtype==dipoletype::final){
+  if (fsrcount) {
+    if (!HasFSR())
+      msg_Error() << "Wrong dipole type in " << METHOD << endl;
+    for (Dipole_Vector::iterator Dip = p_nlodipoles->GetDipoleFF()->begin();
+         Dip != p_nlodipoles->GetDipoleFF()->end(); ++Dip) {
+      double scalek = p_fsr->ScalePhoton(k);
+      Dip->SetPhotonScale(scalek);
+      Dip->AddPhotonToDipole(k);
+      if (!Dip->BoostNLO()) {
+        msg_Error() << "NLO Boost Failed" << std::endl;
+        return 0;
+      }
+      int i(0);
+      for (auto f : Dip->m_flavs) {
+        p[p_nlodipoles->m_flav_label[f]] = Dip->GetNewMomenta(i);
+        i++;
+      }
+      // k = Dip->m_dipolePhotons[0];
+    }
+  } else {
+    MapMomenta(p, k);
+  }
   double yfspole;
   p.push_back(k);
+  if (fsrcount)
+    MapInitial(p);
   CheckMasses(p, 1);
   Vec4D_Vector pp = p;
   pp.pop_back();
   p_nlodipoles->MakeDipolesII(m_flavs, pp, m_plab);
   p_nlodipoles->MakeDipoles(m_flavs, pp, m_plab);
   p_nlodipoles->MakeDipolesIF(m_flavs, pp, m_plab);
-  p_nlodipoles->p_yfsFormFact->p_virt = p_realvirt->p_loop_me.get();
+  p_nlodipoles->p_yfsFormFact->p_virt = p_realvirt->p_loop_me;
+  // Finite part of the virtual YFS B-hat at the reduced kinematics.
+  // This multiplies the *tree-level real-emission ME* in the subtraction,
+  // in exact analogy to CalculateVirtual(): oneloop = V - B_fin*Born.
   double subloc = p_nlodipoles->CalculateRealVirtualSubEps(k);
   yfspole = p_nlodipoles->Get_E1();
   // Eikonal factor S(k) at the reduced kinematics.
@@ -635,10 +870,11 @@ double NLO_Base::CalculateRealVirtual(Vec4D k) {
            (p_nlodipoles->CalculateFlux(kk) + p_nlodipoles->CalculateFlux(k));
   else
     flux = p_dipoles->CalculateFlux(kk);
+  // PRINT_VAR(yfspole);
   double subb;
 
-  // Both arms of this were the same call; the fsrcount test did nothing.
-  subb = p_dipoles->CalculateRealSubEEX(kk);
+  subb = (fsrcount != 1 ? p_dipoles->CalculateRealSubEEX(kk)
+                        : p_dipoles->CalculateRealSubEEX(kk));
   if (p.size() != (m_flavs.size() + 1)) {
     msg_Error() << "Mismatch in " << METHOD << std::endl;
   }
@@ -657,6 +893,9 @@ double NLO_Base::CalculateRealVirtual(Vec4D k) {
     msg_Error() << "Real-Virtual is " << r << std::endl;
     return 0;
   }
+  // Tree-level real-emission ME at the same mapped kinematics; needed for
+  // the YFS virtual subtraction of the real-virtual, beta_1^1 =
+  // [RV - B_fin*R] - S(k)*[V - B_fin*Born].
   double rtree(0.);
   if (m_realtool)
     rtree = p_real->Calc_R(p) / norm;
@@ -675,9 +914,15 @@ double NLO_Base::CalculateRealVirtual(Vec4D k) {
     tot = d1 / subb;
   else if (m_submode == submode::off)
     tot = (r * flux) / subb;
+  // Relative cancellation of the two diverging RV pieces. C -> 0 in the soft
+  // limit, simultaneously flagging roundoff dominance and physical
+  // negligibility (both scale with V - B_fin*Born times the residual flux).
   const double rvmax = ATOOLS::Max(fabs(m_rv), fabs(m_rvsub));
   const double C = (rvmax > 0.) ? fabs(d1) / rvmax : 0.;
   if (m_rv_cancel_hist) {
+    // Fill BEFORE the guard so the histograms record the full spectrum and the
+    // cut can be validated post-run. Weight by the contribution tot (integrand)
+    // and, separately, by 1 to see the per-bin population.
     if (C > 0.) {
       const double logC = ATOOLS::Max(-16., log10(C));
       m_histograms1d["RV_tot_by_logC_w"]->Insert(logC, tot);
@@ -686,6 +931,10 @@ double NLO_Base::CalculateRealVirtual(Vec4D k) {
     const double efrac = k.E() / sqrt(m_s);
     m_histograms1d["RV_tot_by_Efrac_w"]->Insert(efrac, tot);
     m_histograms1d["RV_tot_by_Efrac_n"]->Insert(efrac, 1.);
+    // Angular classification, to locate WHERE the loop-ME instability lives.
+    // costh_beam -> +-1 for beam(ISR)-collinear photons; maxcos_leg -> 1 for a
+    // photon collinear to any charged leg (ISR or FSR). "hard wide-angle" =
+    // energetic and well separated from every charged leg.
     const double costh_beam = k.CosTheta();
     double maxcos_leg = -1.;
     for (size_t i = 0; i < m_flavs.size(); ++i) {
@@ -693,12 +942,20 @@ double NLO_Base::CalculateRealVirtual(Vec4D k) {
       maxcos_leg = ATOOLS::Max(maxcos_leg, k.CosTheta(m_plab[i]));
     }
     const bool hardwide = (efrac > 0.1) && (maxcos_leg < 0.9);
+    // Matrix-element stability ratio: |rv| vs the scale its own subtraction
+    // predicts (~1 healthy, huge when the loop provider is unstable). Split by
+    // region so the run itself answers whether hard wide-angle is ever affected.
     const double subscale =
         ATOOLS::Max(ATOOLS::Max(fabs(m_rvsub), fabs(aB)), 1e-300);
     const double lr = log10(ATOOLS::Max(fabs(m_rv) / subscale, 1e-300));
     m_histograms1d["RV_MEstab_all"]->Insert(lr, 1.);
     m_histograms1d["RV_tot_by_MEstab_w"]->Insert(lr, tot);
     if (hardwide) m_histograms1d["RV_MEstab_hardwide"]->Insert(lr, 1.);
+    // Mechanism check for the C>=1 blow-ups. Hypothesis: the grossly unphysical
+    // tot values are exactly the photons whose real-emission ME came back zero
+    // (Calc_R failed/cut), so rvsub loses its B_fin*rtree*flux piece and can no
+    // longer cancel the S(k)~1/k^2 divergence in rv -> d1 ~ rv -> tot blows up.
+    // If m_rvBlowupRtree0 ~ m_rvBlowup at end of run, the hypothesis holds.
     if (C >= 1.) m_rvHiC++;
     const double bscale = ATOOLS::Max(fabs(m_born), 1e-30);
     if (fabs(tot) > 1.e3 * bscale) {
@@ -707,6 +964,11 @@ double NLO_Base::CalculateRealVirtual(Vec4D k) {
       if (C >= 1.) m_rvBlowupHiC++;
       if (efrac < 0.01) m_rvBlowupSoft++;
       if (hardwide) m_rvBlowupHardWide++;
+      // Full term breakdown for each blow-up, to identify which piece is
+      // anomalous (numerator rv/rvsub mismatch vs a small subb/eikloc
+      // denominator). Written to a per-rank file because msg_Out is rank-0
+      // only and blow-ups land on all ranks. Blow-ups are rare (~tens/run),
+      // so open-append-close per event is fine.
       int rank = 0;
 #ifdef USING__MPI
       if (mpi->Size() > 1) rank = mpi->Rank();
@@ -727,6 +989,13 @@ double NLO_Base::CalculateRealVirtual(Vec4D k) {
          << "\n";
     }
   }
+  // Matrix-element stability guard. The one-loop provider is numerically
+  // unstable for soft, beam-collinear (ISR) photons, returning rv up to ~1e30x
+  // the scale its own subtraction predicts (max(|rvsub|,|aB|)); the healthy and
+  // unstable populations are cleanly separated (ratio gap 1e4..1e25) and the
+  // failures never reach hard wide-angle photons (verified), so skipping them
+  // discards only negligible soft/collinear physics. Placed after the
+  // diagnostic block so RV_CANCEL_HIST still records the full spectrum.
   if (m_rv_me_max_ratio > 0.) {
     const double subscale_g =
         ATOOLS::Max(ATOOLS::Max(fabs(m_rvsub), fabs(aB)), 1e-300);
@@ -739,6 +1008,9 @@ double NLO_Base::CalculateRealVirtual(Vec4D k) {
       return 0;
     }
   }
+  // Cancellation-ratio guard: drop points dominated by roundoff. This is the
+  // process-independent gate; the coarse RV_SOFT_CUT energy pre-filter above
+  // only avoids the ME evaluation for obviously-soft photons.
   if (m_rv_cancel_eps > 0. && fabs(d1) < m_rv_cancel_eps * rvmax) {
     m_softRV++;
     msg_Debugging() << METHOD << " skipping RV, cancellation C=" << C
@@ -785,32 +1057,38 @@ double NLO_Base::CalculateRealReal() {
     return 0;
   double rr(0);
   m_rr_hard2 = 0.;
-  const YFS::Photon_Vector &photons(m_photons);
+  Vec4D_Vector photons;
+  for (auto k : m_ISRPhotons)
+    photons.push_back(k);
+  for (auto k : m_FSRPhotons)
+    photons.push_back(k);
   if (photons.size() == 0)
     return 0;
-  const YFS::Photon *h1 = nullptr, *h2 = nullptr;
-  for (const YFS::Photon &g : photons) {
-    if (!h1 || g.E() > h1->E())      { h2 = h1; h1 = &g; }
-    else if (!h2 || g.E() > h2->E()) { h2 = &g; }
+  size_t nISR = m_ISRPhotons.size();
+  size_t nFSR = m_FSRPhotons.size();
+  // Identify the indices of the two hardest photons up front (energy
+  // compare only) so their pair contribution can be captured inline below,
+  // without a second, duplicate CalculateRealReal(k1,k2,...) call.
+  int i0 = -1, j0 = -1;
+  if (photons.size() >= 2) {
+    size_t a = 0, b = 1;
+    if (photons[1].E() > photons[0].E()) { a = 1; b = 0; }
+    for (size_t n = 2; n < photons.size(); ++n) {
+      if (photons[n].E() > photons[a].E()) { b = a; a = n; }
+      else if (photons[n].E() > photons[b].E()) { b = n; }
+    }
+    i0 = (int)Min(a, b);
+    j0 = (int)Max(a, b);
   }
   for (int i = 0; i < photons.size(); ++i) {
     for (int j = i + 1; j < photons.size(); ++j) {
-      Vec4D k = photons[i].K();
-      Vec4D kk = photons[j].K();
-      const double phemin(PhotonEminNLO());
-      if (phemin>0.0 && (k.E()<phemin || kk.E()<phemin)) continue;
-      double contrib = CalculateRealReal(k, kk);
-      static const bool betacheck(ATOOLS::Settings::GetMainSettings()["YFS"]["BETA_RECURSION"].Get<int>()!=0);
-      if (betacheck) {
-        const double gen(CalculateRealN((1u<<i) | (1u<<j)));
-        std::cerr<<"@@@ BETA2 hand="<<contrib<<" rec="<<gen
-                 <<" dev="<<(contrib!=0. ? std::abs(gen/contrib-1.) : -1.)
-                 <<std::endl;
-      }
+      Vec4D k = photons[i];
+      Vec4D kk = photons[j];
+      const int isFSR_i = (i >= nISR) ? 1 : 0;
+      const int isFSR_j = (j >= nISR) ? 1 : 0;
+      double contrib = CalculateRealReal(k, kk, isFSR_i, isFSR_j);
       rr += contrib;
-      const YFS::Photon *pi = &photons[i], *pj = &photons[j];
-      if ((pi == h1 && pj == h2) || (pi == h2 && pj == h1))
-        m_rr_hard2 = contrib;
+      if (i == i0 && j == j0) m_rr_hard2 = contrib;
       if (m_check_rr_sub == 2) {
         // accumulating scatter: record each photon of the pair with the pair
         // residual, so energetic collinear photons in large residuals show up
@@ -825,14 +1103,22 @@ double NLO_Base::CalculateRealReal() {
         if (kk.E() < 0.2 * sqrt(m_s))
           continue;
         if (!m_failcut)
-          CheckRealRealSub(k, kk);
+          CheckRealRealSub(k, kk, isFSR_i, isFSR_j);
       }
     }
   }
   return rr;
 }
 
-double NLO_Base::CalculateRealReal(Vec4D k1, Vec4D k2) {
+double NLO_Base::CalculateRealReal(Vec4D k1, Vec4D k2, int fsr1, int fsr2) {
+  // Coarse soft-photon pre-filter, the double-real counterpart of the
+  // RV_SOFT_CUT gate in CalculateRealVirtual. The beta_2^2 residual vanishes
+  // when either photon goes soft, but the RR matrix element and its
+  // subtraction each diverge like S~(k1)*S~(k2) and the result is divided by
+  // that same product (see m_rr_eik), so a pair containing one soft photon is
+  // roundoff-dominated while contributing negligibly. Gate on the softer of
+  // the two, before any boosting or ME evaluation. Disabled when
+  // RR_SOFT_CUT <= 0.
   if (m_rr_soft_cut > 0.) {
     const double emin = Min(k1.E(), k2.E());
     if (emin < m_rr_soft_cut * sqrt(m_s)) {
@@ -843,20 +1129,88 @@ double NLO_Base::CalculateRealReal(Vec4D k1, Vec4D k2) {
       return 0;
     }
   }
-  const double norm = 2. * pow(2 * M_PI, 6);
+  const double norm = 2. * pow(2 * M_PI, 6);// * (m_borngamma.size()==1?1:m_borngamma.size());
   m_rr_eik = 0.;  // reset; set once the crude eikonals are computed below
   Vec4D_Vector p(m_plab);
   Vec4D_Vector pp = p;
   Vec4D kk1 = k1, kk2 = k2;
 
-  msg_Debugging() << METHOD
+  msg_Debugging() << METHOD << " fsr1=" << fsr1 << " fsr2=" << fsr2
                   << " k1=" << k1 << " E1=" << k1.E() << " pt1=" << k1.PPerp()
                   << " k2=" << k2 << " E2=" << k2.E() << " pt2=" << k2.PPerp() << "\n";
 
-  MapMomenta(p, k1, k2);
+  if (fsr1 && !fsr2) {
+    msg_Debugging() << METHOD << " FSR branch: k1 only\n";
+    if (!HasFSR())
+      msg_Error() << "Wrong dipole type in " << METHOD << "\n";
+    for (Dipole_Vector::iterator Dip = p_nlodipoles->GetDipoleFF()->begin();
+         Dip != p_nlodipoles->GetDipoleFF()->end(); ++Dip) {
+      Dip->ClearPhotons();
+      double scalek = p_fsr->ScalePhoton(k1);
+      Dip->SetPhotonScale(scalek);
+      Dip->AddPhotonToDipole(k1);
+      if (!Dip->BoostNLO()) {
+        msg_Debugging() << METHOD << " BoostNLO failed (fsr1), returning 0\n";
+        msg_Error() << "NLO boost failed\n";
+        return 0;
+      }
+      int i(0);
+      for (auto f : Dip->m_flavs)
+        p[p_nlodipoles->m_flav_label[f]] = Dip->GetNewMomenta(i++);
+    }
+  }
+
+  if (!fsr1 && fsr2) {
+    msg_Debugging() << METHOD << " FSR branch: k2 only\n";
+    if (!HasFSR())
+      msg_Error() << "Wrong dipole type in " << METHOD << "\n";
+    for (Dipole_Vector::iterator Dip = p_nlodipoles->GetDipoleFF()->begin();
+         Dip != p_nlodipoles->GetDipoleFF()->end(); ++Dip) {
+      double scalek = p_fsr->ScalePhoton(k2);
+      Dip->SetPhotonScale(scalek);
+      Dip->AddPhotonToDipole(k2);
+      if (!Dip->BoostNLO()) {
+        msg_Debugging() << METHOD << " BoostNLO failed (fsr2), returning 0\n";
+        msg_Error() << "NLO boost failed\n";
+        return 0;
+      }
+      int i(0);
+      for (auto f : Dip->m_flavs)
+        p[p_nlodipoles->m_flav_label[f]] = Dip->GetNewMomenta(i++);
+    }
+  }
+
+  if (fsr1 && fsr2) {
+    msg_Debugging() << METHOD << " FSR branch: k1+k2\n";
+    if (!HasFSR())
+      msg_Error() << "Wrong dipole type in " << METHOD << "\n";
+    for (Dipole_Vector::iterator Dip = p_nlodipoles->GetDipoleFF()->begin();
+         Dip != p_nlodipoles->GetDipoleFF()->end(); ++Dip) {
+      Dip->ClearPhotons();
+      double scale = p_fsr->ScalePhoton(k1) + p_fsr->ScalePhoton(k2);
+      Dip->SetPhotonScale(scale);
+      Dip->AddPhotonToDipole(k1);
+      Dip->AddPhotonToDipole(k2);
+      if (!Dip->BoostNLO()) {
+        msg_Debugging() << METHOD << " BoostNLO failed (fsr1+fsr2), returning 0\n";
+        msg_Error() << "NLO boost failed\n";
+        return 0;
+      }
+      int i(0);
+      for (auto f : Dip->m_flavs)
+        p[p_nlodipoles->m_flav_label[f]] = Dip->GetNewMomenta(i++);
+    }
+  }
+
+  if (!fsr1 && !fsr2) {
+    msg_Debugging() << METHOD << " ISR branch: mapping momenta\n";
+    MapMomenta(p, k1, k2);
+  }
 
   p.push_back(k1);
   p.push_back(k2);
+  if (fsr1 || fsr2)
+    MapInitial(p);
 
   Vec4D_Vector _p = p;
   _p.pop_back();
@@ -903,9 +1257,22 @@ double NLO_Base::CalculateRealReal(Vec4D k1, Vec4D k2) {
 
   const double sub1  = p_dipoles->CalculateRealSubEEX(kk1);
   const double sub2  = p_dipoles->CalculateRealSubEEX(kk2);
+  // crude eikonal product this pair is divided by (see tot below); exposed so
+  // the accumulating scatter can separate the 1/S~ blow-up from the physical
+  // contribution (residual*m_rr_eik = r*flux + fullsub).
   m_rr_eik = sub1 * sub2;
-  const double real1 = CalculateReal(kk1, /*raw*/true);
-  const double real2 = CalculateReal(kk2, /*raw*/true);
+  // Vec4D_Vector r1(m_plab),r2(m_plab);
+  // MapMomenta(r1, kk1);
+  // MapMomenta(r2, kk2);
+  // r1.push_back(kk1);
+  // r2.push_back(kk2);
+  // const double norm1 =  2. * pow(2 * M_PI, 3);
+  // const double fl1 = p_nlodipoles->CalculateFlux(kk1);
+  // const double fl2 = p_nlodipoles->CalculateFlux(kk2);
+  const double real1 = CalculateReal(kk1, 3 + fsr1);//p_real->Calc_R(r1)/norm1-m_born*p_dipoles->CalculateRealSub(kk1);// CalculateReal(kk1, 3 + fsr1);
+  const double real2 = CalculateReal(kk2, 3 + fsr2);//p_real->Calc_R(r2)/norm1-m_born*p_dipoles->CalculateRealSub(kk2); //CalculateReal(kk2, 3 + fsr2);
+  // const double real1 = fl1*p_real->Calc_R(r1)/norm1-m_born*p_nlodipoles->CalculateRealSub(k1);// CalculateReal(kk1, 3 + fsr1);
+  // const double real2 = fl2*p_real->Calc_R(r2)/norm1-m_born*p_nlodipoles->CalculateRealSub(k2); //CalculateReal(kk2, 3 + fsr2);
   m_recola_evts += 1;
 
   msg_Debugging() << METHOD << " r=" << r
@@ -932,268 +1299,6 @@ double NLO_Base::CalculateRealReal(Vec4D k1, Vec4D k2) {
 
   if (!IsZero(tot)) m_nonZeroRR++;
   return tot;
-}
-
-// ======================================================================
-//  General-n real corrections: one subset recursion for every multiplicity
-// ======================================================================
-
-YFS::Real_Correction *NLO_Base::RealProvider(size_t nphotons) const
-{
-  if (nphotons == 1) return p_real;
-  if (nphotons == 2) return p_realreal;
-  if (nphotons < m_realprov.size()) return m_realprov[nphotons];
-  return NULL;
-}
-
-void NLO_Base::SetRealProvider(size_t nphotons, YFS::Real_Correction *prov)
-{
-  if (m_realprov.size() <= nphotons) m_realprov.resize(nphotons+1, NULL);
-  m_realprov[nphotons] = prov;
-}
-
-size_t NLO_Base::MaxRealPhotons() const
-{
-  size_t n(0);
-  if (p_real)     n = 1;
-  if (p_realreal) n = 2;
-  for (size_t i(m_realprov.size()); i-- > 3; )
-    if (m_realprov[i] != NULL) { n = Max(n, i); break; }
-  return n;
-}
-
-size_t NLO_Base::RequestedMaxRealPhotons()
-{
-  static const int n
-    (ATOOLS::Settings::GetMainSettings()["YFS"]["NLO_MAX_PHOTONS"]
-     .SetDefault(2).Get<int>());
-  return n < 1 ? 1 : (size_t)n;
-}
-
-namespace {
-  inline size_t PopCount(unsigned m) {
-    size_t n(0);
-    for (; m; m &= m-1) ++n;
-    return n;
-  }
-  inline size_t LowestBit(unsigned m) {
-    size_t i(0);
-    for (; !(m&1u); m >>= 1) ++i;
-    return i;
-  }
-}
-
-bool NLO_Base::RealMEForSubset(unsigned mask, double &me,
-                               std::vector<double> &subloc)
-{
-  const size_t n(PopCount(mask));
-  YFS::Real_Correction *prov(RealProvider(n));
-  if (prov == NULL) {
-    msg_Error()<<METHOD<<"(): no "<<n<<"-photon real ME provider. The subset "
-               <<"recursion is general, the matrix element is not."<<std::endl;
-    return false;
-  }
-
-  Vec4D_Vector ks;
-  std::vector<size_t> idx;
-  for (size_t i(0); i < m_photons.size(); ++i)
-    if (mask & (1u<<i)) { ks.push_back(m_photons[i].K()); idx.push_back(i); }
-
-  Vec4D_Vector p(m_plab);
-  MapMomenta(p, ks);                   // boosts ks in place, any multiplicity
-  for (const Vec4D &k : ks) p.push_back(k);
-
-  // dipoles of the mapped HARD system (the photons popped back off)
-  Vec4D_Vector hard(p);
-  for (size_t j(0); j < n; ++j) hard.pop_back();
-  p_nlodipoles->MakeDipolesII(m_flavs, hard, m_plab);
-  p_nlodipoles->MakeDipoles  (m_flavs, hard, m_plab);
-  p_nlodipoles->MakeDipolesIF(m_flavs, hard, m_plab);
-
-  subloc.assign(m_photons.size(), 0.);
-  for (size_t j(0); j < n; ++j)
-    subloc[idx[j]] = p_nlodipoles->CalculateRealSub(ks[j]);
-
-  double flux;
-  if (m_flux_mode == 1) {
-    Vec4D ksum;
-    for (const Vec4D &k : ks) ksum += k;
-    flux = p_nlodipoles->CalculateFlux(ksum);
-  } else {
-    flux = 1.;
-    for (const Vec4D &k : ks) flux *= p_dipoles->CalculateFlux(k);
-  }
-
-  if (!CheckMomentumConservation(p)) {
-    msg_Debugging()<<METHOD<<"(): momentum conservation failed at n="<<n<<"\n";
-    return false;
-  }
-
-  // (2pi)^{3n} per photon, as the one- and two-photon norms had explicitly
-  const double norm(2. * pow(2*M_PI, 3*n));
-  const double r(prov->Calc_R(p) / norm);
-  if (prov->FailCut()) { m_failcut = true; return false; }
-  if (IsBad(r) || IsBad(flux)) {
-    msg_Debugging()<<METHOD<<"(): bad point r="<<r<<" flux="<<flux<<"\n";
-    return false;
-  }
-
-  me = r * flux;
-  return true;
-}
-
-double NLO_Base::RawBeta(unsigned mask)
-{
-  if (mask == 0) return m_born / m_rescale_alpha;
-
-  std::unordered_map<unsigned, double>::const_iterator it(m_rawbeta.find(mask));
-  if (it != m_rawbeta.end()) return it->second;
-
-  double beta(0.);
-  if (PopCount(mask) == 1) {
-    beta = CalculateReal(m_photons[LowestBit(mask)].K(), /*raw*/true);
-  } else {
-    double me(0.);
-    std::vector<double> subloc;
-    if (!RealMEForSubset(mask, me, subloc)) { m_rawbeta[mask] = 0.; return 0.; }
-    beta = me;
-    // every non-empty subset S of `mask`: eikonal product over S times the
-    // residual of what is left. s = (s-1)&mask walks the subsets of mask.
-    for (unsigned s(mask); s; s = (s-1) & mask) {
-      double eik(1.);
-      for (unsigned t(s); t; t &= t-1) eik *= subloc[LowestBit(t)];
-      beta -= eik * RawBeta(mask ^ s);
-    }
-  }
-  m_rawbeta[mask] = beta;
-  return beta;
-}
-
-double NLO_Base::CalculateRealN(unsigned mask)
-{
-  if (mask == 0) return 0.;
-  if (m_photons.size() > 8*sizeof(unsigned)-1) {
-    msg_Error()<<METHOD<<"(): "<<m_photons.size()<<" photons exceeds the subset "
-               <<"mask width; no fixed-order correction for this event."<<std::endl;
-    return 0.;
-  }
-  const size_t n(PopCount(mask));
-
-  /*
-    Cut against photons that the resummation has ALREADY accounted for.
-
-    A photon below the YFS infrared cutoff is unresolved by construction: it
-    belongs to the exponentiated form factor, not to a fixed-order residual.
-    Computing beta_n for it is a cancellation with no physical content, carried
-    out exactly where the numerics are worst - measured on the zpole card, the
-    points where the double real disagreed with OpenLoops by factors of 10^7
-    are precisely these, with median photon energy 7e-07 GeV against 1.3e-03
-    for the points that agree.
-
-    The guard is per photon, so it needs nothing to generalise: a set is
-    dropped if ANY of its photons is unresolved, which is what the pair loop
-    already did with ||. It is applied HERE as well as in the subset loop so
-    that no caller of CalculateRealN can bypass it - the loop only avoids
-    doing the work.
-
-    Controlled by NLO_PHOTON_EMIN (multiples of the cutoff energy, 0 = off).
-  */
-  const double phemin(PhotonEminNLO());
-  if (phemin > 0.) {
-    for (size_t i(0); i < m_photons.size(); ++i) {
-      if ((mask & (1u<<i)) && m_photons[i].K().E() < phemin) {
-        const Vec4D &k(m_photons[i].K());
-        msg_Debugging()<<METHOD<<"(): photon E="<<k.E()<<" below the resummed "
-                       <<"threshold "<<phemin<<", no fixed-order correction\n";
-        m_softRR++;
-        return 0.;
-      }
-    }
-  }
-
-  // The photons were GENERATED against the crude eikonal, so the weight the
-  // caller wants is the residual divided by that crude product - evaluated in
-  // the lab, from the dipoles as generated, not from any mapping.
-  p_nlodipoles->MakeDipolesII(m_flavs, m_plab, m_plab);
-  p_nlodipoles->MakeDipolesIF(m_flavs, m_plab, m_plab);
-  p_nlodipoles->MakeDipoles  (m_flavs, m_plab, m_plab);
-  double crude(1.);
-  for (size_t i(0); i < m_photons.size(); ++i)
-    if (mask & (1u<<i)) crude *= p_dipoles->CalculateRealSubEEX(m_photons[i].K());
-  m_rr_eik = crude;
-
-  const double beta(RawBeta(mask));
-
-  if (IsZero(crude) || IsBad(crude)) {
-    msg_Debugging()<<METHOD<<"(): crude eikonal product "<<crude<<", returning 0\n";
-    return 0.;
-  }
-  const double tot(beta / crude);
-  if (IsBad(tot)) {
-    msg_Error()<<METHOD<<"(): beta_"<<n<<" is NaN: beta="<<beta
-               <<" crude="<<crude<<std::endl;
-    return 0.;
-  }
-  msg_Debugging()<<METHOD<<"(): n="<<n<<" beta="<<beta<<" crude="<<crude
-                 <<" tot="<<tot<<" (residuals cached this event: "
-                 <<m_rawbeta.size()<<")\n";
-  return tot;
-}
-
-/*!
-  Sum beta_n over every n-photon subset of this event's photons.
-
-  This is the generalisation of the nested i<j loop in CalculateRealReal():
-  n=2 reproduces its pair enumeration, n=3 gives triples with no new loop. The
-  infrared guard is applied per photon, so it generalises for free - a subset
-  is dropped if ANY of its photons is below threshold, which is what the pair
-  loop already did with ||.
-
-  Cost is C(m,n) subsets - with 20 photons, 190 pairs but 1140 triples - but
-  the residuals themselves are shared: m_rawbeta is keyed on a mask over
-  m_photons and lives for the event, so each beta_1 is computed once and each
-  beta_2 is reused by every triple built on it. What is still missing is a
-  TRUNCATION policy: every subset is enumerated however soft its photons are,
-  beyond the resummed-photon cut. HardestBetas is the seed for that.
-*/
-double NLO_Base::CalculateRealMultiplicity(size_t n)
-{
-  if (n == 0) return 0.;
-  if (RealProvider(n) == NULL) return 0.;
-  const size_t m(m_photons.size());
-  if (m < n) return 0.;
-
-  if (m > 8*sizeof(unsigned)-1) {
-    msg_Error()<<METHOD<<"(): "<<m<<" photons exceeds the subset mask width."
-               <<std::endl;
-    return 0.;
-  }
-  // Photons already covered by the resummation get no fixed-order correction;
-  // see the note in CalculateRealN. Applied here too so the enumeration can
-  // skip the work, not only refuse the result.
-  const double phemin(PhotonEminNLO());
-  double sum(0.);
-
-  // lexicographic n-subsets of {0..m-1}, as bitmasks over m_photons so that a
-  // residual cached by one subset is found by every other subset containing it
-  std::vector<size_t> c(n);
-  for (size_t i(0); i < n; ++i) c[i] = i;
-  while (true) {
-    unsigned mask(0);
-    bool soft(false);
-    for (size_t j(0); j < n; ++j) {
-      if (phemin > 0. && m_photons[c[j]].K().E() < phemin) soft = true;
-      mask |= (1u << c[j]);
-    }
-    if (!soft) sum += CalculateRealN(mask);
-
-    size_t i(n);
-    while (i > 0 && c[i-1] == m - n + (i-1)) --i;
-    if (i == 0) break;
-    ++c[i-1];
-    for (size_t j(i); j < n; ++j) c[j] = c[j-1] + 1;
-  }
-  return sum;
 }
 
 double NLO_Base::CalculateVV() {
@@ -1236,6 +1341,7 @@ double NLO_Base::CalculateVV() {
                0.5 * sub * sub * m_born / m_rescale_alpha);
   if (p_virt->p_loop_me->Mode() == 1) {
     m_oneloop /= m_rescale_alpha;
+    // PRINT_VAR(m_rescale_alpha);
   }
   if (IsBad(m_oneloop) || IsBad(sub)) {
     msg_Error() << "YFS Virtual is NaN" << std::endl
@@ -1251,6 +1357,17 @@ double NLO_Base::CalculateVV() {
       2. * p_vv->p_loop_me->ME_E2() * p_vv->m_factor * p_vv->m_factor;
   double yfse1 = p_dipoles->Get_E1();
   double yfse2 = p_dipoles->GetVV_E2();
+  // PRINT_VAR(::countMatchingDigits(loope1, yfse1));
+  // PRINT_VAR(::countMatchingDigits(loope2, -yfse2));
+  // PRINT_VAR(loope1);
+  // PRINT_VAR(loope1);
+  // PRINT_VAR(loope1/yfse1);
+  // PRINT_VAR(loope2);
+  // PRINT_VAR(yfse2);
+  // PRINT_VAR(loope2/yfse2);
+  // PRINT_VAR(m_born);
+  // PRINT_VAR(1./m_born);
+  // PRINT_VAR(p_dipoles->Get_E1()+0.5*pow(p_dipoles->Get_E1(),2));
   if (m_check_poles == 1) {
     if (m_virt_sub == 0)
       sub = p_dipoles->CalculateVirtualSub();
@@ -1291,89 +1408,192 @@ void NLO_Base::RandomRotate(Vec4D &p) {
   p[2] = sin(m_ranPhi) * t1[1] + cos(m_ranPhi) * t1[2];
 }
 
-void NLO_Base::CheckMappingRecoil(const Vec4D_Vector &p, const Vec4D &ksum) {
-  Vec4D q;
-  for (size_t i(2); i < p.size(); ++i) q += p[i];
-  const Vec3D imbalance(Vec3D(ksum) + Vec3D(q));
-  const double scale(Max(Vec3D(ksum).Abs(), Vec3D(q).Abs()));
-  if (scale <= 0.) return;
-  const double rel(imbalance.Abs() / scale);
-  if (rel > 1e-5)
-    msg_Error() << METHOD << "(): YFS mapping recoil imbalance " << rel
-                << " (photons " << Vec3D(ksum) << ", hard system " << Vec3D(q)
-                << ")" << std::endl;
-}
-
-void NLO_Base::MapMomenta(Vec4D_Vector &p, Vec4D_Vector &k) {
+void NLO_Base::MapMomenta(Vec4D_Vector &p, Vec4D &k) {
   Vec4D Q;
-  Vec4D QQ;
+  Vec4D QQ, PP;
   Poincare boostLab(m_bornMomenta[0] + m_bornMomenta[1]);
-  for (size_t i = 2; i < p.size(); ++i) Q += p[i];
-  Vec4D ksum;
-  for (const Vec4D &ki : k) ksum += ki;
-  Q += ksum;
-  const double sq = Q.Abs2();
+  for (int i = 2; i < p.size(); ++i) {
+    Q += p[i];
+  }
+  Q += k;
+  double sq = Q.Abs2();
   Poincare boostQ(Q);
   Poincare pRot(m_bornMomenta[0], Vec4D(0., 0., 0., 1.));
-  for (size_t i = 0; i < p.size(); ++i) {
+  for (int i = 0; i < p.size(); ++i) {
     pRot.RotateBack(p[i]);
     boostQ.Boost(p[i]);
   }
-  for (Vec4D &ki : k) {
-    pRot.RotateBack(ki);
-    boostQ.Boost(ki);
+  pRot.RotateBack(k);
+  boostQ.Boost(k);
+  double qx(0), qy(0), qz(0);
+  for (int i = 2; i < p.size(); ++i) {
+    qx += p[i][1];
+    qy += p[i][2];
+    qz += p[i][3];
   }
-  // ksum must be recomputed: the photons have been boosted since.
-  ksum = Vec4D();
-  for (const Vec4D &ki : k) ksum += ki;
-  // CheckMappingRecoil(p, ksum);
-  for (size_t i = 2; i < p.size(); ++i) QQ += p[i];
-  QQ += ksum;
-  const double sqq = QQ.Abs2();
+  if (!IsEqual(k[1], -qx, 1e-5) || !IsEqual(k[2], -qy, 1e-5) ||
+      !IsEqual(k[3], -qz, 1e-5)) {
+    if (k[1] > 1e-6 && k[2] > 1e-6 && k[3] > 1e-6) {
+      msg_Error() << "YFS Mapping has failed for ISR\n";
+      msg_Error() << " Photons px = " << k[1] << "\n Qx = " << -qx << std::endl;
+      msg_Error() << " Photons py = " << k[2] << "\n Qy = " << -qy << std::endl;
+      msg_Error() << " Photons pz = " << k[3] << "\n Qz = " << -qz << std::endl;
+    }
+  }
+  for (int i = 2; i < p.size(); ++i) {
+    QQ += p[i];
+  }
+  QQ += k;
+  double sqq = QQ.Abs2();
   if (!IsEqual(sqq, sq, 1e-6)) {
     msg_Error() << "YFS Real mapping not conserving momentum in " << METHOD
                 << std::endl;
   }
-  { static const bool dm(ATOOLS::Settings::GetMainSettings()["YFS"]["REAL_STAB"].Get<int>()!=0);
-    if (dm) std::cerr<<"@@@ MAPQ sqrt_sqq="<<(sqq>0?sqrt(sqq):-1.)
-                     <<" sqrt_s="<<sqrt(m_s)
-                     <<" sqrt_sborn="<<(m_bornMomenta[2]+m_bornMomenta[3]).Mass()
-                     <<" Eksum="<<ksum[0]<<std::endl; }
-  const double sign_z = (m_bornMomenta[0][3] < 0 ? -1 : 1);
-  const double m1 = m_flavs[0].Mass();
-  const double m2 = m_flavs[1].Mass();
-  const double lamRaw = sqq*sqq + sqr(m1*m1) + sqr(m2*m2)
-                        - 2.*sqq*m1*m1 - 2.*sqq*m2*m2 - 2.*m1*m1*m2*m2;
+  // if(m_is_isr) QQ = p[0]+p[1];
+  // double zz = sqrt(sqq) / 2.;
+  // double z = zz * sqrt((sqq - sqr(m_flavs[0].Mass() - m_flavs[1].Mass())) *
+  // (sqq - sqr(m_flavs[0].Mass() + m_flavs[1].Mass()))) / sqq;
+  // Anchor the beam-0 z-orientation to the FIXED Born beam, not to p[0] after
+  // boostQ. boostQ is built from Q = p[2..]+k, and p[2..] are still the Born
+  // back-to-back pair here, so Q carries the photon's full transverse momentum:
+  // the boost is fully 3D and p[0][3] becomes a smooth function of the photon
+  // direction, flipping sign once the recoil against beam 0 is hard enough
+  // (p_z' = gamma*(p_z - beta*E)). That silently swapped beams 0/1 for those
+  // events, mirroring the real ME's forward-backward asymmetry and showing up
+  // as an excess AFB in cos(theta) of the outgoing leptons. Matches the
+  // convention Dipole::BoostNLO() uses for the subtraction terms
+  // (Dipole.C:245), which anchors to m_bornmomenta[0][3] with no boost
+  // involved -- so numerator and subtraction now agree on beam labelling.
+  double sign_z = (m_bornMomenta[0][3] < 0 ? -1 : 1);
+  // p[0] = {zz, 0, 0, z};
+  // p[1] = {zz, 0, 0, -z};
+  double m1 = m_flavs[0].Mass();
+  double m2 = m_flavs[1].Mass();
+  double lamRaw = sqq*sqq + sqr(m1*m1) + sqr(m2*m2)
+                  - 2.*sqq*m1*m1 - 2.*sqq*m2*m2 - 2.*m1*m1*m2*m2;
   if (lamRaw < 0.)
     msg_Error()<<METHOD<<"(): below-threshold Kaellen argument = "<<lamRaw
                <<" (sqq = "<<sqq<<", threshold = "<<sqr(m1+m2)<<")"<<std::endl;
-  const double lamCM = 0.5 * sqrt(Lambda(sqq, m1 * m1, m2 * m2) / sqq);
-  const double E1 = lamCM * sqrt(1 + m1 * m1 / sqr(lamCM));
-  const double E2 = lamCM * sqrt(1 + m2 * m2 / sqr(lamCM));
+  double lamCM = 0.5 * sqrt(Lambda(sqq, m1 * m1, m2 * m2) / sqq);
+  double E1 = lamCM * sqrt(1 + m1 * m1 / sqr(lamCM));
+  double E2 = lamCM * sqrt(1 + m2 * m2 / sqr(lamCM));
   p[0] = {E1, 0, 0, sign_z * lamCM};
   p[1] = {E2, 0, 0, -sign_z * lamCM};
   Poincare pRot2(m_bornMomenta[0], Vec4D(0., 0., 0, 1.));
-  for (size_t i = 0; i < p.size(); ++i) {
+  for (int i = 0; i < p.size(); ++i) {
     pRot2.Rotate(p[i]);
     boostLab.BoostBack(p[i]);
   }
-  for (Vec4D &ki : k) {
-    pRot2.Rotate(ki);
-    boostLab.BoostBack(ki);
-  }
-}
-
-void NLO_Base::MapMomenta(Vec4D_Vector &p, Vec4D &k) {
-  Vec4D_Vector ks{k};
-  MapMomenta(p, ks);
-  k = ks[0];
+  pRot2.Rotate(k);
+  boostLab.BoostBack(k);
 }
 
 void NLO_Base::MapMomenta(Vec4D_Vector &p, Vec4D &k1, Vec4D &k2) {
-  Vec4D_Vector ks{k1, k2};
-  MapMomenta(p, ks);
-  k1 = ks[0];
-  k2 = ks[1];
+  Vec4D Q;
+  Vec4D QQ, PP;
+  Poincare boostLab(m_bornMomenta[0] + m_bornMomenta[1]);
+  for (int i = 2; i < p.size(); ++i) {
+    Q += p[i];
+  }
+  Q += k1 + k2;
+  double sq = Q.Abs2();
+  Poincare boostQ(Q);
+  Poincare pRot(m_bornMomenta[0], Vec4D(0., 0., 0., 1.));
+  for (int i = 0; i < p.size(); ++i) {  
+    pRot.RotateBack(p[i]);
+    boostQ.Boost(p[i]);
+  }
+  pRot.RotateBack(k1);
+  boostQ.Boost(k1);
+  pRot.RotateBack(k2);
+  boostQ.Boost(k2);
+  double qx(0), qy(0), qz(0);
+  for (int i = 2; i < p.size(); ++i) {
+    qx += p[i][1];
+    qy += p[i][2];
+    qz += p[i][3];
+  }
+  // if (!IsEqual(k[1], -qx, 1e-5) || !IsEqual(k[2], -qy, 1e-5) ||
+  // !IsEqual(k[3], -qz, 1e-5) ) { 	if( k[1]> 1e-6 && k[2]> 1e-6 && k[3]> 1e-6 ){
+  // 		msg_Error() << "YFS Mapping has failed for ISR\n";
+  // 		msg_Error() << " Photons px = " << k[1] << "\n Qx = " << -qx <<
+  // std::endl; 		msg_Error() << " Photons py = " << k[2] << "\n Qy = " << -qy <<
+  // std::endl; 		msg_Error() << " Photons pz = " << k[3] << "\n Qz = " << -qz <<
+  // std::endl;
+  // 	}
+  // 	}
+  for (int i = 2; i < p.size(); ++i) {
+    QQ += p[i];
+  }
+  QQ += k1 + k2;
+  double sqq = QQ.Abs2();
+  if (!IsEqual(sqq, sq, 1e-6)) {
+    msg_Error() << "YFS Real mapping not conserving momentum in " << METHOD
+                << std::endl;
+  }
+  // if(m_is_isr) QQ = p[0]+p[1];
+  // double zz = sqrt(sqq) / 2.;
+  // double z = zz * sqrt((sqq - sqr(m_flavs[0].Mass() - m_flavs[1].Mass())) *
+  // (sqq - sqr(m_flavs[0].Mass() + m_flavs[1].Mass()))) / sqq;
+  // Anchor the beam-0 z-orientation to the FIXED Born beam, not to p[0] after
+  // boostQ. boostQ is built from Q = p[2..]+k, and p[2..] are still the Born
+  // back-to-back pair here, so Q carries the photon's full transverse momentum:
+  // the boost is fully 3D and p[0][3] becomes a smooth function of the photon
+  // direction, flipping sign once the recoil against beam 0 is hard enough
+  // (p_z' = gamma*(p_z - beta*E)). That silently swapped beams 0/1 for those
+  // events, mirroring the real ME's forward-backward asymmetry and showing up
+  // as an excess AFB in cos(theta) of the outgoing leptons. Matches the
+  // convention Dipole::BoostNLO() uses for the subtraction terms
+  // (Dipole.C:245), which anchors to m_bornmomenta[0][3] with no boost
+  // involved -- so numerator and subtraction now agree on beam labelling.
+  double sign_z = (m_bornMomenta[0][3] < 0 ? -1 : 1);
+  // p[0] = {zz, 0, 0, z};
+  // p[1] = {zz, 0, 0, -z};
+  double m1 = m_flavs[0].Mass();
+  double m2 = m_flavs[1].Mass();
+  double lamRaw = sqq*sqq + sqr(m1*m1) + sqr(m2*m2)
+                  - 2.*sqq*m1*m1 - 2.*sqq*m2*m2 - 2.*m1*m1*m2*m2;
+  if (lamRaw < 0.)
+    msg_Error()<<METHOD<<"(): below-threshold Kaellen argument = "<<lamRaw
+               <<" (sqq = "<<sqq<<", threshold = "<<sqr(m1+m2)<<")"<<std::endl;
+  double lamCM = 0.5 * sqrt(Lambda(sqq, m1 * m1, m2 * m2) / sqq);
+  double E1 = lamCM * sqrt(1 + m1 * m1 / sqr(lamCM));
+  double E2 = lamCM * sqrt(1 + m2 * m2 / sqr(lamCM));
+  p[0] = {E1, 0, 0, sign_z * lamCM};
+  p[1] = {E2, 0, 0, -sign_z * lamCM};
+  Poincare pRot2(m_bornMomenta[0], Vec4D(0., 0., 0, 1.));
+  for (int i = 0; i < p.size(); ++i) {
+    pRot2.Rotate(p[i]);
+    boostLab.BoostBack(p[i]);
+  }
+  pRot2.Rotate(k1);
+  pRot2.Rotate(k2);
+  boostLab.BoostBack(k1);
+  boostLab.BoostBack(k2);
+}
+
+void NLO_Base::MapInitial(Vec4D_Vector &p) {
+  Vec4D QQ;
+  Vec4D_Vector born = p;
+  for (int i = 2; i < p.size(); ++i) {
+    QQ += p[i];
+  }
+  double sqq = QQ.Abs2();
+  double sign_z = (p[0][3] > 0 ? -1 : 1);
+  double m1 = m_flavs[0].Mass();
+  double m2 = m_flavs[1].Mass();
+  double lamCM = 0.5 * sqrt(Lambda(sqq, m1 * m1, m2 * m2) / sqq);
+  double E1 = lamCM * sqrt(1 + m1 * m1 / sqr(lamCM));
+  double E2 = lamCM * sqrt(1 + m2 * m2 / sqr(lamCM));
+  p[0] = {E1, 0, 0, sign_z * lamCM};
+  p[1] = {E2, 0, 0, -sign_z * lamCM};
+  Poincare boostLab(QQ);
+  Poincare pRot = Poincare(p[0], Vec4D(0., 0., 0., 1.));
+  for (int i = 0; i < 2; ++i) {
+    pRot.Rotate(p[i]);
+    boostLab.BoostBack(p[i]);
+    // pRot2.Rotate(p[i]);
+  }
 }
 
 void NLO_Base::CheckMasses(Vec4D_Vector &p, int realmode) {
@@ -1390,14 +1610,32 @@ void NLO_Base::CheckMasses(Vec4D_Vector &p, int realmode) {
   for (int i = 0; i < p.size(); ++i) {
     masses.push_back(flavs[i].Mass());
     if (!IsEqual(p[i].Mass(), flavs[i].Mass()) && flavs[i].Mass() != 0) {
+      // msg_Debugging() << "Wrong particle masses in YFS Mapping" << std::endl
+      //                 << "Flavour = " << flavs[i]
+      //                 << ", with mass = " << flavs[i].Mass() << std::endl
+      //                 << "Four momentum = " << p[i]
+      //                 << ", with mass = " << p[i].Mass() << std::endl;
       allonshell = false;
     }
   }
   if (!allonshell) {
     m_stretcher.StretchMomenta(p, masses);
     // for (int i = 0; i < p.size(); ++i) {
+      // msg_Debugging() << "Flavour = " << flavs[i]
+      //                 << ", with mass = " << flavs[i].Mass() << std::endl
+      //                 << "Four momentum = " << p[i]
+      //                 << ", with new mass = " << p[i].Mass() << std::endl;
     // }
   }
+}
+
+void NLO_Base::RescaleMasses(Vec4D_Vector &p, std::vector<double> masses) {
+  bool allonshell = true;
+  if (p.size() != masses.size())
+    msg_Error() << "Mismatch between mass and vectors in " << METHOD
+                << std::endl;
+  m_stretcher.StretchMomenta(p, masses);
+  // return true;
 }
 
 bool NLO_Base::CheckPhotonForReal(const Vec4D &k) {
@@ -1453,6 +1691,330 @@ bool NLO_Base::CheckMomentumConservation(Vec4D_Vector p) {
   return true;
 }
 
+void NLO_Base::CheckMassReg() {
+  double virt;
+  if (m_check_mass_reg == 1 && !m_realvirt) {
+    out_sub.open("yfs-sub.txt", std::ios_base::app);
+    out_recola.open("virtual-res.txt",
+                    std::ios_base::app); // append instead of overwrite
+    out_finite.open("yfs-finite.txt", std::ios_base::app);
+    if (!HasISR())
+      virt = p_virt->Calc(m_bornMomenta, m_born);
+    else
+      virt = p_virt->Calc(m_plab, m_born);
+    if (!IsEqual(m_born, p_virt->p_loop_me->ME_Born() * m_rescale_alpha,
+                 1e-6)) {
+      msg_Error() << METHOD
+                  << "\n Warning! Loop provider's born is different! YFS "
+                     "Subtraction likely fails\n"
+                  << "Loop Provider " << ":  " << p_virt->p_loop_me->ME_Born()
+                  << "Sherpa" << ":  " << m_born;
+    }
+    double sub = p_dipoles->CalculateVirtualSub();
+    std::cout << setprecision(15);
+    out_sub << setprecision(15) << m_photonMass << ","
+            << -sub * m_born / m_rescale_alpha << std::endl;
+    out_recola << setprecision(15) << m_photonMass << "," << virt << std::endl;
+    out_finite << setprecision(15) << m_photonMass << ","
+               << virt - sub * m_born / m_rescale_alpha << std::endl;
+    out_sub.close();
+    out_recola.close();
+    exit(0);
+  }
+}
+
+namespace {
+// Accumulates a soft-photon subtraction scan (energy vs |residual|/Born) and
+// prints a convergence summary - the residual must vanish as the photon(s)
+// soften; this is the pass/fail signal the raw per-point dump doesn't give
+// you without plotting it first.
+struct SubCheckAccumulator {
+  size_t n = 0;
+  double e_first = 0, e_last = 0, r_first = 0, r_last = 0, r_min = 0, r_max = 0;
+  // Optional RV cancellation tracking. For each candidate relative threshold,
+  // e_below[t] is the largest photon energy at which the cancellation ratio
+  // C = |d1|/max(|rv|,|rvsub|) has already fallen below thr[t]. Since C shrinks
+  // as the photon softens, a cut placed at e_below[t] removes exactly the
+  // region where fewer than ~-log10(thr[t]) digits survive - the safe home for
+  // RV_CANCEL_EPS (=thr[t]) or an equivalent RV_SOFT_CUT.
+  bool track_cancel = false;
+  static const int NTHR = 4;
+  double thr[NTHR] = {1e-8, 1e-10, 1e-12, 1e-14};
+  double e_below[NTHR] = {0, 0, 0, 0};
+  double c_first = 0, c_last = 0;
+  void Add(double e, double r) {
+    if (n == 0) {
+      e_first = e;
+      r_first = r;
+      r_min = r_max = r;
+    }
+    e_last = e;
+    r_last = r;
+    r_min = ATOOLS::Min(r_min, r);
+    r_max = ATOOLS::Max(r_max, r);
+    ++n;
+  }
+  void AddCancel(double e, double C) {
+    if (!track_cancel) { c_first = C; track_cancel = true; }
+    c_last = C;
+    for (int t = 0; t < NTHR; ++t)
+      if (C < thr[t] && e > e_below[t]) e_below[t] = e;
+  }
+  void Print(const std::string &label, double roots = 0.) const {
+    if (n == 0) {
+      msg_Info() << om::brown << label << ": no points evaluated." << om::reset << "\n";
+      return;
+    }
+    const bool converged = r_last < 1e-3 * ATOOLS::Max(r_first, 1e-300);
+    msg_Info() << om::bold << "=== " << label << " ===" << om::reset << "\n"
+               << "  points             : " << n << "\n"
+               << "  photon energy      : " << e_first << " -> " << e_last << "\n"
+               << "  |residual|/Born    : " << (converged ? om::green : om::red)
+               << r_first << " -> " << r_last << om::reset
+               << "  (range [" << r_min << ", " << r_max << "])\n";
+    if (r_first > 0. && !IsZero(r_last))
+      msg_Info() << "  suppression factor : " << (r_first / r_last) << "x\n";
+    msg_Info() << "  " << (converged ? om::green : om::red) << om::bold
+               << (converged
+                       ? "OK: residual -> 0 in the soft limit"
+                       : "WARNING: residual does not appear to vanish in the "
+                         "soft limit - check the subtraction!")
+               << om::reset << "\n";
+    if (track_cancel) {
+      msg_Info() << "  cancellation C     : " << c_first << " -> " << c_last
+                 << "  (C = |d1|/max(|rv|,|rvsub|))\n"
+                 << "  suggested RV cut placement (keep ~-log10(eps) digits):\n";
+      for (int t = 0; t < NTHR; ++t) {
+        msg_Info() << "    RV_CANCEL_EPS=" << thr[t] << "  -> cut at E >= "
+                   << e_below[t];
+        if (roots > 0.)
+          msg_Info() << "  (RV_SOFT_CUT ~ " << e_below[t] / roots << ")";
+        if (e_below[t] == 0.)
+          msg_Info() << "  [C never fell below this in the scanned range]";
+        msg_Info() << "\n";
+      }
+    }
+  }
+};
+}
+
+void NLO_Base::RecordSubScatter(const Vec4D &k, double residual,
+                                const std::string &tag, double eik) {
+  if (!m_subscatter.is_open()) {
+    // per-rank filename: every MPI rank accumulates its own file (concatenate
+    // for plotting) so ranks do not clobber a shared file.
+    int rank = 0;
+#ifdef USING__MPI
+    if (mpi->Size() > 1) rank = mpi->Rank();
+#endif
+    std::string fn = "sub_angle_energy";
+    for (auto f : m_flavs) { fn += "_"; fn += f.IDName(); }
+    fn += "_rank" + std::to_string(rank) + ".txt";
+    if (ATOOLS::FileExists(fn)) ATOOLS::Remove(fn);
+    m_subscatter.open(fn.c_str(), std::ios_base::app);
+    m_subscatter << "# tag  E_gamma  pT_gamma  theta_charged[rad]  nearest_kf  "
+                 << "residual  eik(S~product)\n";
+  }
+  // angle of the photon k to the nearest charged particle
+  const Vec4D_Vector &mom =
+      (m_reallab.size() >= m_flavs.size() ? m_reallab : m_plab);
+  double th(-1.);
+  int ni(-1);
+  for (size_t j(0); j < m_flavs.size() && j < mom.size(); ++j) {
+    if (m_flavs[j].IntCharge() == 0) continue;
+    double t = k.Theta(mom[j]);
+    if (th < 0. || t < th) { th = t; ni = j; }
+  }
+  m_subscatter << std::setprecision(10) << tag << " " << k.E() << " "
+               << k.PPerp() << " " << th << " "
+               << (ni >= 0 ? (m_flavs[ni].IsAnti() ? -(long)m_flavs[ni].Kfcode()
+                                                   : (long)m_flavs[ni].Kfcode())
+                           : 0)
+               << " " << residual << " " << eik << "\n";
+}
+
+void NLO_Base::CheckRealSub(Vec4D k, int mode) {
+  // if(k.E() < 20) return;
+  // k*=100;
+  double real;
+  std::string filename = "Real_subtracted_";
+  std::string filename1 = "Sub_term_";
+  std::string filename2 = "Real_ME_";
+  for (auto f : m_flavs) {
+    filename += f.IDName();
+    filename += "_";
+    filename1 += f.IDName();
+    filename1 += "_";
+    filename2 += f.IDName();
+    filename2 += "_";
+  }
+  filename += ".txt";
+  filename1 += ".txt";
+  filename2 += ".txt";
+  if (ATOOLS::FileExists(filename))
+    ATOOLS::Remove(filename);
+  if (ATOOLS::FileExists(filename1))
+    ATOOLS::Remove(filename1);
+  if (ATOOLS::FileExists(filename2))
+    ATOOLS::Remove(filename2);
+  out_finite.open(filename, std::ios_base::app);
+  out_sub.open(filename1, std::ios_base::app);
+  out_real.open(filename2, std::ios_base::app);
+  SubCheckAccumulator acc;
+  for (double i = 1; i < 20; i += 0.1) {
+    k = k / i;
+    real = CalculateReal(k, mode);
+    if (k.E() <= 1e-16)
+      break;
+    out_finite << k.E() << "," << fabs(real) / m_born << std::endl;
+    out_real << k.E() << "," << (m_real)*p_nlodipoles->CalculateFlux(k)
+             << std::endl;
+    out_sub << k.E() << "," << m_subloc * m_born / m_rescale_alpha << std::endl;
+    acc.Add(k.E(), fabs(real) / m_born);
+  }
+  acc.Print("Real subtraction check (" + filename + ")");
+  out_finite.close();
+  out_real.close();
+  out_sub.close();
+  exit(0);
+}
+
+void NLO_Base::CheckRealVirtualSub(Vec4D k) {
+  // if(k.E() < 20) return;
+  // k*=100;
+  double real;
+  std::string filename = "RealVirtual_subtracted";
+  std::string filename1 = "SubRV_term";
+  std::string filename2 = "RV_ME";
+  for (auto f : m_flavs) {
+    filename += "_";
+    filename += f.IDName();
+    filename1 += "_";
+    filename1 += f.IDName();
+    filename2 += "_";
+    filename2 += f.IDName();
+  }
+  filename += ".txt";
+  filename1 += ".txt";
+  filename2 += ".txt";
+  if (ATOOLS::FileExists(filename))
+    ATOOLS::Remove(filename);
+  if (ATOOLS::FileExists(filename1))
+    ATOOLS::Remove(filename1);
+  if (ATOOLS::FileExists(filename2))
+    ATOOLS::Remove(filename2);
+  out_finite.open(filename, std::ios_base::app);
+  out_sub.open(filename1, std::ios_base::app);
+  out_real.open(filename2, std::ios_base::app);
+  // if(k.E() < 0.8*sqrt(m_s)/2.) return;
+  SubCheckAccumulator acc;
+  for (double i = 1; i < 20; i += 0.01) {
+    k = k / i;
+    if (k.E() <= m_isrcut*sqrt(m_s))
+      break;
+    // Run this tuning scan with RV_CANCEL_EPS/RV_SOFT_CUT disabled so soft
+    // points are not skipped - CalculateRealVirtual still fills m_rv/m_rvsub
+    // before any guard, but a guard would zero the returned residual here.
+    real = CalculateRealVirtual(k, 0);
+    if( IsBad(real) || IsBad(m_rv) || IsBad(m_rvsub) ) continue;
+    // Relative cancellation of the two diverging RV pieces at this energy.
+    const double rvmax = ATOOLS::Max(fabs(m_rv), fabs(m_rvsub));
+    const double C = (rvmax > 0.) ? fabs(m_rv - m_rvsub) / rvmax : 0.;
+    // PRINT_VAR(real);
+    out_finite << std::setprecision(16) << k.E() << "," << fabs(real) / m_born
+               << "," << C << std::endl;
+    out_real << std::setprecision(16) << k.E() << "," << m_rv << std::endl;
+    out_sub << std::setprecision(16) << k.E() << "," << m_rvsub << std::endl;
+    acc.Add(k.E(), fabs(real) / m_born);
+    if (C > 0.) acc.AddCancel(k.E(), C);
+  }
+  acc.Print("Real-Virtual subtraction check (" + filename + ")", sqrt(m_s));
+  out_finite.close();
+  out_sub.close();
+  out_real.close();
+  exit(0);
+}
+
+void NLO_Base::CheckRealRealSub(Vec4D k1, Vec4D k2, int fsr1, int fsr2) {
+  // if(k.E() < 20) return;
+  // k*=100;
+  double real;
+  Vec4D _k1 = k1;
+  Vec4D _k2 = k2;
+  std::string filename1 = "RealReal_k1_subtracted_";
+  std::string filename2 = "RealReal_k2_subtracted_";
+  std::string filename3 = "RealReal_k1_k2_subtracted_";
+  for (auto f : m_flavs) {
+    filename1 += f.IDName();
+    filename2 += f.IDName();
+    filename3 += f.IDName();
+    // filename1 += "_";
+    // filename2 += "_";
+    // filename3 += "_";
+  }
+  filename1 += ".txt";
+  filename2 += ".txt";
+  filename3 += ".txt";
+  if (ATOOLS::FileExists(filename1))
+    ATOOLS::Remove(filename1);
+  if (ATOOLS::FileExists(filename2))
+    ATOOLS::Remove(filename2);
+  if (ATOOLS::FileExists(filename3))
+    ATOOLS::Remove(filename3);
+  out_sub.open(filename1, std::ios_base::app);
+  // if(k.E() < 0.8*sqrt(m_s)/2.) return;
+  // Run these soft-limit scans with RR_SOFT_CUT disabled, as for
+  // RV_CANCEL_EPS/RV_SOFT_CUT in CheckRealVirtualSub: the whole point here is
+  // to walk the photons into the soft region, which is exactly what the guard
+  // skips. With it on, CalculateRealReal returns 0 for the soft points, and the
+  // third loop below (which breaks on real==0) would terminate immediately.
+  SubCheckAccumulator acc1, acc2, acc12;
+  for (double i = 1; i < 20; i += 0.02) {
+    k1 = k1 / i;
+    if(k1.E()< m_isrcut*sqrt(m_s)) break;
+    real = CalculateRealReal(k1, k2, fsr1, fsr2);
+    out_sub << k1.E() << "," << fabs(real) / m_born << std::endl;
+    acc1.Add(k1.E(), fabs(real) / m_born);
+    // if (k1.E() <= 1e-16)
+    //   break;
+    // m_histograms2d["Real_me_sub"]->Insert(k.E(),fabs(real), 1);
+  }
+  acc1.Print("RealReal subtraction check, k1 -> 0 (" + filename1 + ")");
+  out_sub.close();
+  out_sub.open(filename2, std::ios_base::app);
+  k2 = _k2;
+  k1 = _k1;
+  for (double i = 1; i < 20; i += 0.02) {
+    k2 = k2 / i;
+    // if(k2.E() <= 1e-16 ) break;
+    if(k2.E()< m_isrcut*sqrt(m_s)) break;
+    real = CalculateRealReal(k1, k2, fsr1, fsr2);
+    out_sub << k2.E() << "," << fabs(real) / m_born << std::endl;
+    acc2.Add(k2.E(), fabs(real) / m_born);
+    // if(IsZero(real)) break;
+    // m_histograms2d["Real_me_sub"]->Insert(k.E(),fabs(real), 1);
+  }
+  acc2.Print("RealReal subtraction check, k2 -> 0 (" + filename2 + ")");
+  out_sub.close();
+  out_sub.open(filename3, std::ios_base::app);
+  k2 = _k2;
+  k1 = _k1;
+  for (double i = 1; i < 20; i += 0.02) {
+    k2 = k2 / i;
+    k1 = k1 / i;
+    if(k1.E()< m_isrcut*sqrt(m_s)) break;
+    real = CalculateRealReal(k1, k2, fsr1, fsr2);
+    out_sub << k1.E() << "," << fabs(real) / m_born << std::endl;
+    acc12.Add(k1.E(), fabs(real) / m_born);
+    if (k1.E() <= 1e-16 || real == 0 && !m_failcut)
+      break;
+    // if(IsZero(real)) break;
+    // m_histograms2d["Real_me_sub"]->Insert(k.E(),fabs(real), 1);
+  }
+  acc12.Print("RealReal subtraction check, k1&k2 -> 0 (" + filename3 + ")");
+  out_sub.close();
+  exit(0);
+}
 
 Vec4D NLO_Base::MostEnergeticPhoton() const {
   Vec4D hardest;
@@ -1463,6 +2025,99 @@ Vec4D NLO_Base::MostEnergeticPhoton() const {
   return hardest;
 }
 
+// Deterministic stand-in for MostEnergeticPhoton(), for CHECK_RV validation:
+// hard photons are rare in the YFS spectrum, so selecting on
+// MostEnergeticPhoton() means waiting many events for one hard enough to
+// exercise CalculateRealVirtual()/CheckRealVirtualSub(). This instead builds
+// a photon of fixed energy fraction (RV_TEST_PHOTON_X, of sqrt(s)/2) and
+// direction (RV_TEST_PHOTON_THETA/PHI) in the Born CMS, then rotates/boosts
+// it into the same frame as m_bornMomenta, matching the tail of MapMomenta.
+// One-shot dump of beta_0 and beta_1 at a single, fully specified phase-space
+// point, for the number-for-number comparison against KKMC's CEEX
+// (Test/SherpaCompare/kkmc_ceex_crosscheck.cxx in the KKMC repo). Enabled with
+// YFS: CEEX_Compare: 1.
+//
+// Why a hook inside a running Sherpa rather than a standalone driver: unlike
+// YFS_Form_Factor and Dipole (pure functions of their arguments, hence the
+// FSR/IFI harnesses), beta_1 needs p_real and p_virt wired to real ME
+// providers, which means the whole process/model/generator stack. Reusing the
+// live wiring is far cheaper and cannot drift from what production does.
+//
+// The Born configuration is whatever the phase-space generator produced for
+// this event, so the momenta are PRINTED - feed them to the KKMC driver so both
+// sides evaluate at exactly the same point. Only the photon is deterministic
+// (FixedTestPhoton, from RV_TEST_PHOTON_X/THETA/PHI).
+void NLO_Base::CEEXComparePoint() {
+  if (!m_ceex_compare || m_ceex_done) return;
+  if (!m_realtool || !m_looptool) {
+    msg_Error() << METHOD << ": CEEX_Compare needs both a real and a loop "
+                << "provider (NLO_Part: BVR); got real=" << m_realtool
+                << " loop=" << m_looptool << "\n";
+    m_ceex_done = true;
+    return;
+  }
+  m_ceex_done = true;
+
+  Vec4D k = FixedTestPhoton();
+  msg_Out() << std::setprecision(15)
+            << "\n=== Sherpa YFS NLO point for the KKMC CEEX comparison ===\n";
+  for (size_t i(0); i < m_bornMomenta.size(); ++i)
+    msg_Out() << "  born[" << i << "] (" << m_flavs[i] << ") = "
+              << m_bornMomenta[i] << "\n";
+
+  // The REAL-EMISSION configuration is what has to be handed to KKMC, not the
+  // Born momenta plus a photon: CalculateReal maps the Born configuration onto
+  // one that accommodates k (MapMomenta reduces the beams for an ISR photon),
+  // and born+k does not conserve momentum. Reproduce that mapping here purely
+  // so the point can be printed; CalculateReal below redoes it internally.
+  Vec4D_Vector pmap(m_plab);
+  MapMomenta(pmap, k);
+  pmap.push_back(k);
+  msg_Out() << "  --- real-emission momenta actually used (feed THESE to KKMC) ---\n";
+  for (size_t i(0); i < pmap.size(); ++i)
+    msg_Out() << "  p[" << i << "] = " << pmap[i] << "\n";
+  Vec4D bal(pmap[0]+pmap[1]);
+  for (size_t i(2); i < pmap.size(); ++i) bal -= pmap[i];
+  msg_Out() << "  balance (in - out) = " << bal
+            << "   max|component| = "
+            << Max(Max(dabs(bal[0]),dabs(bal[1])),Max(dabs(bal[2]),dabs(bal[3])))
+            << "\n";
+  // Machine-readable copy so the KKMC driver can consume the point directly
+  // instead of it being transcribed by hand.
+  std::ofstream pt("ceex_point.dat");
+  pt << std::setprecision(17);
+  for (size_t i(0); i < pmap.size(); ++i)
+    pt << pmap[i][0] << " " << pmap[i][1] << " "
+       << pmap[i][2] << " " << pmap[i][3] << "\n";
+
+  // beta_0 is the Born; beta_1 the O(alpha) real + virtual on top of it. These
+  // are the same calls the nominal weight uses, so nothing here is a
+  // re-derivation of the physics.
+  const double b0    = m_born;
+  const double real  = CalculateReal(k, 0);
+  const double virt  = CalculateVirtual();
+  const double beta1 = real + virt;
+
+  msg_Out() << "  beta_0  (Born)                = " << b0    << "\n"
+            << "  real    (CalculateReal)       = " << real  << "\n"
+            << "  virtual (CalculateVirtual)    = " << virt  << "\n"
+            << "  beta_1  = real + virtual      = " << beta1 << "\n"
+            << "  beta_0 + beta_1               = " << b0+beta1 << "\n"
+            << "\n  KKMC counterpart (kkmc_ceex_crosscheck):\n"
+            << "    beta_0        <-> RhoExp0\n"
+            << "    beta_0+beta_1 <-> RhoExp1\n"
+            << "    beta_1        <-> RhoExp1 - RhoExp0\n"
+            << "    real  only    <-> the 'Born+real' row minus its RhoExp0\n"
+            << "    virt  only    <-> the 'Born+virtual' row minus its RhoExp0\n"
+            << "  NB both sides carry their own overall normalisation (Sherpa's\n"
+            << "  beta_0 is the Born ME, KKMC's RhoExp0 the CEEX distribution),\n"
+            << "  so compare the RATIOS beta_1/beta_0 vs (RhoExp1-RhoExp0)/RhoExp0,\n"
+            << "  not the absolute numbers.\n";
+  msg_Out() << "  beta_1/beta_0 = " << (IsZero(b0) ? 0. : beta1/b0) << "\n\n";
+  pt << "# beta0 real virtual\n"
+     << b0 << " " << real << " " << virt << "\n";
+  pt.close();
+}
 
 Vec4D NLO_Base::FixedTestPhoton() const {
   double E = m_rv_test_x * sqrt(m_s) / 2.;

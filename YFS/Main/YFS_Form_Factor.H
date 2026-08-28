@@ -2,8 +2,7 @@
 #define YFS_Main_FORM_H
 #include "ATOOLS/Math/Vector.H"
 #include "YFS/Main/YFS_Base.H"
-#include "YFS/Main/Dipole.H"
-#include "YFS/Main/Leg.H"
+#include "YFS/Tools/Dipole.H"
 #include "YFS/NLO/Virtual.H"
 #include "METOOLS/Loops/Divergence_Array.H"
 
@@ -19,17 +18,17 @@ public:
                     double Mas1, double Mas2, double Kmax, double MasPhot, int mode);
     double BVR_full(ATOOLS::Vec4D p1, ATOOLS::Vec4D p2,  double Kmax, double MasPhot, int mode);
     double BVR_full(YFS::Dipole &d, double omega);
-    double BVR_decay(double M, double ml, double ks);
-
     DivArrD BVR_full_eps(YFS::Dipole &d,  double Kmax, int mode);
     double BVR_full(ATOOLS::Vec4D p1, ATOOLS::Vec4D p2, double omega);
-    double BVR_cru(double p1p2, const Leg &l1, const Leg &l2, double Kmax);
+    double BVR_cru(double p1p2, double E1, double E2,
+                   double Mas1, double Mas2, double Kmax);
     double BVR_cru(ATOOLS::Vec4D p1, ATOOLS::Vec4D p2, double E2);
     double A(double p1p2, double mass1, double mass2);
     double A(ATOOLS::Vec4D p1, ATOOLS::Vec4D p2);
     double A1(const ATOOLS::Vec4D &p1, const ATOOLS::Vec4D &p2);
     double A2(const ATOOLS::Vec4D &p1, const ATOOLS::Vec4D &p2);
-    double A4(double p1p2, Leg l1, Leg l2);
+    double A4(double p1p2, double En1, double En2,
+              double mass1, double mass2);
     double A4_eq(double E, double mass);
     double YijEta(double eta, double y1, double y2, double y3, double y4);
     double Zij(double eta, double yi, double yj);
@@ -61,18 +60,12 @@ public:
     DivArrD BVirtMaster(YFS::Dipole &d, double kmax=0);
     void WW_u();
     double  m_ww_s, m_ww_u, m_ww_t;
-    double m_t1, m_t2, m_u1, m_u2;
+    double m_kmax, m_t1, m_t2, m_u1, m_u2;
     int m_useCoulomb;
     ATOOLS::Vec4D m_wp, m_wm, m_p1, m_p2;
-    /*!
-      Not owned: the loop provider, wired up by NLO_Base and read only for its
-      IR scale and epsilon scheme. Default-null because several callers guard
-      on it -- left uninitialised it held garbage, the (p_virt?...) guards
-      passed and IRscale() segfaulted.
-    */
-    PHASIC::Virtual_ME2_Base *p_virt = nullptr;
+    PHASIC::Virtual_ME2_Base *p_virt;
     double m_xx1, m_xx2, m_m1, m_m2;
-    // m_use_model_alpha removed: shadowed YFS_Base's and was never read here.
+    bool m_use_model_alpha;
     inline void SetCharge(double ch) {
         m_alpha = m_alpha * ch;
         m_alpi = m_alpi * ch;
