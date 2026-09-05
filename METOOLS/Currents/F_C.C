@@ -103,7 +103,6 @@ namespace METOOLS {
 #include "METOOLS/Explicit/Dipole_Color.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/Exception.H"
-#include "ATOOLS/Org/Scoped_Settings.H"
 #include "ATOOLS/Org/STL_Tools.H"
 #include "ATOOLS/Org/MyStrStream.H"
 
@@ -128,20 +127,18 @@ void CF<SType>::ConstructJ(const ATOOLS::Vec4D &p,const int ch,
 {
   this->m_p=p;
   this->m_p2=sqr(this->m_mass);
-  this->SetPWide();
   this->ResetJ();
-  const ATOOLS::Vec4<SType> pw(this->template PW<SType>());
   bool anti(this->m_fl.IsAnti());
   if (this->m_fl.Majorana()) anti=(mode&1)?this->m_dir<0:this->m_dir>0;
   if (ch>=0) {
     CSpinorType j(anti^(this->m_dir>0)?
 		  CSpinorType(this->m_fl.Majorana()?-2:-1,-this->m_dir,
 			      this->m_fl.Majorana()?(mode?1:-1):1,
-			      pw,cr,ca,0,0,sqr(this->m_mass),
+			      p,cr,ca,0,0,sqr(this->m_mass),
 			      this->m_fl.MassSign()):
 		  CSpinorType(this->m_fl.Majorana()?2:1,this->m_dir,
 			      this->m_fl.Majorana()?(mode?-1:1):1,
-			      pw,cr,ca,0,0,sqr(this->m_mass),
+			      p,cr,ca,0,0,sqr(this->m_mass),
 			      this->m_fl.MassSign()));
     j.SetH(anti^(this->m_dir>0)?1:0);
 #ifdef DEBUG__BG
@@ -158,11 +155,11 @@ void CF<SType>::ConstructJ(const ATOOLS::Vec4D &p,const int ch,
     CSpinorType j(anti^(this->m_dir>0)?
 		  CSpinorType(this->m_fl.Majorana()?-2:-1,-this->m_dir,
 			      this->m_fl.Majorana()?(mode?-1:1):-1,
-			      pw,cr,ca,0,0,sqr(this->m_mass),
+			      p,cr,ca,0,0,sqr(this->m_mass),
 			      this->m_fl.MassSign()):
 		  CSpinorType(this->m_fl.Majorana()?2:1,this->m_dir,
 			      this->m_fl.Majorana()?(mode?1:-1):-1,
-			      pw,cr,ca,0,0,sqr(this->m_mass),
+			      p,cr,ca,0,0,sqr(this->m_mass),
 		              this->m_fl.MassSign()));
     j.SetH(anti^(this->m_dir>0)?0:1);
 #ifdef DEBUG__BG
@@ -190,29 +187,14 @@ void CF<SType>::AddPropagator()
 {
   const CSpinorType hs;
   // add propagator for off-shell leg
+  // m_p2, not m_p.Abs2(): see Current::Evaluate(). For a collinear ISR
+  // emission the denominator is 2 p.k, which Abs2() cannot resolve.
   SComplex prop(M_I/(SType(this->m_p2)-m_cmass2));
-  // momentum-conservation floor left by Amplitude::ProjectWideMomenta -- only
-  // printed when the denominator is small enough to be near that floor, so
-  // this stays quiet outside the region under investigation.
-  { static const bool dg(ATOOLS::Settings::GetMainSettings()["COMIX"]
-                         ["PROP_DUMP"].SetDefault(0).Get<int>()!=0);
-    static constexpr double PROP_DUMP_THRESHOLD_GEV2 = 1e-6;
-    const double denom((double)this->m_p2-m_cmass2.real());
-    if (dg && std::abs(denom)<PROP_DUMP_THRESHOLD_GEV2 && !this->m_osd) {
-      std::cerr<<"@@@ PROP id="<<this->Id()<<" fl="<<this->Flav()
-               <<" p2="<<std::setprecision(17)<<(double)this->m_p2
-               <<" m2="<<m_cmass2.real()
-               <<" denom="<<denom<<std::endl;
-    } }
   if (this->m_osd) prop=SComplex(M_I);
-  const size_t r1(Spinor<SType>::R1()),r2(Spinor<SType>::R2()),
-               r3(Spinor<SType>::R3());
-  const ATOOLS::DDouble hpp(this->m_ph[0]+this->m_ph[r3]);
-  const ATOOLS::DDouble hpm(this->m_ph[0]-this->m_ph[r3]);
-  // braces, not parens: SComplex pp(SType(x)) parses as a function declaration
-  const SType tr1(this->m_ph[r1]), tr2(this->m_ph[r2]);
-  SComplex pp{SType(hpp)}, pm{SType(hpm)};
-  SComplex pt{tr1,tr2}, ptc{tr1,-tr2};
+  SComplex pp(Spinor<SType>::PPlus(this->m_p));
+  SComplex pm(Spinor<SType>::PMinus(this->m_p));
+  SComplex pt(Spinor<SType>::PT(this->m_p));
+  SComplex ptc(Spinor<SType>::PTC(this->m_p));
 #ifdef DEBUG__BG
   msg_Debugging()<<"propagator: "<<prop
 		 <<" <- p^2 = "<<this->m_p2<<" (Abs2 "<<this->m_p.Abs2()

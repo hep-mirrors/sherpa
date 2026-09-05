@@ -181,8 +181,6 @@ void CV<SType>::ConstructJ(const ATOOLS::Vec4D &p,const int ch,
   if (this->m_fl.Mass()==0.0 && p[1]==0.0 && p[2]==0.0)
     this->m_p[0]=this->m_p[0]<0.0?
       -std::abs(this->m_p[3]):std::abs(this->m_p[3]);
-  // after the on-axis energy fix-up, not before
-  this->SetPWide();
   this->ResetJ();
   if (ch>=0) {
     if (this->m_msv && (ch==0 || ch==3)) {
@@ -243,12 +241,10 @@ template <typename SType>
 void CV<SType>::AddPropagator()
 {
   // add propagator for off-shell leg
-  // m_p2, not m_p.Abs2(): see Current::Evaluate().
-  SComplex p2(SType(this->m_p2));
-  // The pole may be moved off the current's own p^2; see Current::m_p2prop.
-  const SComplex pp2(this->m_p2prop > 0.0
-                     ? SComplex(SType(this->m_p2prop)) : p2);
-  SComplex prop(-M_I/(pp2-m_cmass2));
+  // m_p2, not m_p.Abs2(): see Current::Evaluate(). p2 is used twice below --
+  // once as the propagator denominator and once in the longitudinal
+  // projector -- so a cancelled value would enter the current twice over.
+  SComplex p2(SType(this->m_p2)), prop(-M_I/(p2-m_cmass2));
   if (this->m_osd) prop=SComplex(M_I);
 #ifdef DEBUG__BG
   msg_Debugging()<<"propagator: "<<prop<<"\n";

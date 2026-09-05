@@ -4,7 +4,6 @@
 #include "METOOLS/Explicit/C_Object.H"
 #include "METOOLS/Main/Polarization_Index.H"
 #include "ATOOLS/Math/Vector.H"
-#include "ATOOLS/Math/DDouble.H"
 #include "ATOOLS/Phys/Flavour.H"
 #include "ATOOLS/Org/Getter_Function.H"
 #include "MODEL/Main/Model_Base.H"
@@ -50,17 +49,17 @@ namespace METOOLS {
     Int_Vector    m_id, m_fid;
 
     ATOOLS::Vec4D  m_p;
-    // Double-double shadow of m_p, used only for the p^2 bookkeeping below.
-    // m_p itself stays double on purpose.
-    ATOOLS::Vec4<ATOOLS::DDouble> m_ph;
-    // Externally supplied wide momentum (Amplitude's joint on-shell /
-    // conserving projection). When set it wins over the per-leg
-    // reconstruction in SetPWide(), because only a joint projection can
-    // satisfy sum(p)=0 and p^2=m^2 at the same time.
-    ATOOLS::Vec4<ATOOLS::DDouble> m_phx;
-    bool m_hasphx;
-
-    ATOOLS::DDouble m_p2;
+    // Virtuality of m_p, accumulated recursively rather than recomputed as
+    // m_p.Abs2(). For an internal line built from nearly-collinear externals
+    // the two differ enormously: m_p.Abs2() forms an O(E^2) difference to
+    // reach an O(E^2 theta^2) answer, so for the ISR photons of a lepton
+    // collider (theta ~ m_e/E_beam) every significant digit of the propagator
+    // denominator is lost. Evaluate() instead builds
+    //   p^2 = sum_i p_i^2 + 2 sum_{i<j} p_i.p_j
+    // from the sub-current virtualities, which are exact on-shell masses at
+    // the leaves, so the only cancellation left sits inside a single
+    // Vec4D::LCDot. See AddPropagator() in Currents/{F,V,S}_C.C.
+    double         m_p2;
     CObject_Matrix m_j;
 
     Polarization_Index m_h;
@@ -128,23 +127,18 @@ namespace METOOLS {
     // inline functions
     inline const CObject_Matrix &J() const { return m_j; }
 
-    inline void SetPWideExt(const ATOOLS::Vec4<ATOOLS::DDouble> &ph)
-    { m_phx=ph; m_hasphx=true; }
-
-    inline void SetPWide()
-    {
-      if (m_hasphx) { m_ph=m_phx; return; }
-      typedef ATOOLS::DDouble DD;
-      DD pp(DD(m_p[0])+DD(m_p[3])), pm(DD(m_p[0])-DD(m_p[3]));
-      const DD pt2(DD(m_p[1])*DD(m_p[1])+DD(m_p[2])*DD(m_p[2]));
-      if (abs(pp)>abs(pm)) { if (pp!=DD(0.0)) pm=(m_p2+pt2)/pp; }
-      else                 { if (pm!=DD(0.0)) pp=(m_p2+pt2)/pm; }
-      m_ph=ATOOLS::Vec4<DD>(DD(0.5)*(pp+pm),DD(m_p[1]),DD(m_p[2]),
-                            DD(0.5)*(pp-pm));
-    }
-
+    // External / dipole-mapped legs are on their mass shell by construction,
+    // so seed the virtuality with the exact m^2 rather than with p.Abs2():
+    // the latter carries an O(E^2 eps) error that would swamp the small
+    // denominators this bookkeeping exists to protect.
     inline void SetP(const ATOOLS::Vec4D &p)
-    { m_p=p; m_p2=ATOOLS::sqr(m_mass); SetPWide(); }
+    { m_p=p; m_p2=ATOOLS::sqr(m_mass); }
+
+    // For the few call sites that copy a momentum off another current, where
+    // the on-shell assumption above need not hold: carry that current's
+    // virtuality across explicitly instead of re-deriving it.
+    inline void SetP(const ATOOLS::Vec4D &p,const double &p2)
+    { m_p=p; m_p2=p2; }
 
     inline void SetFId(const Int_Vector &fid) { m_fid=fid; }
     inline void SetKey(const size_t &key)     { m_key=key; }
@@ -167,33 +161,7 @@ namespace METOOLS {
 
     inline ATOOLS::Vec4D P() const { return m_p; }
 
-    inline double P2() const { return (double)m_p2; }
-
-    /*!
-      Override for the POLE of this current's propagator, and for nothing
-      else. CEEX's partition Born is the Born with the spinors at the physical
-      momenta and the propagator at the partition's reduced scale - the two are
-      independent there, which is why no momentum configuration realises it and
-      why it has had to be hand coded. Setting this makes that object
-      reachable from the recursion, which already carries the propagator as a
-      separate factor.
-
-      The transverse projector deliberately keeps the true p^2: only the pole
-      moves, matching what the partition sum asks for.
-
-      <= 0 (the default) means "use the current's own p^2", i.e. no override.
-    */
-    double m_p2prop = -1.0;
-    inline void SetPropScale(const double &s) { m_p2prop = s; }
-    inline double PropScale() const { return m_p2prop; }
-
-    inline const ATOOLS::Vec4<ATOOLS::DDouble> &PH() const { return m_ph; }
-
-    template <typename SType>
-    inline ATOOLS::Vec4<SType> PW() const
-    { return ATOOLS::Vec4<SType>((SType)m_ph[0],(SType)m_ph[1],
-                                 (SType)m_ph[2],(SType)m_ph[3]); }
-    inline const ATOOLS::DDouble &P2H() const { return m_p2; }
+    inline double P2() const { return m_p2; }
 
     inline const Int_Vector &Id() const   { return m_id;   }
     inline const Int_Vector &FId() const  { return m_fid;  }
@@ -247,7 +215,7 @@ namespace METOOLS {
 
   };// end of class Current
 
-  template <class SType> inline void
+  template <class SType> inline void 
   Current::Contract(const Current &c,const Int_Vector &pols,
 		    std::vector<std::complex<SType> > &ress,
 		    const size_t &offset) const
