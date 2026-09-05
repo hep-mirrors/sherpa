@@ -44,7 +44,20 @@ Amplitude::Amplitude():
   m_murcoeffvirt = s["NLO_MUR_COEFFICIENT_FROM_VIRTUAL"].Get<bool>();
   p_dinfo->SetMassive(0);
   m_pmode = comixsettings["PMODE"].Get<std::string>()[0];
-  m_momproj = comixsettings["MOMENTUM_PROJECTION"].Get<bool>();
+  // DIAGNOSTIC (Phase 0, localisation): choose the axis the spinor light-cone
+  // decomposition is taken along. Spinor::PMinus() forms p[0]-p[s_r3], which
+  // for a momentum collinear to the BEAM (s_r3 = z, gauge 0) is a catastrophic
+  // cancellation - measured to return exactly 0.0 at theta = 5e-5. Gauge 1/2
+  // put s_r3 on x/y, where the same quantity is ~E and cancels nothing. The
+  // amplitude is independent of this choice analytically, so any change in
+  // agreement with an external generator is pure numerics and localises the
+  // loss to the axis-aligned decomposition. Remove once Phase 0 concludes.
+  if (const char *g=getenv("COMIX_SPINOR_GAUGE")) {
+    const int gauge(ToType<int>(std::string(g)));
+    msg_Info()<<"Comix: spinor light-cone axis set to gauge "<<gauge
+              <<" (0=z/beam, 1=x, 2=y) via COMIX_SPINOR_GAUGE\n";
+    ATOOLS::Spinor<double>::SetDefaultGauge(gauge);
+  }
   m_wfmode = comixsettings["WF_MODE"].Get<int>();
   m_pgmode = comixsettings["PG_MODE"].Get<int>();
   m_ngpl = Min(1, Max(5, comixsettings["N_GPL"].Get<int>()));
@@ -1224,96 +1237,6 @@ void Amplitude::ResetZero()
   }
 }
 
-/*!
-  Project the external momenta onto the intersection of the mass shells and
-  exact momentum conservation, in double-double.
-
-      sum_i delta_i = R          R   = -sum_i P_i        (4 equations)
-      2 P_i.delta_i = r_i        r_i = m_i^2 - P_i^2     (n equations)
-
-  gives delta_i^nu = L_nu + mu_i (P_i)_nu with (P_i)_nu = (E,-px,-py,-pz), and
-  eliminating mu_i leaves a 4x4 system for L:
-
-      M_{nu,sg} = n d_{nu,sg} - sum_i (P_i)_nu (P_i)_sg / d_i
-      b_nu      = R^nu - sum_i (P_i)_nu r_i / (2 d_i),   d_i = E_i^2+|p_i|^2
-*/
-void Amplitude::ProjectWideMomenta()
-{
-  m_pw.resize(m_n);
-  std::vector<DD> m2(m_n);
-  for (size_t i(0);i<m_n;++i) {
-    m_pw[i]=ATOOLS::Vec4<DD>(DD(m_p[i][0]),DD(m_p[i][1]),
-                             DD(m_p[i][2]),DD(m_p[i][3]));
-    const DD m(m_cur[1][i]->Mass());
-    m2[i]=m*m;
-  }
-  if (!m_momproj) return;
-  std::vector<DD> d(m_n),r(m_n);
-  for (int pass(0);pass<2;++pass) {
-    DD R[4]={DD(0.0),DD(0.0),DD(0.0),DD(0.0)};
-    for (size_t i(0);i<m_n;++i)
-      for (int n(0);n<4;++n) R[n]-=m_pw[i][n];
-    size_t nact(0);
-    for (size_t i(0);i<m_n;++i) {
-      const DD pl[4]={m_pw[i][0],-m_pw[i][1],-m_pw[i][2],-m_pw[i][3]};
-      d[i]=DD(0.0);
-      for (int n(0);n<4;++n) d[i]+=pl[n]*pl[n];
-      r[i]=DD(0.0);
-      if (d[i]==DD(0.0)) continue;
-      ++nact;
-      r[i]=m2[i]-(m_pw[i][0]*m_pw[i][0]-m_pw[i][1]*m_pw[i][1]
-                  -m_pw[i][2]*m_pw[i][2]-m_pw[i][3]*m_pw[i][3]);
-    }
-    if (nact==0) return;
-    DD M[4][4],b[4],L[4];
-    for (int n(0);n<4;++n) {
-      b[n]=R[n];
-      for (int sg(0);sg<4;++sg) M[n][sg]=DD(n==sg?(double)nact:0.0);
-    }
-    for (size_t i(0);i<m_n;++i) {
-      if (d[i]==DD(0.0)) continue;
-      const DD pl[4]={m_pw[i][0],-m_pw[i][1],-m_pw[i][2],-m_pw[i][3]};
-      for (int n(0);n<4;++n) {
-        b[n]-=pl[n]*r[i]/(DD(2.0)*d[i]);
-        for (int sg(0);sg<4;++sg) M[n][sg]-=pl[n]*pl[sg]/d[i];
-      }
-    }
-    // 4x4 solve with partial pivoting. A singular matrix leaves m_pw as it
-    // was, degrading to the previous behaviour rather than emitting garbage.
-    bool ok(true);
-    for (int c(0);c<4;++c) {
-      int piv(c);
-      for (int rw(c+1);rw<4;++rw)
-        if (abs(M[rw][c])>abs(M[piv][c])) piv=rw;
-      if (M[piv][c]==DD(0.0)) { ok=false; break; }
-      if (piv!=c) { for (int k(0);k<4;++k) std::swap(M[c][k],M[piv][k]);
-                    std::swap(b[c],b[piv]); }
-      for (int rw(c+1);rw<4;++rw) {
-        const DD f(M[rw][c]/M[c][c]);
-        if (f==DD(0.0)) continue;
-        for (int k(c);k<4;++k) M[rw][k]-=f*M[c][k];
-        b[rw]-=f*b[c];
-      }
-    }
-    if (!ok) break;
-    for (int rw(3);rw>=0;--rw) {
-      DD t(b[rw]);
-      for (int k(rw+1);k<4;++k) t-=M[rw][k]*L[k];
-      L[rw]=t/M[rw][rw];
-    }
-    for (size_t i(0);i<m_n;++i) {
-      if (d[i]==DD(0.0)) continue;
-      const DD pl[4]={m_pw[i][0],-m_pw[i][1],-m_pw[i][2],-m_pw[i][3]};
-      DD c(DD(0.0));
-      for (int n(0);n<4;++n) c+=pl[n]*L[n];
-      const DD mu((r[i]/DD(2.0)-c)/d[i]);
-      DD np[4];
-      for (int n(0);n<4;++n) np[n]=m_pw[i][n]+L[n]+mu*pl[n];
-      m_pw[i]=ATOOLS::Vec4<DD>(np[0],np[1],np[2],np[3]);
-    }
-  }
-}
-
 bool Amplitude::SetMomenta(const Vec4D_Vector &moms)
 {
 #ifdef DEBUG__BG
@@ -1334,9 +1257,6 @@ bool Amplitude::SetMomenta(const Vec4D_Vector &moms)
     msg_Error()<<METHOD<<"(): Four momentum not conserved. sum = "
   	       <<sum<<"."<<std::endl;
 #endif
-  ProjectWideMomenta();
-  for (size_t i(0);i<m_n && i<m_cur[1].size();++i)
-    m_cur[1][i]->SetPWideExt(m_pw[i]);
   if (m_subs.empty()) return true;
   p_dinfo->SetStat(1);
   for (size_t i(0);i<m_cur[1].size();++i) m_cur[1][i]->SetP(m_p[i]);
@@ -1953,105 +1873,6 @@ void Amplitude::SetNLOMC(PDF::NLOMC_Base *const mc)
 {
   for (size_t i(0);i<m_scur.size();++i)
     m_scur[i]->Sub()->In().front()->Kin()->SetNLOMC(mc);
-}
-
-Amplitude::Scoped_Prop_Scale::Scoped_Prop_Scale
-(Amplitude *const amp, const double &s, const double &sdec,
- const size_t deccid): p_amp(s > 0.0 ? amp : NULL)
-{ if (p_amp != NULL) p_amp->SetPropScale(s, sdec, deccid); }
-
-Amplitude::Scoped_Prop_Scale::~Scoped_Prop_Scale()
-{ if (p_amp != NULL) p_amp->SetPropScale(-1.0, -1.0, 0); }
-
-void Amplitude::SetPropScale(const double &s, const double &sdec,
-                             const size_t deccid)
-{
-  /*
-    Only the S-CHANNEL line takes the imposed scale - the current carrying the
-    whole final state, equivalently the whole initial state.
-
-    This used to pin EVERY internal current to s. At 2 -> 2 that is the same
-    thing, because the one internal line IS the full final state, which is why
-    the behaviour there is unchanged to the last bit. Past 2 -> 2 it is not:
-    e+e- -> H mu+ mu- also has a Z -> mu mu line, and pinning that to the
-    production scale drags it off the dilepton pole. Measured against the
-    hand-coded Born event by event, that produced a median ratio of 1.198 with
-    p95 = 28275 - and the damage sat precisely where the coherent partition sum
-    cancels, which is what a displaced resonance does.
-
-    The caller asks for a scale on the line whose invariant its sum runs over;
-    every other propagator keeps its own p^2.
-  */
-  /*
-    A RESTORE clears every current, not just the ones this call would have
-    selected. The decay line is pinned through a different branch below, and
-    resetting only the s-channel left its m_p2prop frozen at the last
-    partition's svarY for every later evaluation in the process - including the
-    real ME behind the nominal weight, which turned the Hll BR column NEGATIVE
-    (-0.0916 against +0.005973). Whatever is set here has to be unset here.
-  */
-  if (!(s>0.0)) {
-    for (size_t j(2);j<m_cur.size();++j)
-      for (size_t i(0);i<m_cur[j].size();++i) m_cur[j][i]->SetPropScale(-1.0);
-    for (size_t i(0);i<m_scur.size();++i) m_scur[i]->SetPropScale(-1.0);
-    return;
-  }
-  /*
-    PROP_SCALE_ALL restores the old blanket behaviour, so the claim that the
-    selection is a no-op at 2 -> 2 can be MEASURED rather than asserted.
-  */
-  static const bool all_(ATOOLS::Settings::GetMainSettings()["COMIX"]
-                         ["PROP_SCALE_ALL"].SetDefault(0).Get<int>()!=0);
-  const size_t all((1ull<<m_n)-1), fin(all^((1ull<<m_nin)-1));
-  for (size_t j(2);j<m_cur.size();++j)
-    for (size_t i(0);i<m_cur[j].size();++i) {
-      const size_t c(m_cur[j][i]->CId());
-      if (all_ || c==fin || c==(all^fin)) m_cur[j][i]->SetPropScale(s);
-    }
-  for (size_t i(0);i<m_scur.size();++i) {
-    const size_t c(m_scur[i]->CId());
-    if (all_ || c==fin || c==(all^fin)) m_scur[i]->SetPropScale(s);
-  }
-  /*
-    The DECAY line. CEEX's partition sum gives every resonant propagator in the
-    chain its own shifted invariant - hep-ph/0006359 after eq.(29) for the
-    s-channel, arXiv:1906.09071 eqs.(4.10)-(4.11) for the general multi-stage
-    case, YFSWW3 (hep-ph/0007012) per resonance. Pinning only the s-channel and
-    leaving the decay at its physical p^2 freezes the propagator that is ON the
-    pole while moving the one that is far off it, which is backwards.
-
-    Matched on CId and its complement, like the s-channel above: Berends-Giele
-    builds the same internal line from either side. At 2 -> 2 deccid is the
-    whole final state, so this re-sets the line the s-channel branch just set,
-    with svarY == svarX - a no-op, which is why the 2 -> 2 stream is untouched.
-  */
-  if (sdec>0.0 && deccid) {
-    for (size_t j(2);j<m_cur.size();++j)
-      for (size_t i(0);i<m_cur[j].size();++i) {
-        const size_t c(m_cur[j][i]->CId());
-        if (c==deccid || c==(all^deccid)) m_cur[j][i]->SetPropScale(sdec);
-      }
-    for (size_t i(0);i<m_scur.size();++i) {
-      const size_t c(m_scur[i]->CId());
-      if (c==deccid || c==(all^deccid)) m_scur[i]->SetPropScale(sdec);
-    }
-  }
-  { static const bool ck(ATOOLS::Settings::GetMainSettings()["COMIX"]
-                         ["PROP_SCALE_CHECK"].SetDefault(0).Get<int>()!=0);
-    static bool done(false);
-    if (ck && !done) { done=true;
-      size_t nt(0), nh(0);
-      for (size_t j(2);j<m_cur.size();++j)
-        for (size_t i(0);i<m_cur[j].size();++i) {
-          ++nt; const size_t c(m_cur[j][i]->CId());
-          if (c==fin || c==(all^fin)) ++nh;
-        }
-      for (size_t i(0);i<m_scur.size();++i) {
-        ++nt; const size_t c(m_scur[i]->CId());
-        if (c==fin || c==(all^fin)) ++nh;
-      }
-      msg_Error()<<"PROPSCALE n="<<m_n<<" nin="<<m_nin<<" finmask="<<fin
-               <<" currents="<<nt<<" overridden="<<nh<<std::endl; } }
 }
 
 void Amplitude::SetGauge(const size_t &n)
