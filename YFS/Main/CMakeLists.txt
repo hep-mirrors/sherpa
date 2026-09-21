@@ -1,11 +1,11 @@
 set(YFSMain_SOURCES Coulomb.C
                  Dipole.C
-                 Dipole_EEX.C
                  DipoleSet.C
                  Debug.C
                  Define_Dipoles.C
                  FSR.C
                  ISR.C
+                 Semi.C
                  YFS_Base.C
                  YFS_FB_Analysis.C
                  YFS_Form_Factor.C
@@ -15,11 +15,11 @@ set(YFSMain_HEADERS Coulomb.H
                  Dipole.H
                  DipoleSet.H
                  Photon.H
-                 Leg.H
                  Debug.H
                  Define_Dipoles.H
                  FSR.H
                  ISR.H
+                 Semi.H
                  YFS_Base.H
                  YFS_FB_Analysis.H
                  YFS_Form_Factor.H
