@@ -103,6 +103,13 @@ void YFS_Base::RegisterDefaults(){
   s["HARD_MIN"].SetDefault(0.);
   s["PHOTON_MASS"].SetDefault(0.1);
   s["CEEX"].SetDefault(0);
+  s["CEEX_WEIGHT"].SetDefault(0);
+  /*
+    Where CEEX's virtual comes from. The default reproduces what the code did
+    implicitly - CEEX's own when no loop provider exists - but now says so, and
+    refuses rather than proceeding when that choice cannot be right.
+  */
+  s["CEEX_Virtual"].SetDefault(ceexvirt::ceex);
   s["Collinear_Real"].SetDefault(0);
   s["CLUSTERING_THRESHOLD"].SetDefault(10);
   s["TChannel"].SetDefault(0);
@@ -110,6 +117,18 @@ void YFS_Base::RegisterDefaults(){
   s["Ladder_Weights"].SetDefault(0);
   s["Dump_Dipoles"].SetDefault(0);
   s["CHECK_INVARIANTS"].SetDefault(0);
+  /*
+    NLO diagnostics. Off by default, read through Settings rather than the
+    environment for the same reason as the CEEX ones: a run has to be
+    reproducible from its card alone.
+  */
+  s["REAL_STAB"].SetDefault(0);        // @@@ RSTAB / @@@ MAPQ
+  s["PHOTON_DUMP"].SetDefault(0);      // @@@ PHC, per-photon contributions
+  s["BETA_RECURSION"].SetDefault(0);   // @@@ BETA2, hand vs recursive beta_2
+  s["COMIX_AMPS"].SetDefault(0);       // @@@ CAMP, Comix helicity amplitudes
+  s["ULP_CHECK"].SetDefault(0);        // last-digit sensitivity of the real
+  s["ROT_CHECK"].SetDefault(0);        // rotation invariance as an error bar
+  s["SOFT_SCAN"].SetDefault(0.0);      // rel. deviation that triggers SoftScan
   s["No_Born"].SetDefault(0);
   s["No_Sub"].SetDefault(0);
   s["Sub_Mode"].SetDefault(submode::global);
@@ -135,6 +154,21 @@ void YFS_Base::RegisterDefaults(){
   // Yisr, Yfsr AND Yint alike, so the IF cutoff belongs on the same scale.
   //
   // 0 therefore means "use FSR::Initialize()'s m_Emin", which is IR_CUTOFF/2.
+  /*
+    0 is a SENTINEL, not the omega -> 0 limit: it selects a different branch in
+    the IF form factor. Measured on small-angle Bhabha at the Z pole, which is
+    the case that exposes it because the initial and final electron are nearly
+    collinear so the IF dipole invariant is t:
+
+        IFI_Omega   0      sigma 783240   (analytic 4 pi alpha^2/t_min: 869377)
+                    1e-5         2.85e6
+                    5e-4         2.05e6
+
+    i.e. NOT monotonic in omega - 0 is off the curve entirely. The default had
+    been changed from 0. to 1e-5 without a note, which inflated small-angle
+    Bhabha by a factor 3.6. It went unnoticed because every other card in the
+    tree pins IFI_Omega explicitly.
+  */
   s["IFI_Omega"].SetDefault(0.);
   // Diagnostic clamp on the per-photon IF reweight, OFF by default (<= 0).
   // RealIFWeight cancels against beta_1 exactly, so clamping is not a safety
@@ -152,6 +186,7 @@ void YFS_Base::RegisterDefaults(){
   s["Fixed_Order"].SetDefault(fixed_order::full);
   s["SKIP_NEG_WEIGHTS"].SetDefault(false);
   s["NLO_FSR_PHOTONS"].SetDefault(true);
+  s["NLO_FSR_FROM_EVENT"].SetDefault(0);
   s["MIN_PHOTON"].SetDefault<int>(-1);
   s["FB_Analysis"].SetDefault(false);
   s["FB_Analysis_KF"].SetDefault<int>(0);
@@ -213,6 +248,8 @@ void YFS_Base::RegisterSettings(){
   m_hardmin = s["HARD_MIN"].Get<double>();
   m_photonMass = s["PHOTON_MASS"].Get<double>();
   m_useceex = s["CEEX"].Get<int>();
+  m_ceex_weight = s["CEEX_WEIGHT"].Get<int>();
+  m_ceexvirtsrc = s["CEEX_Virtual"].Get<ceexvirt::code>();
   m_coll_real = s["Collinear_Real"].Get<bool>();
   m_resonace_max = s["CLUSTERING_THRESHOLD"].Get<double>();
   m_nlo_weight_breakdown = s["NLO_Weight_Breakdown"].Get<int>();
@@ -252,6 +289,7 @@ void YFS_Base::RegisterSettings(){
   m_fixedOrder = s["Fixed_Order"].Get<fixed_order::code>();
   m_skipNegWeights = s["SKIP_NEG_WEIGHTS"].Get<bool>();
   m_nlo_fsr_photons = s["NLO_FSR_PHOTONS"].Get<bool>();
+  m_nlo_fsr_from_event = s["NLO_FSR_FROM_EVENT"].Get<int>();
   m_mingammaN = s["MIN_PHOTON"].Get<int>();
   m_fb_analysis = s["FB_Analysis"].Get<bool>();
   m_fb_kf = s["FB_Analysis_KF"].Get<int>();
@@ -268,6 +306,28 @@ void YFS_Base::RegisterSettings(){
   if (m_use_model_alpha) m_rescale_alpha = 1.;//m_rescale_alpha = alpha0/m_alpha;
   else m_rescale_alpha = m_alpha / s_model->ScalarConstant("alpha_QED");
   m_alpi = m_alpha/M_PI;
+}
+
+std::istream &YFS::operator>>(std::istream &str, ceexvirt::code &sc)
+{
+  std::string tag;
+  str>>tag;
+  if      (tag=="ceex"     || tag=="CEEX"     || tag=="0") sc=ceexvirt::ceex;
+  else if (tag=="external" || tag=="External" || tag=="1") sc=ceexvirt::external;
+  else if (tag=="helicity" || tag=="Helicity" || tag=="2") sc=ceexvirt::helicity;
+  else THROW(fatal_error, "Unknown YFS CEEX_Virtual '"+tag
+                          +"'; use ceex, external or helicity.");
+  return str;
+}
+
+std::ostream &YFS::operator<<(std::ostream &str, const ceexvirt::code &sc)
+{
+  switch (sc) {
+  case ceexvirt::ceex:     return str<<"ceex";
+  case ceexvirt::external: return str<<"external";
+  case ceexvirt::helicity: return str<<"helicity";
+  }
+  return str<<"unknown";
 }
 
 std::istream &YFS::operator>>(std::istream &str, wwscheme::code &sc)
