@@ -36,6 +36,39 @@ struct wwscheme {
   };
 };
 
+/*!
+  Where CEEX's O(alpha) VIRTUAL comes from. It used to be decided implicitly -
+  CEEX supplied its own if and only if no loop provider happened to exist -
+  which is how e+e- -> H l+ l- silently took CEEX's 2 -> 2 vertex and boxes and
+  reported a +2200% correction with nothing to say so.
+
+  The three are genuinely different physics, not implementations:
+
+    ceex      CEEX's own hand-coded vertex and boxes, per helicity. Amplitude
+              level, which is what CEEX is for - and 2 -> 2 ONLY, because the
+              expressions are.
+    external  the loop provider's helicity-SUMMED virtual through
+              Virtual_ME2_Base, applied to |A|^2. Works for any process today.
+              The helicity dependence of the boxes is then averaged over, which
+              is exactly the coherence CEEX exists to keep, so this is a
+              deliberate trade and not a free one.
+    helicity  the provider's virtual resolved BY HELICITY, so amplitude-level
+              matching survives at any multiplicity. Recola can supply this
+              (get_amplitude_r1_rcl); not yet implemented.
+    none      no virtual in the CEEX column at all: Born + real only, whatever
+              NLO_Part says. This is what `external` silently was until
+              2026-09-25 (the value was read and never consumed), kept as a
+              named choice so Born+real comparisons stay reproducible.
+*/
+struct ceexvirt {
+  enum code {
+    ceex     = 0,
+    external = 1,
+    helicity = 2,
+    none     = 3
+  };
+};
+
 struct wgt {
   enum code {
     off       = 0,
@@ -59,6 +92,8 @@ struct fixed_order {
 
 
 std::istream &operator>>(std::istream &str, wwscheme::code &sm);
+std::istream &operator>>(std::istream &str, ceexvirt::code &sm);
+std::ostream &operator<<(std::ostream &str, const ceexvirt::code &sm);
 std::ostream &operator<<(std::ostream &str, const wwscheme::code &sm);
 std::istream &operator>>(std::istream &str, submode::code &sm);
 std::istream &operator>>(std::istream &str, yfsmode::code &sm);
@@ -94,13 +129,18 @@ public:
                             const ATOOLS::Flavour_Vector &fl,
                             const size_t &nin=2);
 
-  double m_mass2[2];
   double m_s,m_irscale;
-  double m_v, m_vmin, m_vmax, m_isrcut, m_sp;
+  double m_v, m_vmax, m_isrcut, m_sp;
   double m_alpha, m_alpi, m_hardmin, m_gp, m_g;
-  bool m_CalForm, m_fillblob, m_isr_debug, m_fsr_debug, m_coulomb, m_setparticles;
+  bool m_CalForm, m_fillblob, m_isr_debug, m_fsr_debug, m_coulomb;
   double m_photonMass, m_oneloop, m_born, m_isrWeight, m_fsrWeight, m_rescale_alpha;
-  double m_nbar, m_deltacut, m_betatWW, m_eps, m_fixed_weight, m_resonace_max;
+  // m_nbar is deliberately NOT here. ISR and FSR each have their own photon
+  // multiplicity and each declares it; a shared base copy meant ISR silently
+  // used the base member while FSR shadowed it, which is the arrangement that
+  // produced the m_betatWW/m_nbar class of bug. Likewise m_setparticles, which
+  // is YFS_Handler's flavour latch and was never touched here, and m_mass2[2],
+  // which nothing ever read or wrote.
+  double m_deltacut, m_betatWW, m_eps, m_fixed_weight, m_resonace_max;
   double m_rv_test_x, m_rv_test_theta, m_rv_test_phi;
   double m_rv_soft_cut; // soft-photon energy fraction below which RV is skipped
   // Same coarse soft-photon gate for the double-real beta_2^2, applied to each
@@ -184,6 +224,30 @@ public:
   };
   
   bool m_looptool, m_virtual_only, m_real_only, m_use_model_alpha,m_failcut,m_nlocuts;
+  /*!
+    CEEX_WEIGHT: take the O(alpha) correction factor from CEEX rather than
+    from the EEX beta expansion. Default 0 - CEEX runs as a validation
+    object either way, and this is the switch that lets it into the
+    physics.
+  */
+  int  m_ceex_weight = 0;
+  /*!
+    NLO_FSR_FROM_EVENT: take the final-state photons for the fixed-order real
+    correction from the EVENT RECORD (Dipole::GetPhotons(), what CEEX is
+    given) rather than from Dipole::GetMEPhotons().
+
+    The two are not the same photons. GetMEPhotons() is captured in
+    Dipole::MakeFSR before Dipole::Boost(), GetPhotons() after it, so they sit
+    in different frames - measured on one event, the same three FSR photons
+    came out as 0.0313/0.00255/11.48 GeV against 0.0151/0.00029/1.166.
+    GetMEPhotons() additionally keeps the photons HidePhotons() drops, which
+    is its stated purpose (see the note in Dipole.C), so switching source also
+    changes which photons are corrected at all - the two effects are not
+    separable from here.
+
+    Default 0 = unchanged.
+  */
+  int  m_nlo_fsr_from_event = 0;
   bool m_isrinital, m_realtool, m_realvirt, m_useceex, m_coll_real, m_rrtool, m_vvtool, m_dim_reg;
   bool m_skipNegWeights;
   bool m_nlo_fsr_photons;
@@ -193,6 +257,7 @@ public:
   std::string m_name, m_type, m_debugDIR_ISR, m_debugDIR_FSR, m_debugDIR_NLO;
   Vec4D m_beam1, m_beam2;
 
+  ceexvirt::code m_ceexvirtsrc = ceexvirt::ceex;
   submode::code m_submode;
   yfsmode::code m_mode;
   fixed_order::code m_fixedOrder;

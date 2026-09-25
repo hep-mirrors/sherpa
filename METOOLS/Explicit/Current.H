@@ -169,6 +169,40 @@ namespace METOOLS {
 
     inline double P2() const { return (double)m_p2; }
 
+    /*!
+      Override for the POLE of this current's propagator, and for nothing
+      else. CEEX's partition Born is the Born with the spinors at the physical
+      momenta and the propagator at the partition's reduced scale - the two are
+      independent there, which is why no momentum configuration realises it and
+      why it has had to be hand coded. Setting this makes that object
+      reachable from the recursion, which already carries the propagator as a
+      separate factor.
+
+      The transverse projector deliberately keeps the true p^2: only the pole
+      moves, matching what the partition sum asks for.
+
+      <= 0 (the default) means "use the current's own p^2", i.e. no override.
+    */
+    double m_p2prop = -1.0;
+    inline void SetPropScale(const double &s) { m_p2prop = s; }
+    inline double PropScale() const { return m_p2prop; }
+    /*!
+      A momentum SHIFT for the pole instead of a scalar: p^2 -> (p + d)^2 with
+      p this current's own all-outgoing momentum. This is what a CEEX
+      partition needs when the external legs do not balance: the photons the
+      partition counts as initial-state are added to every initial-side
+      current, the final-state ones to every final-side current, and each
+      s-channel line then sits at ITS partition invariant - in a one-photon
+      amplitude the initial- and final-attachment lines at two different ones,
+      which no single scalar can express. m_p2prop takes precedence if set.
+    */
+    ATOOLS::Vec4D m_pshift;
+    bool m_haveshift = false;
+    inline void SetPropShift(const ATOOLS::Vec4D &d)
+    { m_pshift = d; m_haveshift = (d[0]!=0.||d[1]!=0.||d[2]!=0.||d[3]!=0.); }
+    inline const ATOOLS::Vec4D &PropShift() const { return m_pshift; }
+    inline bool HavePropShift() const { return m_haveshift; }
+
     inline const ATOOLS::Vec4<ATOOLS::DDouble> &PH() const { return m_ph; }
 
     template <typename SType>
