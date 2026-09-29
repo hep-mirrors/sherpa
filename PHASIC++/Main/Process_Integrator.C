@@ -105,8 +105,8 @@ bool Process_Integrator::Initialize
   // the overweight is capped at OVERWEIGHT_THRESHOLD, see GetMaxEps()
   m_ovwth = s["OVERWEIGHT_THRESHOLD"].SetDefault(1e12).Get<double>();
   m_swmode=s["SELECTION_WEIGHT_MODE"].SetDefault(0).Get<int>();
-  if (m_swmode>2)
-    THROW(fatal_error,"SELECTION_WEIGHT_MODE must be 0, 1 or 2.");
+  if (m_swmode>3)
+    THROW(fatal_error,"SELECTION_WEIGHT_MODE must be 0, 1, 2 or 3.");
   static bool minit(false);
   if (!minit) {
     // weight histo bin number
@@ -122,9 +122,10 @@ Process_Integrator::~Process_Integrator()
   if (p_whisto_neg!=NULL) delete p_whisto_neg;
 }
 
+// Mode 3 has the alpha dependence of mode 0 (p=1/2), see Process_Integrator.H.
 double Process_Integrator::SelectionAlphaExponent(const size_t swmode)
 {
-  return swmode==0 ? 0.5 : (swmode==1 ? 0. : 1.);
+  return (swmode==0 || swmode==3) ? 0.5 : (swmode==1 ? 0. : 1.);
 }
 
 // The powers of alpha for the exponents of SelectionAlphaExponent(), written out
@@ -132,21 +133,21 @@ double Process_Integrator::SelectionAlphaExponent(const size_t swmode)
 double Process_Integrator::SelectionAlphaPower(const double alpha, const size_t swmode)
 {
   switch (swmode) {
-  case 0: return sqrt(alpha);
+  case 0: case 3: return sqrt(alpha);
   case 1: return 1.;
   case 2: return alpha;
   }
-  THROW(fatal_error,"SELECTION_WEIGHT_MODE must be 0, 1 or 2.");
+  THROW(fatal_error,"SELECTION_WEIGHT_MODE must be 0, 1, 2 or 3.");
 }
 
 double Process_Integrator::SelectionKishPower(const double alpha, const size_t swmode)
 {
   switch (swmode) {
-  case 0: return 1.;
+  case 0: case 3: return 1.;
   case 1: return 1./alpha;
   case 2: return alpha;
   }
-  THROW(fatal_error,"SELECTION_WEIGHT_MODE must be 0, 1 or 2.");
+  THROW(fatal_error,"SELECTION_WEIGHT_MODE must be 0, 1, 2 or 3.");
 }
 
 double Process_Integrator::SelectionWeight(const int mode) const
@@ -169,9 +170,17 @@ double Process_Integrator::SelectionWeight(const int mode) const
       // m_selweight_xs*sqrt(m_effevperev) = |<w>_cut|. For mode 2 this diverges when
       // positive and negative weights cancel; alpha=0 (exact cancellation) is
       // excluded from the selection.
-      if (m_swmode!=0) {
+      if (m_swmode==1 || m_swmode==2) {
         if (m_effevperev <= 0.) return 0.;
         selweight *= sqrt(m_effevperev)/SelectionAlphaPower(m_effevperev,m_swmode);
+      }
+      // SELECTION_WEIGHT_MODE 3: the selection weight of mode 0 per trial,
+      // |sigma|/(eff*sqrt(alpha)), times sqrt(eff/t) gives the time-optimal
+      // |sigma|/sqrt(t*eff*alpha), with eff = m_effi*eps_cut the accepted events
+      // per trial. Without any timing yet, that of mode 0.
+      if (m_swmode==3 && Timing_Statistics::Instance().Timed()) {
+        const double eff(m_effi*CutEfficiency()), t(TrialTime(eff));
+        if (t>0.) selweight *= sqrt(eff/t);
       }
       return selweight * m_enhancefac;
     }
@@ -186,11 +195,16 @@ double Process_Integrator::SelectionWeight(const int mode) const
     // the weighted sample, w_sel = |sigma|/alpha^p is
     //   0: sqrt(W2), optimal variance reduction a la Kleiss multi-channel,
     //   1: |sigma|, sampling according to the cross section,
-    //   2: W2/|sigma|, equal number of effective events per cross section.
-    // All modes assume the same computational time per event for all processes.
+    //   2: W2/|sigma|, equal number of effective events per cross section,
+    //   3: sqrt(W2/t), time-optimal with the time t per trial, in which a fraction
+    //      eps_cut of the trials passes the cuts and is an event (mode 0 without
+    //      any timing yet).
+    // Modes 0 to 2 assume the same computational time per event for all processes.
     const double W2 = (m_n+m_sn-1) * sqr(TotalVar()) + sqr(TotalResult());
     double selweight;
-    if (m_swmode==0) selweight = sqrt(W2);
+    const double t(m_swmode==3 && Timing_Statistics::Instance().Timed() ? TrialTime(CutEfficiency()) : 0.);
+    if (m_swmode==0 || (m_swmode==3 && !(t>0.))) selweight = sqrt(W2);
+    else if (m_swmode==3) selweight = sqrt(W2/t);
     else if (m_swmode==1) selweight = dabs(m_totalxs);
     else {
       if (TotalResult()==0.0) return 0.0;
@@ -530,6 +544,26 @@ void Process_Integrator::WriteOutHistogram(std::string dir)
   if (p_proc->IsGroup())
     for (size_t i(0);i<p_proc->Size();++i)
       (*p_proc)[i]->Integrator()->WriteOutHistogram(dir);
+}
+
+Timing_Statistics::Sums Process_Integrator::TimingSums() const
+{
+  if (p_proc->IsGroup()) return Timing_Statistics::Sums();
+  return Timing_Statistics::Instance().TimingSums(p_proc->Name());
+}
+
+double Process_Integrator::TrialTime(const double eff) const
+{
+  // Subprocesses that were not timed (yet), e.g. because they are rarely
+  // selected, get the averages of the timed ones, see
+  // Timing_Statistics::GetRates(). The time after acceptance and the kept
+  // fraction are per generated event, of which an accepted event gives
+  // m_genperacc for the chosen maximum, see GetMaxEps(); the re-run of the pilot
+  // run is per accepted event.
+  const Timing_Statistics &timing(Timing_Statistics::Instance());
+  const Timing_Statistics::Rates rates(timing.GetRates(TimingSums()));
+  return rates.ttrial+eff*(rates.rerun+m_genperacc
+                           *(rates.tafter+rates.kept*timing.DetectorTime()));
 }
 
 void Process_Integrator::SetTotal(const int mode)  

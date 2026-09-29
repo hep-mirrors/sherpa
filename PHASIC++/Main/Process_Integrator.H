@@ -5,6 +5,7 @@
 #include "ATOOLS/Math/Histogram.H"
 #include "ATOOLS/Org/Info_Key.H"
 #include "PHASIC++/Process/Process_Base.H"
+#include "PHASIC++/Main/Timing_Statistics.H"
 #include "ATOOLS/Org/Terminator_Objects.H"
 
 #include <memory>
@@ -175,6 +176,9 @@ namespace PHASIC {
       double EffEvPerEv() const;
       double UnenhancedEffEvPerEv() const;
     };
+    // the time per trial including the time after acceptance and the detector
+    // simulation for eff accepted events per trial
+    double TrialTime(const double eff) const;
 
   public:
 
@@ -193,7 +197,12 @@ namespace PHASIC {
     //                generated event (for weighted events the Kleiss multi-channel
     //                optimum sqrt(<w^2>) = |<w>|/sqrt(alpha)),
     //   1:           p=0, number of events proportional to |sigma|,
-    //   2:           p=1, equal number of effective events per |sigma|.
+    //   2:           p=1, equal number of effective events per |sigma|,
+    //   3:           time-optimal, w_sel ~ |sigma|/sqrt(t*eff*alpha) per trial with
+    //                the time t per trial and eff accepted events per trial,
+    //                minimal uncertainty of the total cross section per computing
+    //                time. Its dependence on alpha is that of p=1/2, which the
+    //                functions below use where the timing is not known.
     static double SelectionAlphaExponent(const size_t swmode);
     // alpha^p, with sqrt() for mode 0 so that the default is unchanged.
     static double SelectionAlphaPower(const double alpha, const size_t swmode);
@@ -253,6 +262,11 @@ namespace PHASIC {
     void WriteOutHistogram(std::string);
     bool ReadInXSecs(const std::string &path);
     void WriteOutXSecs(const std::string &path);
+
+    // The timing of the event generation of this subprocess at the last
+    // Timing_Statistics::UpdateTimings(); none for a group, which gets the
+    // averages of all subprocesses in TrialTime()
+    Timing_Statistics::Sums TimingSums() const;
 
     void OptimizeResult();
     void EndOptimize();

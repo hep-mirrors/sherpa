@@ -71,7 +71,9 @@ Timing_Statistics::Timing_Statistics()
 {
   Settings& s = Settings::GetMainSettings();
   m_level=s["TIMING_STATISTICS"].SetDefault(0).Get<int>();
+  m_timed_selection=s["SELECTION_WEIGHT_MODE"].SetDefault(0).Get<int>()==3;
   m_large_weight_fraction=s["TIMING_STATISTICS_LARGE_WEIGHT_FRACTION"].SetDefault(0.001).Get<double>();
+  m_tdet=s["TIMING_STATISTICS_DET_SIM_IN_S"].SetDefault(0.0).Get<double>();
   m_timingpath=s["TIMING_FILE"].SetDefault("Timing").Get<std::string>();
   if (m_timingpath!="") {
     m_timingpath=ShortenPathName(m_timingpath);
@@ -112,8 +114,9 @@ void Timing_Statistics::Book(Subprocess &sub, const Type type,
 void Timing_Statistics::StartEventGeneration()
 {
   // the timing statistics describe the event generation only, the points of
-  // the integration are not recorded
-  m_active=Enabled();
+  // the integration are not recorded; the time-optimal selection of the
+  // subprocesses (SELECTION_WEIGHT_MODE 3) needs them as well
+  m_active=Enabled() || m_timed_selection;
 }
 
 void Timing_Statistics::StartEvent()
@@ -361,6 +364,18 @@ void Timing_Statistics::ScanMaxEpsilon(const Process_Integrator &pi,
   m_alpha_manual_fscan_map[name] = alpha_manual_fscan_list;
 }
 
+Timing_Statistics::Sums &Timing_Statistics::Sums::operator+=(const Sums &sums)
+{
+  ntrial+=sums.ntrial;
+  ttrial+=sums.ttrial;
+  nacc+=sums.nacc;
+  tafter+=sums.tafter;
+  nkept+=sums.nkept;
+  ncopy+=sums.ncopy;
+  trerun+=sums.trerun;
+  return *this;
+}
+
 void Timing_Statistics::SetSubprocesses(const std::vector<Process_Base*> &procs)
 {
   for (Process_Base *proc : procs) {
@@ -458,6 +473,53 @@ Timing_Statistics::Sums Timing_Statistics::CurrentSums(const std::string &name) 
   sums.ncopy+=run.n[size_t(Type::copy)];
   sums.trerun+=run.sum[size_t(Type::rerun)];
   return sums;
+}
+
+void Timing_Statistics::UpdateTimings()
+{
+  Sums all;
+  for (auto &[name, timing] : m_timings) {
+    timing.current=CurrentSums(name);
+    all+=timing.current;
+  }
+  m_timed=all.ntrial>0.;
+  // the averages: without any timing no time and everything kept
+  const Rates rates(OwnRates(all));
+  m_averages.ttrial=rates.ttrial>=0. ? rates.ttrial : 0.;
+  m_averages.tafter=rates.tafter>=0. ? rates.tafter : 0.;
+  m_averages.kept=rates.kept>=0. ? rates.kept : 1.;
+  m_averages.rerun=rates.rerun>=0. ? rates.rerun : 0.;
+}
+
+Timing_Statistics::Sums Timing_Statistics::TimingSums(const std::string &name) const
+{
+  const auto timing(m_timings.find(name));
+  return timing==m_timings.end() ? Sums() : timing->second.current;
+}
+
+Timing_Statistics::Rates Timing_Statistics::OwnRates(const Sums &sums)
+{
+  Rates rates{-1.,-1.,-1.,-1.};
+  if (sums.ntrial>0.) rates.ttrial=sums.ttrial/sums.ntrial;
+  // per generated event, i.e. accepted event or repetition of one for its
+  // overweight, since the number of repetitions depends on Max_Epsilon;
+  // without the re-run of the pilot run, which only accepted events have
+  const double ngen(sums.nacc+sums.ncopy);
+  if (ngen>0.) {
+    rates.tafter=(sums.tafter-sums.trerun)/ngen;
+    rates.kept=sums.nkept/ngen;
+    rates.rerun=sums.nacc>0. ? sums.trerun/sums.nacc : 0.;
+  }
+  return rates;
+}
+
+Timing_Statistics::Rates Timing_Statistics::GetRates(const Sums &sums) const
+{
+  const Rates own(OwnRates(sums));
+  return {own.ttrial>=0. ? own.ttrial : m_averages.ttrial,
+          own.tafter>=0. ? own.tafter : m_averages.tafter,
+          own.kept>=0. ? own.kept : m_averages.kept,
+          own.rerun>=0. ? own.rerun : m_averages.rerun};
 }
 
 void Timing_Statistics::SumOverRanks()
@@ -632,7 +694,9 @@ void Timing_Statistics::Report(const std::function<void()> &finish)
   auto kish_term = [](const double xsec, const double alpha, const double nacc) {
     return (alpha>0. && nacc>0.) ? xsec*xsec/(alpha*nacc) : 0.;
   };
-  int m_min_tot_unc_per_day=s["TIMING_STATISTICS_MIN_UNC_PER_DAY"].SetDefault(0).Get<int>();//min tot unc per computing time
+  // SELECTION_WEIGHT_MODE 3 samples the time-optimal selection, which the tables
+  // below then show as well
+  int m_min_tot_unc_per_day=s["TIMING_STATISTICS_MIN_UNC_PER_DAY"].SetDefault(0).Get<int>() || swmode==3;//min tot unc per computing time
   //only for the prediction tables below: the sampling itself follows SELECTION_WEIGHT_MODE
   int generation_mode=ToType<int>(rpa->gen.Variable("EVENT_GENERATION_MODE"));
   //calculate chosen effevperev (needs sudakov_efficiency)
@@ -656,10 +720,12 @@ void Timing_Statistics::Report(const std::function<void()> &finish)
     // Accepted events of the subprocess. For (partially) unweighted events they
     // follow from its selection weight, eff*|sigma|/(eff*alpha^p). For weighted
     // events the selection weight is that of the weighted sample including the
-    // points that fail the cuts, which are not generated, so the generated events
-    // of this run are taken; a subprocess without any does not contribute.
+    // points that fail the cuts, which are not generated, and for
+    // SELECTION_WEIGHT_MODE 3 it depends on the timing, which changes during the
+    // run, so the generated events of this run are taken; a subprocess without
+    // any does not contribute.
     double nacc;
-    if (generation_mode==0) {
+    if (generation_mode==0 || swmode==3) {
       nacc = number_map["n_gen_"+sub_name];
       if (nacc==0.) continue;
     } else {
@@ -1218,7 +1284,8 @@ void Timing_Statistics::Report(const std::function<void()> &finish)
         subs.push_back({xsec_map[key],eff,alpha,trial_time(key,eff,gen),gen*sudakov_gen[key],
                         sudakov_gen[key]});
       }
-      neff_sw[i] = eff_events_per_day(subs,false);
+      // SELECTION_WEIGHT_MODE 3 is the time-optimal selection
+      neff_sw[i] = eff_events_per_day(subs,swmode==3);
       neff_time[i] = eff_events_per_day(subs,true);
     }
     const size_t best_sw = std::max_element(neff_sw.begin(),neff_sw.end())-neff_sw.begin();

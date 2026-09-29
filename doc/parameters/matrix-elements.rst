@@ -128,7 +128,27 @@ possible options are:
   largely cancel get a very large selection weight and can dominate the event
   sample; a subprocess whose weights cancel exactly is not selected.
 
-All options assume the same computational time per event for all
+:option:`3`
+  (time-optimal) Minimises the statistical uncertainty of the total cross
+  section per computing time. Each subprocess is selected proportional to
+  ``|sigma|/sqrt(t*eff*alpha)`` per trial, where ``eff`` is its number of
+  accepted events per trial and ``t`` its time per trial including, for the
+  accepted events, the time after acceptance (shower, hadronisation etc.) and
+  the detector simulation time :option:`TIMING_STATISTICS_DET_SIM_IN_S` per
+  kept event, for :option:`Unweighted` events also those of the repetitions of
+  an accepted event for its overweight, whose number follows from
+  :ref:`Max_Epsilon`, apart from the re-run of the matrix element with all
+  variations, which only the accepted event has. The timing is measured during the event generation and taken from
+  the :ref:`timing file <TIMING_FILE>` of previous runs, e.g. of a short
+  pilot run with :option:`TIMING_STATISTICS: 1`. It is updated after 100,
+  200, 400, ... and at the latest every 10000 events. Subprocesses without
+  timing get the average of the timed ones, and as long as no subprocess is
+  timed the selection is that of option :option:`0`. Every event is weighted
+  with the selection weight it was selected with, so that the sample is
+  unbiased although the selection weights change. The table of
+  :ref:`Timing_statistics` estimates the time saving before the production run.
+
+Options 0 to 2 assume the same computational time per event for all
 subprocesses, see :ref:`Timing_statistics` for an estimate of the time
 spent in the individual subprocesses.
 

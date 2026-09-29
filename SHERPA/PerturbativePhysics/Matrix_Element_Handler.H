@@ -90,6 +90,10 @@ namespace SHERPA {
 
     double m_sum, m_ovwth, m_weightfactor;
     size_t m_ranidx, m_fosettings;
+    // SELECTION_WEIGHT_MODE, and for mode 3 the number of calls of
+    // GenerateOneEvent() and the one at which the timing is updated next
+    int    m_swmode;
+    size_t m_ncalls, m_nextupdate;
     ATOOLS::nlo_mode::code m_nlomode;
 
     mutable std::vector<double> psum;

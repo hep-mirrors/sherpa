@@ -25,6 +25,8 @@ namespace PHASIC {
   // run, for the Neff/evt of the summary.
   //
   // Without TIMING_STATISTICS no clock is read: the timing calls only check a flag.
+  // The time-optimal selection of the subprocesses (SELECTION_WEIGHT_MODE 3)
+  // needs the timing as well, without the scans and tables.
   //
   // The timing file TIMING_FILE keeps the timing per subprocess over runs, so
   // that e.g. a short pilot run provides it for later runs, see Sums.
@@ -46,7 +48,12 @@ namespace PHASIC {
                                          // of them and their repetitions
       double nkept = 0., ncopy = 0.;     // kept events, repetitions for an overweight
       double trerun = 0.;                // re-run of the pilot run
+      Sums &operator+=(const Sums &sums);
     };
+    // From Sums: time per trial, time after acceptance (without the re-run) and
+    // kept fraction per generated event (accepted event or repetition), and time
+    // of the re-run per accepted event.
+    struct Rates { double ttrial, tafter, kept, rerun; };
 
     // Times consecutive intervals of a trial of the current subprocess: started on
     // construction, Lap() books the time since the start or the previous lap.
@@ -62,7 +69,8 @@ namespace PHASIC {
 
     // TIMING_STATISTICS>0: the epsilon scans are made and the tables printed
     inline bool Enabled() const { return m_level>0; }
-    // the timing is recorded, from the first event on and not during the re-run
+    // the timing is recorded, from the first event on and not during the re-run,
+    // for TIMING_STATISTICS>0 or SELECTION_WEIGHT_MODE 3
     inline bool Active() const { return m_active; }
 
     // event generation, see SHERPA::Sherpa::GenerateOneEvent()
@@ -87,14 +95,28 @@ namespace PHASIC {
     // see SHERPA::Signal_Processes::Treat()
     void StartRepetition();
 
-    // The subprocesses of the run (the leaves of procs), for the timing file;
-    // before ReadTimingFile().
+    // The subprocesses of the run (the leaves of procs), for the timing file and
+    // the averages; before ReadTimingFile() and UpdateTimings().
     void SetSubprocesses(const std::vector<Process_Base*> &procs);
     // Reads the timing of previous runs from the timing file, if it exists.
     void ReadTimingFile();
     // Writes that of previous runs and this one, only after a timed event
     // generation (Active()).
     void WriteTimingFile() const;
+
+    // Takes the timing of all subprocesses as of now and its averages, which
+    // TimingSums() and GetRates() give until the next call: the selection weights
+    // of SELECTION_WEIGHT_MODE 3 only change with it.
+    void UpdateTimings();
+    // of the subprocess name at the last UpdateTimings(); none if unknown
+    Sums TimingSums(const std::string &name) const;
+    // from sums; the averages of all subprocesses for what sums has no timing
+    // of, e.g. for a subprocess that is rarely selected
+    Rates GetRates(const Sums &sums) const;
+    // any subprocess was timed at the last UpdateTimings()
+    inline bool Timed() const { return m_timed; }
+    // TIMING_STATISTICS_DET_SIM_IN_S: detector simulation time per kept event
+    inline double DetectorTime() const { return m_tdet; }
 
     // results of Process_Integrator::GetMaxEps()
     void SetCrossSection(const std::string &name, const double xs);
@@ -122,11 +144,18 @@ namespace PHASIC {
     };
 
     int m_level;
-    // TIMING_FILE (without .zip, empty: none)
+    // SELECTION_WEIGHT_MODE 3, which needs the timing
+    bool m_timed_selection;
+    // TIMING_FILE (without .zip, empty: none), TIMING_STATISTICS_DET_SIM_IN_S
     std::string m_timingpath;
-    // per subprocess of the run: the timing of previous runs
-    struct Timing { Sums prior; };
+    double m_tdet;
+    // per subprocess of the run: the timing of previous runs and that at the
+    // last UpdateTimings(); the averages of all of them then, and whether any
+    // was timed
+    struct Timing { Sums prior, current; };
     std::map<std::string, Timing> m_timings;
+    Rates m_averages = {0., 0., 1., 0.};
+    bool m_timed = false;
     double m_large_weight_fraction;
     bool m_active = false, m_rerun_active = false;
     // the time after acceptance of the last accepted event or repetition is
@@ -164,6 +193,8 @@ namespace PHASIC {
     static void Book(Subprocess &sub, const Type type, const Clock::duration &time);
     // the timing of name of previous runs and this one, see Sums
     Sums CurrentSums(const std::string &name) const;
+    // from sums alone, -1 for what it has no timing of
+    static Rates OwnRates(const Sums &sums);
     // the counters and times of this run summed over the MPI ranks, each of
     // which generates its share of the events
     void SumOverRanks();

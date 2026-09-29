@@ -81,7 +81,9 @@ Matrix_Element_Handler::Matrix_Element_Handler(MODEL::Model_Base *model):
   m_eventmode(0), m_hasnlo(0),
   p_shower(NULL), p_nlomc(NULL),
   m_sum(0.0),
-  m_ranidx(0), m_fosettings(0), p_ranin(NULL), p_ranout(NULL),
+  m_ranidx(0), m_fosettings(0),
+  m_swmode(0), m_ncalls(0), m_nextupdate(0),
+  p_ranin(NULL), p_ranout(NULL),
   m_respath("Results"),
   m_seedmode(0),
   m_nloadd(1), m_ewaddmode(0), m_qcdaddmode(0),
@@ -96,6 +98,7 @@ Matrix_Element_Handler::Matrix_Element_Handler(MODEL::Model_Base *model):
   if (m_respath[0]!='/' && s.GetPath()!="")
     m_respath=s.GetPath()+"/"+m_respath;
   m_eventmode = ToType<int>(rpa->gen.Variable("EVENT_GENERATION_MODE"));
+  m_swmode = s["SELECTION_WEIGHT_MODE"].SetDefault(0).Get<int>();
   m_ovwth = s["OVERWEIGHT_THRESHOLD"].Get<double>();
   m_seedmode = s["EVENT_SEED_MODE"].Get<int>();
   m_nloadd = s["MEH_NLOADD"].Get<int>();
@@ -208,6 +211,15 @@ bool Matrix_Element_Handler::GenerateOneEvent()
   p_proc=NULL;
   if (m_seedmode!=3) SetRandomSeed();
   p_isr->SetPDFMember();
+
+  // SELECTION_WEIGHT_MODE 3: update the timing used by the selection weights,
+  // first from the timing file of previous runs (if any), then after 100, 200,
+  // 400, ... and at the latest every 10000 events. Every event is weighted with
+  // the selection weight it was selected with, so that the sample stays unbiased.
+  if (m_swmode==3 && m_ncalls++==m_nextupdate) {
+    Timing_Statistics::Instance().UpdateTimings();
+    m_nextupdate=m_nextupdate ? Min(2*m_nextupdate,m_nextupdate+10000) : 100;
+  }
 
   // calculate total selection weight sum
   m_sum=0.0;

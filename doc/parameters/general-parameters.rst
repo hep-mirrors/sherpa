@@ -1039,10 +1039,10 @@ which selects each subprocess proportional to
 uncertainty of the total cross section per computing time; the table shows how
 much computing time it would save.  It assumes that the time per trial of a
 subprocess does not depend on how often it is selected, and it needs events of
-every relevant subprocess in the timing run.  The time-optimal selection is not
-available for the event generation itself yet. Setting
-:option:`TIMING_STATISTICS_MIN_UNC_PER_DAY: 1` uses it in the other tables as
-well.
+every relevant subprocess in the timing run.  The event generation samples the
+time-optimal selection with :option:`SELECTION_WEIGHT_MODE: 3`, for which both
+columns agree. Setting :option:`TIMING_STATISTICS_MIN_UNC_PER_DAY: 1` (implied by
+:option:`SELECTION_WEIGHT_MODE: 3`) uses it in the other tables as well.
 
 .. _TIMING_FILE:
 
