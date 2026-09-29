@@ -116,6 +116,10 @@ namespace PHASIC {
     // selection weight for unweighted events of processes that are not integrated
     // themselves (MC@NLO B and R); SelectionWeight() returns it if set
     double m_external_selectionweight, m_ovwth;
+    // AUTO_MAX_EPSILON, and the numbers of subprocesses for which Max_Epsilon was
+    // chosen automatically and which had no timing for it
+    bool m_automaxeps = false;
+    static size_t s_nautomaxeps[2];
 
     long unsigned int m_n, m_itmin, m_itmax;
 
@@ -141,13 +145,24 @@ namespace PHASIC {
 
     double Sigma2() const;
     // Sets m_effi, m_effevperev, m_effevperev_unenh and m_selweight_xs for the case of full unweighting
-    // against m_weightmax.
+    // against m_weightmax, without the bookkeeping of the timing statistics (BookChosen()).
     void SetFullUnweightingStats();
     // m_effi, Neff/N and m_selweight_xs against w_max from the weight histogram
     void SetUnweightingStats(const ATOOLS::Histogram &whisto, const double w_max);
     // weight of the points in bin i of the weight histogram: its log-centre
     // (underflow: of a virtual bin below the lower edge), at most m_weightmax
     double BinWeight(const ATOOLS::Histogram &whisto, const int i) const;
+    // The maximum for epsilon from the weight distribution wd of this subprocess,
+    // and the statistics of the unweighting against it (m_effi, Neff/N,
+    // m_selweight_xs, m_genperacc). full: all weights fit under m_weightmax (full
+    // unweighting, SetFullUnweightingStats()), else ibelow is the last bin below
+    // the maximum. Without the bookkeeping of the timing statistics, which
+    // GetMaxEps() does once for the chosen value, see BookChosen().
+    double Unweight(const double epsilon, const Weight_Distribution &wd,
+                    bool &full, int &ibelow);
+    // Gives the timing statistics the cross section xs of the selection and the
+    // unweighting statistics set last.
+    void BookChosen(const double xs) const;
 
     // Points are sampled, unweighted and selected with the enhanced weights
     // v = e*w (v: value in AddPoint(), e: EnhanceWeight()); the events carry
@@ -177,8 +192,12 @@ namespace PHASIC {
       double UnenhancedEffEvPerEv() const;
     };
     // the time per trial including the time after acceptance and the detector
-    // simulation for eff accepted events per trial
-    double TrialTime(const double eff) const;
+    // simulation for eff accepted events per trial, with gen generated events per
+    // accepted one (gen<0: m_genperacc)
+    double TrialTime(const double eff, const double gen=-1.) const;
+    // AUTO_MAX_EPSILON: set m_maxeps to the value with the smallest computing
+    // time per effective event; false without weight histogram or timing
+    bool ChooseMaxEpsilon();
 
   public:
 
@@ -267,6 +286,17 @@ namespace PHASIC {
     // Timing_Statistics::UpdateTimings(); none for a group, which gets the
     // averages of all subprocesses in TrialTime()
     Timing_Statistics::Sums TimingSums() const;
+    // For AUTO_MAX_EPSILON: the numbers of subprocesses with automatically chosen
+    // Max_Epsilon (i=0) and without timing to choose it (i=1).
+    static size_t NAutoMaxEpsilon(const size_t i) { return s_nautomaxeps[i]; }
+    // The computing time per effective event of this subprocess at its current
+    // Max_Epsilon, as in ChooseMaxEpsilon(), with the timing of the last
+    // UpdateTimings() (subprocesses without timing get the averages of the timed
+    // ones, as in TrialTime()); for PROCESS_SUMMARY_FILE. -1 if it has no
+    // effective events. ideal: the same for an unweighting efficiency and
+    // Neff/N of 1, the lower limit that a better integration can reach.
+    double CostPerEffectiveEvent(const bool ideal=false) const;
+    inline double MaxEpsilon() const { return m_maxeps; }
 
     void OptimizeResult();
     void EndOptimize();

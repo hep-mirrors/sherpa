@@ -16,6 +16,7 @@
 #include "ATOOLS/Org/My_MPI.H"
 #include "ATOOLS/Org/Scoped_Settings.H"
 #include <algorithm>
+#include <limits>
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>
@@ -70,6 +71,8 @@ double Process_Integrator::Group_Stats::UnenhancedEffEvPerEv() const
 static int s_whbins(100);
 static int s_genresdir(0);
 
+size_t Process_Integrator::s_nautomaxeps[2]={0,0};
+
 Process_Integrator::Process_Integrator(Process_Base *const proc):
   p_proc(proc), p_pshandler(NULL),
   p_beamhandler(NULL), p_isrhandler(NULL),
@@ -107,6 +110,7 @@ bool Process_Integrator::Initialize
   m_swmode=s["SELECTION_WEIGHT_MODE"].SetDefault(0).Get<int>();
   if (m_swmode>3)
     THROW(fatal_error,"SELECTION_WEIGHT_MODE must be 0, 1, 2 or 3.");
+  m_automaxeps=s["AUTO_MAX_EPSILON"].SetDefault(false).Get<bool>();
   static bool minit(false);
   if (!minit) {
     // weight histo bin number
@@ -552,7 +556,7 @@ Timing_Statistics::Sums Process_Integrator::TimingSums() const
   return Timing_Statistics::Instance().TimingSums(p_proc->Name());
 }
 
-double Process_Integrator::TrialTime(const double eff) const
+double Process_Integrator::TrialTime(const double eff, const double gen) const
 {
   // Subprocesses that were not timed (yet), e.g. because they are rarely
   // selected, get the averages of the timed ones, see
@@ -562,8 +566,69 @@ double Process_Integrator::TrialTime(const double eff) const
   // run is per accepted event.
   const Timing_Statistics &timing(Timing_Statistics::Instance());
   const Timing_Statistics::Rates rates(timing.GetRates(TimingSums()));
-  return rates.ttrial+eff*(rates.rerun+m_genperacc
+  return rates.ttrial+eff*(rates.rerun+(gen<0. ? m_genperacc : gen)
                            *(rates.tafter+rates.kept*timing.DetectorTime()));
+}
+
+double Process_Integrator::CostPerEffectiveEvent(const bool ideal) const
+{
+  if (ideal) {
+    const double eff(CutEfficiency());
+    return eff>0. ? TrialTime(eff,1.)/eff : -1.;
+  }
+  const double eff(m_effi*CutEfficiency());
+  if (!(eff>0.) || !(m_effevperev>0.)) return -1.;
+  return TrialTime(eff)/(eff*m_effevperev);
+}
+
+bool Process_Integrator::ChooseMaxEpsilon()
+{
+  // The computing time per effective event of this subprocess,
+  //   (t_trial + eff*(t_rerun + gen*(t_after + kept*t_det))) / (eff*alpha),
+  // with eff = m_effi*eps_cut its accepted events per trial, gen the generated
+  // events per accepted one (>1 for unweighted events, whose hard events with an
+  // overweight are repeated), t_rerun the time of the re-run of the pilot run per
+  // accepted event (repetitions have none), t_after (without the re-run) and
+  // kept the time after acceptance and the kept fraction per generated event,
+  // and alpha the statistical dilution of the
+  // hard events, for full unweighting and the Max_Epsilon values of the timing
+  // statistics, taking the smallest. For the time-optimal selection of the
+  // subprocesses (SELECTION_WEIGHT_MODE 3) this minimises the computing time of
+  // the whole sample, for the others it is a good approximation. The timing is
+  // that of previous runs (timing file), measured at their Max_Epsilon; the time
+  // per trial and per generated event hardly depend on it. It is taken from
+  // Timing_Statistics::UpdateTimings(), as in TrialTime(): a subprocess whose
+  // trials gave no accepted event in the previous runs gets the average time
+  // after acceptance of the others. With 0 instead, its repetitions for an
+  // overweight would cost nothing, and the largest Max_Epsilon would be chosen,
+  // with about w/max repetitions per accepted event.
+  if (!p_whisto_pos || TimingSums().ntrial==0.) return false;
+  // with m_effi, m_effevperev and m_genperacc of the last call of Unweight() or
+  // SetFullUnweightingStats()
+  auto cost = [&]() {
+    const double value(CostPerEffectiveEvent());
+    return value<0. ? std::numeric_limits<double>::max() : value;
+  };
+  // The candidates are evaluated without the bookkeeping of the timing
+  // statistics, which GetMaxEps() does for the chosen value, see SetUpEnhance().
+  const Weight_Distribution wd(*p_whisto_pos,*p_whisto_neg,m_weightmax,m_ovwth);
+  SetFullUnweightingStats();
+  double best(0.), bestcost(cost());
+  for (const double lgeps : Timing_Statistics::Instance().EpsilonValues()) {
+    const double eps(exp(log(10.)*lgeps));
+    bool isfull;
+    int ibelow;
+    Unweight(eps,wd,isfull,ibelow);
+    const double trycost(cost());
+    if (trycost<bestcost) {
+      best=eps;
+      bestcost=trycost;
+    }
+  }
+  msg_Tracking()<<METHOD<<"(): Max_Epsilon for "<<p_proc->ResultsName()<<" = "
+                <<best<<" ("<<bestcost<<" s per effective event)"<<std::endl;
+  m_maxeps=best;
+  return true;
 }
 
 void Process_Integrator::SetTotal(const int mode)  
@@ -623,8 +688,12 @@ void Process_Integrator::SetFullUnweightingStats()
   m_selweight_xs = m_sncut > 0 ? m_ssumenhabs/m_sncut : 0.;
   // no weight above the maximum, hence no repetition for an overweight
   m_genperacc = 1.;
+}
+
+void Process_Integrator::BookChosen(const double xs) const
+{
   Timing_Statistics &timing(Timing_Statistics::Instance());
-  timing.SetCrossSection(p_proc->ResultsName(), m_ssumenh/m_sn*m_enhancefac);
+  timing.SetCrossSection(p_proc->ResultsName(), xs);
   timing.SetChosen(p_proc->ResultsName(), m_effi, m_effevperev,
                    m_effevperev_unenh, SumPerSumEnh()/m_enhancefac);
 }
@@ -751,14 +820,16 @@ void Process_Integrator::SetUnweightingStats(const Histogram &whisto,
 
 double Process_Integrator::GetMaxEps(double epsilon)
 {
-  if (!p_whisto_pos) {
+  // full unweighting against m_weightmax, with the cross section of the results
+  auto full = [this]() {
     SetFullUnweightingStats();
+    BookChosen(m_ssumenh/m_sn*m_enhancefac);
     return m_weightmax;
-  }
+  };
+  if (!p_whisto_pos) return full();
   // the weights and their sums, also for the epsilon scans of TIMING_STATISTICS
   const Weight_Distribution wd(*p_whisto_pos,*p_whisto_neg,m_weightmax,m_ovwth);
   Histogram *p_whisto(&wd.All());
-  const double sumabs(wd.AbsSum());
   const int last_filled_bin(wd.Last()), first_filled_bin(wd.First());
 
   if (p_whisto->Value(p_whisto->Nbin()+1)!=0)
@@ -782,18 +853,38 @@ double Process_Integrator::GetMaxEps(double epsilon)
                     <<")."<<std::endl;
   }
 
-  if (sumabs==0) {
+  if (wd.AbsSum()==0) {
     const int wmode = ToType<int>(rpa->gen.Variable("EVENT_GENERATION_MODE"));
     if (wmode!=0) msg_Error()<<"Warning: The weight histogram for "<< p_proc->ResultsName() << " is empty. Partial unweighting is not possible."<<std::endl;
-    SetFullUnweightingStats();
-    return m_weightmax;
+    return full();
   }
 
   // the epsilon scans for the tables of TIMING_STATISTICS
   Timing_Statistics &timing(Timing_Statistics::Instance());
   if (timing.Enabled()) timing.ScanMaxEpsilon(*this,wd);
-  timing.SetCrossSection(p_proc->ResultsName(), wd.Sum()/p_whisto->Fills()*m_enhancefac);
+  bool isfull;
+  int ibelow;
+  const double fin_w_max(Unweight(epsilon,wd,isfull,ibelow));
+  if (isfull) return full();
+  BookChosen(wd.Sum()/p_whisto->Fills()*m_enhancefac);
+  if (timing.Enabled()) timing.SetCappedFraction(p_proc->ResultsName(),wd,ibelow,fin_w_max);
+  return fin_w_max;
+}
 
+double Process_Integrator::Unweight(const double epsilon,
+                                    const Weight_Distribution &wd,
+                                    bool &full, int &ibelow)
+{
+  full=false;
+  ibelow=-1;
+  Histogram *p_whisto(&wd.All());
+  const double sumabs(wd.AbsSum());
+  if (sumabs==0) {
+    full=true;
+    SetFullUnweightingStats();
+    return m_weightmax;
+  }
+  const int last_filled_bin(wd.Last()), first_filled_bin(wd.First());
   double fin_w_max;
   // bootstrap: for -epsilon = N.f the median of the maxima of N samples of a
   // fraction 0.f of the points
@@ -835,6 +926,7 @@ double Process_Integrator::GetMaxEps(double epsilon)
       if (sumabs_below>=pxs) break;
     }
     if (i==last_filled_bin+1) {
+      full=true;
       SetFullUnweightingStats();
       return m_weightmax;
     }
@@ -844,7 +936,6 @@ double Process_Integrator::GetMaxEps(double epsilon)
   // the points below the maximum as in SetUnweightingStats(), the bins up to
   // ibelow (BinWeight() rises with the bin), for the repetitions of the
   // overweights of unweighted events and the timing statistics
-  int ibelow(-1);
   double sumabs_below(0.);
   for (int k=0;k<p_whisto->Nbin()+2;k++) {
     if (BinWeight(*p_whisto,k)>fin_w_max) break;
@@ -854,9 +945,6 @@ double Process_Integrator::GetMaxEps(double epsilon)
   const bool unweighted(ToType<int>(rpa->gen.Variable("EVENT_GENERATION_MODE"))==1);
   m_genperacc = unweighted ?
     wd.GeneratedPerAccepted(fin_w_max,ibelow,sumabs_below,m_effi*wd.Fills()) : 1.;
-  timing.SetChosen(p_proc->ResultsName(), m_effi, m_effevperev,
-                   m_effevperev_unenh, SumPerSumEnh()/m_enhancefac);
-  if (timing.Enabled()) timing.SetCappedFraction(p_proc->ResultsName(),wd,ibelow,fin_w_max);
   return fin_w_max;
 }
 
@@ -901,7 +989,9 @@ void Process_Integrator::SetUpEnhance(const int omode)
     m_effevperev_unenh = group.UnenhancedEffEvPerEv();
     if ((omode || p_proc->Parent()==p_proc) && p_whisto_pos) {
       msg_Info()<<"  reduce max for "<<p_proc->ResultsName()<<" to "
-	      <<m_max/m_weightmax<<" ( eps = "<<m_maxeps<<" -> exp. eff "
+	      <<m_max/m_weightmax<<" ( eps = "
+	      <<(m_automaxeps && ToType<int>(rpa->gen.Variable("EVENT_GENERATION_MODE"))!=0 ?
+		 std::string("auto") : ToString(m_maxeps))<<" -> exp. eff "
 	      << m_effi<<", Neff/N "
 	      << m_effevperev;
       if (Enhanced()) msg_Info()<<", of unenhanced weights "<<m_effevperev_unenh;
@@ -909,6 +999,10 @@ void Process_Integrator::SetUpEnhance(const int omode)
     }
     return;
   }
+  // AUTO_MAX_EPSILON: Max_Epsilon of this subprocess from its timing, for
+  // (partially) unweighted events
+  if (m_automaxeps && ToType<int>(rpa->gen.Variable("EVENT_GENERATION_MODE"))!=0)
+    ++s_nautomaxeps[ChooseMaxEpsilon() ? 0 : 1];
   if (m_maxeps!=0.0) {
     double max(GetMaxEps(m_maxeps));
     if (omode || msg->LevelIsTracking()) {
@@ -922,6 +1016,7 @@ void Process_Integrator::SetUpEnhance(const int omode)
   } else {
     SetMax(m_weightmax);
     SetFullUnweightingStats();
+    BookChosen(m_ssumenh/m_sn*m_enhancefac);
   }
   // Weighted events are not unweighted: the generated events of this subprocess are
   // its cut-passing points with their weights, so that the efficiency is 1 and the

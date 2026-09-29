@@ -168,10 +168,12 @@ void Matrix_Element_Handler::FinalizeEventReaders()
 bool Matrix_Element_Handler::CalculateTotalXSecs()
 {
   Settings& s = Settings::GetMainSettings();
-  // the timing of the subprocesses of previous runs
+  // the timing of the subprocesses of previous runs and its averages, for
+  // AUTO_MAX_EPSILON
   Timing_Statistics &timing(Timing_Statistics::Instance());
   timing.SetSubprocesses(m_procs);
   timing.ReadTimingFile();
+  timing.UpdateTimings();
   bool storeresults = s["GENERATE_RESULT_DIRECTORY"].Get<bool>();
   if (storeresults) {
     My_In_File::OpenDB(m_respath+"/");
@@ -184,6 +186,18 @@ bool Matrix_Element_Handler::CalculateTotalXSecs()
     m_procs[i]->Integrator()->SetUpEnhance();
   }
   if (storeresults) My_In_File::CloseDB(m_respath+"/");
+  const size_t nauto(Process_Integrator::NAutoMaxEpsilon(0));
+  const size_t nnotimed(Process_Integrator::NAutoMaxEpsilon(1));
+  if (nauto || nnotimed) {
+    msg_Info()<<"AUTO_MAX_EPSILON: Max_Epsilon chosen from the timing for "
+              <<nauto<<" subprocess(es)."<<std::endl;
+    if (nnotimed)
+      msg_Error()<<"AUTO_MAX_EPSILON: "<<nnotimed<<" subprocess(es) without"
+                 <<" timing keep their Max_Epsilon. Generate events with"
+                 <<" TIMING_STATISTICS: 1 first, e.g. in a short pilot run,"
+                 <<" to write the timing file '"<<timing.TimingFile()<<".zip'."
+                 <<std::endl;
+  }
   return okay;
 }
 

@@ -470,6 +470,33 @@ enhancement is used, ``Max_Epsilon`` can be read as the maximal fraction
 of the cross section carried by overweighted events. See
 :ref:`Timing_statistics` for finding a suitable epsilon value.
 
+.. _AUTO_MAX_EPSILON:
+
+With the global setting :option:`AUTO_MAX_EPSILON: true`, epsilon is chosen
+automatically for every subprocess for (partially) unweighted events. From the
+weight histogram of the integration and the :ref:`timing file <TIMING_FILE>`
+of previous runs, Sherpa computes the computing time per effective event,
+``(t + eff*(t_rerun + gen*(t_after + kept*t_det)))/(eff*alpha)``, for full
+unweighting and the epsilon values of the :ref:`Timing_statistics` and takes the
+smallest. Here ``t`` is the time per trial of the subprocess, ``eff`` its
+accepted events per trial, ``t_rerun`` the time of the re-run of the matrix
+element with all variations per accepted event, ``gen`` the generated events
+per accepted one (for :option:`Unweighted` events, a hard event with an
+overweight is repeated about ``w/max`` times, so that ``gen`` grows with
+epsilon; otherwise ``gen=1``; the repetitions have no re-run), ``t_after`` the
+time after acceptance (shower, hadronisation etc.) per generated event without
+the re-run, ``kept`` the
+fraction of generated events that is kept, ``t_det`` the detector simulation
+time per kept event (:option:`TIMING_STATISTICS_DET_SIM_IN_S`) and ``alpha``
+the statistical dilution of the hard events. A cheap detector simulation leads to a large epsilon (almost weighted
+events), an expensive one to full unweighting. For the time-optimal selection
+of the subprocesses, :ref:`SELECTION_WEIGHT_MODE: 3 <SELECTION_WEIGHT_MODE>`,
+this minimises the computing time of the whole sample. Subprocesses without
+timing, e.g. before the first run with :option:`TIMING_STATISTICS: 1`, keep
+their ``Max_Epsilon``. Subprocesses with timed trials, but without accepted
+events in the previous runs, use the average ``t_rerun``, ``t_after`` and
+``kept`` of the other subprocesses.
+
 .. _NLO_Mode:
 
 NLO_Mode

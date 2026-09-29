@@ -103,6 +103,7 @@ namespace PHASIC {
     // Writes that of previous runs and this one, only after a timed event
     // generation (Active()).
     void WriteTimingFile() const;
+    inline const std::string &TimingFile() const { return m_timingpath; }
 
     // Takes the timing of all subprocesses as of now and its averages, which
     // TimingSums() and GetRates() give until the next call: the selection weights
@@ -117,6 +118,9 @@ namespace PHASIC {
     inline bool Timed() const { return m_timed; }
     // TIMING_STATISTICS_DET_SIM_IN_S: detector simulation time per kept event
     inline double DetectorTime() const { return m_tdet; }
+
+    // the scanned Max_Epsilon values as log10, see ScanMaxEpsilon()
+    inline const std::vector<double> &EpsilonValues() const { return m_epsilon_values; }
 
     // results of Process_Integrator::GetMaxEps()
     void SetCrossSection(const std::string &name, const double xs);
