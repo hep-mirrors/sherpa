@@ -24,6 +24,29 @@ This parameter specifies the number of events to be generated.
 It can alternatively be set on the command line through option
 :option:`-e`, see :ref:`Command line`.
 
+.. _EFFECTIVE_EVENTS:
+
+EFFECTIVE_EVENTS
+================
+
+.. index:: EFFECTIVE_EVENTS
+
+This parameter stops the event generation as soon as the sample has the given
+number of effective events, ``(sum w)^2/(sum w^2)`` of the nominal event
+weights (default ``0``: not used). For (partially) unweighted events with a
+reduced maximum, negative weights or weighted events this is the number of
+events that matters for the statistical precision. :option:`EVENTS` is then an
+upper limit, which is removed if it is not set explicitly. With MPI, every rank
+generates its share of the effective events.
+
+The number of effective events is measured on the generated sample. For
+:option:`EVENT_GENERATION_MODE: Unweighted`, a hard event with an overweight is
+repeated with unit weight; these repetitions share the hard process and count
+as one event with the summed weight, so that the effective events are those of
+the hard events, as for :option:`PartiallyUnweighted` events. The summary at the
+end of every run shows the measured ``Neff/evt`` next to the one expected from
+the integration, both per generated event.
+
 .. _EVENT_TYPE:
 
 EVENT_TYPE

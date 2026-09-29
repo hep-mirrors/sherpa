@@ -576,7 +576,8 @@ std::map<std::string, long int> Timing_Statistics::NumberMapAll() const
   return number_map;
 }
 
-void Timing_Statistics::Report(const std::function<void()> &finish)
+void Timing_Statistics::Report(const std::function<void()> &finish,
+                               const double measured_neff_per_event)
 {
   // on all ranks, before the report and the timing file (in finish)
   SumOverRanks();
@@ -745,14 +746,15 @@ void Timing_Statistics::Report(const std::function<void()> &finish)
       sum_kish_unenh += kish_term(xsunenhpersel*xsec_map[sub_name],alpha_unenh,nacc)*sudakov_efficiency_hard[sub_name];
   }
   double chosen_effevperev = pow(sum_p_eff_sign,2)/(sum_p_unw*sum_kish);
-  // the value expected from the integration
+  // the value expected from the integration, and the one of the generated sample
   // (braces: msg_Info() is an if statement itself)
   if (enhanced) {
     msg_Info()<<"with "<< chosen_effevperev << " Neff/evt of the enhanced distribution, "
               <<pow(sum_p_eff_sign_unenh,2)/(sum_p_unw*sum_kish_unenh)
-              <<" of the events"<<std::endl;
+              <<" of the events (measured: "<<measured_neff_per_event<<")"<<std::endl;
   } else {
-    msg_Info()<<"with "<< chosen_effevperev << " Neff/evt           "<<std::endl;
+    msg_Info()<<"with "<< chosen_effevperev << " Neff/evt (measured: "
+              <<measured_neff_per_event<<")           "<<std::endl;
   }
   finish();
 

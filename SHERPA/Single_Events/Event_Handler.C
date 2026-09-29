@@ -29,6 +29,7 @@ Event_Handler::Event_Handler():
   m_mwgtmapsum{0.0}, m_mwgtmapsumsqr{0.0},
   m_rewsum{0.0}, m_rewsumsqr{0.0},
   m_mrewsum{0.0}, m_mrewsumsqr{0.0},
+  m_nomsum(0.0), m_nomsumsqr(0.0), m_hardw(0.0),
   p_filter(NULL), p_variations(NULL)
 {
   p_phases  = new Phase_List;
@@ -213,6 +214,8 @@ bool Event_Handler::AnalyseEvent() {
 	  m_wgtmapsum -= lastwgtmap;
 	  m_wgtmapsumsqr -= lastwgtmap*lastwgtmap;
 	  AddReweightingFactors(lastwgtmap, true);
+	  // the rejected event was the last one added to the current hard event
+	  m_hardw -= lastwgtmap.Nominal();
 	  Return_Value::IncCall((*pit)->Name());
 	  Return_Value::IncNewEvent((*pit)->Name());
 	  Reset();
@@ -416,6 +419,7 @@ bool Event_Handler::GenerateStandardPerturbativeEvent(eventtype::code &mode)
   m_wgtmapsum += wgtmap;
   m_wgtmapsumsqr += wgtmap*wgtmap;
   AddReweightingFactors(wgtmap);
+  AddEffectiveEventWeight(wgtmap.Nominal(),(*p_signal)["Overweight_Copy"]!=NULL);
 
   return AnalyseEvent();
 }
@@ -456,6 +460,7 @@ bool Event_Handler::GenerateMinimumBiasEvent(eventtype::code & mode) {
   m_wgtmapsum += wgtmap;
   m_wgtmapsumsqr += wgtmap*wgtmap;
   AddReweightingFactors(wgtmap);
+  AddEffectiveEventWeight(wgtmap.Nominal(),false);
 
   return AnalyseEvent();
 }
@@ -704,6 +709,24 @@ Uncertain<double> Event_Handler::TotalNominalXS()
 
   const double numerator {sumsqr_nominal * m_n - sum_nominal * sum_nominal};
   return {xs, sqrt(numerator / (m_n - 1) / (m_n * m_n))};
+}
+
+double Event_Handler::EffectiveEvents() const
+{
+  const double sum(m_nomsum+m_hardw), sumsqr(m_nomsumsqr+m_hardw*m_hardw);
+  if (!(sumsqr>0.0)) return 0.0;
+  return sum * sum / sumsqr;
+}
+
+void Event_Handler::AddEffectiveEventWeight(const double w, const bool repetition)
+{
+  // a new hard event closes the current one
+  if (!repetition) {
+    m_nomsum += m_hardw;
+    m_nomsumsqr += m_hardw*m_hardw;
+    m_hardw = 0.0;
+  }
+  m_hardw += w;
 }
 
 Uncertain<double> Event_Handler::TotalNominalXSMPI()

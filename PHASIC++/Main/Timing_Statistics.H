@@ -136,9 +136,12 @@ namespace PHASIC {
     void SetCappedFraction(const std::string &name, const Weight_Distribution &wd,
                            const int i, const double max);
 
-    // Summary line Neff/evt and, for TIMING_STATISTICS>0, the tables. finish() is
-    // called in between (SHERPA::Event_Handler::Finish() prints the cross sections).
-    void Report(const std::function<void()> &finish);
+    // Summary line Neff/evt, expected and measured (measured_neff_per_event, see
+    // SHERPA::Event_Handler::EffectiveEvents()), and, for TIMING_STATISTICS>0, the
+    // tables. finish() is called in between (SHERPA::Event_Handler::Finish()
+    // prints the cross sections).
+    void Report(const std::function<void()> &finish,
+                const double measured_neff_per_event);
 
   private:
 

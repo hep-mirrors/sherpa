@@ -33,7 +33,9 @@
 #include "ATOOLS/Phys/KF_Table.H"
 #include "PDF/Main/ISR_Handler.H"
 #include "PDF/Main/PDF_Base.H"
+#include <algorithm>
 #include <cstring>
+#include <limits>
 
 using namespace SHERPA;
 using namespace ATOOLS;
@@ -63,6 +65,7 @@ Sherpa::Sherpa(int argc, char* argv[]) :
   m_debugstep = -1;
   m_displayinterval = 100;
   m_evt_starttime = -1.0;
+  m_neff_target = 0.0;
   exh->AddTerminatorObject(this);
 }
 
@@ -141,6 +144,18 @@ bool Sherpa::InitializeTheRun()
     m_evt_output = s["EVT_OUTPUT"].Get<int>();
     m_evt_output_start = s["EVT_OUTPUT_START"].Get<int>();
 
+    // EFFECTIVE_EVENTS: stop the event generation when the sample has this number
+    // of effective events, (sum w)^2/(sum w^2). EVENTS is then an upper limit,
+    // which is removed if it is not set explicitly.
+    m_neff_target = s["EFFECTIVE_EVENTS"].Get<long int>();
+    if (m_neff_target>0.) {
+#ifdef USING__MPI
+      m_neff_target/=mpi->Size();
+#endif
+      if (!s["EVENTS"].IsSetExplicitly())
+        rpa->gen.SetNumberOfEvents(std::numeric_limits<int>::max());
+    }
+
     return res;
   }
   msg_Error()<<"Error in Sherpa::InitializeRun()"<<endl
@@ -159,6 +174,7 @@ void Sherpa::RegisterDefaults()
   s["DEBUG_INTERVAL"].SetDefault(0);
   s["DEBUG_STEP"].SetDefault(-1);
   s["EVENT_DISPLAY_INTERVAL"].SetDefault(100);
+  s["EFFECTIVE_EVENTS"].SetDefault(0);
   s["PRINT_MPI_XS"].SetDefault(true);
   s["EVT_OUTPUT"].SetDefault(msg->Level());
   s["MSG_LIMIT"].SetDefault(20);
@@ -262,6 +278,9 @@ bool Sherpa::GenerateOneEvent(bool reset)
       THROW(normal_exit,"Debug event written.");
     }
     rpa->gen.SetNumberOfGeneratedEvents(rpa->gen.NumberOfGeneratedEvents()+1);
+    // EFFECTIVE_EVENTS reached: this is the last event
+    if (m_neff_target>0. && p_eventhandler->EffectiveEvents()>=m_neff_target)
+      rpa->gen.SetNumberOfEvents(rpa->gen.NumberOfGeneratedEvents());
     Blob_List *blobs(p_eventhandler->GetBlobs());
 
     /// Increase m_trials --- based on signal blob["Trials"] if existent
@@ -290,6 +309,9 @@ bool Sherpa::GenerateOneEvent(bool reset)
 
     int i=rpa->gen.NumberOfGeneratedEvents();
     int nevt=rpa->gen.NumberOfEvents();
+    // with EFFECTIVE_EVENTS, the number of events expected for the target
+    if (m_neff_target>0. && p_eventhandler->EffectiveEvents()>0.)
+      nevt=std::max(i,std::min(nevt,int(i*m_neff_target/p_eventhandler->EffectiveEvents())));
     msg_Events()<<"Sherpa : Passed "<<i<<" events."<<std::endl;
     int exp;
     for (exp=5; i/int(pow(10,exp))==0; --exp) {}
@@ -380,13 +402,15 @@ bool Sherpa::SummarizeRun()
               << rpa->gen.NumberOfGeneratedEvents()*3600*24/
                  ((size_t) rpa->gen.Timer().RealTime()-m_evt_starttime)
               <<" evts/day ";
-    // Neff/evt and, for TIMING_STATISTICS>0, the timing tables; the cross
-    // sections of Event_Handler::Finish() are printed in between, and the timing
-    // file is written
+    // Neff/evt, expected and measured on the generated sample, (sum w)^2/(sum w^2)
+    // of its event weights (see EFFECTIVE_EVENTS), and, for TIMING_STATISTICS>0,
+    // the timing tables; the cross sections of Event_Handler::Finish() are
+    // printed in between, and the timing file is written
+    const long int ngen(rpa->gen.NumberOfGeneratedEvents());
     PHASIC::Timing_Statistics::Instance().Report([this]{
       p_eventhandler->Finish();
       PHASIC::Timing_Statistics::Instance().WriteTimingFile();
-    });
+    }, ngen ? p_eventhandler->EffectiveEvents()/ngen : 0.);
   }
   return true;
 }

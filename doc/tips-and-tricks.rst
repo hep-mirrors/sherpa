@@ -250,6 +250,62 @@ directories by using the configure option ``-DSHERPA_ENABLE_VERSIONING=ON``.
 Optionally you can even pass an argument to this parameter of what you
 want the version tag to look like.
 
+.. _Time-efficient event generation:
+
+*******************************
+Time-efficient event generation
+*******************************
+
+For large event samples, and in particular with an expensive detector
+simulation, the phase-space integration and the event generation settings
+determine the total computing time. The following steps need only the number
+of effective events and the detector simulation time per event.
+
+1. **Integration.** Integrate as usual. If the channels of a process group have
+   very different phase-space structures, :ref:`Split_Group` gives them
+   separate integration grids. The final weight spread is usually very
+   sensitive to :option:`PSI:ITMIN`. To compare different values, set
+   :option:`PSI:POSTOPT_POINTS` to the same value in all runs, see
+   :ref:`PSI`, so that the expected efficiency and ``Neff/N`` are determined
+   with the same statistics.
+
+2. **Pilot run.** Generate a small number of events (some thousand, such that
+   every relevant subprocess has events) with timing statistics, and a large
+   :ref:`Max_Epsilon`:
+
+   .. code-block:: yaml
+
+      TIMING_STATISTICS: 1
+      TIMING_STATISTICS_DET_SIM_IN_S: 30   # detector simulation per event
+      PROCESSES:
+      - 93 93 -> 11 -11 93 93:
+          Max_Epsilon: 0.5
+          # ...
+
+   It prints the expected effective events per day for different
+   :ref:`Max_Epsilon` values and the time saving of the time-optimal selection
+   of the subprocesses (see :ref:`Timing_statistics`), and writes the timing per
+   subprocess to the :ref:`timing file <TIMING_FILE>` ``Timing.zip``.
+
+3. **Production run.** In the same run directory, with the integration results
+   and the timing file of the previous steps:
+
+   .. code-block:: yaml
+
+      EFFECTIVE_EVENTS: 1M
+      TIMING_STATISTICS_DET_SIM_IN_S: 30
+      SELECTION_WEIGHT_MODE: 3
+      AUTO_MAX_EPSILON: true
+
+   :ref:`AUTO_MAX_EPSILON <AUTO_MAX_EPSILON>` chooses the unweighting threshold
+   of every subprocess, :ref:`SELECTION_WEIGHT_MODE: 3 <SELECTION_WEIGHT_MODE>`
+   selects the subprocesses time-optimally, and :ref:`EFFECTIVE_EVENTS` stops
+   the run when the sample has the requested number of effective events. The
+   production run adds its timing to the timing file as well.
+
+The timing depends on the machine, so the pilot run should run on the same
+kind of machine as the production.
+
 .. _NLO calculations:
 
 ****************

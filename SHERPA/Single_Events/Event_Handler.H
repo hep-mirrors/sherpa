@@ -39,6 +39,13 @@ namespace SHERPA {
     ATOOLS::Weights_Map m_mwgtmapsum, m_mwgtmapsumsqr;
     ATOOLS::Weights_Map m_rewsum, m_rewsumsqr;
     ATOOLS::Weights_Map m_mrewsum, m_mrewsumsqr;
+    // For the number of effective events: sum and sum of squares of the nominal
+    // weights of the hard events, and the weight of the current hard event. For
+    // unweighted events, the repetitions of a hard event with an overweight (see
+    // Signal_Processes::Treat()) share its hard process and are added to its
+    // weight, so that it counts once with its overweight.
+    double m_nomsum, m_nomsumsqr, m_hardw;
+    void AddEffectiveEventWeight(const double w, const bool repetition);
     
     void WriteRNGStatus(const std::string &file,
 			const std::string &message) const;
@@ -83,6 +90,10 @@ namespace SHERPA {
     ATOOLS::Weights_Map TotalErr();
     ATOOLS::Uncertain<double> TotalNominalXS();
     ATOOLS::Uncertain<double> TotalNominalXSMPI();
+    // Number of effective events (sum w)^2/(sum w^2) of the nominal weights of
+    // the events generated so far (of this rank with MPI), counting the
+    // repetitions of a hard event with an overweight as one event.
+    double EffectiveEvents() const;
 
     // These are only valid after calling MPISyncXSAndErrMaps().
     ATOOLS::Weights_Map TotalXSMPI();

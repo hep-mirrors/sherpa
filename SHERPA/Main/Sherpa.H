@@ -26,6 +26,9 @@ namespace SHERPA {
     long int      m_evt_output, m_evt_output_start;
     bool          m_printmpixs;
     double        m_evt_starttime;
+    // EFFECTIVE_EVENTS: the number of effective events after which the event
+    // generation stops (per rank with MPI), 0: EVENTS decides
+    double        m_neff_target;
     bool          m_showtrials;
     bool          m_filter;
 
