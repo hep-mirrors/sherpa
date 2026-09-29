@@ -14,7 +14,7 @@ namespace PHASIC {
 
     long unsigned int m_n, m_nstep, m_ncstep;
     long unsigned int m_mn, m_mnstep, m_mncstep;
-    long unsigned int m_ncontrib, m_maxopt, m_stopopt, m_nlo;
+    long unsigned int m_ncontrib, m_maxopt, m_stopopt, m_nlo, m_postopt;
 
     bool m_fin_opt;
 
@@ -28,6 +28,8 @@ namespace PHASIC {
     Phase_Space_Handler *p_psh;
 
     void RegisterDefaults() const;
+
+    long unsigned int PostOptIter() const;
 
   public:
 

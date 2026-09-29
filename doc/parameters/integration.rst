@@ -134,6 +134,17 @@ The following sub-settings exist:
   The maximal number of additional cycles in the integration performed to reach the
   integration error goal.
 
+``POSTOPT_POINTS``
+  The number of points (with non-zero weight) of the ``MAXOPT`` cycles after
+  the optimization, i.e. with frozen integration grids. By default (``0``) a
+  cycle has as many points as the last optimization cycle,
+  ``ITMIN*2^((NOPT-1)*NPOWER)``, so that the number of points after the
+  optimization grows with ``ITMIN``. These points determine the maximum weight,
+  the weight histogram and the expected efficiency and ``Neff/N``. To compare
+  runs with different ``ITMIN``, set ``POSTOPT_POINTS`` to the same value in
+  all of them, so that these quantities are determined with the same
+  statistics and only the quality of the integration grids differs.
+
 ``ITMIN_BY_NODE``
   Same as ``ITMIN``, but specified per node to allow tuning of
   integration performance in large-scale MPI runs.
@@ -148,4 +159,4 @@ With an enhancement (``Enhance_Function`` or ``Enhance_Observable``), these refe
 
 All three metrics are sensitive to large weights. Thus, some residual fluctuations are expected. The more points are generated, the more robust the prediction becomes. Increasing ``MAXOPT`` to 5-10 to reduce uncertainties in the expected weight distribution at the end of the integration is recommended for time expensive event generation.
 
-For experts: If the metrics do not converge, then increasing ``NOPT`` is a solution. If it takes too long, then adjusting ``ITMIN``, ``NPOWER`` and ``NOPT`` to try to reach higher ``Neff/N`` for the same total number of points might help.
+For experts: If the metrics do not converge, then increasing ``NOPT`` is a solution. If it takes too long, then adjusting ``ITMIN``, ``NPOWER`` and ``NOPT`` to try to reach higher ``Neff/N`` for the same total number of points might help. The final weight spread is usually very sensitive to ``ITMIN``, and more points per optimization cycle are usually better. When comparing different ``ITMIN``, keep ``POSTOPT_POINTS`` fixed, see above.

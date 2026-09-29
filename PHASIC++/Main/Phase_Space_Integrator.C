@@ -10,6 +10,7 @@
 #include "ATOOLS/Org/RUsage.H"
 #include "PHASIC++/Main/Process_Integrator.H"
 
+#include <algorithm>
 #include <signal.h>
 #include <unistd.h>
 
@@ -21,7 +22,8 @@ long unsigned int Phase_Space_Integrator::m_nrawmax(std::numeric_limits<long uns
 Phase_Space_Integrator::Phase_Space_Integrator(Phase_Space_Handler *_psh):
   m_iter(1000), m_itmin(1000), m_itmax(1000000),
   m_n(0), m_nstep(0), m_ncstep(0), m_mn(0), m_mnstep(0), m_mncstep(0),
-  m_ncontrib(0), m_maxopt(0), m_stopopt(1000), m_nlo(0), m_fin_opt(true),
+  m_ncontrib(0), m_maxopt(0), m_stopopt(1000), m_nlo(0), m_postopt(0),
+  m_fin_opt(true),
   m_starttime(0.), m_lotime(0.), m_addtime(0.), m_lrtime(0.),
   m_maxerror(0.), m_maxabserror(0.), m_lastrss(0), p_psh(_psh)
 {
@@ -36,6 +38,14 @@ Phase_Space_Integrator::Phase_Space_Integrator(Phase_Space_Handler *_psh):
   m_maxopt = s["MAXOPT"].GetScalarWithOtherDefault
     <long unsigned int>(m_npower?1:5);
   m_stopopt = s["STOPOPT"].Get<long unsigned int>();
+  // number of points of the MAXOPT iterations after the optimisation, if not
+  // given by ITMIN
+  m_postopt = s["POSTOPT_POINTS"].Get<long unsigned int>();
+  if (m_postopt && m_maxopt==0) {
+    msg_Error()<<METHOD<<"(): PSI:POSTOPT_POINTS needs PSI:MAXOPT>0,"
+               <<" ignoring it."<<std::endl;
+    m_postopt=0;
+  }
   // number of points per iteration
   const size_t procitmin = p_psh->Process()->Process()->Info().m_itmin;
   m_itmin = s["ITMIN"].GetScalarWithOtherDefault
@@ -62,12 +72,22 @@ Phase_Space_Integrator::Phase_Space_Integrator(Phase_Space_Handler *_psh):
 #endif
   m_nexpected = m_itmin;
   for (size_t i(1);i<m_nopt;++i) m_nexpected+=m_itmin*pow(2.,i*m_npower);
-  m_nexpected+=m_maxopt*m_itmin*pow(2.,(m_nopt-1)*m_npower);
+  if (m_postopt) m_nexpected+=m_maxopt*PostOptIter();
+  else m_nexpected+=m_maxopt*m_itmin*pow(2.,(m_nopt-1)*m_npower);
   msg_Info()<<"Integration parameters: n_{min} = "<<m_itmin
             <<", n_{max} = "<<m_itmax
 	    <<", N_{opt} = "<<m_nopt<<", N_{max} = "<<m_maxopt;
   if (m_npower) msg_Info()<<", exponent = "<<m_npower;
+  if (m_postopt) msg_Info()<<", n_{postopt} = "<<m_postopt;
   msg_Info()<<std::endl;
+}
+
+// Points per iteration after the optimisation for PSI:POSTOPT_POINTS, such that
+// the MAXOPT iterations with frozen grids contain POSTOPT_POINTS points in total,
+// independent of ITMIN. With MPI, the number of points of all nodes.
+long unsigned int Phase_Space_Integrator::PostOptIter() const
+{
+  return std::max(1ul,(m_postopt+m_maxopt-1)/m_maxopt);
 }
 
 Phase_Space_Integrator::~Phase_Space_Integrator()
@@ -80,6 +100,7 @@ void Phase_Space_Integrator::RegisterDefaults() const
   s["NRAWMAX"].SetDefault(std::numeric_limits<long unsigned int>::max());  // n_{max,raw}
   s["NPOWER"].SetDefault(.5);
   s["STOPOPT"].SetDefault(0);  // n_{stopopt}
+  s["POSTOPT_POINTS"].SetDefault(0);  // n_{postopt}, 0: given by ITMIN
   s["TIMESTEP_OFFSET"].SetDefault(0.0);  // \Delta t offset
   s["TIMESTEP_SLOPE"].SetDefault(0.0);  // \Delta t slope
   s["ITMIN_BY_NODE"].SetDefault(0);
@@ -169,6 +190,8 @@ double Phase_Space_Integrator::Calculate(double _maxerror, double _maxabserror,
       m_iter-=p_psh->Stats()[p_psh->Stats().size()-2][4];
     m_iter*=pow(2.,m_npower);
   }
+  // resumed after the optimisation
+  if (m_postopt && p_psh->Stats().size()>=m_nopt) m_iter=PostOptIter();
 #ifdef USING__MPI
   int size = mpi->Size();
   m_iter /= size;
@@ -253,6 +276,17 @@ bool Phase_Space_Integrator::AddPoint(const double value)
       p_psh->Process()->EndOptimize();
       m_lotime = ATOOLS::rpa->gen.Timer().RealTime();
       fotime    = true;
+      // The grids are frozen from here on. With POSTOPT_POINTS the size of the
+      // following iterations no longer depends on ITMIN, so that runs with
+      // different ITMIN determine the maximum and the weight histogram with the
+      // same number of points. The iteration boundary is counted from the last
+      // one (see MPISync()), so the size can change here.
+      if (m_postopt) {
+        m_iter=PostOptIter();
+#ifdef USING__MPI
+        m_iter=std::max(1ul,m_iter/(long unsigned int)mpi->Size());
+#endif
+      }
     }
     double time = ATOOLS::rpa->gen.Timer().RealTime();
     double timeest=0.;
