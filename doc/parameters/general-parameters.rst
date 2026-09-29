@@ -1044,6 +1044,22 @@ available for the event generation itself yet. Setting
 :option:`TIMING_STATISTICS_MIN_UNC_PER_DAY: 1` uses it in the other tables as
 well.
 
+.. _TIMING_FILE:
+
+A run with timed event generation adds its timing per subprocess to the timing
+file :option:`TIMING_FILE` (default ``Timing``, i.e. ``Timing.zip`` in the run
+directory; an empty value disables it): the number of trials and their time, the
+number of accepted events, the time after acceptance (shower, hadronisation
+etc.), the number of kept events, for unweighted events the number of
+repetitions of accepted events for their overweight, and the time of the re-run
+of the matrix element with all variations after the acceptance of an event
+(contained in the time after acceptance). Every later run in the same
+directory reads it, so that the timing of a short pilot run is available before
+the event generation starts. The timing depends on the machine; the file
+therefore also records the processor. Remove the file to start from scratch,
+e.g. after changing the setup or the machine. With MPI, the timing of the
+first rank is written.
+
 
 .. _MPI parallelization:
 

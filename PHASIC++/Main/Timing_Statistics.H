@@ -12,6 +12,7 @@
 
 namespace PHASIC {
 
+  class Process_Base;
   class Process_Integrator;
   class Weight_Distribution;
 
@@ -24,6 +25,9 @@ namespace PHASIC {
   // run, for the Neff/evt of the summary.
   //
   // Without TIMING_STATISTICS no clock is read: the timing calls only check a flag.
+  //
+  // The timing file TIMING_FILE keeps the timing per subprocess over runs, so
+  // that e.g. a short pilot run provides it for later runs, see Sums.
   class Timing_Statistics {
   public:
     typedef std::chrono::high_resolution_clock Clock;
@@ -31,6 +35,18 @@ namespace PHASIC {
     // what is counted and, for the intervals, timed per subprocess
     enum class Type { trial, total, PS, ME, gen, overw, maxoverw, kept, keptcopy,
                       copy, overhead_after, overhead_after_kept, rerun, pass, size };
+
+    // Timing of the event generation of a subprocess, of previous runs (timing
+    // file) and this one, which only contributes if a trial of the subprocess
+    // was timed in it. The time of the re-run of the pilot run is contained in
+    // the time after acceptance.
+    struct Sums {
+      double ntrial = 0., ttrial = 0.;   // trials and their time
+      double nacc = 0., tafter = 0.;     // accepted events, time after acceptance
+                                         // of them and their repetitions
+      double nkept = 0., ncopy = 0.;     // kept events, repetitions for an overweight
+      double trerun = 0.;                // re-run of the pilot run
+    };
 
     // Times consecutive intervals of a trial of the current subprocess: started on
     // construction, Lap() books the time since the start or the previous lap.
@@ -71,6 +87,15 @@ namespace PHASIC {
     // see SHERPA::Signal_Processes::Treat()
     void StartRepetition();
 
+    // The subprocesses of the run (the leaves of procs), for the timing file;
+    // before ReadTimingFile().
+    void SetSubprocesses(const std::vector<Process_Base*> &procs);
+    // Reads the timing of previous runs from the timing file, if it exists.
+    void ReadTimingFile();
+    // Writes that of previous runs and this one, only after a timed event
+    // generation (Active()).
+    void WriteTimingFile() const;
+
     // results of Process_Integrator::GetMaxEps()
     void SetCrossSection(const std::string &name, const double xs);
     // alpha the Neff/N of the enhanced weights, alpha_unenh that of the events,
@@ -97,6 +122,11 @@ namespace PHASIC {
     };
 
     int m_level;
+    // TIMING_FILE (without .zip, empty: none)
+    std::string m_timingpath;
+    // per subprocess of the run: the timing of previous runs
+    struct Timing { Sums prior; };
+    std::map<std::string, Timing> m_timings;
     double m_large_weight_fraction;
     bool m_active = false, m_rerun_active = false;
     // the time after acceptance of the last accepted event or repetition is
@@ -132,6 +162,8 @@ namespace PHASIC {
     static inline Clock::time_point Now() { return Clock::now(); }
     Subprocess &Current();
     static void Book(Subprocess &sub, const Type type, const Clock::duration &time);
+    // the timing of name of previous runs and this one, see Sums
+    Sums CurrentSums(const std::string &name) const;
     // the counters and times of this run summed over the MPI ranks, each of
     // which generates its share of the events
     void SumOverRanks();

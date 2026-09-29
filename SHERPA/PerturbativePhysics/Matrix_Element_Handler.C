@@ -165,6 +165,10 @@ void Matrix_Element_Handler::FinalizeEventReaders()
 bool Matrix_Element_Handler::CalculateTotalXSecs()
 {
   Settings& s = Settings::GetMainSettings();
+  // the timing of the subprocesses of previous runs
+  Timing_Statistics &timing(Timing_Statistics::Instance());
+  timing.SetSubprocesses(m_procs);
+  timing.ReadTimingFile();
   bool storeresults = s["GENERATE_RESULT_DIRECTORY"].Get<bool>();
   if (storeresults) {
     My_In_File::OpenDB(m_respath+"/");

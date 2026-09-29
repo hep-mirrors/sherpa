@@ -8,10 +8,13 @@
 #include "ATOOLS/Org/MyStrStream.H"
 #include "ATOOLS/Org/Run_Parameter.H"
 #include "ATOOLS/Org/Scoped_Settings.H"
+#include "ATOOLS/Org/Shell_Tools.H"
+#include "ATOOLS/Org/My_File.H"
 #include "ATOOLS/Org/My_MPI.H"
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <set>
@@ -69,6 +72,12 @@ Timing_Statistics::Timing_Statistics()
   Settings& s = Settings::GetMainSettings();
   m_level=s["TIMING_STATISTICS"].SetDefault(0).Get<int>();
   m_large_weight_fraction=s["TIMING_STATISTICS_LARGE_WEIGHT_FRACTION"].SetDefault(0.001).Get<double>();
+  m_timingpath=s["TIMING_FILE"].SetDefault("Timing").Get<std::string>();
+  if (m_timingpath!="") {
+    m_timingpath=ShortenPathName(m_timingpath);
+    if (m_timingpath[0]!='/' && s.GetPath()!="")
+      m_timingpath=s.GetPath()+"/"+m_timingpath;
+  }
 }
 
 Timing_Statistics::Stopwatch::Stopwatch()
@@ -352,12 +361,111 @@ void Timing_Statistics::ScanMaxEpsilon(const Process_Integrator &pi,
   m_alpha_manual_fscan_map[name] = alpha_manual_fscan_list;
 }
 
+void Timing_Statistics::SetSubprocesses(const std::vector<Process_Base*> &procs)
+{
+  for (Process_Base *proc : procs) {
+    if (proc->IsGroup()) {
+      std::vector<Process_Base*> children;
+      for (size_t i(0);i<proc->Size();++i) children.push_back((*proc)[i]);
+      SetSubprocesses(children);
+    }
+    else m_timings[proc->Name()];
+  }
+}
+
+void Timing_Statistics::ReadTimingFile()
+{
+  // The timing of previous runs, e.g. of a short pilot run, is known before the
+  // integration results are set up, where it can be used.
+  if (m_timingpath=="" || !FileExists(m_timingpath+".zip")) return;
+  const std::string path(m_timingpath+"/");
+  My_In_File::OpenDB(path);
+  for (auto &[name, timing] : m_timings) {
+    My_In_File from(path+name);
+    if (!from.Open()) continue;
+    std::string fname;
+    Sums &prior(timing.prior);
+    *from>>fname>>prior.ntrial>>prior.ttrial>>prior.nacc>>prior.tafter
+         >>prior.nkept>>prior.ncopy>>prior.trerun;
+    if (from->fail() || fname!=name) {
+      msg_Error()<<METHOD<<"(): Corrupted timing information for '"
+                 <<name<<"' in '"<<m_timingpath<<"', ignored."<<std::endl;
+      prior=Sums();
+    }
+  }
+  My_In_File::CloseDB(path);
+  msg_Info()<<"Read the timing of previous runs from '"
+            <<m_timingpath<<".zip'."<<std::endl;
+}
+
+void Timing_Statistics::WriteTimingFile() const
+{
+  // Only runs whose event generation was timed add to the timing file.
+  if (m_timingpath=="" || !Active()) return;
+  const std::string path(m_timingpath+"/");
+  My_Out_File::OpenDB(path);
+  for (const auto &[name, timing] : m_timings) {
+    const Sums sums(CurrentSums(name));
+    if (sums.ntrial==0.) continue;
+    My_Out_File outfile(path+name);
+    if (!outfile.Open()) continue;
+    outfile->precision(16);
+    *outfile<<name<<" "<<sums.ntrial<<" "<<sums.ttrial<<" "<<sums.nacc
+            <<" "<<sums.tafter<<" "<<sums.nkept<<" "<<sums.ncopy
+            <<" "<<sums.trerun<<"\n";
+  }
+  My_Out_File info(path+"Info");
+  if (info.Open()) {
+    // The timing depends on the machine: the processor, if known, and the date.
+    std::string cpu("unknown");
+    std::ifstream cpuinfo("/proc/cpuinfo");
+    for (std::string line;std::getline(cpuinfo,line);)
+      if (line.find("model name")==0 && line.find(':')!=std::string::npos) {
+        cpu=line.substr(line.find(':')+2);
+        break;
+      }
+    *info<<"# Sherpa timing of the event generation per subprocess:\n"
+         <<"# name, trials, their time [s], accepted events, time after"
+         <<" acceptance [s], kept events, repetitions for an overweight,"
+         <<" re-run of the pilot run [s] (part of the time after acceptance)\n"
+         <<"cpu: "<<cpu<<"\n"
+         <<"written: "<<rpa->gen.Timer().StrFTime("%Y-%m-%d %H:%M:%S")<<"\n";
+    // added to the archive only while it is open
+    info.Close();
+  }
+  My_Out_File::CloseDB(path);
+  msg_Info()<<"Wrote the timing of the event generation to '"
+            <<m_timingpath<<".zip'."<<std::endl;
+}
+
+Timing_Statistics::Sums Timing_Statistics::CurrentSums(const std::string &name) const
+{
+  // The accepted, repeated (for an overweight, see
+  // SHERPA::Signal_Processes::Treat()) and kept events are counted in every run,
+  // their time only if the trials are timed, so that they are only taken together
+  // with timed trials.
+  const auto timing(m_timings.find(name));
+  Sums sums(timing==m_timings.end() ? Sums() : timing->second.prior);
+  const auto sub(m_subprocesses.find(name));
+  if (sub==m_subprocesses.end() || sub->second.n[size_t(Type::total)]==0) return sums;
+  const Subprocess &run(sub->second);
+  sums.ntrial+=run.n[size_t(Type::total)];
+  sums.ttrial+=run.sum[size_t(Type::total)];
+  sums.nacc+=run.n[size_t(Type::gen)];
+  sums.tafter+=run.sum[size_t(Type::overhead_after_kept)]
+               +run.sum[size_t(Type::overhead_after)];
+  sums.nkept+=run.n[size_t(Type::kept)];
+  sums.ncopy+=run.n[size_t(Type::copy)];
+  sums.trerun+=run.sum[size_t(Type::rerun)];
+  return sums;
+}
+
 void Timing_Statistics::SumOverRanks()
 {
 #ifdef USING__MPI
   // With MPI every rank generates its share of the events (EVENTS/size), the
-  // report is of all of them. The subprocesses with trials differ between the
-  // ranks, hence first the names.
+  // report and the timing file (written by rank 0) are of all of them. The
+  // subprocesses with trials differ between the ranks, hence first the names.
   if (mpi->Size()<2) return;
   std::string names;
   for (const auto &[name, sub] : m_subprocesses) names+=name+"\n";

@@ -381,8 +381,12 @@ bool Sherpa::SummarizeRun()
                  ((size_t) rpa->gen.Timer().RealTime()-m_evt_starttime)
               <<" evts/day ";
     // Neff/evt and, for TIMING_STATISTICS>0, the timing tables; the cross
-    // sections of Event_Handler::Finish() are printed in between
-    PHASIC::Timing_Statistics::Instance().Report([this]{ p_eventhandler->Finish(); });
+    // sections of Event_Handler::Finish() are printed in between, and the timing
+    // file is written
+    PHASIC::Timing_Statistics::Instance().Report([this]{
+      p_eventhandler->Finish();
+      PHASIC::Timing_Statistics::Instance().WriteTimingFile();
+    });
   }
   return true;
 }
