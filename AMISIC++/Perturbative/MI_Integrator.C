@@ -4,8 +4,6 @@
 #include "AMISIC++/Tools/Lookup_Tables.H"
 #include "AMISIC++/Tools/MI_Parameters.H"
 #include "ATOOLS/Org/Run_Parameter.H"
-#include <chrono>
-// #include "ATOOLS/Phys/Particle.H"
 
 using namespace AMISIC;
 using namespace ATOOLS;
@@ -27,7 +25,7 @@ void MI_Integrator::Initialize(PDF::ISR_Handler * isr) {
   ////////////////////////////////////////////////////////////////////////////
   // 10000 points will yield errors of about 1%.
   ////////////////////////////////////////////////////////////////////////////
-  m_MCpoints = ATOOLS::Min(size_t(100000),size_t((*mipars)["nMC_points"]));
+  m_MCpoints = ATOOLS::Min(size_t(10000),size_t((*mipars)["nMC_points"]));
 }
 
 bool MI_Integrator::TrialEvent(const double & s,Matter_Overlap * mo) {
@@ -44,7 +42,6 @@ bool MI_Integrator::TrialEvent(const double & s,Matter_Overlap * mo) {
   size_t trials    = 0;
   do {
     m_pt2 = 1./(invpt2min-ran->Get()*pt2vol);
-    std::cout<<"TrialEvent: pt2 = "<<m_pt2<<", s = "<<s<<"\n";
     if (MakeKinematics(m_pt2,s, 0., GenerateRandomNumbers()))
       wt  = (*p_procs).Integrated()*sqr(m_pt2)*pt2vol/m_xsmax;
     else wt = 0.;
@@ -123,8 +120,6 @@ MakeKinematics(const double & pt2,const double & s, const double & mass, std::ar
   // Kinematics for 2 to 2, with one massive outgoing particle
   ////////////////////////////////////////////////////////////////////////////
   // for(size_t i = 2; i < 4; i++) if(flavs[i].IsMassive()) m_mass = flavs[i].Mass();
-  static double elapsed = 0.;
-  auto start = std::chrono::high_resolution_clock::now();
   for (const auto &cache : m_kinematicsCache) {
     if (cache.pt2 == pt2 && cache.s == s && cache.mass == mass && cache.rand == rand) {
       m_pt2 = cache.pt2;
@@ -142,16 +137,15 @@ MakeKinematics(const double & pt2,const double & s, const double & mass, std::ar
       return cache.allowed;
     }
   }
-  // std::cout<<"DID NOT RETURN EARLY"<<std::endl;
   bool allowed = false;
   double mass2 = sqr(mass);
-  //  if(mass2!=0.) std::cout<<"MASS: "<<mass2<<"\n";
-  m_pt2     = pt2;
+  m_pt2 = pt2;
   m_s = s;
   double mt2 = m_pt2+mass2;
-  double xt = (sqrt(m_pt2)+sqrt(mt2))/sqrt(s);
+  double xt = (sqrt(pt2)+sqrt(mt2))/sqrt(s);
   // double xtalt = sqrt(4.*m_pt2/s);
-  if (xt>1.){m_kinematicsCache.push_back({pt2, s, mass, rand, allowed, -1, -1, -1, 0.,  {-1,-1},{-1,-1}}); std::cout<<"Kinematics not allowed! xt: "<<xt<<std::endl; return false;}
+  if (xt>1.){m_kinematicsCache.push_back({pt2, s, mass, rand, allowed, -1, -1, -1, 0.,  {-1,-1},{-1,-1}});
+  std::cout<<"Kinematics not allowed! xt: "<<xt<<std::endl; return false;}
   //////////////////////////////////////////////////////////////////////////
   // Generate two trial rapidities and keep the integration volume.
   ////////////////////////////////////////////////////////////////////////////
@@ -187,7 +181,6 @@ MakeKinematics(const double & pt2,const double & s, const double & mass, std::ar
   m_cost = sqrt(1.-Min(1.,4*m_shat*m_pt2/sqr(m_shat-mass2)));
   m_that = -0.5 * (m_shat-mass2) * (1.-m_cost);
   m_uhat = -0.5 * (m_shat-mass2) * (1.+m_cost);
-  // std::cout<<"m_shat: "<<m_shat<<"m_that: "<<m_that<<"m_uhat: "<<m_uhat<<"\n";
   m_kinematicsCache.push_back({pt2, s, mass, rand, allowed, m_shat, m_that, m_uhat, m_yvol, {m_x[0],m_x[1]}, {m_y[0],m_y[1]}});
   return true;
 }

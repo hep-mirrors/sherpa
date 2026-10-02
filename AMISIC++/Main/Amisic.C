@@ -176,6 +176,7 @@ bool Amisic::InitMPIs(const double & ptmax,const double & x1,const double & x2,
   // kinematics-dependent impact parameter in SetB().
   ///////////////////////////////////////////////////////////////////////////
   if (!m_isFirst) return false;
+  // Reset();
   m_producedSoft = false;
   m_isFirst      = false;
   m_Nscatters    = 0;
@@ -192,6 +193,8 @@ bool Amisic::InitMinBiasEvent(Blob_List * blobs) {
   //   add the blob to the blob list.
   ///////////////////////////////////////////////////////////////////////////
   if (!m_isFirst) return false;
+  Reset();
+  m_singlecollision.Reset();
   m_isFirst      = false;
   m_producedSoft = false;
   m_isMinBias    = true;
@@ -210,6 +213,7 @@ bool Amisic::InitRescatterEvent() {
   // from the already existing scatter.
   // TODO: we may have to check the logical flow here.
   ///////////////////////////////////////////////////////////////////////////
+  Reset();
   if (m_isFirst) {
     m_isFirst   = false;
     m_isMinBias = true;
@@ -231,7 +235,7 @@ bool Amisic::FirstRescatter(Blob * blob) {
 }
 
 bool Amisic::FirstMinBias(Blob * blob) {
-  Reset();
+  // Reset();
   if (m_evttype==evt_type::Perturbative) {
     if (m_xsecs.XSratio(m_S)<1.) return false;
   }
@@ -245,7 +249,7 @@ bool Amisic::FirstMinBias(Blob * blob) {
 }
 
 bool Amisic::FirstMPI(Blob * blob) {
-  Reset();
+  // Reset();
   UpdateForNewS();
   if (!m_singlecollision.FirstMPI(blob)) return false;
   m_b = m_singlecollision.B();
@@ -381,7 +385,7 @@ void Amisic::CleanUpMinBias() {
 void Amisic::Reset() {
   m_weight    = 1.;
   m_Nscatters = 0;
-  m_singlecollision.Reset();
+  // m_singlecollision.Reset();
   m_updated.clear();
 }
 

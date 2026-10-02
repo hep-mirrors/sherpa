@@ -250,7 +250,7 @@ int Event_Handler::IterateEventPhases(eventtype::code & mode) {
       }
     }
     DEBUG_INFO("Treating "<<(*pit)->Name());
-    //msg_Out()<<"Treating "<<(*pit)->Name()<<"\n";
+    // msg_Out()<<"Treating "<<(*pit)->Name()<<"\n";
     Return_Value::code rv((*pit)->Treat(&m_blobs));
     //msg_Out()<<"Treating "<<(*pit)->Name()<<" --> "<<rv<<"\n";
     if (rv!=Return_Value::Nothing)

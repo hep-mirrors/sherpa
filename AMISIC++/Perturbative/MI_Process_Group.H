@@ -32,8 +32,6 @@ namespace AMISIC {
     std::array<double,2> m_Q2min;
     std::vector<Cache> m_cache;
 
-    std::map<int, double> pdf1_cache;
-    std::map<int, double> pdf2_cache;
 
     std::list<XS_Base * >    m_me2s;
     std::list<MI_Process * > m_processes;
@@ -48,8 +46,10 @@ namespace AMISIC {
     virtual void FilterTriggerProcesses(std::vector<int> triggers,
 					std::list<MI_Process *> * triggerprocs);
     
-    virtual double operator()(const double & pt2, const double & s,MI_Integrator & integrator, std::array<double,2> integrationPoints = {-99,-99});
-    virtual double Integrated(const double & pt2, const double & s,MI_Integrator & integrator, std::array<double,2> integrationPoints = {-99,-99});
+    virtual double operator()(const double & pt2, const double & s,MI_Integrator & integrator,
+       const std::array<double,2> & integrationPoints, bool const m_massiveKinematics);
+    virtual double Integrated(const double & pt2, const double & s,MI_Integrator & integrator, 
+       const std::array<double,2> & integrationPoints, bool const m_massiveKinematics);
     // virtual double operator()(const double & shat,const double & that,const double & uhat);
     virtual MI_Process * SelectProcess();
 

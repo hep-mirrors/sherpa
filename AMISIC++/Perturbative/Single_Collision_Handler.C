@@ -205,6 +205,8 @@ bool Single_Collision_Handler::NextScatter(Blob * blob) {
       ////////////////////////////////////////////////////////////////////////
       CopyPrefabricatedBlob(blob);
       m_prefabs.erase(--m_prefabs.end());
+      // m_nextblob = nullptr;
+      // m_nextpt2  = -1.;
       m_lastpt2 = m_pt2;
       return true;
     case 0:
@@ -283,11 +285,8 @@ int Single_Collision_Handler::SelectPT2() {
     if (m_pt2<=m_pt2min)  return -1;
     if (m_pt2<=m_nextpt2) { m_pt2 = m_nextpt2; return 1; }
     if (!p_integrator->MakeKinematics(m_pt2,m_S,0.,p_integrator->GenerateRandomNumbers())) continue;
-    // p_overlap->FixDynamicRadius(0.2,0.75);
-    // double before = p_overlap->m_dynradius2;
-    p_overlap->FixDynamicRadius(p_integrator->X(0),p_integrator->X(1)); //Check this, it does not seem to do anything
-    // double after = p_overlap->m_dynradius2;
-    // if(before!=after) std::cout<<"Before vs after: "<<before<<" "<<after<<"\n";
+    // At the Moment we approximate the DynamicRadius with the massless case.
+    p_overlap->FixDynamicRadius(p_integrator->X(0),p_integrator->X(1));
     double wt = ( p_processes->PDFnorm()*(*p_processes)()/
 		  (*p_overestimator)(m_pt2,p_integrator->Yvol()) *
 		  (*p_overlap)(m_b) );
@@ -317,7 +316,7 @@ void Single_Collision_Handler::CopyPrefabricatedBlob(Blob * blob) {
   }
   for (String_BlobDataBase_Map::const_iterator sdit=m_nextblob->GetData().begin();
        sdit!=m_nextblob->GetData().end();sdit++) {
-    if (sdit->first!="WeightsMap")
+    // if (sdit->first!="WeightsMap") // not sure why this was here in the first place, do check!
       blob->AddData(sdit->first,sdit->second->ClonePtr());
   }
   blob->SetId();
@@ -325,6 +324,7 @@ void Single_Collision_Handler::CopyPrefabricatedBlob(Blob * blob) {
   blob->SetType(btp::Hard_Collision);
   blob->SetStatus(blob_status::needs_showers);
   delete m_nextblob;
+  m_nextblob = nullptr;
 }
 
 void Single_Collision_Handler::UpdateSandY(double s, double y) {

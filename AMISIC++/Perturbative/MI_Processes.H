@@ -31,6 +31,7 @@ namespace AMISIC {
     double                m_ecms, m_S, m_S_lab, m_lastxs, m_triggerxs, m_pt2;
     double                m_xshard;
     bool                  m_printit;
+    bool                  m_massiveKinematics;
     
     bool         InitializeAllProcesses();
     void         FilterTriggerProcesses();
@@ -57,7 +58,7 @@ namespace AMISIC {
     // {alpha_S, alpha alpha_S, alpha}^2 |M_ij(shat,that,uhat)|^2
     /////////////////////////////////////////////////////////////////////////
     double operator()();
-    double operator()(const double pt2, std::array<double,2> integrationPoints);
+    double operator()(const double & pt2,const std::array<double,2> & integrationPoints);
     double Integrated();
     // double operator()(const double & shat,const double & that,const double & uhat,
 		//       const double & x1,const double & x2);
@@ -70,6 +71,7 @@ namespace AMISIC {
     // Ratio of parton-level and non-diffractive cross section.
     /////////////////////////////////////////////////////////////////////////
     inline double XSratio(const double & s) { return p_xsecs->XSratio(s); }
+    inline const bool IsMassiveKinematics() const {return m_massiveKinematics; }
 
     inline const double  & Ecms()     const { return m_ecms; }
     inline const double  & S()        const { return m_S; }

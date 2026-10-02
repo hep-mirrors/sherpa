@@ -15,7 +15,7 @@ using namespace PHASIC;
 MI_Processes::MI_Processes() :
   ME_Generator_Base("Amisic"),
   m_integrator(MI_Integrator(this)),
-  p_xsecs(NULL) {}
+  p_xsecs(NULL), m_massiveKinematics(false) {}
 
 MI_Processes::~MI_Processes() {
   while (!m_groups.empty()) {
@@ -119,9 +119,11 @@ bool MI_Processes::InitializeAllProcesses() {
   // - singlet production qqbar -> MQQ, gg -> MQQ, gq -> MQQ+q etc.
   // - octet production gg -> MQQ^(8)+g, qqbar->MQQ^(8)+g etc.
   MI_Parameters flags;
-  if(flags["QuarkoniaOn"]!=0) {
-    std::cout<<"\33[031m"<<"Quarkonia is on in MPI"<<"\033[0m"<<std::endl;
-    m_groups.push_back(new MI_Quarkonium_Processes());}
+  if(flags["QuarkoniaOn"]==1) {
+    std::cout<<"\33[031m"<<"Quarkonia added to MPI"<<"\033[0m"<<std::endl;
+    m_groups.push_back(new MI_Quarkonium_Processes());
+    m_massiveKinematics = true;
+  }
   // We could also add production of gauge bosons:
   // - qqbar->Z, qqbar'->W
   // - gq->Zq, gq->Wq', etc.
@@ -168,17 +170,18 @@ operator()() {
   // std::cout<<"X1: "<<x1<<" X2: "<<x2<<"\n";
   CalcScales(m_pt2);
   // double pt2 = (that*uhat/shat);
-  // CalcPDFs(x1,x2);
   m_integrator.GetKinematicsCache().clear();
   // std::cout<<"GOT HERE TO MI_PROCESS OPERATOR\n";
   // std::cout<<"POINTS: "<<m_integrator.GetPoints()[0]<<"\n";
+  if(IsMassiveKinematics()){
   if (!m_integrator.MakeKinematics(m_pt2, m_S, 0., m_integrator.GetPoints())) {
     return 0.;
-  }
+  }}
   double x1 = m_integrator.X(0);
   double x2 = m_integrator.X(1);
   if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
       x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]) return 0.;
+  CalcPDFs(x1,x2);
   /////////////////////////////////////////////////////////////////////////
   // This is the sum over the matrix elements, grouped by parton content:
   // [x_1 f_i(x_1, mu^2) x_2 f(x_2, mu^2)]  [pi / shat^2] *
@@ -189,9 +192,8 @@ operator()() {
   /////////////////////////////////////////////////////////////////////////
   for (auto mig : m_groups) {
     mig->SetScale(m_muR2);
-    mig->SetPDFScale(m_muF2, m_Q2min);
-    // std::cout<<"GROUP NAME: "<<(*mig).Name()<<'\n';
-    m_lastxs += (*mig)(m_pt2, m_S, m_integrator, m_integrator.GetPoints());
+    if(IsMassiveKinematics()) mig->SetPDFScale(m_muF2, m_Q2min);
+    m_lastxs += (*mig)(m_pt2, m_S, m_integrator, m_integrator.GetPoints(), IsMassiveKinematics());
     // std::cout<<"Total cross section for the group: "<<m_lastxs<<'\n';
   }
   //  THROW(fatal_error,"Stopping here");
@@ -201,7 +203,7 @@ operator()() {
 }
 
 double MI_Processes::
-operator()(const double pt2, std::array<double,2> integrationPoints) {
+operator()(const double & pt2,const std::array<double,2> & integrationPoints) {
   ///////////////////////////////////////////////////////////////////////////
   // Return the total parton-level scattering cross section, summed over all
   // contributing processes.  
@@ -210,11 +212,14 @@ operator()(const double pt2, std::array<double,2> integrationPoints) {
   m_lastxs   = 0.;
   CalcScales(pt2);
   m_integrator.GetKinematicsCache().clear();
-  // m_integrator.MakeKinematics(pt2, m_S, 0., m_integrator.GenerateRandomNumbers());
+  if (!m_integrator.MakeKinematics(pt2, m_S, 0., integrationPoints)) {
+    return 0.;
+  }
   double x1 = m_integrator.X(0);
   double x2 = m_integrator.X(1);
   if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
       x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]) return 0.;
+  CalcPDFs(x1,x2);
   /////////////////////////////////////////////////////////////////////////
   // This is the sum over the matrix elements, grouped by parton content:
   // [x_1 f_i(x_1, mu^2) x_2 f(x_2, mu^2)]  [pi / shat^2] *
@@ -225,8 +230,8 @@ operator()(const double pt2, std::array<double,2> integrationPoints) {
   /////////////////////////////////////////////////////////////////////////
   for (auto mig : m_groups) {
     mig->SetScale(m_muR2);
-    mig->SetPDFScale(m_muF2, m_Q2min);
-    m_lastxs += (*mig)(pt2, m_S, m_integrator, m_integrator.GetPoints());
+    if(IsMassiveKinematics())  mig->SetPDFScale(m_muF2, m_Q2min);
+    m_lastxs += (*mig)(pt2, m_S, m_integrator, integrationPoints, IsMassiveKinematics());
   }
   return m_lastxs;
 }
@@ -249,6 +254,7 @@ Integrated() {
   double x2 = m_integrator.X(1);
   if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
       x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]) return 0.;
+  CalcPDFs(x1,x2);
   /////////////////////////////////////////////////////////////////////////
   // This is the sum over the matrix elements, grouped by parton content:
   // [x_1 f_i(x_1, mu^2) x_2 f(x_2, mu^2)]  [pi / shat^2] *
@@ -259,8 +265,8 @@ Integrated() {
   /////////////////////////////////////////////////////////////////////////
   for (auto mig : m_groups) {
     mig->SetScale(m_muR2);
-    mig->SetPDFScale(m_muF2, m_Q2min);
-    m_lastxs += (*mig).Integrated(m_pt2, m_S, m_integrator, m_integrator.GetPoints());
+    if(IsMassiveKinematics()) mig->SetPDFScale(m_muF2, m_Q2min);
+    m_lastxs += (*mig).Integrated(m_pt2, m_S, m_integrator, m_integrator.GetPoints(), IsMassiveKinematics());
   }
   return m_lastxs;
 }
@@ -341,7 +347,12 @@ double MI_Processes::MakeTriggerBlob(ATOOLS::Blob *& blob) {
     inflavs[i] = (part->Flav().IsAnti() ? -1 : 1) * part->Flav().Kfcode();
   }
   for (size_t i=2;i<4;i++) blob->AddToOutParticles(proc->GetParticle(i));
-  blob->AddData("WeightsMap",new Blob_Data<Weights_Map>({}));
+  double maxmass = 0.;
+  for(int i = 2; i < proc->m_masses.size(); i++)
+    {
+      if(proc->Flav(i).Mass()>maxmass) maxmass = proc->Flav(i).Mass();
+    }
+  if(!m_integrator.MakeKinematics(m_pt2, m_S, maxmass, m_integrator.GetPoints())) return 0;
   blob->AddData("Renormalization_Scale",new Blob_Data<double>(m_muR2));
   blob->AddData("Factorization_Scale",new Blob_Data<double>(m_muF2));
   blob->AddData("Resummation_Scale",new Blob_Data<double>(Max(m_muR2,m_muF2)));
@@ -350,6 +361,9 @@ double MI_Processes::MakeTriggerBlob(ATOOLS::Blob *& blob) {
 		m_muF2,m_muF2);
   blob->AddData("PDFInfo",new Blob_Data<PDF_Info>(info));
   double wt = m_triggerxs/(*this)();
+  Weights_Map wmap;
+  wmap["MinBiasTrigger"] = wt;
+  blob->AddData("WeightsMap",new Blob_Data<Weights_Map>(wmap));
   return wt;
 }
 
@@ -460,6 +474,7 @@ MI_Process * MI_Processes::SelectProcess() {
       for(auto process : group->Processes()){
         totalweighted_xs += process->LastXS()*params.EFac(process->Name());
         // msg_Out()<<"Enhanced "<<process->Name()<<" by a factor of "<<params.EFac(process->Name())<<'\n';
+        // std::cout<<"LastXS: "<<process->LastXS()<<'\n';
       }
     }
     else{
