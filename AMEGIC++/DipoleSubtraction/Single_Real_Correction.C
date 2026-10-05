@@ -322,7 +322,11 @@ int Single_Real_Correction::InitAmplitude(Amegic_Model * model,Topology* top,
   m_subevtlist.push_back(&m_realevt);
 
   if (p_mapproc && !p_partner->NewLibs()) Minimize();
-  if (p_partner==this) msg_Info()<<"."<<std::flush;
+  if (p_partner==this) {
+    msg->BeginTaskProgressUpdate(1);
+    msg_Out()<<'.'<<std::flush;
+    msg->EndTaskProgressUpdate();
+  }
 
   if (status>=0) links.push_back(this);
   if (status<0) errs.push_back(this);
@@ -365,10 +369,10 @@ const Flavour_Vector &AMEGIC::Single_Real_Correction::CombinedFlavour
 
 bool Single_Real_Correction::SetUpIntegrator()
 {
-  if (m_nin==2) {
-    if ( (m_flavs[0].Mass() != p_int->ISR()->Flav(0).Mass()) ||
-	 (m_flavs[1].Mass() != p_int->ISR()->Flav(1).Mass()) ) p_int->ISR()->SetPartonMasses(m_flavs);
-  }
+  if (m_nin==2 &&
+      (p_int->ISR()->Mass2(0) != sqr(m_flavs[0].Mass()) ||
+       p_int->ISR()->Mass2(1) != sqr(m_flavs[1].Mass())))
+      p_int->ISR()->SetPartonMasses(m_flavs);
   return p_tree_process->SetUpIntegrator();
 }
 
@@ -517,7 +521,11 @@ double Single_Real_Correction::operator()(const ATOOLS::Vec4D_Vector &_mom,const
 
   if (!m_no_tree) {
     realtrg=p_tree_process->Trigger(_mom);
-    if (res && realtrg) {
+    bool alltrg(realtrg);
+    for (size_t i(0);i<m_subevtlist.size();++i) {
+      alltrg|=m_subevtlist[i]->m_trig;
+    }
+    if (res && alltrg) {
       p_tree_process->ScaleSetter()->CalculateScale(_mom,m_cmode);
       m_realevt.m_mu2[stp::fac]=p_tree_process->ScaleSetter()->Scale(stp::fac);
       m_realevt.m_mu2[stp::ren]=p_tree_process->ScaleSetter()->Scale(stp::ren);
@@ -527,6 +535,8 @@ double Single_Real_Correction::operator()(const ATOOLS::Vec4D_Vector &_mom,const
         m_realevt.p_ampl = p_tree_process->ScaleSetter(1)->Amplitudes().front()->CopyAll();
         m_realevt.p_ampl->SetProc(this);
       }
+    }
+    if (res && realtrg) {
       double real = p_tree_process->operator()(&mom.front())*p_tree_process->Norm();
       if (IsBad(real) || real == 0. ) res=false;
       m_realevt.m_me = real;

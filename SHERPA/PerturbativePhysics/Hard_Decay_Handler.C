@@ -22,7 +22,6 @@
 #include "METOOLS/SpinCorrelations/Polarized_CrossSections_Handler.H"
 #include "ATOOLS/Org/Run_Parameter.H"
 #include "SHERPA/SoftPhysics/Soft_Photon_Handler.H"
-#include "ATOOLS/Phys/Variations.H"
 #include "ATOOLS/Phys/KF_Table.H"
 #include "EXTRA_XS/One2Two/Comix1to2.H"
 #include "EXTRA_XS/One2Three/Comix1to3.H"
@@ -125,7 +124,7 @@ Hard_Decay_Handler::Hard_Decay_Handler() :
       ReadDecayTable(flav.Bar());
     }
   }
-  
+
   // initialize them sorted by masses:
   Decay_Map::iterator dmit;
   msg_Debugging()<<"Initialising hard decay tables: two-body decays.\n";
@@ -461,6 +460,9 @@ vector<Decay_Channel*> Hard_Decay_Handler::ResolveDecay(Decay_Channel* dc1)
       dc->Channels()->SetNout(dc->NOut());
       dc->Channels()->Add(new Rambo(1,dc->NOut(),&dc->Flavs().front(),this));
       if (flavs1[j].Width()>0.0) {
+        // To avoid sampling from unoptimized multi-channel for 1->3 decay
+        if (dc->NOut() == 3) dc->Channels()->DropAllChannels(true);
+
         dc->Channels()->Add(new Decay_Dalitz(&dc->Flavs().front(),
                                              flavs1[j].Mass(), flavs1[j].Width(),
                                              nonprop, propi, propj, this));
@@ -549,10 +551,8 @@ void Hard_Decay_Handler::CreateDecayBlob(ATOOLS::Particle* inpart)
   if(inpart->DecayBlob()) THROW(fatal_error,"Decay blob already exists.");
   if(!Decays(inpart->Flav())) return;
   Blob* blob = p_bloblist->AddBlob(btp::Hard_Decay);
-  /* double lifetime = inpart->LifeTime(); */
-  /* blob->SetPosition(Vec4D(lifetime,inpart->Distance(lifetime))); */
-  /* above is currently inf/large number due to zero width of ME particles*/
-  blob->SetPosition(Vec4D(0.,0.,0.,0.));
+  double lifetime = inpart->LifeTime();
+  blob->SetPosition(Vec4D(lifetime,inpart->Distance(lifetime)));
   blob->SetStatus(blob_status::needs_showers);
   blob->AddStatus(blob_status::needs_extraQED);
   blob->AddToInParticles(inpart);
@@ -612,7 +612,7 @@ void Hard_Decay_Handler::TreatInitialBlob(ATOOLS::Blob* blob,
     // 	     <<"BR = "<<brfactor<<") for\n"<<"   "
     // 	     <<blob->InParticle(0)->Flav()<<" "
     // 	     <<blob->InParticle(1)->Flav()<<" -->";
-    // for (size_t i=0;i<blob->NOutP();i++) 
+    // for (size_t i=0;i<blob->NOutP();i++)
     //   msg_Out()<<" "<<blob->OutParticle(i)->Flav();
     // msg_Out()<<".\n";
     bdbmeweight->Set<double>(brfactor*bdbmeweight->Get<double>());
@@ -872,7 +872,7 @@ void Hard_Decay_Handler::AddDecayClustering(ATOOLS::Cluster_Amplitude*& ampl,
       step1->Leg(i)->SetK(0);
       if (step1->Leg(i)->Id()!=idmother)
 	if (step1->Leg(i)->Col().m_i==lij->Col().m_j ||
-	    step1->Leg(i)->Col().m_j==lij->Col().m_i) 
+	    step1->Leg(i)->Col().m_j==lij->Col().m_i)
 	  idk=step1->Leg(i)->Id();
     }
     if (lij->Col().m_i==0 && lij->Col().m_j==0) {
@@ -935,7 +935,7 @@ void Hard_Decay_Handler::AddDecayClustering(ATOOLS::Cluster_Amplitude*& ampl,
       DEBUG_VAR(*tmp);
     }
 
-    
+
     Cluster_Amplitude* step2=step1->InitPrev();
     step2->CopyFrom(step1);
     step2->SetNLO(0);

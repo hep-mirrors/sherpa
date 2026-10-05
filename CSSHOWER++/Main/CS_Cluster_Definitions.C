@@ -93,6 +93,8 @@ CS_Parameters CS_Cluster_Definitions::KT2
   cs.m_kt2=-1.0;
   cs.m_wk=0.0;
   cs.m_col=col;
+  Splitting_Function_Base *cdip(GetSF(i,j,k,mo,cs));
+  if (cdip==NULL || !cdip->On()) return cs;
   if ((i->Id()&3)==0) {
     if ((j->Id()&3)==0) {
       if ((k->Id()&3)==0) {
@@ -140,7 +142,7 @@ CS_Parameters CS_Cluster_Definitions::KT2
     }
   }
   cs.m_col=col;
-  KernelWeight(i,j,k,mo,cs,kmode);
+  KernelWeight(cdip,i,j,k,mo,cs,kmode);
   return cs;
 }
 
@@ -169,20 +171,25 @@ Flavour CS_Cluster_Definitions::ProperFlav(const Flavour &fl,const int anti) con
 }
 
 void CS_Cluster_Definitions::KernelWeight
-(const ATOOLS::Cluster_Leg *i,const ATOOLS::Cluster_Leg *j,
+(Splitting_Function_Base *cdip,
+ const ATOOLS::Cluster_Leg *i,const ATOOLS::Cluster_Leg *j,
  const ATOOLS::Cluster_Leg *k,const ATOOLS::Flavour &mo,
  CS_Parameters &cs,const int kmode) const
 {
-  Splitting_Function_Base *cdip(GetSF(i,j,k,mo,cs));
   if (cdip==NULL || !cdip->On()) {
     cs.m_wk=0.0;
     return;
   }
   if (m_pdfcheck && (cs.m_mode&1)) {
+    // i->Id() is the ID, starting from 1, of the cluster leg 
+    // in the crossed cluster amplitude, 
+    // mo.Bar() is the flavour of the splitter
+    // because IS flavours are barred in the crossed ampl
     int beam=i->Id()&1?0:1;
     if (p_shower->ISR()->PDF(beam) &&
-	!p_shower->ISR()->PDF(beam)->Contains(mo)) {
-      msg_Debugging()<<"Not in PDF: "<<mo<<".\n";
+        !p_shower->ISR()->PDF(beam)->Contains(mo.Bar())) {
+      msg_Debugging()<<"Not in PDF: splitter flavour "<<mo.Bar()<<
+              ", corresponding to crossed flavour "<<mo<<" in cluster amplitude.\n";
       cs.m_wk=0.0;
       cs.m_kmode=-1;
       return;
@@ -211,7 +218,11 @@ void CS_Cluster_Definitions::KernelWeight
 	       p_shower->GetSudakov()->FSPT2Min());
   if (m_kfmode && !(kmode&16))
   cs.m_mu2*=cdip->Coupling()->CplFac(cs.m_mu2);
-  cs.m_cpl=cdip->PureQCD()?0:-1;
+  // m_cpl encodes the coupling type for the scale setters (MEPS/VBF/E_Gamma):
+  // 0 = QCD, 1 = QED. The value 2 is reserved for gg->colour-singlet
+  // (double-alpha_s) vertices and must not be assigned to ordinary QCD
+  // splittings, or the merging order bookkeeping is corrupted.
+  cs.m_cpl=cdip->PureQCD()?0:1;
   if (!(kmode&2)) return;
   else {
   double eta=1.0;

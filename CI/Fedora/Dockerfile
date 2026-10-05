@@ -14,6 +14,7 @@ RUN  dnf -y  install   \
       doxygen catch-devel \
       python3 python3-devel swig python3-matplotlib \
       python3-sympy python3-scipy \
+      && dnf -y install hdf5-devel highfive-devel openmpi openmpi-devel libfabric libfabric-devel hwloc-libs \
      && dnf -y copr enable averbyts/HEPrpms \
      && dnf -y  install  \
       gosam  fastjet fastjet-devel  YODA-devel Rivet-devel Rivet \
@@ -22,7 +23,6 @@ RUN  dnf -y  install   \
      && dnf -y update lhapdf \
      && dnf -y  install  \
       sphinx python3-sphinx python3-sphinxcontrib-bibtex \
-      python3-sphinx-multiversion \
       'tex(atbegshi.sty)' 'tex(babel.sty)' 'tex(bigintcalc.sty)' 'tex(bitset.sty)' 'tex(etexcmds.sty)' 'tex(gettitlestring.sty)'   \
       'tex(iftex.sty)' 'tex(ifvtex.sty)' 'tex(infwarerr.sty)' 'tex(intcalc.sty)' 'tex(kvdefinekeys.sty)' 'tex(kvsetkeys.sty)'  \
       'tex(ltxcmds.sty)' 'tex(pdfescape.sty)' 'tex(pdftexcmds.sty)' 'tex(uniquecounter.sty)' 'tex(amsfonts.sty)' 'tex(amssymb.sty)'   \
