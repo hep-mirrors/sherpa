@@ -38,8 +38,8 @@ using namespace std;
 
 YFS_Process::YFS_Process
 (ME_Generators& gens, NLOTypeStringProcessMap_Map *pmap):
-  m_gens(gens), p_bornproc(NULL), p_realproc(NULL), p_realrealproc(NULL),
-  p_realvirtproc(NULL),
+  m_gens(gens), p_bornproc(NULL), p_realproc(NULL), p_virtproc(NULL),
+  p_realvirtproc(NULL), p_realrealproc(NULL), p_vv(NULL),
   p_yfsvirt(NULL), p_yfsreal(NULL), p_yfsrealvirt(NULL), p_yfsrealreal(NULL),
   p_yfsvv(NULL)
 {
@@ -64,6 +64,10 @@ YFS_Process::~YFS_Process() {
   if (p_yfsreal) delete p_yfsreal;
   if (p_yfsrealvirt) delete p_yfsrealvirt;
   if (p_yfsrealreal) delete p_yfsrealreal;
+  for (size_t n(0); n < m_yfsrealn.size(); ++n)
+    if (m_yfsrealn[n]) delete m_yfsrealn[n];
+  for (size_t n(0); n < m_realnprocs.size(); ++n)
+    if (m_realnprocs[n]) delete m_realnprocs[n];
   if (p_yfsvv) delete p_yfsvv;
   // p_yfs is NOT deleted: every process is handed the one handler owned by
   // Initialization_Handler, so deleting it here was a double free as soon as
@@ -112,6 +116,12 @@ void YFS_Process::Init(const Process_Info &pi,
     }
     rpi.m_fi.m_ps.push_back(Subprocess_Info(kf_photon, "", ""));
     p_realproc = InitProcess(rpi, nlo_type::real, false);
+    // The real correction evaluates p_realproc directly, never one of its
+    // partonic subprocesses, so a container (e.g. 93 93) segfaults per event
+    if (p_realproc->IsGroup() && p_realproc->Size() > 1)
+      THROW(not_implemented, "YFS real corrections need explicit final-state "
+            "flavours, not containers like 93: list the processes one by one "
+            "(e.g. 11 -11 -> 1 -1, 11 -11 -> 2 -2, ...).");
     // p_realproc->SetLookUp(false);
     p_realproc->SetParent(this);
     // p_realproc->FillProcessMap(p_apmap);
@@ -130,7 +140,38 @@ void YFS_Process::Init(const Process_Info &pi,
     // p_virtproc->p_mapproc=NULL
     p_virtproc->SetParent(this);
     p_virtproc->SetLookUp(false);
-    if (p_yfs->EnsureNLO()->NeedsVirtualProvider()) {
+    // "Internal" is the Process_Info default, i.e. no Loop_Generator in the
+    // card; anything else is a real external provider the user asked for.
+    const bool extloop(vpi.m_loopgenerator != "" &&
+                       vpi.m_loopgenerator != "Internal");
+    /*
+      A single-emitter YFS: MODE builds only that side's dipoles (in ISR mode
+      YFS_Handler::CalculateFSR returns before MakeDipoles: no FF, no IF), so
+      the virtual subtraction removes only that side's IR structure, while an
+      external provider's one-loop amplitude has both vertices and the
+      initial-final boxes. Refused: the O(alpha) virtual would carry
+      unsubtracted final- (or initial-) state pieces. ACRAIC's own virtual
+      (ACRAIC_Virtual: acraic, no Loop_Generator) follows the mode.
+    */
+    // only when the switched-off side is charged: MODE ISR is the right
+    // physics for a neutral final state (nu nu, gamma gamma, H nu nu)
+    const Flavour_Vector vfl(vpi.ExtractFlavours());
+    const size_t vnin(vpi.m_ii.NExternal());
+    bool chargedin(false), chargedout(false);
+    for (size_t i(0); i < vfl.size(); ++i)
+      if (vfl[i].Charge() != 0.) (i < vnin ? chargedin : chargedout) = true;
+    if (extloop && ((p_yfs->Mode() == YFS::yfsmode::isr && chargedout) ||
+                    (p_yfs->Mode() == YFS::yfsmode::fsr && chargedin)))
+      THROW(fatal_error, std::string("YFS: MODE ") +
+            (p_yfs->Mode() == YFS::yfsmode::isr ? "ISR" : "FSR") +
+            " with Loop_Generator " + vpi.m_loopgenerator + ": the loop "
+            "provider computes the full one-loop amplitude (both vertices and "
+            "the initial-final boxes) but only the " +
+            (p_yfs->Mode() == YFS::yfsmode::isr ? "initial" : "final") +
+            "-state dipoles are subtracted. Use MODE ISRFSR, or drop the "
+            "Loop_Generator and use ACRAIC's own virtual (ACRAIC_Virtual: acraic).");
+    p_yfs->EnsureNLO()->SetVirtualRequested(true);
+    if (p_yfs->EnsureNLO()->NeedsVirtualProvider(extloop)) {
       p_yfsvirt = new YFS::Virtual(vpi);
       p_yfsvirt->SetProc(p_bornproc);
     }
@@ -171,6 +212,43 @@ void YFS_Process::Init(const Process_Info &pi,
     p_realrealproc->SetParent(this);
     p_yfsrealreal->SetProc(p_realrealproc);
     p_yfs->SetNLOType(nlo_type::realreal);
+
+    /*
+      Everything above the double real, built by the SAME recipe with a
+      different number of photon legs. There is deliberately no new nlo_type
+      bit: nlo_type::realreal already means "fixed-order real corrections
+      beyond one photon", and how far beyond is a YFS question, answered by
+      YFS: NLO_MAX_PHOTONS (default 2, i.e. nothing new is built unless asked).
+
+      Comix supplies these matrix elements - measured, e+e- -> mu-mu+ 3gamma
+      builds and integrates - so the ceiling here is cost and numerical
+      conditioning, not availability.
+    */
+    // ACRAIC: TREE_BETA_MAX can ask for more than YFS.NLO's R_n uses
+    const size_t nmax(YFS::NLO_Base::RequestedMaxProviderPhotons());
+    m_yfsrealn.resize(nmax+1, NULL);
+    m_realnprocs.resize(nmax+1, NULL);
+    for (size_t n(3); n <= nmax; ++n) {
+      Process_Info npi(pi);
+      for (size_t i(0); i < pi.m_fi.m_nlocpl.size(); ++i) {
+        npi.m_maxcpl[i] += n * npi.m_fi.m_nlocpl[i];
+        npi.m_mincpl[i] += n * npi.m_fi.m_nlocpl[i];
+      }
+      for (size_t j(0); j < n; ++j)
+        npi.m_fi.m_ps.push_back(Subprocess_Info(kf_photon, "", ""));
+      Process_Base *proc(InitProcess(npi, nlo_type::real, false));
+      if (proc == NULL) {
+        msg_Error()<<METHOD<<"(): could not build the "<<n
+                   <<"-photon real process; stopping at "<<(n-1)<<".\n";
+        break;
+      }
+      proc->SetParent(this);
+      YFS::Real_Correction *rc(new YFS::Real_Correction(npi, n));
+      rc->SetProc(proc);
+      m_realnprocs[n] = proc;
+      m_yfsrealn[n]   = rc;
+      msg_Info()<<METHOD<<"(): built the "<<n<<"-photon real correction.\n";
+    }
   }
   if(pi.Has(nlo_type::vv)) {
     Process_Info vvpi(pi);
@@ -179,8 +257,11 @@ void YFS_Process::Init(const Process_Info &pi,
       vvpi.m_maxacpl[i] += vvpi.m_fi.m_nlocpl[i]+vvpi.m_fi.m_nlocpl[i];
       vvpi.m_mincpl[i] += vvpi.m_fi.m_nlocpl[i]+vvpi.m_fi.m_nlocpl[i];
     }
-    p_vv = InitProcess(vvpi, nlo_type::vv, false);
+    // no process of its own: the double virtual lives on the Born
+    // kinematics, so the Born process supplies the cuts (a separate Comix
+    // process of type vv at the doubled couplings does not exist)
     p_yfsvv = new YFS::VirtualVirtual(vvpi);
+    p_yfsvv->SetProc(p_bornproc);
   }
   p_bornproc->SetLookUp(false);
   // p_bornproc->SetParent(p_bornproc);
@@ -201,6 +282,11 @@ void YFS_Process::MakeActive()
   p_yfs->SetFlavours(Flavours());
   p_yfs->EnsureNLO()->SetProviders(p_yfsvirt, p_yfsreal, p_yfsrealvirt,
                              p_yfsrealreal, p_yfsvv);
+  // Processes whose Comix amplitudes ACRAIC can use instead of hand-coding the
+  // spin structure (see Acraic_Base::ComixBornAmplitude).
+  p_yfs->SetAcraicProcs(p_bornproc, p_realproc);
+  for (size_t n(3); n < m_yfsrealn.size(); ++n)
+    p_yfs->EnsureNLO()->SetRealProvider(n, m_yfsrealn[n]);
   p_yfs->SetNoBorn(m_noborn);
 }
 
@@ -210,7 +296,7 @@ Process_Base* YFS_Process::InitProcess
 {
   Process_Info cpi(pi);
   cpi.m_fi.SetNLOType(nlotype);
-  Process_Base* proc = m_gens.InitializeProcess(pi, false);
+  Process_Base* proc = m_gens.InitializeProcess(cpi, false);
   if (!proc)
   {
     std::stringstream msg;
@@ -321,7 +407,7 @@ void YFS_Process::FindResonances() {
             << vlist.size() << " non-QCD resonances.\n";
   for (size_t k = 0; k < vlist.size(); ++k) msg_Out() << vlist[k] << endl;
   restab_map[this->Name()] = vlist;
-  p_yfs->p_dipoles->SetProcResMap(restab_map);
+  p_yfs->Dipoles()->SetProcResMap(restab_map);
   if(p_yfs->NLO()) p_yfs->NLO()->p_nlodipoles->SetProcResMap(restab_map);
 }
 
@@ -378,6 +464,8 @@ void YFS_Process::SetScale(const Scale_Setter_Arguments &scale) {
   if (p_bornproc) p_bornproc->SetScale(scale);
   if (p_realproc) p_realproc->SetScale(scale);
   if (p_realrealproc) p_realrealproc->SetScale(scale);
+  for (size_t n(0); n < m_realnprocs.size(); ++n)
+    if (m_realnprocs[n]) m_realnprocs[n]->SetScale(scale);
 }
 
 
@@ -419,6 +507,8 @@ void YFS_Process::SetSelector(const Selector_Key &key)
   if (p_bornproc) p_bornproc->SetSelector(key);
   if (p_realproc) p_realproc->SetSelector(key);
   if (p_realrealproc) p_realrealproc->SetSelector(key);
+  for (size_t n(0); n < m_realnprocs.size(); ++n)
+    if (m_realnprocs[n]) m_realnprocs[n]->SetSelector(key);
   if (p_realvirtproc) p_realvirtproc->SetSelector(key);
 }
 
@@ -436,6 +526,8 @@ void YFS_Process::SetShower(PDF::Shower_Base *const ps)
   if (p_bornproc) p_bornproc->SetShower(ps);
   if (p_realproc) p_realproc->SetShower(ps);
   if (p_realrealproc) p_realrealproc->SetShower(ps);
+  for (size_t n(0); n < m_realnprocs.size(); ++n)
+    if (m_realnprocs[n]) m_realnprocs[n]->SetShower(ps);
 }
 
 void YFS_Process::SetNLOMC(PDF::NLOMC_Base *const mc)
@@ -444,6 +536,8 @@ void YFS_Process::SetNLOMC(PDF::NLOMC_Base *const mc)
   if (p_bornproc) p_bornproc->SetNLOMC(mc);
   if (p_realproc) p_realproc->SetNLOMC(mc);
   if (p_realrealproc) p_realrealproc->SetNLOMC(mc);
+  for (size_t n(0); n < m_realnprocs.size(); ++n)
+    if (m_realnprocs[n]) m_realnprocs[n]->SetNLOMC(mc);
 }
 
 void YFS_Process::InitializeTheReweighting(ATOOLS::Variations_Mode mode)
