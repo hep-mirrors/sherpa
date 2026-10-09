@@ -307,6 +307,10 @@ void MI_Processes::FillScatterBlob(Blob * blob,MI_Process * proc) {
   MI_Parameters params;
   for (size_t i=0;i<2;i++) {
     Particle * part = proc->GetParticle(i);
+    // std::cout << "FILL SCATTER: i=" << i
+    //           << " KF=" << part->Flav()
+    //           << " p=" << part->Momentum()
+    //           << '\n';
     blob->AddToInParticles(part);
     inflavs[i] = (part->Flav().IsAnti() ? -1 : 1) * part->Flav().Kfcode();
   }
@@ -335,27 +339,32 @@ double MI_Processes::MakeTriggerBlob(ATOOLS::Blob *& blob) {
   // Generate the process kinematics and fill the (new) blob.
   ///////////////////////////////////////////////////////////////////////////
   MI_Process * proc;
+  size_t trials = 0;
+  double maxmass;
   do {
     proc = SelectTrigger();
+    maxmass = 0.;
+    for(int i = 2; i < proc->m_masses.size(); i++)
+      {
+        if(proc->Flav(i).Mass()>maxmass) maxmass = proc->Flav(i).Mass();
+      }
+    if(trials>TrigSize()) return 0; //this is not right because we choose the trigger by a weighted random distribution
+    trials++;
   } while (proc==nullptr ||
 	   !proc->MakeKinematics(&m_integrator,p_remnants) ||
+     !m_integrator.MakeKinematics(m_pt2, m_S, maxmass, m_integrator.GetPoints()) ||
 	   !proc->SetColours());
+  // std::cout<<"exited the loop\n";
   blob = new Blob();
   blob->SetType(btp::Hard_Collision);
   blob->SetStatus(blob_status::needs_showers);
   blob->SetId();
+  // std::cout<<"BlobID: "<<blob->Id()<<'\n';
   array<int,2> inflavs;
-  double maxmass = 0.;
-  for(int i = 2; i < proc->m_masses.size(); i++)
-    {
-      if(proc->Flav(i).Mass()>maxmass) maxmass = proc->Flav(i).Mass();
-    }
-  if(!m_integrator.MakeKinematics(m_pt2, m_S, maxmass, m_integrator.GetPoints())) return 0;
   FillScatterBlob(blob,proc);
+  // std::cout<<"FilledScatterBlob\n";
   double wt = m_triggerxs/(*this)();
-  Weights_Map wmap;
-  wmap["MinBiasTrigger"] = wt;
-  blob->AddData("WeightsMap",new Blob_Data<Weights_Map>(wmap));
+  // std::cout<<"WEIGHT: "<<wt<<'\n';
   return wt;
 }
 

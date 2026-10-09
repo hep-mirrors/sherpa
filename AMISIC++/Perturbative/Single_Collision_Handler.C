@@ -70,6 +70,7 @@ double Single_Collision_Handler::PrefabricateBlob(const int & mode) {
   // The method will return the relative weight for its production.
   ///////////////////////////////////////////////////////////////////////////
   double wt = 1., pt2;
+  // std::cout<<"Prefab entered with mode: "<<mode<<'\n';
   if (mode!=0) {
     Blob * blob = nullptr;
     size_t trials(0);
@@ -77,11 +78,19 @@ double Single_Collision_Handler::PrefabricateBlob(const int & mode) {
       if (++trials>1000000)
 	THROW(critical_error,"Could not prefabricate a trigger blob.");
       if (p_integrator->TrialEvent(m_S,p_overlap)) {
+        // std::cout<<"trialed event\n";
 	wt  = p_processes->MakeTriggerBlob(blob);
+        // std::cout<<"Made blob\n";
+        // if(IsZero(wt))std::cout<<"blob status: "<<blob<<'\n';
       }
     }
+    // std::cout<<"PT2: "<<p_integrator->PT2()<<'\n';
     m_prefabs[p_integrator->PT2()] = blob;
+    Weights_Map wmap;
+    wmap["MinBiasTrigger"] = wt;
+    blob->AddData("WeightsMap",new Blob_Data<Weights_Map>(wmap));
   }
+  // std::cout<<"After prefabrication: "<<m_prefabs.size()<<'\n';
   return wt;
 }
 
@@ -210,6 +219,7 @@ bool Single_Collision_Handler::NextScatter(Blob * blob) {
   while (!done) {
     switch (SelectPT2()) {
     case 1:
+      // std::cout<<"case 1 in nextScatter\n";
       ////////////////////////////////////////////////////////////////////////
       // pt^2 is smaller than the pt^2 of the hardest pre-fabricated blob,
       // we will copy it over and remove it from the (ordered) list.
@@ -219,6 +229,7 @@ bool Single_Collision_Handler::NextScatter(Blob * blob) {
       // m_nextblob = nullptr;
       // m_nextpt2  = -1.;
       m_lastpt2 = m_pt2;
+      // std::cout<<"Successfully copied blob\n";
       return true;
     case 0:
       ////////////////////////////////////////////////////////////////////////
@@ -269,9 +280,11 @@ void Single_Collision_Handler::DefinePossibleNext() {
   ///////////////////////////////////////////////////////////////////////////
   m_nextpt2  = -1.;
   m_nextblob = nullptr;
+  // std::cout<<"m_prefabs.size(): "<<m_prefabs.size()<<'\n';
   if (!m_prefabs.empty()) {
     m_nextpt2  = (--m_prefabs.end())->first;
     m_nextblob = (--m_prefabs.end())->second;
+    // std::cout<<"nextpt2 in defpossiblenext: "<<m_nextpt2<<'\n';
   }
 }
 
@@ -305,6 +318,8 @@ int Single_Collision_Handler::SelectPT2() {
     bool accepted = (wt >= ran->Get());
     if (p_reweighting) p_reweighting->AcceptRejectReweighting(accepted, wt);
     if (accepted) break;
+    if(trials>100000){THROW(fatal_error, "Stuck in SelectPT2()");}
+    trials++;
   }
   return 0;
 }
@@ -312,12 +327,12 @@ int Single_Collision_Handler::SelectPT2() {
 void Single_Collision_Handler::CopyPrefabricatedBlob(Blob * blob) {
   if (m_prefabs.empty() || m_nextblob==nullptr) return;
   Particle_Vector * parts = m_nextblob->InParticles();
-  while (!parts->empty()) {
-    Particle * part = parts->back();
+  for (auto it = parts->begin(); it != parts->end(); ++it) {
+    Particle * part = *it;
     part->SetDecayBlob(nullptr);
     blob->AddToInParticles(part);
-    parts->pop_back();
   }
+  parts->clear();
   parts = m_nextblob->OutParticles();
   while (!parts->empty()) {
     Particle * part = parts->back();

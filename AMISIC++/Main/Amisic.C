@@ -183,8 +183,15 @@ bool Amisic::InitMPIs(const double & ptmax,const double & x1,const double & x2,
   // hard event, for the downward evolution and determining a
   // kinematics-dependent impact parameter in SetB().
   ///////////////////////////////////////////////////////////////////////////
+  
+
+  //NEVER GETS CALLED
+
+
   if (!m_isFirst) return false;
+  std::cout<<"InitMPIs\n";
   // Reset();
+  // m_singlecollision.Reset();
   m_producedSoft = false;
   m_isFirst      = false;
   m_Nscatters    = 0;
@@ -201,16 +208,16 @@ bool Amisic::InitMinBiasEvent(Blob_List * blobs) {
   //   add the blob to the blob list.
   ///////////////////////////////////////////////////////////////////////////
   if (!m_isFirst) return false;
-  Reset();
-  m_singlecollision.Reset();
+  // Reset();
+  // m_singlecollision.Reset();
   m_isFirst      = false;
   m_producedSoft = false;
   m_isMinBias    = true;
   m_Nscatters    = 0;
   if (m_variable_s) UpdateForNewS();
-  if (!p_soft && m_singlecollision.NeedsTrig()) {
-    m_weight *= m_singlecollision.PrefabricateBlob(1);
-  }
+  // if (!p_soft && m_singlecollision.NeedsTrig()) {
+  //   m_weight *= m_singlecollision.PrefabricateBlob(1);
+  // }
   return true;
 }
 
@@ -221,7 +228,7 @@ bool Amisic::InitRescatterEvent() {
   // from the already existing scatter.
   // TODO: we may have to check the logical flow here.
   ///////////////////////////////////////////////////////////////////////////
-  Reset();
+  // Reset();
   if (m_isFirst) {
     m_isFirst   = false;
     m_isMinBias = true;
@@ -257,10 +264,17 @@ bool Amisic::FirstMinBias(Blob * blob) {
 }
 
 bool Amisic::FirstMPI(Blob * blob) {
+  // std::cout<<"ENters firstMPI\n";
   // Reset();
   UpdateForNewS();
+  // std::cout<<"UpdatedForNewS\n";
   if (!m_singlecollision.FirstMPI(blob)) return false;
   m_b = m_singlecollision.B();
+  // std::cout<<"p_soft: "<<p_soft<<" needs trig: "<<m_singlecollision.NeedsTrig()<<'\n';
+  if (!p_soft && m_singlecollision.NeedsTrig()) {
+  // std::cout<<"Prefabricating\n";
+  m_weight *= m_singlecollision.PrefabricateBlob(1);
+  }
   return true;
 }
 

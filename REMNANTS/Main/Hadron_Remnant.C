@@ -380,6 +380,7 @@ bool Hadron_Remnant::TestExtract(const Flavour &flav,const Vec4D &mom,
   // Is flavour element of flavours allowed by PDF?
   if (!flav.IsOctetMeson() && p_partons->find(flav)==p_partons->end()) {
     msg_Error()<<METHOD<<": flavour "<<flav<<" not found.\n";
+    // THROW(fatal_error, "First!");
     return false;
   }
   // All checks in light-cone components along the own beam direction: their
@@ -387,7 +388,17 @@ bool Hadron_Remnant::TestExtract(const Flavour &flav,const Vec4D &mom,
   // depend on the frame the momenta are given in.
   const double lcresidual = LightCone(Residual());
   const double lcmom      = LightCone(mom);
-  if (lcresidual<=0. || lcmom<=0.) return false;
+  if (lcresidual<=0. || lcmom<=0.) {
+  // std::cout << "SECOND FAILED\n"
+  //           << "flav = " << flav << "\n"
+  //           << "Residual = " << Residual() << "\n"
+  //           << "mom = " << mom << "\n"
+  //           << "lcresidual = " << lcresidual << "\n"
+  //           << "lcmom = " << lcmom << "\n"
+  //           << "IncomingMomentum = " << IncomingMomentum() << "\n";
+  // THROW(fatal_error,"MAMMA MIA!");
+  return false;
+}
   // Still enough energy?  The energy left after the extraction, evaluated in
   // the c.m. frame of the two colliding (bunch) particles, must leave room
   // for the remnant break-up: in the collinear massless limit the leftover
@@ -399,6 +410,7 @@ bool Hadron_Remnant::TestExtract(const Flavour &flav,const Vec4D &mom,
   // And in range?
   double x = lcmom/lcresidual;
   if (x<p_pdf->XMin() || x>p_pdf->XMax()) {
+    // THROW(fatal_error, "Fourth!");
     msg_Tracking() << METHOD << ": out of limits, x = " << x << " = "
 	       <<lcmom<<"/"<<lcresidual<<".\n";
     return false;
