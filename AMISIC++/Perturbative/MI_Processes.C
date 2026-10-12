@@ -285,6 +285,7 @@ int MI_Processes::FillHardScatterBlob(Blob *&  blob,const double & pt2veto) {
       if(proc->Flav(i).Mass()>maxmass) maxmass = proc->Flav(i).Mass();
     }
   if(!m_integrator.MakeKinematics(m_pt2, m_S, maxmass, m_integrator.GetPoints())) return 0;
+  // std::cout<<"FILLHARDSCATTERBLOB PT2: "<<m_integrator.PT2()<<" Operator: "<<(*this)()<<'\n';
   masssquared = m_integrator.SHat() + m_integrator.THat() + m_integrator.UHat();
   // std::cout<<"2 Process: "<<proc->Name()<<" m^2 ?= s+t+u:  "<<sqr(maxmass)<<" ?="<<masssquared<<'\n';
  double secondpt2 = m_integrator.PT2();
@@ -319,8 +320,7 @@ void MI_Processes::FillScatterBlob(Blob * blob,MI_Process * proc) {
     blob->AddToOutParticles(p);
   }
   double enh = params.EFac(proc->Name());
-  if (IsZero(enh)) wmap["MPIEnhancement"] = 0.;
-  else wmap["MPIEnhancement"] = 1./enh;
+  if (!IsZero(enh)) wmap["MPIEnhancement"] = 1./enh;
   blob->AddData("WeightsMap",new Blob_Data<Weights_Map>(wmap));
   blob->AddData("Renormalization_Scale",new Blob_Data<double>(m_muR2));
   blob->AddData("Factorization_Scale",new Blob_Data<double>(m_muF2));
@@ -348,11 +348,11 @@ double MI_Processes::MakeTriggerBlob(ATOOLS::Blob *& blob) {
       {
         if(proc->Flav(i).Mass()>maxmass) maxmass = proc->Flav(i).Mass();
       }
-    if(trials>TrigSize()) return 0; //this is not right because we choose the trigger by a weighted random distribution
+    if(trials>(10*TrigSize())) return 0; //this is not exactly right because we choose the trigger by a weighted random distribution
     trials++;
   } while (proc==nullptr ||
-	   !proc->MakeKinematics(&m_integrator,p_remnants) ||
      !m_integrator.MakeKinematics(m_pt2, m_S, maxmass, m_integrator.GetPoints()) ||
+	   !proc->MakeKinematics(&m_integrator,p_remnants) ||
 	   !proc->SetColours());
   // std::cout<<"exited the loop\n";
   blob = new Blob();

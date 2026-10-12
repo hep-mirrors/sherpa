@@ -84,7 +84,14 @@ double Single_Collision_Handler::PrefabricateBlob(const int & mode) {
         // if(IsZero(wt))std::cout<<"blob status: "<<blob<<'\n';
       }
     }
+    wt = wt/trials;
     // std::cout<<"PT2: "<<p_integrator->PT2()<<'\n';
+    double x1 = p_integrator->X(0);
+    double x2 = p_integrator->X(1);
+    pt2 = p_integrator->PT2();
+    do {
+      m_b   = p_overlap->SelectB();
+    } while (!p_overlap->SelectPositionForScatter(m_b,x1,pt2,x2,pt2,m_deltapos));
     m_prefabs[p_integrator->PT2()] = blob;
     Weights_Map wmap;
     wmap["MinBiasTrigger"] = wt;
