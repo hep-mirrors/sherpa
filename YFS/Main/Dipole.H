@@ -4,8 +4,10 @@
 #include "ATOOLS/Phys/Flavour.H"
 #include "ATOOLS/Phys/Particle.H"
 #include "ATOOLS/Math/Poincare.H"
+#include <optional>
 #include "METOOLS/Loops/Divergence_Array.H"
 #include "YFS/NLO/Virtual.H"
+#include "YFS/Main/Soft_Region.H"
 #include <vector>
 #include <cmath>
 
@@ -51,7 +53,9 @@ namespace YFS{
         Vec4D_Vector m_dipolePhotons, m_dipolePhotonsEEX;
         std::vector<std::string> m_names;
         double m_QiQj, m_Qi, m_Qj, m_thetai, m_thetaj, m_thetaij, m_sp, m_b1, m_b2, m_gamma, m_gammap, m_alp, m_alpi,m_rescale_alpha;
-        bool m_setBorn, m_sameflav, m_irfinite, m_isduplicate;
+        SoftRegion m_genregion, m_expregion;
+        bool m_hasgenregion = false, m_hasexpregion = false;
+        bool m_sameflav, m_irfinite, m_isduplicate;
         // m_real_only and m_resonance are read by CalculateGamma() and
         // IsResonance(), both reachable before any setter runs - the
         // constructor itself calls CalculateGamma(). Initialised here because
@@ -64,10 +68,18 @@ namespace YFS{
         Vec4D_Vector m_momenta, m_bornmomenta, m_oldmomenta, m_newmomenta, m_ghost, m_eikmomentum,m_mephotons;
         Flavour_Vector m_flavs;
         Flavour m_ResFlav;
-        Vec4D m_photonSum, m_QFrame, m_kcorr;
-        Poincare *p_Pboost, *p_Qboost;
+        Vec4D m_photonSum, m_QFrame;
+        /*!
+          The boost into the dipole rest frame, rebuilt per emission and
+          cleared again at the end of the same function. Optional rather than a
+          bare Poincare because Boost()/BoostNLO() read it from the member and
+          the clear is what marks the frame as gone: a stale call then trips an
+          empty optional instead of reading a freed object. Not a unique_ptr --
+          Dipole is returned by value from Define_Dipoles::CreateDipole and has
+          to stay copyable.
+        */
+        std::optional<Poincare> p_Pboost;
         Poincare p_rotate, p_boost;
-        PHASIC::Virtual_ME2_Base *p_virt;
         // Radiate. Dispatches on m_type: the initial-initial dipole samples ISR,
         // final-final dipoles sample FSR, and initial-final dipoles carry the
         // interference but do not radiate. The samplers stay in ISR/FSR; this
@@ -162,6 +174,19 @@ namespace YFS{
         inline dipoletype::code Type() const {return m_type;}
         inline void AddPhotonsSumToDipole(Vec4D k) {m_photonSum = k;}
         inline double Sprime() const {return m_sp;}
+        /*!
+          The region ledger (Soft_Region.H): the soft region this dipole's
+          photons were generated outside of (ISR: the beam-CMS sphere of
+          IR_CUTOFF/2; FSR: the Q-frame sphere of EminQ) and the region of its
+          exponent (FormFactorSum, plus FSR's Piatek term when photons are
+          hidden). Filled where they are evaluated; printed by DumpDipoles.
+        */
+        inline void SetGenRegion(const SoftRegion &r) { m_genregion = r; m_hasgenregion = true; }
+        inline void SetExpRegion(const SoftRegion &r) { m_expregion = r; m_hasexpregion = true; }
+        inline bool HasGenRegion() const { return m_hasgenregion; }
+        inline bool HasExpRegion() const { return m_hasexpregion; }
+        inline const SoftRegion &GenRegion() const { return m_genregion; }
+        inline const SoftRegion &ExpRegion() const { return m_expregion; }
         inline void SetAlpha(double alp) { m_alp=alp; m_alpi=alp/M_PI;}
         inline void SetNPhoton(int N) {m_Nphotons = N; }
         inline void SetBorn(double B) {m_born = B; }
