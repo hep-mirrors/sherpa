@@ -68,8 +68,8 @@ MI_Process::MI_Process(const vector<Flavour>& flavs) :
   m_masses2.resize(m_flavs.size());
   for (size_t i = 0; i < m_flavs.size(); i++) {
     m_flavs[i]   = flavs[i];
-    m_masses[i]  = 0.;
-    m_masses2[i] = 0.;
+    m_masses[i]  = flavs[i].Mass();
+    m_masses2[i] = m_masses[i];
     if (i < 2) m_sumInMasses  += m_masses[i];
     else {
       m_sumOutMasses   += Max(m_masses[i], m_flavs[i].Mass(true));
