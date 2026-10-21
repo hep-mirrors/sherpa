@@ -51,6 +51,15 @@ namespace PHASIC {
     // needed to unweight them.
     bool m_hasmaxwgt {true};
 
+    // The ratio of the weight the events read in were unweighted to and the
+    // actual weight of the last one, which Phase_Space_Handler::Differential
+    // treats like the enhance weight of the events Sherpa generates itself.
+    // It differs from 1 if the events were unweighted with respect to an
+    // enhanced weight, e.g. using an enhance function, but also for
+    // overweight events. Either way, the event keeps its weight, and it is
+    // neither rejected nor split into several events when unweighting again.
+    double m_enhancewgt {1.0};
+
   public:
 
     typedef ATOOLS::Getter_Function
@@ -88,6 +97,7 @@ namespace PHASIC {
     inline double UnitWeight() const { return m_unitwgt; }
     inline const std::string &PhaseSpaceGenerator() const { return m_psgen; }
     inline bool HasMaxWeight() const { return m_hasmaxwgt; }
+    inline double EnhanceWeight() const { return m_enhancewgt; }
 
     inline int Compute() const { return m_compute; }
 
