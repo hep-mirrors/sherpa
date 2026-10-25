@@ -25,7 +25,7 @@ VirtualVirtual::VirtualVirtual(const PHASIC::Process_Info& pi)
     loop_pi.m_maxcpl[0] = pi.m_maxcpl[0];
     loop_pi.m_mincpl[1] = pi.m_mincpl[1];
     loop_pi.m_maxcpl[1] = pi.m_maxcpl[1]+1;
-    p_loop_me = PHASIC::Virtual_ME2_Base::GetME2(loop_pi);
+    p_loop_me.reset(PHASIC::Virtual_ME2_Base::GetME2(loop_pi));
     if (!p_loop_me)  {
       msg_Error()<<loop_pi<<std::endl;
       THROW(not_implemented, "Couldn't find virtual ME for this process.");
@@ -44,43 +44,4 @@ VirtualVirtual::VirtualVirtual(const PHASIC::Process_Info& pi)
 
 VirtualVirtual::~VirtualVirtual()
 {
- if(p_loop_me) delete p_loop_me;
- // if(p_scale)   delete p_scale;
 }
-
-
-double VirtualVirtual::Calc(const ATOOLS::Vec4D_Vector momenta, double born){
-  return Calc_V(momenta,born,sqr(rpa->gen.Ecms()));
-}
-
-
-
-
-double VirtualVirtual::Calc_V(const ATOOLS::Vec4D_Vector& p,
-           const double B,
-           const double mur)
-  {
-    p_loop_me->SetRenScale(100);
-    // if(!p_rvproc->Trigger(p)) return 0;
-    m_failcut = false;
-    if(m_nlocuts && p_vproc != nullptr && !p_vproc->Trigger(p)) {
-      m_failcut = true;
-      return 0;
-    }
-    double V(0.0);
-    p_loop_me->Calc(p,B);
-    // PRINT_VAR(p_loop_me->ME_Finite()/B);
-    switch(p_loop_me->Mode())
-      {
-      case 0:
-        // PRINT_VAR(p_loop_me->ME_Finite()*m_factor*B);
-        V =  m_factor *  p_loop_me->ME_Finite() * B ; break;
-      case 1:
-        // For Griffin
-        V =  p_loop_me->ME_Finite();
-        break;
-      default:
-        THROW(not_implemented, "Loop ME mode not implemented: "+ATOOLS::ToString(p_loop_me->Mode()));
-      }
-    return V;
-  }
