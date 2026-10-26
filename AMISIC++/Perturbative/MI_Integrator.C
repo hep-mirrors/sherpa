@@ -26,7 +26,7 @@ void MI_Integrator::Initialize(PDF::ISR_Handler * isr) {
   m_target_acc = (*mipars)("xs_accuracy");
 }
 
-bool MI_Integrator::TrialEvent(const double & s,Matter_Overlap * mo) {
+bool MI_Integrator::TrialEvent(const double & s,Matter_Overlap * mo, const double & maxpt2) {
   ////////////////////////////////////////////////////////////////////////////
   // Producing a trial event to define kinematics and impact parameter in
   // the first scatter.  The impact parameter dependence is captured
@@ -35,6 +35,7 @@ bool MI_Integrator::TrialEvent(const double & s,Matter_Overlap * mo) {
   ////////////////////////////////////////////////////////////////////////////
   if (4.*m_pt2min>=(1.-1.e-6)*s) return false;
   double invpt2min = 1./m_pt2min, invpt2max = 4./s;
+  if(maxpt2<1/invpt2max) {invpt2max = 1/maxpt2;}
   double pt2vol    = invpt2min-invpt2max;
   double bwt, wt;
   size_t trials    = 0;

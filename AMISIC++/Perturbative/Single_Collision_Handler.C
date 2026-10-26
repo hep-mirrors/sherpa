@@ -63,7 +63,7 @@ void Single_Collision_Handler::Reset() {
 }
 
 
-double Single_Collision_Handler::PrefabricateBlob(const int & mode) {
+double Single_Collision_Handler::PrefabricateBlob(const int & mode, const double & maxpt2) {
   ///////////////////////////////////////////////////////////////////////////
   // Current use is in producing "biased" minbias, i.e. by enforcing a
   // particular final state at parton level.
@@ -77,30 +77,81 @@ double Single_Collision_Handler::PrefabricateBlob(const int & mode) {
     while (!blob) {
       if (++trials>1000000)
 	THROW(critical_error,"Could not prefabricate a trigger blob.");
-      if (p_integrator->TrialEvent(m_S,p_overlap)) {
-        // std::cout<<"trialed event\n";
-	wt  = p_processes->MakeTriggerBlob(blob);
-        // std::cout<<"Made blob\n";
-        // if(IsZero(wt))std::cout<<"blob status: "<<blob<<'\n';
+      if (p_integrator->TrialEvent(m_S,p_overlap, maxpt2)) {
+      	wt  = p_processes->MakeTriggerBlob(blob);
       }
     }
-    wt = wt/trials;
-    // std::cout<<"PT2: "<<p_integrator->PT2()<<'\n';
     double x1 = p_integrator->X(0);
     double x2 = p_integrator->X(1);
-    pt2 = p_integrator->PT2();
-    do {
-      m_b   = p_overlap->SelectB();
-    } while (!p_overlap->SelectPositionForScatter(m_b,x1,pt2,x2,pt2,m_deltapos));
     m_prefabs[p_integrator->PT2()] = blob;
+    m_prefabpt2 = p_integrator->PT2();
     Weights_Map wmap;
-    wmap["MinBiasTrigger"] = wt;
+    wmap["TriggerWeight"] = wt;
+    // blob->AddData("MEWeight",new Blob_Data<double>(wt));
     blob->AddData("WeightsMap",new Blob_Data<Weights_Map>(wmap));
+    // blob->AddData("MEWeight",new Blob_Data<double>(wt));
   }
   // std::cout<<"After prefabrication: "<<m_prefabs.size()<<'\n';
   return wt;
 }
 
+// void Single_Collision_Handler::SwitchSignalTriggerWeights(Blob * signal, Blob * trigger){
+//   double signalweight, triggerweight;
+//   auto sit = signal->GetData().find("MEWeight");
+//   if (sit != signal->GetData().end()) {
+//       signalweight = sit->second->Get<double>();
+//   }
+//   auto tit = trigger->GetData().find("MEWeight");
+//   if (tit != trigger->GetData().end()) {
+//       triggerweight = tit->second->Get<double>();
+//   }
+//   signal->AddData("MEWeight",new Blob_Data<double>(triggerweight));
+//   trigger->AddData("MEWeight",new Blob_Data<double>(signalweight));
+// }
+
+Blob * Single_Collision_Handler::SwitchSignalWithTrigger(Blob * signal)
+{
+    Weights_Map swmap, twmap;
+    double tweight, sweight, sweightnorm;
+    Blob * trigger = m_prefabs[p_integrator->PT2()];
+    auto sit = signal->GetData().find("WeightsMap");
+    auto tit = trigger->GetData().find("WeightsMap");
+
+    auto mesit = signal->GetData().find("Weight_Norm");
+    auto metit = trigger->GetData().find("MEWeight");
+
+    if (sit == signal->GetData().end()) std::cout<<"NO weightsmap for signal\n";
+    if (tit == trigger->GetData().end()) std::cout<<"NO weightsmap for trigger\n";
+    if (mesit == signal->GetData().end()) std::cout<<"NO MEweight for signal\n";
+        
+    if (sit == signal->GetData().end() || 
+        tit == trigger->GetData().end() ||
+        mesit == signal->GetData().end()) {
+          std::cout<<"RETURNED\n";
+        return nullptr;
+    }
+
+    swmap = sit->second->Get<Weights_Map>();
+    twmap = tit->second->Get<Weights_Map>();
+    sweightnorm = mesit->second->Get<double>();
+    sweight = metit->second->Get<double>();
+    signal->SetType(btp::Hard_Collision);
+    // trigger->SetType(btp::Signal_Process);
+
+    // swmap["TriggerWeight"] = sweight;
+    tweight = twmap.Get("TriggerWeight",0);
+    // sweight = 
+    // sit->second->Set<Weights_Map>(swmap);
+    // tit->second->Set<Weights_Map>(swmap);
+    // metit->second->Set<double>(1);
+    trigger->AddData("Weight_Norm",new Blob_Data<double>(sweight));
+    // std::cout<<"SWEIGHT: "<<sweight<<" TWEIGHT: "<<tweight<<
+    // " SWEIGHTNORM: "<<sweightnorm<<" Sweight/sweightnorm: "<<sweight/sweightnorm<<'\n';
+    // metit->second->Set<double>(sweight);
+    // std::cout<<"Before Triggerweight: "<<triggerweight<<" signalweight: "<<signalweight<<'\n';
+    // std::cout<<"After Triggerweight: "<<tit->second->Get<double>()<<" signalweight: "<<sit->second->Get<double>()<<'\n';
+    return trigger;
+}
 
 bool Single_Collision_Handler::FirstMPI(Blob * signal) {
   ///////////////////////////////////////////////////////////////////////////
