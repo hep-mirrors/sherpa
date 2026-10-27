@@ -23,7 +23,7 @@ namespace COMIX {
     Hard_Matrix    *p_hc;
     Single_Process *p_map;
 
-    PHASIC::Virtual_ME2_Base *p_loop;
+    PHASIC::Virtual_ME2_Base *p_loop, *p_pilotloop;
     PHASIC::KP_Terms         *p_kpterms, *p_kpterms_ph;
 
     ATOOLS::Vec4D_Vector m_p;
