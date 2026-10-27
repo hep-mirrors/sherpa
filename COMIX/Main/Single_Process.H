@@ -25,7 +25,7 @@ namespace COMIX {
     // process whose real-subtraction terms p_bg holds, see Partonic
     Single_Process *p_lastcalc;
 
-    PHASIC::Virtual_ME2_Base *p_loop;
+    PHASIC::Virtual_ME2_Base *p_loop, *p_pilotloop;
     PHASIC::KP_Terms         *p_kpterms, *p_kpterms_ph;
 
     ATOOLS::Vec4D_Vector m_p;
