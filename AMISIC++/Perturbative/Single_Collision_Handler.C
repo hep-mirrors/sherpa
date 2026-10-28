@@ -287,6 +287,16 @@ bool Single_Collision_Handler::NextScatter(Blob * blob) {
       // m_nextblob = nullptr;
       // m_nextpt2  = -1.;
       m_lastpt2 = m_pt2;
+      if(true){
+      double z1 = 0., z2 = 0.;
+      if ((*blob)["PDFInfo"]!=NULL) {
+        z1 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x1;
+        z2 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x2;
+      }
+      m_deltapos = Vec4D(0.,0.,0.,0.);
+      p_overlap->SelectPositionForScatter(m_b,z1,m_pt2,z2,m_pt2,m_deltapos);
+    }
+      // blob->SetStatus(blob_status::needs_showers);
       // std::cout<<"Successfully copied blob\n";
       return true;
     case 0:
