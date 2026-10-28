@@ -1085,6 +1085,10 @@ namespace LHEH5 {
       // real multiplicity, and passing it on would needlessly override
       // Pepper's own `[main] n_max_quark_pairs` setting.
       if (m_nmaxq < m_flavours.size()) {
+        // Pepper ships a dedicated process file for Z+6j restricted to at
+        // most 4 quarks, use it instead of the generic spec in that case.
+        if (m_process_spec == "ppeejjjjjj" && m_nmaxq <= 4)
+          m_process_spec = "z6j_max_n_quarks_4.csv";
         const int n_max_quark_pairs {static_cast<int>(m_nmaxq / 2)};
         msg_Info() << "Pepper_Interface: quark-pair limit for process \""
                    << m_process_spec << "\" set to " << n_max_quark_pairs
