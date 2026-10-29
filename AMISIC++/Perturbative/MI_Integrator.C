@@ -26,7 +26,7 @@ void MI_Integrator::Initialize(PDF::ISR_Handler * isr) {
   m_target_acc = (*mipars)("xs_accuracy");
 }
 
-bool MI_Integrator::TrialEvent(const double & s,Matter_Overlap * mo, const double & maxpt2) {
+bool MI_Integrator::TrialEvent(const double & s,Matter_Overlap * mo) {
   ////////////////////////////////////////////////////////////////////////////
   // Producing a trial event to define kinematics and impact parameter in
   // the first scatter.  The impact parameter dependence is captured
@@ -35,13 +35,12 @@ bool MI_Integrator::TrialEvent(const double & s,Matter_Overlap * mo, const doubl
   ////////////////////////////////////////////////////////////////////////////
   if (4.*m_pt2min>=(1.-1.e-6)*s) return false;
   double invpt2min = 1./m_pt2min, invpt2max = 4./s;
-  if(maxpt2<1/invpt2max) {invpt2max = 1/maxpt2;}
   double pt2vol    = invpt2min-invpt2max;
   double bwt, wt;
   size_t trials    = 0;
   do {
     m_pt2 = 1./(invpt2min-ran->Get()*pt2vol);
-    if (MakeKinematics(m_pt2,s, 0., GenerateRandomNumbers()))
+    if (MakeKinematics(m_pt2,s, 0., GenerateRandomNumbers())) //This is just a pre-test. The actual kinematics is generated for each process with different mass in the Integrated()
       wt  = (*p_procs).Integrated()*sqr(m_pt2)*pt2vol/m_xsmax;
     else wt = 0.;
     if (trials>100) return false;

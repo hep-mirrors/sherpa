@@ -70,6 +70,7 @@ double Single_Collision_Handler::PrefabricateBlob(const int & mode, const double
   // The method will return the relative weight for its production.
   ///////////////////////////////////////////////////////////////////////////
   double wt = 1., pt2;
+  bool success;
   // std::cout<<"Prefab entered with mode: "<<mode<<'\n';
   if (mode!=0) {
     Blob * blob = nullptr;
@@ -77,7 +78,10 @@ double Single_Collision_Handler::PrefabricateBlob(const int & mode, const double
     while (!blob) {
       if (++trials>1000000)
 	THROW(critical_error,"Could not prefabricate a trigger blob.");
-      if (p_integrator->TrialEvent(m_S,p_overlap, maxpt2)) {
+      do{
+        success = p_integrator->TrialEvent(m_S,p_overlap);
+        }while(p_integrator->PT2()>maxpt2);
+      if (success) {
       	wt  = p_processes->MakeTriggerBlob(blob);
       }
     }
@@ -287,15 +291,17 @@ bool Single_Collision_Handler::NextScatter(Blob * blob) {
       // m_nextblob = nullptr;
       // m_nextpt2  = -1.;
       m_lastpt2 = m_pt2;
-      if(true){
-      double z1 = 0., z2 = 0.;
-      if ((*blob)["PDFInfo"]!=NULL) {
-        z1 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x1;
-        z2 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x2;
-      }
-      m_deltapos = Vec4D(0.,0.,0.,0.);
-      p_overlap->SelectPositionForScatter(m_b,z1,m_pt2,z2,m_pt2,m_deltapos);
-    }
+    //   if(true){
+    //   double z1 = 0., z2 = 0.;
+    //   if ((*blob)["PDFInfo"]!=NULL) {
+    //     z1 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x1;
+    //     z2 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x2;
+    //   }
+    //   m_deltapos = Vec4D(0.,0.,0.,0.);
+    //   p_overlap->SelectPositionForScatter(m_b,z1,m_pt2,z2,m_pt2,m_deltapos);
+    //   blob->SetStatus(blob_status::needs_showers);
+	  //   blob->SetId();
+    // }
       // blob->SetStatus(blob_status::needs_showers);
       // std::cout<<"Successfully copied blob\n";
       return true;
@@ -375,7 +381,7 @@ int Single_Collision_Handler::SelectPT2() {
   while (true) {
     m_pt2 = p_overestimator->TrialPT2(m_pt2);
     if (m_pt2<=m_pt2min)  return -1;
-    if (m_pt2<=m_nextpt2) { m_pt2 = m_nextpt2; return 1; }
+    if (m_pt2<=m_nextpt2) {m_pt2 = m_nextpt2; return 1; }
     if (!p_integrator->MakeKinematics(m_pt2,m_S,0.,p_integrator->GenerateRandomNumbers())) continue;
     // At the Moment we approximate the DynamicRadius with the massless case.
     p_overlap->FixDynamicRadius(p_integrator->X(0),p_integrator->X(1));

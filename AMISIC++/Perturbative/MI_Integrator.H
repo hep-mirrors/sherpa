@@ -35,7 +35,7 @@ namespace AMISIC {
     explicit MI_Integrator(MI_Processes * procs);
     void   Initialize(PDF::ISR_Handler * isr);
     double operator()(const double & s,Matter_Overlap * mo,const double & b,  const double & m_mass = 0.);
-    bool   TrialEvent(const double & s,Matter_Overlap * mo, const double & maxpt2);
+    bool   TrialEvent(const double & s,Matter_Overlap * mo);
     bool   MakeKinematics(const double & pt2, const double & s, const double & mass = 0., std::array<double,2> rand = {-2,-2});
     std::array<double,2>   GenerateRandomNumbers();
 
