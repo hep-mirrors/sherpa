@@ -33,11 +33,13 @@ namespace CSSHOWER {
     ATOOLS::Cluster_Leg *p_old[2];
 
     std::map<std::string,double,ATOOLS::String_Sort> m_efac;
+    double m_qcdefac, m_qedefac;
 
     ATOOLS::Weights_Map m_weightsmap;
 
     bool m_reweight;
     double m_maxreweightfactor;
+    double m_overint_cut;
 
     double m_lastcpl;
 
@@ -71,8 +73,11 @@ namespace CSSHOWER {
     double Reweight(ATOOLS::QCD_Variation_Params*, Parton& splitter);
     void SetMS(const ATOOLS::Mass_Selector *const ms);
     double EFac(const std::string &sfk) const;
+    inline double QCDEFac() const { return m_qcdefac; }
+    inline double QEDEFac() const { return m_qedefac; }
     inline Sudakov *GetSudakov() { return &m_sudakov; }
     inline const Sudakov *GetSudakov() const { return &m_sudakov; }
+    inline double OverintCut() const { return m_overint_cut; }
 
     inline const Kinematics_FF *KinFF() const { return &m_kinFF; }
     inline const Kinematics_FI *KinFI() const { return &m_kinFI; }
