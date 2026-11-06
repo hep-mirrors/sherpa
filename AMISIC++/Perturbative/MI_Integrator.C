@@ -40,9 +40,9 @@ bool MI_Integrator::TrialEvent(const double & s,Matter_Overlap * mo) {
   size_t trials    = 0;
   do {
     m_pt2 = 1./(invpt2min-ran->Get()*pt2vol);
-    if (MakeKinematics(m_pt2,s, 0., GenerateRandomNumbers())) //This is just a pre-test. The actual kinematics is generated for each process with different mass in the Integrated()
+    MakeKinematics(m_pt2,s, 0., GenerateRandomNumbers()); //This is just a pre-test. The actual kinematics is generated for each process with different mass in the Integrated()
       wt  = (*p_procs).Integrated()*sqr(m_pt2)*pt2vol/m_xsmax;
-    else wt = 0.;
+    // else wt = 0.;
     if (trials>100) return false;
     ++trials;
   } while (wt<ran->Get());
@@ -156,9 +156,9 @@ MakeKinematics(const double & pt2,const double & s, const double & mass, std::ar
   m_pt2 = pt2;
   m_s = s;
   double mt2 = m_pt2+mass2;
-  double xt = (sqrt(pt2)+sqrt(mt2))/sqrt(s);
+  double xt = (sqrt(m_pt2)+sqrt(mt2))/sqrt(s);
   // double xtalt = sqrt(4.*m_pt2/s);
-  if (xt>1.){m_kinematicsCache.push_back({pt2, s, mass, rand, allowed, -1, -1, -1, 0.,  {-1,-1},{-1,-1}});
+  if (xt>1.){m_kinematicsCache.push_back({m_pt2, m_s, mass, rand, allowed, -1, -1, -1, 0.,  {-1,-1},{-1,-1}});
   std::cout<<"Kinematics not allowed! xt: "<<xt<<std::endl; return false;}
   //////////////////////////////////////////////////////////////////////////
   // Generate two trial rapidities and keep the integration volume.

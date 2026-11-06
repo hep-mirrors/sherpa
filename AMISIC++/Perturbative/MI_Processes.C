@@ -169,10 +169,10 @@ operator()() {
   m_integrator.GetKinematicsCache().clear();
   // std::cout<<"GOT HERE TO MI_PROCESS OPERATOR\n";
   // std::cout<<"POINTS: "<<m_integrator.GetPoints()[0]<<"\n";
-  if(IsMassiveKinematics()){
-  if (!m_integrator.MakeKinematics(m_pt2, m_S, 0., m_integrator.GetPoints())) {
-    return 0.;
-  }}
+  // if(IsMassiveKinematics()){
+  // if (!m_integrator.MakeKinematics(m_pt2, m_S, 0., m_integrator.GetPoints())) {
+    // return 0.;
+  // }}
   double x1 = m_integrator.X(0);
   double x2 = m_integrator.X(1);
   if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
@@ -208,9 +208,9 @@ operator()(const double & pt2,const std::array<double,2> & integrationPoints) {
   m_lastxs   = 0.;
   CalcScales(pt2);
   m_integrator.GetKinematicsCache().clear();
-  if (!m_integrator.MakeKinematics(pt2, m_S, 0., integrationPoints)) {
-    return 0.;
-  }
+  // if (!m_integrator.MakeKinematics(pt2, m_S, 0., integrationPoints)) {
+  //   return 0.;
+  // }
   double x1 = m_integrator.X(0);
   double x2 = m_integrator.X(1);
   if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
@@ -243,9 +243,9 @@ Integrated() {
   m_lastxs   = 0.;
   CalcScales(m_pt2);
   m_integrator.GetKinematicsCache().clear();
-  if (!m_integrator.MakeKinematics(m_pt2, m_S, 0., m_integrator.GetPoints())) {
-    return 0.;
-  }
+  // if (!m_integrator.MakeKinematics(m_pt2, m_S, 0., m_integrator.GetPoints())) {
+  //   return 0.;
+  // }
   double x1 = m_integrator.X(0);
   double x2 = m_integrator.X(1);
   if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
