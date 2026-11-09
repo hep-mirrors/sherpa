@@ -246,15 +246,17 @@ Integrated() {
   // Note: This implicitly assumes that the PDFs have already been set.
   ///////////////////////////////////////////////////////////////////////////
   m_lastxs   = 0.;
+  double x1, x2;
   CalcScales(m_pt2);
   m_integrator.GetKinematicsCache().clear();
-  // if (!m_integrator.MakeKinematics(m_pt2, m_S, 0., m_integrator.GetPoints())) {
-  //   return 0.;
-  // }
-  double x1 = m_integrator.X(0);
-  double x2 = m_integrator.X(1);
-  // if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
-  //     x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]) return 0.;
+  if(!IsMassiveKinematics()){
+  if (!m_integrator.MakeKinematics(m_pt2, m_S, 0., m_integrator.GetPoints())) {
+    return 0.;
+  }
+  x1 = m_integrator.X(0);
+  x2 = m_integrator.X(1);
+  if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
+      x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]) return 0.;}
   if(!IsMassiveKinematics()) CalcPDFs(x1,x2);
   /////////////////////////////////////////////////////////////////////////
   // This is the sum over the matrix elements, grouped by parton content:

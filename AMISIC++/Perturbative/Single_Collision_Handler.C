@@ -382,7 +382,7 @@ int Single_Collision_Handler::SelectPT2() {
     m_pt2 = p_overestimator->TrialPT2(m_pt2);
     if (m_pt2<=m_pt2min)  return -1;
     if (m_pt2<=m_nextpt2) {m_pt2 = m_nextpt2; return 1; }
-    if(!p_processes->IsMassiveKinematics() && !p_integrator->MakeKinematics(m_pt2,m_S,0.,p_integrator->GenerateRandomNumbers())) continue;
+    if(!p_integrator->MakeKinematics(m_pt2,m_S,0.,p_integrator->GenerateRandomNumbers()) && !p_processes->IsMassiveKinematics()) continue;
     // At the Moment we approximate the DynamicRadius with the massless case.
     p_overlap->FixDynamicRadius(p_integrator->X(0),p_integrator->X(1));
     double wt = ( p_processes->PDFnorm()*(*p_processes).Integrated()/
