@@ -382,18 +382,17 @@ int Single_Collision_Handler::SelectPT2() {
     m_pt2 = p_overestimator->TrialPT2(m_pt2);
     if (m_pt2<=m_pt2min)  return -1;
     if (m_pt2<=m_nextpt2) {m_pt2 = m_nextpt2; return 1; }
-    p_integrator->MakeKinematics(m_pt2,m_S,0.,p_integrator->GenerateRandomNumbers());
+    if(!p_processes->IsMassiveKinematics() && !p_integrator->MakeKinematics(m_pt2,m_S,0.,p_integrator->GenerateRandomNumbers())) continue;
     // At the Moment we approximate the DynamicRadius with the massless case.
     p_overlap->FixDynamicRadius(p_integrator->X(0),p_integrator->X(1));
-    double wt = ( p_processes->PDFnorm()*(*p_processes)()/
-		  (*p_overestimator)(m_pt2,p_integrator->Yvol()) *
+    double wt = ( p_processes->PDFnorm()*(*p_processes).Integrated()/
+		  (*p_overestimator)(m_pt2,1.) *
 		  (*p_overlap)(m_b) * s_GeV2fm2);
     if (m_ana) AnalyseWeight(wt);
     bool accepted = (wt >= ran->Get());
     if (p_reweighting) p_reweighting->AcceptRejectReweighting(accepted, wt);
     if (accepted) break;
-    if(trials>100000){THROW(fatal_error, "Stuck in SelectPT2()");}
-    trials++;
+    if(trials++>100000){THROW(fatal_error, "Stuck in SelectPT2()");}
   }
   return 0;
 }
