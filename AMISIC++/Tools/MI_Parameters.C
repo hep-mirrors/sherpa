@@ -113,7 +113,7 @@ MI_Parameters::MI_Parameters() :
     = s["MAX_REWEIGHT_FACTOR"].SetDefault(-1.).Get<double>();
 
   std::vector<std::vector<std::string>> helpsvv{
-    s["Enhance"].SetDefault({{"", "1.0"}}).GetMatrix<std::string>()
+    s["ENHANCE"].SetDefault({{"", "1.0"}}).GetMatrix<std::string>()
   };
 
   m_efac.clear();
@@ -149,9 +149,11 @@ MI_Parameters::MI_Parameters() :
   case 0:
   default: m_twopions = two_pions::none;           break;
   }
-  m_triggerflavs = s["TRIGGER"].SetDefault(vector<int>()).GetVector<int>();
-  if (m_triggerflavs.size()>2)
-    THROW(critical_error,"Too many trigger flavours specified.");
+  // m_triggerflavs = s["TRIGGER"].SetDefault(vector<int>()).GetVector<int>();
+  // if (m_triggerflavs.size()>2)
+  //   THROW(critical_error,"Too many trigger flavours specified.");
+  m_triggerflavs = 
+  s["TRIGGER"].SetDefault(std::vector<std::vector<int>>()).GetMatrix<int>();
 }
 
 double MI_Parameters::CalculatePT02(const double & s) const {

@@ -20,7 +20,7 @@ namespace AMISIC {
     MODEL::Running_AlphaQED      * p_alpha;
     Hadronic_XSec_Calculator     * p_xsecs;
     std::list<MI_Process_Group * > m_groups;
-    std::vector<int>               m_triggers;
+    std::vector<std::vector<int>>  m_triggers;
     std::list<MI_Process *>        m_triggerprocs;
 
     scale_scheme          m_muR_scheme, m_muF_scheme;

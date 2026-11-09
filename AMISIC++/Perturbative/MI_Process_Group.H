@@ -41,7 +41,7 @@ namespace AMISIC {
     MI_Process_Group(const std::string & name);
     virtual ~MI_Process_Group();
 
-    virtual void FilterTriggerProcesses(const std::vector<int> & triggers,
+    virtual void FilterTriggerProcesses(const std::vector<std::vector<int>> & triggers,
 					std::list<MI_Process *> * triggerprocs);
     
     virtual double operator()(const double & pt2, const double & s,MI_Integrator & integrator,

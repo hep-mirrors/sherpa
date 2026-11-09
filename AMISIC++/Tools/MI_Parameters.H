@@ -55,7 +55,7 @@ namespace AMISIC {
     evt_type::code   m_evttype;
     scale_scheme     m_scaleRscheme, m_scaleFscheme;
     two_pions::code  m_twopions;
-    std::vector<int> m_triggerflavs;
+    std::vector<std::vector<int>> m_triggerflavs;
     std::map<std::string,double> m_parameters;
     std::map<std::string,std::vector<double>> m_parameters_vector;
     std::map<std::string,int>    m_flags;
@@ -77,7 +77,7 @@ namespace AMISIC {
     const scale_scheme     & GetScaleRScheme()     const { return m_scaleRscheme; }
     const scale_scheme     & GetScaleFScheme()     const { return m_scaleFscheme; }
     const two_pions::code  & GetTwoPionTreatment() const { return m_twopions; }
-    const std::vector<int> & GetTriggerFlavs()     const { return m_triggerflavs; }
+    const std::vector<std::vector<int>> & GetTriggerFlavs()     const { return m_triggerflavs; }
     const std::map<std::string, double> & GetEFac()const { return m_efac;}
   };
 

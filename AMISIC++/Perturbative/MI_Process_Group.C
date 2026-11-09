@@ -32,27 +32,53 @@ MI_Process_Group::~MI_Process_Group() {
   }
 }
 
+// void MI_Process_Group::
+// FilterTriggerProcesses(const vector<vector<int>> & triggers,list<MI_Process *> * triggerprocs) {
+//   ///////////////////////////////////////////////////////////////////////////
+//   // Making a list of "trigger" processes, extracted from the available
+//   // inclusive 2->2 scatters, relevant for the biased min-bias.
+//   // "Triggers" not contained in the MPI list would lead to a regular
+//   // Underlying Event/MPI generation.
+//   ///////////////////////////////////////////////////////////////////////////
+//   for (list<MI_Process *>::iterator pit=m_processes.begin();
+//        pit!=m_processes.end();pit++) {
+//     bool add = true;
+//     for (size_t i=0;i<triggers.size();i++) {
+//       Flavour test = Flavour((kf_code)(abs(triggers[i])));
+//       if (triggers[i]<0) test = test.Bar();
+//       bool found = false;
+//       for (size_t j=2;j<4;j++) {
+// 	if (test==(*pit)->Flav(j)) { found = true; break; }
+//       }
+//       if (!found) { add = false; break; }
+//     }
+//     if (add) {std::cout<<"Found a triggerprocs\n"; triggerprocs->push_back((*pit));}
+//   }
+// }
+
 void MI_Process_Group::
-FilterTriggerProcesses(const vector<int> & triggers,list<MI_Process *> * triggerprocs) {
-  ///////////////////////////////////////////////////////////////////////////
-  // Making a list of "trigger" processes, extracted from the available
-  // inclusive 2->2 scatters, relevant for the biased min-bias.
-  // "Triggers" not contained in the MPI list would lead to a regular
-  // Underlying Event/MPI generation.
-  ///////////////////////////////////////////////////////////////////////////
+FilterTriggerProcesses(const vector<vector<int>> & triggers,
+                       list<MI_Process *> * triggerprocs) {
   for (list<MI_Process *>::iterator pit=m_processes.begin();
        pit!=m_processes.end();pit++) {
-    bool add = true;
-    for (size_t i=0;i<triggers.size();i++) {
-      Flavour test = Flavour((kf_code)(abs(triggers[i])));
-      if (triggers[i]<0) test = test.Bar();
-      bool found = false;
-      for (size_t j=2;j<4;j++) {
-	if (test==(*pit)->Flav(j)) { found = true; break; }
+    bool add = false;
+    for (size_t i=0; i<triggers.size(); i++) {
+      bool match = true;
+      for (size_t k=0; k<triggers[i].size(); k++) {
+        Flavour test = Flavour((kf_code)(abs(triggers[i][k])));
+        if (triggers[i][k]<0) test = test.Bar();
+        bool found = false;
+        for (size_t j=2; j<4; j++) {
+          if (test==(*pit)->Flav(j)) {found = true; break; }
+        }
+        if (!found) {match = false; break; }
       }
-      if (!found) { add = false; break; }
+      if (match) {add = true; break; }
     }
-    if (add) {std::cout<<"Found a triggerprocs\n"; triggerprocs->push_back((*pit));}
+    if (add) {
+      msg_Out()<< "Found trigger process: "<<(*pit)->Name()<<"\n";
+      triggerprocs->push_back(*pit);
+    }
   }
 }
 
