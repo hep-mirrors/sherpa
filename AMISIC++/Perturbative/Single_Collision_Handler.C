@@ -94,6 +94,8 @@ double Single_Collision_Handler::PrefabricateBlob(const int & mode, const double
     // blob->AddData("MEWeight",new Blob_Data<double>(wt));
     blob->AddData("WeightsMap",new Blob_Data<Weights_Map>(wmap));
     // blob->AddData("MEWeight",new Blob_Data<double>(wt));
+    // auto MEWeight = blob->GetData().find("MEWeight");
+    // std::cout<<"pt2: "<<m_prefabpt2<<" weight: "<<wt<<" ME_weight: "<<MEWeight->second->Get<double>()<<'\n';
   }
   // std::cout<<"After prefabrication: "<<m_prefabs.size()<<'\n';
   return wt;

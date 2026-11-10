@@ -350,13 +350,12 @@ double MI_Processes::MakeTriggerBlob(ATOOLS::Blob *& blob) {
   double maxmass;
   do {
     proc = SelectTrigger();
-    maxmass = 0.;
-    for(int i = 2; i < proc->m_masses.size(); i++)
-      {
-        if(proc->Flav(i).Mass()>maxmass) maxmass = proc->Flav(i).Mass();
-      }
-    if(trials>(10*TrigSize())) return 0; //this is not exactly right because we choose the trigger by a weighted random distribution
-    trials++;
+    if(proc != nullptr){
+      maxmass = 0.;
+      for(int i = 2; i < proc->m_masses.size(); i++)
+      {if(proc->Flav(i).Mass()>maxmass) maxmass = proc->Flav(i).Mass();}
+    }
+    if(trials++>(2*TrigSize())) return 0; //this is not exactly right because we choose the trigger by a weighted random distribution
   } while (proc==nullptr ||
      !m_integrator.MakeKinematics(m_pt2, m_S, maxmass, m_integrator.GetPoints()) ||
 	   !proc->MakeKinematics(&m_integrator,p_remnants) ||
@@ -370,7 +369,12 @@ double MI_Processes::MakeTriggerBlob(ATOOLS::Blob *& blob) {
   array<int,2> inflavs;
   FillScatterBlob(blob,proc);
   // std::cout<<"FilledScatterBlob\n";
-  double wt = m_triggerxs/(*this)();
+  double fullUExs = (*this)();
+  double wt;
+  if(fullUExs==0) {
+    std::cout<<"division by zero\n"; proc = nullptr; wt = 0.;}
+  else wt = m_triggerxs/fullUExs;
+  if(wt==0)std::cout<<"m_triggerxs: "<<m_triggerxs<<" proc: "<<proc->Name()<<'\n';
   // std::cout<<"WEIGHT: "<<wt<<'\n';
   return wt;
 }
@@ -550,7 +554,7 @@ MI_Process * MI_Processes::SelectTrigger() {
     disc -= tpi->LastXS();
     if (disc<0.) return tpi;
   }
-  return (*m_triggerprocs.begin());
+  return (nullptr);
 }
 
 void MI_Processes::UpdateS(const double & s) {
