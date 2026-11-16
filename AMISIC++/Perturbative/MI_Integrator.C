@@ -40,9 +40,8 @@ bool MI_Integrator::TrialEvent(const double & s,Matter_Overlap * mo) {
   size_t trials    = 0;
   do {
     m_pt2 = 1./(invpt2min-ran->Get()*pt2vol);
-    MakeKinematics(m_pt2,s, 0., GenerateRandomNumbers()); //This is just a pre-test. The actual kinematics is generated for each process with different mass in the Integrated()
+    if(!MakeKinematics(m_pt2,s, 0., GenerateRandomNumbers())) continue; //This is just a pre-test. The actual kinematics is generated for each process with different mass in the Integrated()
       wt  = (*p_procs).Integrated()*sqr(m_pt2)*pt2vol/m_xsmax;
-    // else wt = 0.;
     if (trials>100) return false;
     ++trials;
   } while (wt<ran->Get());

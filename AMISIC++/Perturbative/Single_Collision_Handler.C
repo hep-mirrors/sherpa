@@ -63,14 +63,14 @@ void Single_Collision_Handler::Reset() {
 }
 
 
-double Single_Collision_Handler::PrefabricateBlob(const int & mode, const double & maxpt2) {
+double Single_Collision_Handler::PrefabricateBlob(const int & mode, const double & maxpt2, const bool forced) {
   ///////////////////////////////////////////////////////////////////////////
   // Current use is in producing "biased" minbias, i.e. by enforcing a
   // particular final state at parton level.
   // The method will return the relative weight for its production.
   ///////////////////////////////////////////////////////////////////////////
   double wt = 1., pt2;
-  bool success;
+  bool success, done;
   // std::cout<<"Prefab entered with mode: "<<mode<<'\n';
   if (mode!=0) {
     Blob * blob = nullptr;
@@ -80,7 +80,14 @@ double Single_Collision_Handler::PrefabricateBlob(const int & mode, const double
 	THROW(critical_error,"Could not prefabricate a trigger blob.");
       do{
         success = p_integrator->TrialEvent(m_S,p_overlap);
-        }while(p_integrator->PT2()>maxpt2);
+        pt2 = p_integrator->PT2();
+        if(m_pt2min>maxpt2) {std::cout<<"No possible pt2\n"; break;}
+        if(!forced){
+          if(pt2<maxpt2) done = true;
+        }
+        else if(pt2<maxpt2&&pt2>m_pt2min){
+          done = true;}
+        }while(!done);
       if (success) {
       	wt  = p_processes->MakeTriggerBlob(blob);
       }
@@ -293,17 +300,17 @@ bool Single_Collision_Handler::NextScatter(Blob * blob) {
       // m_nextblob = nullptr;
       // m_nextpt2  = -1.;
       m_lastpt2 = m_pt2;
-    //   if(true){
-    //   double z1 = 0., z2 = 0.;
-    //   if ((*blob)["PDFInfo"]!=NULL) {
-    //     z1 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x1;
-    //     z2 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x2;
-    //   }
-    //   m_deltapos = Vec4D(0.,0.,0.,0.);
-    //   p_overlap->SelectPositionForScatter(m_b,z1,m_pt2,z2,m_pt2,m_deltapos);
+      if(true){
+      double z1 = 0., z2 = 0.;
+      if ((*blob)["PDFInfo"]!=NULL) {
+        z1 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x1;
+        z2 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x2;
+      }
+      m_deltapos = Vec4D(0.,0.,0.,0.);
+      p_overlap->SelectPositionForScatter(m_b,z1,m_pt2,z2,m_pt2,m_deltapos);
     //   blob->SetStatus(blob_status::needs_showers);
 	  //   blob->SetId();
-    // }
+    }
       // blob->SetStatus(blob_status::needs_showers);
       // std::cout<<"Successfully copied blob\n";
       return true;

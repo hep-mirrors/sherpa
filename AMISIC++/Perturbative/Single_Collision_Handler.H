@@ -56,7 +56,7 @@ namespace AMISIC {
 		NonPerturbative_XSecs * soft);
     void   UpdateSandY(double s, double y);
     void   Reset();
-    double PrefabricateBlob(const int & mode=0, const double & maxpt2 = std::numeric_limits<double>::infinity());
+    double PrefabricateBlob(const int & mode=0, const double & maxpt2 = std::numeric_limits<double>::infinity(), const bool forced = true);
     Blob *   SwitchSignalWithTrigger(Blob * signal);
     bool   FirstRescatter(ATOOLS::Blob * first);
     bool   FirstMinBiasScatter(ATOOLS::Blob * first);

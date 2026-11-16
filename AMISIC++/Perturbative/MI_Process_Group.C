@@ -85,7 +85,7 @@ FilterTriggerProcesses(const vector<vector<int>> & triggers,
 
 double MI_Process_Group::
 operator()(const double & pt2, const double & s, MI_Integrator & integrator, 
-  const std::array<double,2> & integrationPoints, bool const m_massiveKinematics) {
+  const std::array<double,2> & integrationPoints, const bool massiveKinematics, bool const integrated) {
   ///////////////////////////////////////////////////////////////////////////
   // This calculates dsigma/dpt^2 in units of 1/GeV^4
   // It is given by
@@ -97,79 +97,17 @@ operator()(const double & pt2, const double & s, MI_Integrator & integrator,
   bool same = false;
   double tot = 0.;
   double xs = 0.;
+  double yvol = integrator.Yvol();
   double Ehat;
   double pref;
   bool first = true;
-  if(m_massiveKinematics){
+  if(massiveKinematics){
     for (list<MI_Process * >::iterator mit=m_processes.begin();
         mit!=m_processes.end();mit++) {
         same = false;
-        double maxmass = 0.;
-        for(int i = 2; i < 4; i++) {
-            if((*mit)->Flav(i).Mass() > 0.) maxmass = ATOOLS::Max(maxmass,(*mit)->Flav(i).Mass()); //For the moment we only consider only one massive outgoing particle, if there are two, we take the more massive one.
-          }
-        if(std::abs(maxmass - m_mass) < 1.e-5) same = true;
-        m_mass = maxmass;
-        if(first||!same){
-          if(!integrator.MakeKinematics(pt2, s, maxmass, integrationPoints)) continue;
-          p_pdf[0]->Calculate(integrator.X(0), Max(m_Q2min[0], m_muF2));
-          p_pdf[1]->Calculate(integrator.X(1), Max(m_Q2min[1], m_muF2));
-          m_shat = integrator.SHat(); m_that = integrator.THat(); m_uhat = integrator.UHat();
-          Ehat = sqrt(m_shat);
-          PreCalculate();
-          pref = ( m_pref/sqr(m_shat) * Coupling() *
-          SoftCorrection(m_that*m_uhat/m_shat) );
-        }
-        if (!(*mit)->AllowedKinematics(Ehat)) continue;
-        tot += xs = ( ATOOLS::Max(0.,p_pdf[0]->GetXPDF((*mit)->Flav(0))) *
-        ATOOLS::Max(0.,p_pdf[1]->GetXPDF((*mit)->Flav(1))) *
-        pref * (**mit)() );
+        xs =0.;
         (*mit)->SetLast(xs);
-        first = false;
-      }     
-  }
-  else{
-    m_shat = integrator.SHat(); m_that = integrator.THat(); m_uhat = integrator.UHat();
-    PreCalculate();
-    pref = ( m_pref/sqr(m_shat) * Coupling() * SoftCorrection(m_that*m_uhat/m_shat) );
-    Ehat = sqrt(m_shat);
-    for (list<MI_Process * >::iterator mit=m_processes.begin();
-       mit!=m_processes.end();mit++) {
-      if (!(*mit)->AllowedKinematics(Ehat)) continue;
-      tot += xs = ( ATOOLS::Max(0.,p_pdf[0]->GetXPDF((*mit)->Flav(0))) *
-		  ATOOLS::Max(0.,p_pdf[1]->GetXPDF((*mit)->Flav(1))) *
-		  pref * (**mit)() );
-      (*mit)->SetLast(xs);
-    }
-  }
-  if (std::isnan(tot)) tot = 0.;
-  m_lastxs = tot;
-  return m_lastxs;
-}
-
-
-double MI_Process_Group::
-Integrated(const double & pt2, const double & s, MI_Integrator & integrator, 
-  const std::array<double,2> & integrationPoints,  bool const m_massiveKinematics) {
-  ///////////////////////////////////////////////////////////////////////////
-  // This calculates dsigma/dpt^2 in units of 1/GeV^4
-  // It is given by
-  // pi/shat^2 * f_1(x_1) f_2(x_2) * alpha_{S,QED}^2 *
-  //             |ME|^2 * [pt^2/(pt^2+pt0^2)]^2
-  // where the last term regularises the t/u-channel singluarities
-  ///////////////////////////////////////////////////////////////////////////;
-  // if(integrationPoints[0] < -1.) integrationPoints = integrator.GenerateRandomNumbers();
-  bool same = false;
-  double tot = 0.;
-  double xs = 0.;
-  double xsyvol = 0.;
-  double Ehat;
-  double pref;
-  bool first = true;
-  if(m_massiveKinematics){
-    for (list<MI_Process * >::iterator mit=m_processes.begin();
-        mit!=m_processes.end();mit++) {
-        same = false;
+        if(!integrator.MakeKinematics(pt2, s, 0., integrationPoints)) continue;
         double maxmass = 0.;
         for(int i = 2; i < 4; i++) {
             if((*mit)->Flav(i).Mass() > 0.) maxmass = ATOOLS::Max(maxmass,(*mit)->Flav(i).Mass()); //For the moment we only consider only one massive outgoing particle, if there are two, we take the more massive one.
@@ -185,13 +123,15 @@ Integrated(const double & pt2, const double & s, MI_Integrator & integrator,
           PreCalculate();
           pref = ( m_pref/sqr(m_shat) * Coupling() *
           SoftCorrection(m_that*m_uhat/m_shat) );
+          yvol = integrator.Yvol();
         }
         if (!(*mit)->AllowedKinematics(Ehat)) continue;
         xs = ( ATOOLS::Max(0.,p_pdf[0]->GetXPDF((*mit)->Flav(0))) *
         ATOOLS::Max(0.,p_pdf[1]->GetXPDF((*mit)->Flav(1))) *
         pref * (**mit)() );
-        tot += xsyvol = xs*integrator.Yvol();
         (*mit)->SetLast(xs);
+        if(integrated) tot += xs*yvol;
+        else tot += xs;
         first = false;
       }     
   }
@@ -202,13 +142,13 @@ Integrated(const double & pt2, const double & s, MI_Integrator & integrator,
     Ehat = sqrt(m_shat);
     for (list<MI_Process * >::iterator mit=m_processes.begin();
        mit!=m_processes.end();mit++) {
-
       if (!(*mit)->AllowedKinematics(Ehat)) continue;
       xs = ( ATOOLS::Max(0.,p_pdf[0]->GetXPDF((*mit)->Flav(0))) *
 		  ATOOLS::Max(0.,p_pdf[1]->GetXPDF((*mit)->Flav(1))) *
 		  pref * (**mit)() );
       (*mit)->SetLast(xs);
-      tot += xsyvol = xs*integrator.Yvol();
+      if(integrated) tot += xs*integrator.Yvol();
+      else tot += xs;
     }
   }
   if (std::isnan(tot)) tot = 0.;

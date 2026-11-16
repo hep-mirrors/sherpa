@@ -280,6 +280,7 @@ bool Amisic::FirstMPI(Blob * blob) {
       // std::cout<<"SWITCHING ON\n";
       // do{
       // m_singlecollision.Reset();
+
       m_weight = m_singlecollision.PrefabricateBlob(1);
     // }while(m_singlecollision.PrefabPT2()<signalpt2);
       // double m_weight2 = m_singlecollision.PrefabricateBlob(1, signalpt2);
@@ -292,7 +293,11 @@ bool Amisic::FirstMPI(Blob * blob) {
       // THROW(critical_error, "HERE IT SWITCHED");
     // }
     }
-    else{m_weight *= m_singlecollision.PrefabricateBlob(1, signalpt2);}
+    else{
+      m_weight = m_singlecollision.PrefabricateBlob(1, signalpt2, true);
+      
+    // if(m_weight>ran->Get()) {std::cout<<"weight: "<<m_weight<<'\n'; m_singlecollision.PrefabricateBlob(1, m_singlecollision.PrefabPT2());}
+    }
   }
   if (!m_singlecollision.FirstMPI(signal)) return false;
   m_b = m_singlecollision.B();

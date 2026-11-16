@@ -45,9 +45,7 @@ namespace AMISIC {
 					std::list<MI_Process *> * triggerprocs);
     
     virtual double operator()(const double & pt2, const double & s,MI_Integrator & integrator,
-       const std::array<double,2> & integrationPoints, bool const m_massiveKinematics);
-    virtual double Integrated(const double & pt2, const double & s,MI_Integrator & integrator, 
-       const std::array<double,2> & integrationPoints, bool const m_massiveKinematics);
+       const std::array<double,2> & integrationPoints, const bool massiveKinematics, const bool integrated = false);
     // virtual double operator()(const double & shat,const double & that,const double & uhat);
     virtual MI_Process * SelectProcess();
 

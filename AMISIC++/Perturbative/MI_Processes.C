@@ -154,7 +154,7 @@ void MI_Processes::FilterTriggerProcesses() {
 // }
 
 double MI_Processes::
-operator()() {
+operator()(const bool integrated) {
   m_pt2 = m_integrator.PT2();
   // std::cout<<"m_pt2 in operator: "<<m_pt2<<'\n';
   ///////////////////////////////////////////////////////////////////////////
@@ -172,14 +172,15 @@ operator()() {
   // std::cout<<"POINTS: "<<m_integrator.GetPoints()[0]<<"\n";
   // if(IsMassiveKinematics()){
   // if (!m_integrator.MakeKinematics(m_pt2, m_S, 0., m_integrator.GetPoints())) {
-    // return 0.;
-  // }}
+  //   return 0.;
+  // }
   double x1 = m_integrator.X(0);
   double x2 = m_integrator.X(1);
   if(!IsMassiveKinematics()) {
     if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
       x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]) return 0.;
-    CalcPDFs(x1,x2);}
+    CalcPDFs(x1,x2);
+  }
   /////////////////////////////////////////////////////////////////////////
   // This is the sum over the matrix elements, grouped by parton content:
   // [x_1 f_i(x_1, mu^2) x_2 f(x_2, mu^2)]  [pi / shat^2] *
@@ -191,7 +192,7 @@ operator()() {
   for (auto mig : m_groups) {
     mig->SetScale(m_muR2);
     if(IsMassiveKinematics()) mig->SetPDFScale(m_muF2, m_Q2min);
-    m_lastxs += (*mig)(m_pt2, m_S, m_integrator, m_integrator.GetPoints(), IsMassiveKinematics());
+    m_lastxs += (*mig)(m_pt2, m_S, m_integrator, m_integrator.GetPoints(), IsMassiveKinematics(), integrated);
     // std::cout<<"Total cross section for the group: "<<m_lastxs<<'\n';
   }
   //  THROW(fatal_error,"Stopping here");
@@ -212,15 +213,15 @@ operator()(const double & pt2,const std::array<double,2> & integrationPoints) {
   double x1, x2;
   m_integrator.GetKinematicsCache().clear();
   if(!IsMassiveKinematics()){
-    if (!m_integrator.MakeKinematics(pt2, m_S, 0., integrationPoints)) {
-      return 0.;}
+    // if (!m_integrator.MakeKinematics(pt2, m_S, 0., integrationPoints)) {
+    //   return 0.;
+    // }
   
     x1 = m_integrator.X(0);
     x2 = m_integrator.X(1);
+    CalcPDFs(x1,x2);
     if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
-        x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]){std::cout<<" oh oh \n"; return 0.;}
-  }
-  if(!IsMassiveKinematics()) CalcPDFs(x1,x2);
+        x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]){std::cout<<" oh oh \n"; return 0.;}}
   /////////////////////////////////////////////////////////////////////////
   // This is the sum over the matrix elements, grouped by parton content:
   // [x_1 f_i(x_1, mu^2) x_2 f(x_2, mu^2)]  [pi / shat^2] *
@@ -233,43 +234,6 @@ operator()(const double & pt2,const std::array<double,2> & integrationPoints) {
     mig->SetScale(m_muR2);
     if(IsMassiveKinematics())  mig->SetPDFScale(m_muF2, m_Q2min);
     m_lastxs += (*mig)(pt2, m_S, m_integrator, integrationPoints, IsMassiveKinematics());
-  }
-  return m_lastxs;
-}
-
-double MI_Processes::
-Integrated() {
-  m_pt2 = m_integrator.PT2();
-  ///////////////////////////////////////////////////////////////////////////
-  // Return the total parton-level scattering cross section, summed over all
-  // contributing processes.  
-  // Note: This implicitly assumes that the PDFs have already been set.
-  ///////////////////////////////////////////////////////////////////////////
-  m_lastxs   = 0.;
-  double x1, x2;
-  CalcScales(m_pt2);
-  m_integrator.GetKinematicsCache().clear();
-  if(!IsMassiveKinematics()){
-  if (!m_integrator.MakeKinematics(m_pt2, m_S, 0., m_integrator.GetPoints())) {
-    return 0.;
-  }
-  x1 = m_integrator.X(0);
-  x2 = m_integrator.X(1);
-  if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
-      x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]) return 0.;}
-  if(!IsMassiveKinematics()) CalcPDFs(x1,x2);
-  /////////////////////////////////////////////////////////////////////////
-  // This is the sum over the matrix elements, grouped by parton content:
-  // [x_1 f_i(x_1, mu^2) x_2 f(x_2, mu^2)]  [pi / shat^2] *
-  //         {alpha_S, alpha alpha_S, alpha}^2 |M_ij(shat,that,uhat)|^2
-  // where the couplings alpha reflect the string/eletromagnetic coupling
-  // and the |M_{ij}|^2 are given by the operators of the underlying
-  // XS_Base realised e.g. in QCD_Processes.C, and include colour factors.
-  /////////////////////////////////////////////////////////////////////////
-  for (auto mig : m_groups) {
-    mig->SetScale(m_muR2);
-    if(IsMassiveKinematics()) mig->SetPDFScale(m_muF2, m_Q2min);
-    m_lastxs += (*mig).Integrated(m_pt2, m_S, m_integrator, m_integrator.GetPoints(), IsMassiveKinematics());
   }
   return m_lastxs;
 }
@@ -305,7 +269,7 @@ int MI_Processes::FillHardScatterBlob(Blob *&  blob,const double & pt2veto) {
   return 1;
 }
 
-void MI_Processes::FillScatterBlob(Blob * blob,MI_Process * proc) {
+void MI_Processes::FillScatterBlob(Blob * blob,MI_Process * proc, const bool isTrigger) {
   ///////////////////////////////////////////////////////////////////////////
   // Common blob filling for hard-scatter and trigger blobs: incoming and
   // outgoing particles, scales, type spec and PDF info.
@@ -327,7 +291,7 @@ void MI_Processes::FillScatterBlob(Blob * blob,MI_Process * proc) {
     blob->AddToOutParticles(p);
   }
   double enh = params.EFac(proc->Name());
-  if (!IsZero(enh)) wmap["MPIEnhancement"] = 1./enh;
+  if (!IsZero(enh)&&!isTrigger) wmap["MPIEnhancement"] = 1./enh;
   blob->AddData("WeightsMap",new Blob_Data<Weights_Map>(wmap));
   blob->AddData("Renormalization_Scale",new Blob_Data<double>(m_muR2));
   blob->AddData("Factorization_Scale",new Blob_Data<double>(m_muF2));
@@ -355,10 +319,11 @@ double MI_Processes::MakeTriggerBlob(ATOOLS::Blob *& blob) {
       for(int i = 2; i < proc->m_masses.size(); i++)
       {if(proc->Flav(i).Mass()>maxmass) maxmass = proc->Flav(i).Mass();}
     }
-    if(trials++>(2*TrigSize())) return 0; //this is not exactly right because we choose the trigger by a weighted random distribution
-  } while (proc==nullptr ||
+    if(trials++>(2*TrigSize())) { return 0;} 
+    } while (proc==nullptr ||
+     !m_integrator.MakeKinematics(m_pt2, m_S, 0., m_integrator.GetPoints()) ||
      !m_integrator.MakeKinematics(m_pt2, m_S, maxmass, m_integrator.GetPoints()) ||
-	   !proc->MakeKinematics(&m_integrator,p_remnants) ||
+	   !proc->MakeKinematics(&m_integrator,p_remnants) || 
 	   !proc->SetColours());
   // std::cout<<"exited the loop\n";
   blob = new Blob();
@@ -367,7 +332,6 @@ double MI_Processes::MakeTriggerBlob(ATOOLS::Blob *& blob) {
   blob->SetId();
   // std::cout<<"BlobID: "<<blob->Id()<<'\n';
   array<int,2> inflavs;
-  FillScatterBlob(blob,proc);
   // std::cout<<"FilledScatterBlob\n";
   double fullUExs = (*this)();
   double wt;
@@ -376,6 +340,7 @@ double MI_Processes::MakeTriggerBlob(ATOOLS::Blob *& blob) {
   else wt = m_triggerxs/fullUExs;
   if(wt==0)std::cout<<"m_triggerxs: "<<m_triggerxs<<" proc: "<<proc->Name()<<'\n';
   // std::cout<<"WEIGHT: "<<wt<<'\n';
+  FillScatterBlob(blob,proc,true);
   return wt;
 }
 
