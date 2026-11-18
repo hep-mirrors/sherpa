@@ -79,6 +79,7 @@ double Single_Collision_Handler::PrefabricateBlob(const int & mode, const double
       if (++trials>1000000)
 	THROW(critical_error,"Could not prefabricate a trigger blob.");
       do{
+        done = false;
         success = p_integrator->TrialEvent(m_S,p_overlap);
         pt2 = p_integrator->PT2();
         if(m_pt2min>maxpt2) {std::cout<<"No possible pt2\n"; break;}
@@ -87,10 +88,8 @@ double Single_Collision_Handler::PrefabricateBlob(const int & mode, const double
         }
         else if(pt2<maxpt2&&pt2>m_pt2min){
           done = true;}
-        }while(!done);
-      if (success) {
+        }while(!done&&!success);
       	wt  = p_processes->MakeTriggerBlob(blob);
-      }
     }
     double x1 = p_integrator->X(0);
     double x2 = p_integrator->X(1);

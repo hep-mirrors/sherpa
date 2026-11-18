@@ -85,7 +85,7 @@ FilterTriggerProcesses(const vector<vector<int>> & triggers,
 
 double MI_Process_Group::
 operator()(const double & pt2, const double & s, MI_Integrator & integrator, 
-  const std::array<double,2> & integrationPoints, const bool massiveKinematics, bool const integrated) {
+  const std::array<double,2> & integrationPoints, const bool massiveKinematics, bool const integrated, const std::list<MI_Process * > & triggers) {
   ///////////////////////////////////////////////////////////////////////////
   // This calculates dsigma/dpt^2 in units of 1/GeV^4
   // It is given by
@@ -94,6 +94,7 @@ operator()(const double & pt2, const double & s, MI_Integrator & integrator,
   // where the last term regularises the t/u-channel singluarities
   ///////////////////////////////////////////////////////////////////////////;
   //  if(integrationPoints[0] < -1.) integrationPoints = integrator.GenerateRandomNumbers();
+  const bool isTrigger = !triggers.empty();
   bool same = false;
   double tot = 0.;
   double xs = 0.;
@@ -108,6 +109,7 @@ operator()(const double & pt2, const double & s, MI_Integrator & integrator,
         xs =0.;
         (*mit)->SetLast(xs);
         if(!integrator.MakeKinematics(pt2, s, 0., integrationPoints)) continue;
+        if (isTrigger && std::find(triggers.begin(), triggers.end(), *mit) == triggers.end()) continue;
         double maxmass = 0.;
         for(int i = 2; i < 4; i++) {
             if((*mit)->Flav(i).Mass() > 0.) maxmass = ATOOLS::Max(maxmass,(*mit)->Flav(i).Mass()); //For the moment we only consider only one massive outgoing particle, if there are two, we take the more massive one.
@@ -136,6 +138,7 @@ operator()(const double & pt2, const double & s, MI_Integrator & integrator,
       }     
   }
   else{
+    // !!!!!! add stuff
     m_shat = integrator.SHat(); m_that = integrator.THat(); m_uhat = integrator.UHat();
     PreCalculate();
     pref = ( m_pref/sqr(m_shat) * Coupling() * SoftCorrection(m_that*m_uhat/m_shat) );

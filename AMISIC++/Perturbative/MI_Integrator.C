@@ -8,7 +8,7 @@ using namespace AMISIC;
 using namespace ATOOLS;
 
 MI_Integrator::MI_Integrator(MI_Processes * procs) :
-  p_procs(procs), m_pt2min(1.), m_xsmax(-1.),
+  p_procs(procs), m_pt2min(1.), m_xsmax(-1.), m_xstriggermax(-1.),
   m_target_acc(0.01), m_ranPoints{-1.,-1.}, m_mass(-1.), m_kinematicsCache() { }
 
 void MI_Integrator::Initialize(PDF::ISR_Handler * isr) {
@@ -38,11 +38,14 @@ bool MI_Integrator::TrialEvent(const double & s,Matter_Overlap * mo) {
   double pt2vol    = invpt2min-invpt2max;
   double bwt, wt;
   size_t trials    = 0;
+  GetKinematicsCache().clear();
   do {
     m_pt2 = 1./(invpt2min-ran->Get()*pt2vol);
-    if(!MakeKinematics(m_pt2,s, 0., GenerateRandomNumbers())) continue; //This is just a pre-test. The actual kinematics is generated for each process with different mass in the Integrated()
-      wt  = (*p_procs).Integrated()*sqr(m_pt2)*pt2vol/m_xsmax;
-    if (trials>100) return false;
+    if(MakeKinematics(m_pt2,s, 0., GenerateRandomNumbers())) //This is just a pre-test. The actual kinematics is generated for each process with different mass in the Integrated()
+      wt  = (*p_procs).Integrated(true)*sqr(m_pt2)*pt2vol/m_xstriggermax;
+    else wt = 0.;
+    if(wt>1) std::cout<<"weight: "<<wt<<'\n';
+    if (trials>10000) {std::cout<<"returning false"<<wt<<"\n"; return false;}
     ++trials;
   } while (wt<ran->Get());
   return true;
@@ -63,7 +66,7 @@ operator()(const double & s,Matter_Overlap * mo,const double & b, const double &
   double pt2max = sqr(s-mass2)/(4.*s);
   double invpt2min = 1./m_pt2min, invpt2max = 1./pt2max;
   double pt2vol    = invpt2min-invpt2max;
-  double sum  = 0., sum2 = 0., xs;
+  double sum  = 0., sum2 = 0., xs, xstrigger;
   double mowt = mo ? ( mo->IsDynamic() ? 0. : (*mo)(b)) : 1.;
   unsigned int sumtrials = 0;
   ////////////////////////////////////////////////////////////////////////////
@@ -91,7 +94,9 @@ operator()(const double & s,Matter_Overlap * mo,const double & b, const double &
 	mowt = (*mo)(b);
       }
       xs = (*p_procs).Integrated()* pt2vol * sqr(m_pt2); //m_yvol is the culprit.
+      xstrigger = (*p_procs).Integrated(true)*pt2vol *sqr(m_pt2);
       if (xs>m_xsmax) m_xsmax = xs;
+      if (xstrigger>m_xstriggermax) m_xstriggermax = xstrigger; 
       sum  += xs * mowt;
       sum2 += sqr(xs * mowt);
     }

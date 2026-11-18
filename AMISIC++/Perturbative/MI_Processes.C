@@ -154,8 +154,11 @@ void MI_Processes::FilterTriggerProcesses() {
 // }
 
 double MI_Processes::
-operator()(const bool integrated) {
+operator()(const bool integrated, const bool isTriggered) {
   m_pt2 = m_integrator.PT2();
+  list<MI_Process *>  triggers;
+  if(isTriggered) triggers = m_triggerprocs;
+  else triggers = {};
   // std::cout<<"m_pt2 in operator: "<<m_pt2<<'\n';
   ///////////////////////////////////////////////////////////////////////////
   // Return the total parton-level scattering cross section, summed over all
@@ -192,7 +195,7 @@ operator()(const bool integrated) {
   for (auto mig : m_groups) {
     mig->SetScale(m_muR2);
     if(IsMassiveKinematics()) mig->SetPDFScale(m_muF2, m_Q2min);
-    m_lastxs += (*mig)(m_pt2, m_S, m_integrator, m_integrator.GetPoints(), IsMassiveKinematics(), integrated);
+    m_lastxs += (*mig)(m_pt2, m_S, m_integrator, m_integrator.GetPoints(), IsMassiveKinematics(), integrated, triggers);
     // std::cout<<"Total cross section for the group: "<<m_lastxs<<'\n';
   }
   //  THROW(fatal_error,"Stopping here");
@@ -313,13 +316,14 @@ double MI_Processes::MakeTriggerBlob(ATOOLS::Blob *& blob) {
   size_t trials = 0;
   double maxmass;
   do {
+    if(trials>(TrigSize())) return 0.;
+    trials++;
     proc = SelectTrigger();
     if(proc != nullptr){
       maxmass = 0.;
       for(int i = 2; i < proc->m_masses.size(); i++)
       {if(proc->Flav(i).Mass()>maxmass) maxmass = proc->Flav(i).Mass();}
     }
-    if(trials++>(2*TrigSize())) { return 0;} 
     } while (proc==nullptr ||
      !m_integrator.MakeKinematics(m_pt2, m_S, 0., m_integrator.GetPoints()) ||
      !m_integrator.MakeKinematics(m_pt2, m_S, maxmass, m_integrator.GetPoints()) ||
@@ -338,6 +342,7 @@ double MI_Processes::MakeTriggerBlob(ATOOLS::Blob *& blob) {
   if(fullUExs==0) {
     std::cout<<"division by zero\n"; proc = nullptr; wt = 0.;}
   else wt = m_triggerxs/fullUExs;
+  if(wt>0.01) std::cout<<"wt: "<<wt<<" fullUE: "<<fullUExs<<" trigger: "<<m_triggerxs<<" pt: "<<sqrt(m_pt2)<<'\n';
   if(wt==0)std::cout<<"m_triggerxs: "<<m_triggerxs<<" proc: "<<proc->Name()<<'\n';
   // std::cout<<"WEIGHT: "<<wt<<'\n';
   FillScatterBlob(blob,proc,true);

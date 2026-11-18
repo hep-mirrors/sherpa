@@ -28,7 +28,7 @@ namespace AMISIC {
     double         m_target_acc;
     double         m_yvol, m_y[2], m_x[2];
     double         m_pt2, m_shat, m_that, m_uhat, m_cost, m_b, m_s, m_mass;
-    double         m_xsec, m_uncert, m_xsmax;
+    double         m_xsec, m_uncert, m_xsmax, m_xstriggermax;
     std::array<double,2> m_ranPoints; 
     std::vector<KinematicsCache> m_kinematicsCache;
   public:
