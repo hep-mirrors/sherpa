@@ -596,6 +596,7 @@ double YFS_Weight_Builder::AcraicRealVirtualHelicityRemainder()
   // ACRAIC: LOOP_BETA_MAX 2: the two-photon one-loop residual, built on the
   // same per-photon remainders r (Acraic_LoopN.C); 0 otherwise
   const double rloop(m_h.p_acraic->LoopNRemainderRho(m_h.p_nlo->m_loopnhel, r));
+  m_rloop = IsBad(rloop) ? 0. : rloop;
   const double rhel(m_h.p_acraic->HelicityRealVirtualRemainderRho(r) + rloop);
   const double ravg(m_h.p_acraic->RealVirtualRemainderRho(dv));
   const double rcr(m_h.p_acraic->GetRhoCrude());
@@ -903,6 +904,7 @@ void YFS_Weight_Builder::GenerateWeight() {
   m_h.m_ev.m_corr_acraic_nob02 = c.corr_acraic_nob02;
   m_h.m_ev.m_corr_acraic_novp = c.corr_acraic_novp;
   m_h.m_ev.m_corr_acraic_rvnll = c.corr_acraic != 0. ? c.corr_acraic + c.rvnll_shift : 0.;
+  m_h.m_ev.m_corr_acraic_noloop2 = c.corr_acraic != 0. ? c.corr_acraic + c.loop2_shift : 0.;
   m_h.m_ev.m_tnp1.swap(c.tnp1);
   m_h.m_ev.m_tnp2.swap(c.tnp2);
   m_h.m_ev.m_tnpifi.swap(c.tnpifi);
@@ -1026,6 +1028,7 @@ void YFS_Weight_Builder::ApplyExternalVirtual(AcraicColumns &c)
       arv = AcraicIsrNllRemainder()/rcr;
     }
     else {
+      m_rloop = 0.;
       arv = (rvmode == acraicrv::helicity ? AcraicRealVirtualHelicityRemainder()
              : rvmode == acraicrv::hybrid ? AcraicHybridRemainder()
                                           : AcraicRealVirtualRemainder())/rcr;
@@ -1033,8 +1036,11 @@ void YFS_Weight_Builder::ApplyExternalVirtual(AcraicColumns &c)
         const double nll(AcraicIsrNllRemainder()/rcr);
         arv = nll + (arv - nll)/rvfrac;
       }
+      // ACRAIC_NO_LOOP2 column: the same event without the two-photon residual
+      c.loop2_shift = -m_rloop/rcr/(rvfrac < 1. ? rvfrac : 1.);
     }
     if (!IsBad(arv)) { c.corr_acraic += arv; c.rvrem_fo = arv*rcr; }
+    else c.loop2_shift = 0.;
     // ACRAIC_RVNLL column: the same event with the isr_nll remainder
     if (rvmode != acraicrv::helicity) {
       const double nll(AcraicIsrNllRemainder()/rcr);
@@ -1274,7 +1280,7 @@ void YFS_Weight_Builder::ApplyIFFormFactorCut(AcraicColumns &c)
                       c.corr_acraic_o0_ifcut *= exp(dy);
                       c.corr_acraic_v0 *= exp(dy); c.corr_acraic_v1 *= exp(dy); c.corr_acraic_v2 *= exp(dy);
                       c.corr_acraic_nob02 *= exp(dy); c.corr_acraic_novp *= exp(dy);
-                      c.rvnll_shift *= exp(dy);
+                      c.rvnll_shift *= exp(dy); c.loop2_shift *= exp(dy);
                       for (double &x : c.tnp1) x *= exp(dy);
                       for (double &x : c.tnp2) x *= exp(dy);
                       for (double &x : c.tnpifi) x *= exp(dy); }
@@ -1484,6 +1490,11 @@ void YFS_Weight_Builder::RegisterColumnNames(std::vector<std::string> &names,
       (YFS::Acraic_Base::RealVirtualMode() == acraicrv::hybrid ||
        YFS::Acraic_Base::RealVirtualMode() == acraicrv::averaged))
     names.push_back("ACRAIC_RVNLL");
+  // ACRAIC: LOOP_BETA_MAX 2: the column without the exact two-photon one-loop residual
+  if (m_h.m_useacraic && m_h.m_acraicvirtsrc != acraicvirt::acraic &&
+      YFS::Acraic_Base::RealVirtualMode() == acraicrv::helicity &&
+      YFS::NLO_Base::RequestedMaxLoopPhotons() >= 2)
+    names.push_back("ACRAIC_NO_LOOP2");
   if (m_h.m_coulombho != coulombho::none) names.push_back("NoCoulombHO");
   if (m_h.p_nlo && m_h.p_nlo->Beta02Nlo().On()) names.push_back("NLO_EW_NO_B02");
   if (m_h.p_nlo && m_h.p_nlo->DysonVPOn()) {
@@ -1722,6 +1733,11 @@ void YFS_Weight_Builder::FillWithoutColumns(ATOOLS::Weights &wyfs)
       !IsZero(m_h.m_ev.m_corr_nominal)) {
     const double r(m_h.m_ev.m_corr_acraic_rvnll/m_h.m_ev.m_corr_nominal);
     if (!IsBad(r)) wyfs["ACRAIC_RVNLL"] = r;
+  }
+  if (m_h.m_wnames.count("ACRAIC_NO_LOOP2") && m_h.m_ev.m_corr_acraic != 0. &&
+      !IsZero(m_h.m_ev.m_corr_nominal)) {
+    const double r(m_h.m_ev.m_corr_acraic_noloop2/m_h.m_ev.m_corr_nominal);
+    if (!IsBad(r)) wyfs["ACRAIC_NO_LOOP2"] = r;
   }
   if (m_h.m_wnames.count("ACRAIC_NO_VP") && m_h.m_ev.m_corr_acraic != 0. &&
       !IsZero(m_h.m_ev.m_corr_nominal)) {

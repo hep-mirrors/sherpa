@@ -118,6 +118,8 @@ namespace YFS {
           double m_corr_acraic_novp = 0.;
           //! ACRAIC correction with the isr_nll remainder (ACRAIC_RVNLL)
           double m_corr_acraic_rvnll = 0.;
+          //! ACRAIC correction without the two-photon one-loop residual (ACRAIC_NO_LOOP2)
+          double m_corr_acraic_noloop2 = 0.;
           //! ACRAIC: TNP_STREAMS: the class templates T_c/rho_crude (with the IF
           //! cut) at O(alpha) (ACRAIC_TNP1_*) and at ORDER 2 (ACRAIC_TNP2_*)
           std::vector<double> m_tnp1, m_tnp2;

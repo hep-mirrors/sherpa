@@ -36,6 +36,8 @@ namespace YFS {
       double corr_acraic_nob02 = 0., corr_acraic_novp = 0.;
       //! ACRAIC_RVNLL shift
       double rvnll_shift = 0.;
+      //! ACRAIC_NO_LOOP2 shift: minus the two-photon one-loop residual (LOOP_BETA_MAX 2)
+      double loop2_shift = 0.;
       double tnp_vhalf = 0., vext_fo = 0., dyif_fo = 0., dv2_acraic = 0.;
       //! TNP_IFI: the charge-odd part of v; FIXED_ORDER_STREAM ORDER 2:
       //! delta^(2) of BETA0_2 and the real-virtual remainder beyond (1 + v/2)
@@ -76,6 +78,8 @@ namespace YFS {
     //! ACRAIC: REAL_VIRTUAL hybrid (isr_nll on ISR photons, the exact remainder on FSR photons)
     double AcraicHybridRemainder();
     double AcraicRealVirtualHelicityRemainder();
+    //! the two-photon one-loop residual of the last AcraicRealVirtualHelicityRemainder
+    double m_rloop = 0.;
     //! ACRAIC's photon index -> YFS.NLO's real-virtual dv (and its m_rvdv entry);
     //! photons before first keep their dv
     int MatchRealVirtualDV(std::vector<double> &dv, size_t first = 0,
