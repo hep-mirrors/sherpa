@@ -24,9 +24,9 @@ namespace ATOOLS {
     Function_Base * m_func;
     Weight_Module * m_wlistact;
 
-    void   GauLeg(double * x, double * w, int n);    // mode=1;
     void   GauJac(double * x, double * w, int n, double alf = -0.5, double bet= -0.5);  // mode=5;
   public:
+    static void GauLeg(double * x, double * w, int n);    // mode=1;
     explicit Gauss_Integrator(Function_Base *a = nullptr);
     double Legendre(double x1 , double x2,int n);
     double Jacobi(double x1, double x2, int n, double alf, double bet);

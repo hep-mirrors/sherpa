@@ -8,15 +8,21 @@
 #include <vector>
 
 namespace AHADIC {
+  class Hadronisation_Reweighting;
+
   class Soft_Cluster_Handler {
   private:
     std::list<Proto_Particle *> * p_hadrons; 
     Constituents                * p_constituents;
     Single_Transitions          * p_singletransitions;
     Double_Transitions          * p_doubletransitions;
-    KT_Selector                   m_ktselector;
-    double m_dec_threshold,m_trans_threshold, m_chi, m_ktmax, m_zeta;
+    KT_Selector                 * p_ktselector;
+    Hadronisation_Reweighting          * p_reweighting;
+    double m_dec_threshold,m_trans_threshold, m_ktmax;
     double m_piphoton_threshold, m_dipion_threshold, m_open_threshold;
+    std::vector<double> m_chi, m_zeta, m_probs;
+    size_t m_n_soft_variations {0};
+    size_t m_n_promptdecay_variations {0};
 
     Cluster    * p_cluster;
     double       m_mass2, m_mass;
@@ -30,7 +36,8 @@ namespace AHADIC {
     void   FillFlavours(Cluster * cluster);
     int    CheckOutsideRange();
     int    Decay();
-    double PhaseSpace(const double & m2,const double & m3,const bool heavyB);
+    std::vector<double> PhaseSpace(const double & m2,const double & m3,
+				   const bool heavyB);
     double DecayWeight();
     double RadiationWeight(const bool & withPS=true);
     double Annihilation();
@@ -45,7 +52,8 @@ namespace AHADIC {
 				       const Flavour_Pair & two);
     bool   TreatSingletCluster();
  public:
-    Soft_Cluster_Handler(std::list<Proto_Particle *> * hadrons);
+    Soft_Cluster_Handler(std::list<Proto_Particle *> * hadrons, KT_Selector*,
+			 Hadronisation_Reweighting *);
     ~Soft_Cluster_Handler();
 
     void Init();

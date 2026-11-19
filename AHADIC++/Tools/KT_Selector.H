@@ -2,19 +2,25 @@
 #define AHADIC_Tools_KT_Selector_H
 
 #include "ATOOLS/Phys/Flavour.H"
+#include "ATOOLS/Org/Message.H"
 
 namespace AHADIC {
+  class Hadronisation_Reweighting;
+
   class KT_Selector {
   private:
-    bool   m_isgluon;
-    double m_sigma,m_sigma2,m_sig2,m_offset;
-    double WeightFunction(const double & kt);
+    std::vector<double> m_sigma, m_ktmax, m_probs;
+    size_t m_n_kt_variations {0};
+    Hadronisation_Reweighting * p_reweighting;
+    double SelectKT(const double ktmax);
+    double Gaussian(const double, const double);
+    double Erf(const double, const double);
   public:
-    KT_Selector();
+    KT_Selector(Hadronisation_Reweighting * reweighting);
     ~KT_Selector();
-    void Init(const bool & isgluon);
+    void Init();
     
-    double operator()(const double & ktmax,const double & M2=1.);
+    double operator()(const double & ktmax, const bool vary_ptmax);
   };
 }
 

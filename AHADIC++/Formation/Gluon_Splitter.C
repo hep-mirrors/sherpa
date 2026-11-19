@@ -1,6 +1,7 @@
 #include "AHADIC++/Formation/Gluon_Splitter.H"
 #include "AHADIC++/Tools/Hadronisation_Parameters.H"
 #include "ATOOLS/Org/Message.H"
+#include "ATOOLS/Org/Exception.H"
 #include "ATOOLS/Math/Random.H"
 
 using namespace AHADIC;
@@ -11,13 +12,18 @@ Gluon_Splitter::~Gluon_Splitter() {
 }
 
 
-void Gluon_Splitter::Init(const bool & isgluon) {
-  Splitter_Base::Init(true);
+void Gluon_Splitter::Init() {
+  Splitter_Base::Init();
   // Gluon Decay Form: 0 = default
   // 0: z ~ z^alpha + (1-z)^alpha
   // 1: z ~ z^alpha * (1-z)^alpha
   m_mode  = hadpars->Switch("GluonDecayForm");
-  m_alpha = hadpars->Get("alphaG");
+  m_n_gluon_variations = p_reweighting->NumberOfGluonVariations();
+  m_alpha = p_reweighting->GetVariationVector("alphaG");
+  if (m_n_gluon_variations>1 && m_mode!=0)
+    THROW(fatal_error, std::string("Reweighting of ALPHA_G only implemented for GLUON_DECAY_MODE 0.\n")
+                      + "Found GLUON_DECAY_MODE = " + std::to_string(m_mode) + ".\n"
+                      + "Please adjust your settings.");
   m_analyse = false;
   if (m_analyse) {
     m_histograms[std::string("Yasym_frag_2")] = new Histogram(0,0.,8.,32);
@@ -29,14 +35,13 @@ bool Gluon_Splitter::MakeLongitudinalMomenta() {
 	   4.*(m_Q2*m_kt2 + m_minQ2[0]*m_popped_mass2));
   if (m_arg<0.) return false;
   CalculateLimits();
-  bool success(false);
-  size_t attempts(1000);
-  while (attempts>0 && !success) {
-    m_z[1]  = m_zselector(m_zmin[1],m_zmax[1]);
-    success = CalculateXY();
-    attempts--;
+  for (int it{0}; it<10000; ++it) {
+    m_z[1] = SelectZ(m_zmin[1],m_zmax[1],0);
+    if (m_z[1] < 0.) return false;
+    if (CalculateXY()) return true;
   }
-  return success;
+  msg_Error() << METHOD << ": CalculateXY failed after 10000 iterations\n";
+  return false;
 }
 
 void Gluon_Splitter::CalculateLimits() {
@@ -71,28 +76,52 @@ bool Gluon_Splitter::CalculateXY() {
   return (!(m_x>1.) && !(m_x<0.) && !(m_y>1.) && !(m_y<0.));
 }
 
+double Gluon_Splitter::FragmentationFunctionProb(double z, double zmin, double zmax,
+						 double alpha) {
+  auto f = [](double _z, double alpha) -> double {
+    return pow(_z,alpha) + pow(1.-_z,alpha);
+  };
+  auto F = [](double _z, double alpha) -> double {
+    return 1./(alpha+1) * (pow(_z,alpha+1) - pow(1.-_z,alpha+1));
+  };
+  const double integral = (F(zmax,alpha) - F(zmin,alpha));
+  return f(z,alpha) / integral;
+}
+
+double Gluon_Splitter::FragmentationFunction(double z, double zmin, double zmax,
+					     double alpha) {
+  if(m_mode == 1) {
+    const double norm = pow(0.5,2*alpha);
+    return pow(z*(1.-z),alpha)/norm;
+  }
+
+  auto f = [](double _z, double alpha) {
+    return pow(_z,alpha) + pow(1.-_z,alpha);
+  };
+  const double fmax = std::max(std::max(f(zmin,alpha), f(zmax,alpha)), f(0.5,alpha));
+  const double ret = (pow(z,alpha)+pow(1.-z,alpha))/fmax;
+  if(ret > 1.0)
+    msg_Error()<<
+      "Error in Gluon Fragmentation function, should always be < 1.0\n";
+  return ret;
+}
+
 double Gluon_Splitter::
 WeightFunction(const double & z,const double & zmin,const double & zmax,
 	       const unsigned int & cnt) {
-  double norm = 1.;
-  switch (m_mode) {
-  case 1:
-    norm = pow(0.5,2*m_alpha);
-    return pow(z*(1.-z),m_alpha)/norm;
-  case 0:
-  default:
-    break;
-  }
-  // Accept/reject envelope: norm must be >= max of z^a+(1-z)^a over [zmin,zmax]
-  // so the returned weight stays in [0,1]. For a<0 the maxima are at the inner
-  // endpoints (zmin / 1-zmax); for a>0 they are at the outer endpoints
-  // (zmax / 1-zmin). The a>0 case was previously left at norm=1, which made the
-  // sampler accept unconditionally (weight>=1) and flattened the z spectrum.
-  if (m_alpha<=0.) norm = pow(zmin,m_alpha) + pow(1.-zmax,m_alpha);
-  else             norm = pow(zmax,m_alpha) + pow(1.-zmin,m_alpha);
-  return (pow(z,m_alpha)+pow(1.-z,m_alpha))/norm;
+  return FragmentationFunction(z,zmin,zmax,m_alpha[0]);
 }
 
+void Gluon_Splitter::ZAccepted(const double & z,
+			       const double & zmin,const double & zmax,
+			       const unsigned int & cnt) {
+  if (!p_reweighting->Active() || m_n_gluon_variations <= 1) return;
+  m_zprobs.resize(m_n_gluon_variations);
+  for (size_t ivar=0; ivar<m_n_gluon_variations; ++ivar) {
+    m_zprobs[ivar] = FragmentationFunctionProb(z,zmin,zmax,m_alpha[ivar]);
+  }
+  p_reweighting->GluonSplittingReweighting(m_zprobs);
+}
 
 bool Gluon_Splitter::CheckKinematics() {
   // check if:
@@ -214,6 +243,7 @@ Cluster * Gluon_Splitter::MakeCluster() {
     double y = cluster->Momentum().Y();
     m_histograms[std::string("Yasym_frag_2")]->Insert(dabs(y),(y>0.?1.:-1.));
   }
+  cluster->m_nsplit = 1;
   return cluster;
 }
 

@@ -18,6 +18,9 @@ namespace ATOOLS {
     virtual ~Fragmentation_Base();
 
     virtual Return_Value::code Hadronize(ATOOLS::Blob_List *) = 0;
+
+    // end of the event, or retry: the event is redone from the parton shower
+    virtual void FinishEvent(const bool retry) {}
     
     const std::string & Name() const { return m_name; }
     void SetName(const std::string& name) { m_name=name; }
