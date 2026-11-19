@@ -1,6 +1,7 @@
 #ifndef AHADIC_Tools_Z_Pair_Selector_H
 #define AHADIC_Tools_Z_Pair_Selector_H
 
+#include "AHADIC++/Tools/Fragmentation_Norm.H"
 #include "ATOOLS/Math/MathTools.H"
 #include <utility>
 #include <vector>
@@ -16,7 +17,11 @@ namespace AHADIC {
   //  - the live interval of z_i, i.e. the z_i that leave an allowed z_j, and
   //    the window of z_j that a given z_i leaves, for the sequential draw;
   //  - a draw of (z0,z1) ~ f0(z0) f1(z1) on the region, by accept/reject
-  //    against a piecewise constant envelope.
+  //    against a piecewise constant envelope;
+  //  - P_z = int dz0 f0(z0)/N0 [F1(z1hi(z0)) - F1(z1lo(z0))] for every
+  //    variation, the probability that independent z0 ~ f0 and z1 ~ f1 form
+  //    an allowed pair, F1 the cumulative of f1/N1.  A pair drawn on the
+  //    region has the density f0 f1/(N0 N1 P_z), which the reweighting needs.
   // f_k = z^alpha (1-z)^beta exp(-c/z) is the fragmentation function of
   // parton k.
   class Z_Pair_Selector {
@@ -32,8 +37,19 @@ namespace AHADIC {
     std::vector<double> m_lz, m_newedge, m_newlz, m_cellsum;
     std::vector<std::pair<size_t,size_t> > m_cells;
 
+    // nodes and buffers of P_z; F1 is integrated with 4-point rules from the
+    // nodes of m_norm onwards
+    Fragmentation_Norm m_norm;
+    double m_glx[4], m_glw[4];
+    std::vector<double> m_E, m_cum, m_lognorm0, m_F1, m_sum;
+    std::vector<std::pair<double,size_t> > m_ends;
+
     void Envelope(const int k, const double lo, const double hi,
                   const double alpha, const double beta, const double c);
+    void SetNodes(const int k, const double lo, const double hi,
+                  const std::vector<double> * alpha,
+                  const std::vector<double> * beta,
+                  const std::vector<double> * c);
   public:
     Z_Pair_Selector();
 
@@ -72,6 +88,12 @@ namespace AHADIC {
     bool operator()(const double * alpha, const double * beta,
                     const double * c, double * z);
     bool GaveUp() const { return m_giveup; }
+
+    // P_z for every variation n, f_k given by alpha[k][n], beta[k][n],
+    // c[k][n]
+    void Pz(const std::vector<double> * alpha,
+            const std::vector<double> * beta,
+            const std::vector<double> * c, std::vector<double> & pz);
   };
 }
 

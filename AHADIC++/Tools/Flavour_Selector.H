@@ -4,7 +4,12 @@
 #include "ATOOLS/Phys/Flavour.H"
 
 namespace AHADIC {
-  struct  DecaySpecs { double weight,massmin,popweight; };
+  class Hadronisation_Reweighting;
+
+  struct  DecaySpecs {
+    double weight,massmin,popweight;
+    std::vector<double> popweights;
+  };
   typedef std::map<ATOOLS::Flavour,DecaySpecs *> FlavDecayMap;
   typedef FlavDecayMap::iterator                 FDIter;
 
@@ -12,13 +17,16 @@ namespace AHADIC {
   private:
     FlavDecayMap m_options;
     double       m_mmin;
+    Hadronisation_Reweighting * p_reweighting;
+    size_t m_n_flavour_variations {0};
+    std::vector<double> m_norms, m_probs;
 
-    double Norm(const double & mmax=-1.,const bool & vetodi=false); 
+    void Norm(const double & mmax=-1.,const bool & vetodi=false);
   public:
-    Flavour_Selector();
+    Flavour_Selector(Hadronisation_Reweighting * reweighting);
     ~Flavour_Selector();
 
-    void   InitWeights();
+    void   Init();
     
     ATOOLS::Flavour operator()(const double & Emax,const bool & vetodi);
     const double MinimalMass() const { return m_mmin; }

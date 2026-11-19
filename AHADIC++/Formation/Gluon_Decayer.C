@@ -9,10 +9,15 @@ using namespace ATOOLS;
 using namespace std;
 
 Gluon_Decayer::Gluon_Decayer(list<Cluster *> * cluster_list,
-			     Soft_Cluster_Handler * softclusters) :
+			     Soft_Cluster_Handler * softclusters,
+			     Flavour_Selector     * flavourselector,
+			     KT_Selector          * ktselector,
+			     Hadronisation_Reweighting   * reweighting) :
   Singlet_Tools(),
   p_cluster_list(cluster_list), p_softclusters(softclusters),
-  m_splitter(Gluon_Splitter(cluster_list,softclusters)),
+  m_splitter(Gluon_Splitter(cluster_list,softclusters,flavourselector,
+			    ktselector,reweighting)),
+  m_breaker(Trivial_Splitter(flavourselector,ktselector,reweighting)),
   m_analyse(false), m_fails(0)
 {
   if (m_analyse) {
@@ -238,6 +243,7 @@ bool Gluon_Decayer::Trivial(Proto_Particle * part1,Proto_Particle * part2,
     double y = cluster->Momentum().Y();
     m_histos[string("Y_asym_1")]->Insert(dabs(y),(y>0.?1.:-1.));
   }
+  cluster->m_nsplit = 1;
   p_singlet->pop_front();
   p_singlet->pop_back();
   switch (p_softclusters->Treat(cluster,force)) {

@@ -1,4 +1,5 @@
 #include "AHADIC++/Tools/Z_Pair_Selector.H"
+#include "ATOOLS/Math/Gauss_Integrator.H"
 #include "ATOOLS/Math/Random.H"
 #include <algorithm>
 #include <cmath>
@@ -48,7 +49,12 @@ double Z_Pair_Selector::Peak(const double alpha, const double beta,
   return fhi >= flo ? zmax : zmin;
 }
 
-Z_Pair_Selector::Z_Pair_Selector() : m_giveup(false) {}
+Z_Pair_Selector::Z_Pair_Selector() : m_giveup(false) {
+  // P_z is a double integral, its nodes are coarser than those of the
+  // normalisations, see Hadronisation_Reweighting
+  m_norm.SetGrid(12.,2.,20.,24);
+  Gauss_Integrator::GauLeg(m_glx,m_glw,4);
+}
 
 void Z_Pair_Selector::SetRegion(const double Q2, const double kt2,
                                 const double * mdec2,
@@ -174,4 +180,106 @@ bool Z_Pair_Selector::operator()(const double * alpha, const double * beta,
   }
   m_giveup = true;
   return false;
+}
+
+void Z_Pair_Selector::SetNodes(const int k, const double lo, const double hi,
+                               const std::vector<double> * alpha,
+                               const std::vector<double> * beta,
+                               const std::vector<double> * c) {
+  // nodes on [lo,hi] for the shapes of parton k, placed for the most peaked
+  // variation, see Fragmentation_Norm
+  double cmin = std::numeric_limits<double>::max(), cmax = 0.;
+  size_t ipeak = 0;
+  for (size_t n=0; n<c[k].size(); ++n) {
+    const double ac = dabs(c[k][n]);
+    if (ac<cmin) cmin = ac;
+    if (ac>cmax) { cmax = ac; ipeak = n; }
+  }
+  m_norm.SetRange(lo,hi,alpha[k][ipeak],beta[k][ipeak],cmin,cmax);
+}
+
+void Z_Pair_Selector::Pz(const std::vector<double> * alpha,
+                         const std::vector<double> * beta,
+                         const std::vector<double> * c,
+                         std::vector<double> & pz) {
+  const size_t nvar = c[0].size();
+  // F1 up to every panel edge of z1, in units of exp(E) with E the largest
+  // exponent on the nodes
+  SetNodes(1,m_zmin[1],m_zmax[1],alpha,beta,c);
+  const std::vector<double> edges(m_norm.Edges());
+  const size_t np = edges.size()-1;
+  m_E.resize(nvar);
+  m_cum.assign(nvar*(np+1),0.);
+  for (size_t n=0; n<nvar; ++n) {
+    m_E[n] = -std::numeric_limits<double>::max();
+    for (size_t i=0; i<m_norm.NNodes(); ++i)
+      m_E[n] = Max(m_E[n],alpha[1][n]*m_norm.NodeLogZ(i)+
+                          beta[1][n]*m_norm.NodeLog1mZ(i)-
+                          c[1][n]/m_norm.NodeZ(i));
+    for (size_t p=0; p<np; ++p) {
+      double sum = 0.;
+      for (size_t i=8*p; i<8*p+8; ++i)
+        sum += m_norm.NodeW(i)*std::exp(alpha[1][n]*m_norm.NodeLogZ(i)+
+                                        beta[1][n]*m_norm.NodeLog1mZ(i)-
+                                        c[1][n]/m_norm.NodeZ(i)-m_E[n]);
+      m_cum[n*(np+1)+p+1] = m_cum[n*(np+1)+p]+sum;
+    }
+  }
+  // log of the normalisation of f0 on its full range
+  SetNodes(0,m_zmin[0],m_zmax[0],alpha,beta,c);
+  m_lognorm0.resize(nvar);
+  for (size_t n=0; n<nvar; ++n)
+    m_lognorm0[n] = m_norm(alpha[0][n],beta[0][n],c[0][n]);
+  // nodes of z0 on its live interval and the ends of their windows of z1,
+  // as (z1, 2 node + end)
+  SetNodes(0,m_lo[0],m_hi[0],alpha,beta,c);
+  const size_t nn = m_norm.NNodes();
+  m_ends.clear();
+  for (size_t i=0; i<nn; ++i) {
+    const double z0 = m_norm.NodeZ(i);
+    const double z1lo = Lower(1,z0), z1hi = Upper(1,z0);
+    m_ends.push_back({z1lo,2*i});
+    m_ends.push_back({Max(z1lo,z1hi),2*i+1});
+  }
+  // F1 at the window ends, in increasing z1: each is integrated on from the
+  // one before, or from the last panel edge, with the 4-point rule on steps
+  // of at most a quarter panel
+  std::sort(m_ends.begin(),m_ends.end());
+  m_F1.resize(2*nn*nvar);
+  m_sum.assign(nvar,0.);
+  size_t p = 0;
+  double x = edges.front();
+  for (size_t e=0; e<m_ends.size(); ++e) {
+    const double t = m_ends[e].first;
+    double * out = &m_F1[m_ends[e].second*nvar];
+    if (!(t>edges.front())) { std::fill(out,out+nvar,0.); continue; }
+    if (!(t<edges.back()))  { std::fill(out,out+nvar,1.); continue; }
+    while (!(edges[p+1]>t)) {
+      x = edges[++p];
+      for (size_t n=0; n<nvar; ++n) m_sum[n] = m_cum[n*(np+1)+p];
+    }
+    const int m = 1+int((t-x)/(0.25*(edges[p+1]-edges[p])));
+    const double step = (t-x)/m;
+    for (int s=0; s<m; ++s, x+=step) {
+      for (int k=0; k<4; ++k) {
+        const double z = x+0.5*step+0.5*step*m_glx[k], w = 0.5*step*m_glw[k];
+        const double logz = std::log(z), log1mz = std::log1p(-z), invz = 1./z;
+        for (size_t n=0; n<nvar; ++n)
+          m_sum[n] += w*std::exp(alpha[1][n]*logz+beta[1][n]*log1mz-
+                                 c[1][n]*invz-m_E[n]);
+      }
+    }
+    for (size_t n=0; n<nvar; ++n) out[n] = m_sum[n]/m_cum[n*(np+1)+np];
+    x = t;
+  }
+  // P_z on the nodes of z0
+  pz.assign(nvar,0.);
+  for (size_t i=0; i<nn; ++i) {
+    const double * F1lo = &m_F1[2*i*nvar], * F1hi = &m_F1[(2*i+1)*nvar];
+    for (size_t n=0; n<nvar; ++n)
+      pz[n] += m_norm.NodeW(i)*std::exp(alpha[0][n]*m_norm.NodeLogZ(i)+
+                                        beta[0][n]*m_norm.NodeLog1mZ(i)-
+                                        c[0][n]/m_norm.NodeZ(i)-m_lognorm0[n])*
+               (F1hi[n]-F1lo[n]);
+  }
 }

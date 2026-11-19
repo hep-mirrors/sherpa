@@ -3,8 +3,8 @@
 
 #include "AHADIC++/Tools/Flavour_Selector.H"
 #include "AHADIC++/Tools/KT_Selector.H"
-#include "AHADIC++/Tools/Z_Selector.H"
 #include "AHADIC++/Tools/Soft_Cluster_Handler.H"
+#include "AHADIC++/Tools/Hadronisation_Reweighting.H"
 #include "ATOOLS/Math/Poincare.H"
 #include "ATOOLS/Math/Histogram.H"
 #include <map>
@@ -18,9 +18,9 @@ namespace AHADIC {
     Single_Transitions   * p_singletransitions;
     Double_Transitions   * p_doubletransitions;
     Constituents         * p_constituents;
-    Flavour_Selector       m_flavourselector;
-    KT_Selector            m_ktselector;
-    Z_Selector             m_zselector;
+    Flavour_Selector     * p_flavourselector;
+    KT_Selector          * p_ktselector;
+    Hadronisation_Reweighting * p_reweighting;
 
     bool   m_ktorder, m_giveup;
     size_t m_attempts;
@@ -37,7 +37,7 @@ namespace AHADIC {
     double          m_minQ[2], m_minQ2[2], m_mdec[2], m_mdec2[2];
     
     double          m_zmin[2], m_zmax[2], m_z[2];
-    double          m_ktmax, m_kt2max, m_ktfac, m_kt, m_kt2, m_phi;
+    double          m_ktmax, m_kt2max, m_kt, m_kt2, m_phi;
     ATOOLS::Vec4D   m_ktvec;
     
     ATOOLS::Poincare m_boost, m_rotat;
@@ -54,21 +54,31 @@ namespace AHADIC {
     virtual void PopFlavours();
     virtual void DetermineMinimalMasses();
     virtual bool MakeKinematics();
-    virtual void MakeTransverseMomentum();
+    virtual bool MakeTransverseMomentum();
     virtual bool MakeLongitudinalMomenta() = 0;
     virtual bool FillParticlesInLists()    = 0;
     virtual bool CheckKinematics()         = 0;
+
+    // z ~ WeightFunction on [zmin,zmax] by accept/reject, -1 if it fails;
+    // the accepted z is passed to ZAccepted for the reweighting
+    double SelectZ(const double zmin,const double zmax,const unsigned int cnt);
   public:
     Splitter_Base(std::list<Cluster *> * cluster_list,
-		  Soft_Cluster_Handler * softclusters);
+		  Soft_Cluster_Handler * softclusters,
+		  Flavour_Selector     * flavourselector,
+		  KT_Selector          * ktselector,
+		  Hadronisation_Reweighting * reweighting);
     ~Splitter_Base();
-    virtual void Init(const bool & isgluon);
+    virtual void Init();
     
     virtual bool operator()(Proto_Particle * part1,Proto_Particle * part2,
 			    Proto_Particle * part3=0);
     virtual double WeightFunction(const double & z,
 				  const double & zmin,const double & zmax,
 				  const unsigned int & cnt)=0;
+    virtual void   ZAccepted(const double & z,
+			     const double & zmin,const double & zmax,
+			     const unsigned int & cnt)=0;
   };
   
 }

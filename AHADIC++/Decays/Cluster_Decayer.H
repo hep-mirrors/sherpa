@@ -16,7 +16,10 @@ namespace AHADIC {
     bool Treat(Cluster * cluster);
   public:
     Cluster_Decayer(std::list<Cluster *> * cluster_list,
-		    Soft_Cluster_Handler * softclusters);
+		    Soft_Cluster_Handler * softclusters,
+		    Flavour_Selector     * flavourselector,
+		    KT_Selector          * ktselector,
+		    Hadronisation_Reweighting   * reweighting);
     ~Cluster_Decayer();
     void Init();
     void Reset();

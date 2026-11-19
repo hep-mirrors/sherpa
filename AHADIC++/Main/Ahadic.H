@@ -6,6 +6,7 @@
 #include "AHADIC++/Formation/Singlet_Checker.H"
 #include "AHADIC++/Formation/Gluon_Decayer.H"
 #include "AHADIC++/Tools/Soft_Cluster_Handler.H"
+#include "AHADIC++/Tools/Hadronisation_Reweighting.H"
 #include "AHADIC++/Decays/Cluster_Decayer.H"
 #include "AHADIC++/Tools/Cluster.H"
 #include "ATOOLS/Phys/Blob_List.H"
@@ -22,12 +23,15 @@ namespace AHADIC {
     std::list<Cluster *>        m_cluster_list; 
     std::list<Proto_Particle *> m_hadron_list; 
 
+    Hadronisation_Reweighting     m_reweighting;
     Soft_Cluster_Handler   m_softclusters;
     Beam_Particles_Shifter m_beamparticles;
     Singlet_Former         m_sformer;
     Singlet_Checker        m_singletchecker;
     Gluon_Decayer          m_gluondecayer;
     Cluster_Decayer        m_clusterdecayer;
+    Flavour_Selector       m_flavourselector;
+    KT_Selector            m_ktselector;
 
     bool ExtractSinglets(ATOOLS::Blob * blob);
     bool ShiftBeamParticles();
@@ -46,6 +50,10 @@ namespace AHADIC {
     ~Ahadic();
 
     ATOOLS::Return_Value::code Hadronize(ATOOLS::Blob_List *);
+
+    void FinishEvent(const bool retry) override {
+      m_reweighting.FinishEvent(retry);
+    }
   };
 }
 #endif

@@ -8,9 +8,14 @@ using namespace ATOOLS;
 using namespace std;
 
 Splitter_Base::Splitter_Base(list<Cluster *> * cluster_list,
-			     Soft_Cluster_Handler * softclusters) :
+			     Soft_Cluster_Handler * softclusters,
+			     Flavour_Selector     * flavourselector,
+			     KT_Selector          * ktselector,
+			     Hadronisation_Reweighting * reweighting) :
   p_cluster_list(cluster_list), p_softclusters(softclusters),
-  m_ktorder(false), m_giveup(false), m_ktfac(1.),
+  p_flavourselector(flavourselector), p_ktselector(ktselector),
+  p_reweighting(reweighting),
+  m_ktorder(false), m_giveup(false),
   m_attempts(100),
   m_analyse(false)
 { }
@@ -28,16 +33,13 @@ Splitter_Base::~Splitter_Base() {
   m_histograms.clear();
 }
 
-void Splitter_Base::Init(const bool & isgluon) {
+void Splitter_Base::Init() {
   p_singletransitions = hadpars->GetSingleTransitions();
   p_doubletransitions = hadpars->GetDoubleTransitions();
   p_constituents      = hadpars->GetConstituents();
-  m_flavourselector.InitWeights();
   m_ktorder  = (hadpars->Switch("KT_Ordering")>0);
   m_ktmax    = hadpars->Get("kT_max");
-  m_ktselector.Init(isgluon);
-  m_zselector.Init(this);
-  m_minmass  = m_flavourselector.MinimalMass();
+  m_minmass  = p_flavourselector->MinimalMass();
 }
 
 bool Splitter_Base::
@@ -101,7 +103,7 @@ bool Splitter_Base::MakeSplitting() {
 
 void Splitter_Base::PopFlavours() {
   // Here we should set vetodi = false -- but no heavy baryons (yet)
-  Flavour flav    = m_flavourselector(m_Emax/2.,false);
+  Flavour flav    = (*p_flavourselector)(m_Emax/2.,false);
   // m_barrd = true  if part1 = AntiQuark or DiQuark
   // m_barrd = false if part1 = Quark or AntiDiQuark
   m_newflav[0]    = m_barrd?flav:flav.Bar();
@@ -147,11 +149,11 @@ void Splitter_Base::DetermineMinimalMasses() {
 }
 
 bool Splitter_Base::MakeKinematics() {
-  MakeTransverseMomentum();
-  return (MakeLongitudinalMomenta() && CheckKinematics());
+  return (MakeTransverseMomentum() && MakeLongitudinalMomenta() &&
+	  CheckKinematics());
 }
 
-void Splitter_Base::MakeTransverseMomentum() {
+bool Splitter_Base::MakeTransverseMomentum() {
   m_kt2max = Min(p_part[0]->KT2_Max(),p_part[1]->KT2_Max());
   double ktmax  = Min(m_ktmax,
 		      (m_ktorder?
@@ -163,11 +165,27 @@ void Splitter_Base::MakeTransverseMomentum() {
     msg_Error()<<METHOD<<" yields error ktmax = "<<ktmax
 	       <<" from "<<m_Emax<<", "<<m_popped_mass<<" vs. "
 	       <<" min = "<<m_minmass<<".\n";
-    abort();
+    return false;
   }
-  m_ktfac = 1.;
-  m_kt    = m_ktselector(ktmax,m_ktfac);
+  m_kt    = (*p_ktselector)(ktmax,true);
   m_kt2   = m_kt*m_kt;
   m_phi   = 2.*M_PI*ran->Get();
   m_ktvec = m_kt * Vec4D(0.,cos(m_phi),sin(m_phi),0.);
+  return true;
+}
+
+double Splitter_Base::SelectZ(const double zmin,const double zmax,
+			      const unsigned int cnt) {
+  static const int max_iterations = 100000;
+  for (int it=0;it<max_iterations;++it) {
+    const double z  = zmin+ran->Get()*(zmax-zmin);
+    const double wt = WeightFunction(z,zmin,zmax,cnt);
+    if (ran->Get()<wt) {
+      ZAccepted(z,zmin,zmax,cnt);
+      return z;
+    }
+  }
+  msg_Error()<<METHOD<<": z selection failed after "<<max_iterations
+	     <<" iterations in ["<<zmin<<", "<<zmax<<"]\n";
+  return -1.;
 }
