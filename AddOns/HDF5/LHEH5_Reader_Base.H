@@ -9,6 +9,7 @@
 // serving it as often as its trial count demands, and moving on to the
 // next buffer once the current one is drained -- lives here.
 
+#include <algorithm>
 #include <string>
 
 #include "AddOns/HDF5/LHEH5.H"
@@ -36,6 +37,13 @@ namespace LHEH5 {
     // number of times the event held in p_ampl still has to be handed out
     // (an event carries the number of trials that produced it).
     size_t m_ievt, m_trials;
+    // Number of trials served so far in excess of those in the input. Each
+    // call of ReadEvent counts as one trial, so an event with zero trials,
+    // e.g. the repetition of an overweight event written by Sherpa, still
+    // takes one; it is paid back by serving subsequent events after
+    // correspondingly fewer trials, which keeps the total number of trials
+    // and hence the cross section as given by the input.
+    size_t m_excesstrials;
     // Number of events a single buffer holds at most.
     size_t m_ncache;
     // Describes the event source in user-facing messages.
@@ -139,7 +147,8 @@ namespace LHEH5 {
     LHEH5_Reader_Base(const PHASIC::Event_Reader_Key &key,
 		      const std::string &cachesizekey,
 		      const std::string &sourcedesc):
-      Event_Reader(key), m_ievt(0), m_trials(0), m_ncache(0),
+      Event_Reader(key), m_ievt(0), m_trials(0), m_excesstrials(0),
+      m_ncache(0),
       m_sourcedesc(sourcedesc)
     {
       ATOOLS::Settings& s {ATOOLS::Settings::GetMainSettings()};
@@ -192,6 +201,17 @@ namespace LHEH5 {
       if (p_ampl==NULL) {
 	if (!FillAmplitude())
 	  return NULL;
+	// An event with zero trials would otherwise let m_trials underflow
+	// below, and be followed by practically endless empty trials.
+	if (m_trials==0) {
+	  m_trials=1;
+	  ++m_excesstrials;
+	}
+	else if (m_excesstrials>0) {
+	  const size_t payback(std::min(m_excesstrials,m_trials-1));
+	  m_trials-=payback;
+	  m_excesstrials-=payback;
+	}
       }
       if (m_trials==1) {
 	ATOOLS::Cluster_Amplitude *ampl(p_ampl);
