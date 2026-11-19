@@ -1,4 +1,5 @@
 #include "AHADIC++/Formation/Trivial_Splitter.H"
+#include "AHADIC++/Tools/Hadronisation_Reweighting.H"
 #include "AHADIC++/Tools/Hadronisation_Parameters.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Math/Random.H"
@@ -7,16 +8,19 @@ using namespace AHADIC;
 using namespace ATOOLS;
 using namespace std;
 
-Trivial_Splitter::Trivial_Splitter() {}
+Trivial_Splitter::Trivial_Splitter(Flavour_Selector   * flavourselector,
+				   KT_Selector        * ktselector,
+				   Hadronisation_Reweighting * reweighting) :
+  p_flavourselector(flavourselector),
+  p_ktselector(ktselector),
+  p_reweighting(reweighting)
+{}
 
 void Trivial_Splitter::Init() {
   p_constituents = hadpars->GetConstituents();
   // minmass is the mass of the lightest constituent (usually u/d quark)
   m_kt2max       = sqr(hadpars->Get("kT_max")); 
   m_minmass      = p_constituents->MinMass();
-  m_flavourselector.InitWeights();
-  m_ktselector.Init(false);
-  m_zselector.Init();
 }
 
 bool Trivial_Splitter::operator()(Proto_Particle * part1,
@@ -83,7 +87,7 @@ bool Trivial_Splitter::InitKinematics(bool rescue) {
 }
 
 void Trivial_Splitter::SelectFlavour() {
-  m_newflav      = m_flavourselector(m_E,true);
+  m_newflav      = (*p_flavourselector)(m_E,true);
   m_popped_mass  = p_constituents->Mass(m_newflav);
   m_popped_mass2 = sqr(m_popped_mass);
 }
@@ -91,7 +95,7 @@ void Trivial_Splitter::SelectFlavour() {
 void Trivial_Splitter::FixTransverseMomentum(bool rescue) {
   // for no transverse momentum replace m_ktmax = 0.
   m_ktmax = rescue? 0.: m_E-m_popped_mass-m_minmass/2.;
-  m_kt    = m_ktmax>0.? m_ktselector(m_ktmax) : 0.;
+  m_kt    = m_ktmax>0.? (*p_ktselector)(m_ktmax, false) : 0.;
   m_kt2   = m_kt*m_kt;
   m_phi   = 2.*M_PI*ran->Get();
   m_ktvec = m_kt * Vec4D(0.,cos(m_phi),sin(m_phi),0.);
@@ -110,7 +114,7 @@ bool Trivial_Splitter::FixBetaAndZ() {
   }
   double zmin = Max(1+R2/m_Q2-sqrt(arg2), 1.-sqrt(arg1))/2.;
   double zmax = Min(1-R2/m_Q2+sqrt(arg2), 1.+sqrt(arg1))/2.;
-  m_z    = m_zselector(zmin,zmax);
+  m_z    = zmin+ran->Get()*(zmax-zmin);
   m_beta = 1.-mt2/(m_Q2*m_z*(1.-m_z));
   return true;
 }

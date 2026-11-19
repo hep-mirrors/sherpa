@@ -50,10 +50,14 @@ if multi-particle singlet
 
 
 Singlet_Checker::Singlet_Checker(list<Singlet *> * singlets,
-				 Soft_Cluster_Handler * softclusters) :
+				 Soft_Cluster_Handler * softclusters,
+				 Flavour_Selector     * flavourselector,
+				 KT_Selector          * ktselector,
+				 Hadronisation_Reweighting   * reweighting) :
   Singlet_Tools(),
   p_singlets(singlets), p_softclusters(softclusters),
   p_hadrons(softclusters->GetHadrons()),
+  m_splitter(Trivial_Splitter(flavourselector,ktselector,reweighting)),
   m_direct_transitions(0), m_errors(0)
 {}
 

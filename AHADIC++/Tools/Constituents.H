@@ -13,12 +13,14 @@ namespace AHADIC {
   public:
     double m_mass;
     int    m_ispin;
-    double m_weight, m_smearing;
-    ConstituentCharacteristic(double _m=0., int _is=-1, double _wt=0.) : 
+    std::vector<double> m_weight;
+    double m_smearing;
+    ConstituentCharacteristic(double _m=0., int _is=-1,
+			      std::vector<double> _wt={0.}) :
       m_mass(_m), m_ispin(_is), m_weight(_wt) {}
 
     double Mass()      { return m_mass;     }
-    double TotWeight() { return m_weight;   }
+    double TotWeight(int i=0) { return m_weight[i];   }
     int    ISpin()     { return m_ispin;    }
   };
 
@@ -28,18 +30,21 @@ namespace AHADIC {
   typedef std::map<ATOOLS::Flavour,ConstituentCharacteristic *> FlavCCMap;
   typedef FlavCCMap::iterator FlavCCMap_Iterator;
 
+  class Hadronisation_Reweighting;
+
   class Constituents {
     double m_minmass, m_maxmass;
     ATOOLS::Flavour m_lightest;
   public:
     FlavCCMap CCMap;
-    Constituents(bool=true);
+    size_t m_n_soft_variations {0};
+    Constituents(bool diquarks, Hadronisation_Reweighting * reweighting);
     ~Constituents();
 
     double Mass(const ATOOLS::Flavour & flav);
     double MinMass();
     double MaxMass();
-    double TotWeight(const ATOOLS::Flavour & flav);
+    std::vector<double> Weights(const ATOOLS::Flavour & flav);
     int    ISpin(ATOOLS::Flavour & flav);
 
     const ATOOLS::Flavour & LightestConstituent() const { return m_lightest; }
@@ -125,14 +130,6 @@ namespace AHADIC {
 
     If the flavour is found in the CCMap, its constituent mass is returned; 
     if not, its original mass from the class ATOOLS::Flavour is returned.
-  */
-  /*!
-    \fn double Constituents::TotWeight(ATOOLS::Flavour & flav)
-    \brief The total weight for a given flavour.
-
-    If the flavour is found in the CCMap, its total weight (namely the total weight, given in
-    AHADIC::ConstituentCharacteristic = flavour weight times spin weight) is returned; if not 
-    the method yields 0.
   */
   /*!
     \fn double Constituents::ISpin(ATOOLS::Flavour & flav)

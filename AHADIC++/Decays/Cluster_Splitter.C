@@ -3,21 +3,35 @@
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Math/Random.H"
 #include "ATOOLS/Org/Exception.H"
+#include "ATOOLS/Org/MyStrStream.H"
+#include <limits>
+#include <string>
 
 using namespace AHADIC;
 using namespace ATOOLS;
 using namespace std;
 
 Cluster_Splitter::Cluster_Splitter(list<Cluster *> * cluster_list,
-				   Soft_Cluster_Handler * softclusters) :
-  Splitter_Base(cluster_list,softclusters)
+				   Soft_Cluster_Handler * softclusters,
+				   Flavour_Selector     * flavourselector,
+				   KT_Selector          * ktselector,
+				   Hadronisation_Reweighting   * reweighting) :
+  Splitter_Base(cluster_list,softclusters,flavourselector,ktselector,
+		reweighting)
 {
 }
 
-void Cluster_Splitter::Init(const bool & isgluon) {
-  Splitter_Base::Init(false);
+void Cluster_Splitter::Init() {
+  Splitter_Base::Init();
   m_defmode  = hadpars->Switch("ClusterSplittingForm");
   m_beammode = hadpars->Switch("RemnantSplittingForm");
+  if (p_reweighting->Active() && (m_defmode != 2 || m_beammode != 2)) {
+    THROW(fatal_error, std::string("Reweighting of AHADIC only ported for cluster splitting mode 2.\n")
+                      + "Found CLUSTER_SPLITTING_MODE = " + std::to_string(m_defmode)
+                      + ", REMNANT_CLUSTER_MODE = " + std::to_string(m_beammode) + ".\n"
+                      + "Please adjust your settings.");
+  }
+
   m_alpha[0] = hadpars->Get("alphaL");
   m_beta[0]  = hadpars->Get("betaL");
   m_gamma[0] = hadpars->Get("gammaL");
@@ -84,12 +98,11 @@ void Cluster_Splitter::FixCoefficients() {
       flcnt  = 3;
       m_mode = m_beammode;
     }
-    m_a[i] = m_alpha[flcnt]; // * m_Q/threshold
-    m_b[i] = m_beta[flcnt]  * threshold/m_Q;
-    m_c[i] = m_gamma[flcnt];
+    m_type[i] = flcnt;
     sum_mass += massfac * p_constituents->Mass(flav);
   }
   m_masses = Max(1.,sum_mass);
+  m_betafac = threshold/m_Q;
 }
 
 bool Cluster_Splitter::CalculateLimits() {
@@ -121,9 +134,9 @@ bool Cluster_Splitter::MakeLongitudinalMomentaZ() {
     if (MakeLongitudinalMomentaZSimple()) {
       double weight=1.;
       for (size_t i=0;i<2;i++) {
-	if (m_c[i]>1.e-4) {
+	if (m_gamma[m_type[i]]>1.e-4) {
 	  double DeltaM2 = m_R2[i]-m_minQ2[i];
-	  weight *= DeltaM2>0.?exp(-m_c[i]*DeltaM2/m_sigma[i]):0.;
+	  weight *= DeltaM2>0.?exp(-m_gamma[m_type[i]]*DeltaM2/m_sigma[i]):0.;
 	}
       }
       if (weight>=ran->Get()) return true;
@@ -142,54 +155,129 @@ bool Cluster_Splitter::MakeLongitudinalMomentaZSimple() {
   const int i = (pair || ran->Get()<0.5) ? 0 : 1, j = 1-i;
   if (!m_zpairs.Live(i)) return false;
   if (!pair) {
-    m_z[i] = m_zselector(m_zpairs.Lower(i),m_zpairs.Upper(i),i);
-    m_z[j] = m_zselector(m_zpairs.Lower(j,m_z[i]),m_zpairs.Upper(j,m_z[i]),j);
+    m_z[i] = SelectZ(m_zpairs.Lower(i),m_zpairs.Upper(i),i);
+    if (m_z[i] < 0.) return false;
+    m_z[j] = SelectZ(m_zpairs.Lower(j,m_z[i]),m_zpairs.Upper(j,m_z[i]),j);
+    if (m_z[j] < 0.) return false;
   }
   else {
-    double c[2];
-    for (int k=0;k<2;++k)
-      c[k] = Z_Pair_Selector::Exponent(m_c[k],m_kt02,m_kt2+m_masses*m_masses);
-    if (!m_zpairs(m_a,m_b,c,m_z)) {
+    double alpha[2], beta[2], c[2];
+    for (int k=0;k<2;++k) {
+      const int t = m_type[k];
+      alpha[k] = m_alpha[t];
+      beta[k]  = m_beta[t]*m_betafac;
+      c[k]     = Z_Pair_Selector::Exponent(m_gamma[t],m_kt02,
+                                           m_kt2+m_masses*m_masses);
+    }
+    if (!m_zpairs(alpha,beta,c,m_z)) {
       // no pair, the cluster decays instead
       if (m_zpairs.GaveUp()) m_giveup = true;
       return false;
     }
   }
   for (size_t i=0;i<2;i++) m_R2[i] = m_z[i]*(1.-m_z[1-i])*m_Q2-m_kt2;
-  return (m_R2[0]>=m_mdec2[0]+m_kt2) && (m_R2[1]>=m_mdec2[1]+m_kt2);
+  if (m_R2[0]<m_mdec2[0]+m_kt2 || m_R2[1]<m_mdec2[1]+m_kt2) return false;
+  if (pair && p_reweighting->DoClusterSplittingReweighting(m_nsplit))
+    p_reweighting->ClusterPairReweighting(m_type,m_z,m_zmin,m_zmax,m_zpairs,
+                                          m_betafac,m_kt2+m_masses*m_masses);
+  return true;
+}
+
+bool Cluster_Splitter::CheckKinematics() {
+  for (size_t i=0;i<2;i++) {
+    if(m_z[i] < m_zmin[i] || m_zmax[i] < m_z[i])
+      return false;
+    m_R2[i] = m_z[i]*(1.-m_z[1-i])*m_Q2-m_kt2;
+    if (m_R2[i]<m_mdec2[i]+m_kt2)
+      return false;
+  }
+  return true;
+}
+
+double Cluster_Splitter::FragmentationFunction(double z, double zmin, double zmax,
+					       int cnt) {
+  const auto type {m_type[cnt]};
+  return FragmentationFunction(z, zmin, zmax,
+			       m_alpha[type], m_beta[type]*m_betafac,
+			       m_gamma[type], m_kt02);
+}
+
+double Cluster_Splitter::FragmentationFunction(double z, double zmin, double zmax,
+					       double alpha, double beta,
+					       double gamma, double kt02) {
+  // don't rewrite the expressions, the random number sequence depends on them
+  if (m_mode == 2) {
+    const double c = Z_Pair_Selector::Exponent(gamma,kt02,
+                                               m_kt2+m_masses*m_masses);
+    double probe[4] = { zmin, zmax, 0., 0. };
+    size_t nprobe = 2;
+    const double A = alpha + beta;
+    if (std::abs(A) > 1e-10) {
+      const double disc = sqr(alpha - c) + 4. * A * c;
+      if (disc >= 0.) {
+        for (const double sign : {1., -1.}) {
+          const double z_crit = ((alpha - c) + sign * sqrt(disc)) / (2. * A);
+          if (z_crit > zmin && z_crit < zmax)
+            probe[nprobe++] = z_crit;
+        }
+      }
+    } else if (std::abs(alpha - c) > 1e-10) {
+      const double z_crit = c / (c - alpha);
+      if (z_crit > zmin && z_crit < zmax)
+        probe[nprobe++] = z_crit;
+    }
+    auto g = [&](double _z) {
+      return pow(_z, alpha) * pow(1.-_z, beta) * exp(-c / _z);
+    };
+    auto lg = [&](double _z) {
+      return alpha*std::log(_z) + beta*std::log1p(-_z) - c/_z;
+    };
+    // same interval and shape for all trials of one SelectZ, reuse the max
+    if (zmin==m_normkey[0] && zmax==m_normkey[1] && alpha==m_normkey[2] &&
+        beta==m_normkey[3] && c==m_normkey[4])
+      return m_lognorm ? std::min(1.0, std::exp(lg(z) - m_norm))
+                       : std::min(1.0, g(z) / m_norm);
+    m_normkey[0] = zmin; m_normkey[1] = zmax;
+    m_normkey[2] = alpha; m_normkey[3] = beta; m_normkey[4] = c;
+    double norm = std::max(g(probe[0]), g(probe[1]));
+    for (size_t i=2; i<nprobe; ++i) norm = std::max(norm, g(probe[i]));
+    m_lognorm = !(norm >= std::numeric_limits<double>::min() && std::isfinite(norm));
+    if (!m_lognorm) {
+      m_norm = norm;
+      return std::min(1.0, g(z) / norm);
+    }
+
+    // exp(-c/z) under- or overflows (about 1 in 7e6), compare in log space
+    double lognorm = std::max(lg(probe[0]), lg(probe[1]));
+    for (size_t i=2; i<nprobe; ++i) lognorm = std::max(lognorm, lg(probe[i]));
+    m_norm = lognorm;
+    return std::min(1.0, std::exp(lg(z) - lognorm));
+  }
+
+  auto f = [&](double _z) {
+    return pow(_z, alpha) * pow(1.-_z, beta);
+  };
+  double norm = std::max(f(zmin), f(zmax));
+  if (std::abs(alpha + beta) > 1e-10) {
+    const double z_mode = alpha / (alpha + beta);
+    if (z_mode > zmin && z_mode < zmax)
+      norm = std::max(norm, f(z_mode));
+  }
+  return std::min(1.0, f(z) / norm);
 }
 
 double Cluster_Splitter::
 WeightFunction(const double & z,const double & zmin,const double & zmax,
 	       const unsigned int & cnt) {
-  // identical, just have to check the m_a, m_b, m_c
-  double norm = 1., arg;
-  double value = 1.;
-  if (m_a[cnt]>=0.) norm *= pow(zmax,m_a[cnt]);
-               else norm *= pow(zmin,m_a[cnt]);
-  if (m_b[cnt]>=0.) norm *= pow(1.-zmin,m_b[cnt]);
-               else norm *= pow(1.-zmax,m_b[cnt]);
-  double wt = pow(z,m_a[cnt]) * pow(1.-z,m_b[cnt]);
+  return FragmentationFunction(z, zmin, zmax, cnt);
+}
 
-  value = wt/norm;
-
-  if (m_mode==2) {
-    arg   = Z_Pair_Selector::Exponent(m_c[cnt],m_kt02,m_kt2+m_masses*m_masses);
-    value *= exp(-arg*((zmax-z)/(z*zmax)));
-    norm *= exp(-arg/zmax);
-    wt   *= exp(-arg/z);
-  }
-
-  if (wt>norm) {
-    msg_Error()<<"Error in "<<METHOD<<": wt(z) = "<<wt<<"("<<z<<") "
-	       <<"for wtmax = "<<norm<<" "
-	       <<"[a, b, c = "<<m_a[cnt]<<", "<<m_b[cnt]<<", "<<m_c[cnt]<<"] from \n"
-	       <<"a part = "<<pow(z,m_a[cnt])<<"/"<<pow(zmax,m_a[cnt])<<", "
-	       <<"b part = "<<pow(1.-z,m_b[cnt])<<"/"<<pow(1.-zmin,m_b[cnt])<<", "
-	       <<"c part = "<<exp(-arg/z)<<"/"<<exp(-arg/zmax)<<".\n";
-    THROW(fatal_error,"wt is larger than assumed wtmax - this should never happen.");
-  }
-  return value;
+void Cluster_Splitter::ZAccepted(const double & z,
+				 const double & zmin,const double & zmax,
+				 const unsigned int & cnt) {
+  if(!p_reweighting->DoClusterSplittingReweighting(m_nsplit)) return;
+  p_reweighting->ClusterZReweighting(m_type[cnt],z,zmin,zmax,m_betafac,
+                                     m_kt2+m_masses*m_masses);
 }
 
 bool Cluster_Splitter::RecalculateZs() {
@@ -223,8 +311,9 @@ bool Cluster_Splitter::MakeLongitudinalMomentaMass() {
     if (MakeLongitudinalMomentaMassSimple()) {
       double weight=1.;
       for (size_t i=0;i<2;i++) {
-	if (m_a[i]>1.e-4) weight *= pow(m_z[i],m_a[i]);
-	if (m_b[i]>1.e-4)  weight *= pow(1.-m_z[i],m_b[i]);
+	if (m_alpha[m_type[i]]>1.e-4) weight *= pow(m_z[i],m_alpha[m_type[i]]);
+	const double beta = m_beta[m_type[i]]*m_betafac;
+	if (beta>1.e-4)  weight *= pow(1.-m_z[i],beta);
       }
       if (weight>=ran->Get()) return true;
     }
@@ -234,7 +323,7 @@ bool Cluster_Splitter::MakeLongitudinalMomentaMass() {
 
 double Cluster_Splitter::DeltaM(const size_t & cl) {
   double deltaM, deltaMmax = m_Q-sqrt(m_m2min[0])-sqrt(m_m2min[1]);
-  double sigma = 1./(m_c[cl] * sqrt(m_kt02));
+  double sigma = 1./(m_gamma[m_type[cl]] * sqrt(m_kt02));
   double arg  =  1.-exp(-sigma * deltaMmax);
   long int trials = 1000;
   do {
@@ -353,6 +442,7 @@ Cluster * Cluster_Splitter::MakeCluster(size_t i) {
   Cluster * cluster;
   if (i==0) cluster = new Cluster(p_part[0],newp);
   if (i==1) cluster = new Cluster(newp,p_part[1]);
+  cluster->m_nsplit = m_nsplit + 1;
   newp->SetGeneration(p_part[i]->Generation()+1);
   p_part[i]->SetGeneration(p_part[i]->Generation()+1);
   if (m_analyse) {

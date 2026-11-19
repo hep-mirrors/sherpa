@@ -25,6 +25,7 @@ namespace AHADIC {
 
     static std::set<Cluster *> s_clusters;
     static void Reset();
+    int m_nsplit {0};
     
     friend std::ostream & operator<<(std::ostream &,const Cluster &);
   };

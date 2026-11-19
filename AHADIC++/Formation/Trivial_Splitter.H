@@ -4,19 +4,20 @@
 #include "AHADIC++/Tools/Singlet_Tools.H"
 #include "AHADIC++/Tools/Flavour_Selector.H"
 #include "AHADIC++/Tools/KT_Selector.H"
-#include "AHADIC++/Tools/Z_Selector.H"
 #include "AHADIC++/Tools/Constituents.H"
 #include "AHADIC++/Tools/Proto_Particle.H"
 #include "ATOOLS/Math/Poincare.H"
 #include <list>
 
 namespace AHADIC {
+  class Hadronisation_Reweighting;
+
   class Trivial_Splitter {
   private:
     Constituents         * p_constituents;
-    Flavour_Selector       m_flavourselector;
-    KT_Selector            m_ktselector;
-    Z_Selector             m_zselector;
+    Flavour_Selector     * p_flavourselector;
+    KT_Selector          * p_ktselector;
+    Hadronisation_Reweighting   * p_reweighting;
     
     double m_kt2max, m_minmass;
 
@@ -43,7 +44,9 @@ namespace AHADIC {
     bool Rescue();
     void ConstructRescueMomenta();
  public:
-    Trivial_Splitter();
+    Trivial_Splitter(Flavour_Selector   * flavourselector,
+		     KT_Selector        * ktselector,
+		     Hadronisation_Reweighting * reweighting);
     ~Trivial_Splitter() {}  
     void Init();
     

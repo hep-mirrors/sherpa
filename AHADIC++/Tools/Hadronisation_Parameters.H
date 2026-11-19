@@ -20,6 +20,8 @@ namespace AHADIC {
     static long int s_AHAclusters;
   };
 
+  class Hadronisation_Reweighting;
+
   class Hadronisation_Parameters {
   private:
     int                  m_shower;
@@ -29,8 +31,8 @@ namespace AHADIC {
     
     std::map<std::string,int>    m_switchmap;
     std::map<std::string,double> m_parametermap;
+    std::map<std::string,std::vector<double>> m_parametermap_vecs;
     
-    void ReadParameters();
     void ReadPoppingParameters();
     void ReadMesonWeights();
     void ReadSplittingParameters();
@@ -39,8 +41,10 @@ namespace AHADIC {
     Hadronisation_Parameters();
     ~Hadronisation_Parameters();
 
-    void Init(std::string);
+    void ReadParameters(std::string shower);
+    void Init(Hadronisation_Reweighting * reweighting);
     const double Get(std::string keyword) const;
+    std::vector<double> GetVariationVector(const std::string& keyword) const;
     const int    Switch(std::string keyword) const;
 
     Constituents          * GetConstituents()       { return p_constituents; }

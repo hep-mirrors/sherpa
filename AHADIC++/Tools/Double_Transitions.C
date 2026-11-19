@@ -1,4 +1,5 @@
 #include "AHADIC++/Tools/Double_Transitions.H"
+#include "AHADIC++/Tools/Hadronisation_Reweighting.H"
 #include "AHADIC++/Tools/Hadronisation_Parameters.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/Exception.H"
@@ -9,18 +10,21 @@ using namespace AHADIC;
 using namespace ATOOLS;
 using namespace std;
 
-Double_Transitions::Double_Transitions(Single_Transitions * singles) :
+Double_Transitions::Double_Transitions(Single_Transitions * singles,
+				       Hadronisation_Reweighting * reweighting) :
   m_wtthres(1.e-6),
-  m_charm_strange_modifier(hadpars->Get("CharmStrange_Enhancement")),
-  m_beauty_strange_modifier(hadpars->Get("BeautyStrange_Enhancement")),
-  m_charm_baryon_modifier(hadpars->Get("CharmBaryon_Enhancement")),
-  m_beauty_baryon_modifier(hadpars->Get("BeautyBaryon_Enhancement"))
+  m_charm_strange_modifier(reweighting->GetVariationVector("CharmStrange_Enhancement")),
+  m_beauty_strange_modifier(reweighting->GetVariationVector("BeautyStrange_Enhancement")),
+  m_charm_baryon_modifier(reweighting->GetVariationVector("CharmBaryon_Enhancement")),
+  m_beauty_baryon_modifier(reweighting->GetVariationVector("BeautyBaryon_Enhancement"))
 {
-  FillMap(singles);
+  m_n_soft_variations = reweighting->NumberOfSoftVariations();
+  FillMap(singles, reweighting);
   Normalise();
 }
 
-void Double_Transitions::FillMap(Single_Transitions * singletransitions)
+void Double_Transitions::FillMap(Single_Transitions * singletransitions,
+				 Hadronisation_Reweighting * reweighting)
 {
   Constituents * constituents     = hadpars->GetConstituents();
   Single_Transition_Map * singles = singletransitions->GetMap();
@@ -35,25 +39,30 @@ void Double_Transitions::FillMap(Single_Transitions * singletransitions)
       Flavour_Pair pair;
       pair.first         = pair1.first;
       pair.second        = pair2.second;
-      double weight      = constituents->TotWeight(popped.Bar());
-      if (weight<1.e-6) continue;
+      std::vector<double> popweights(constituents->Weights(popped.Bar()));
+      std::vector<double> modifiers(m_n_soft_variations, 1.);
+      auto scale = [this,&modifiers](const std::vector<double> & factors) {
+	for (size_t ivar=0; ivar<m_n_soft_variations; ++ivar) modifiers[ivar] *= factors[ivar];
+      };
+      reweighting->CheckPoppingGuard(popped.Bar(), popweights, m_wtthres);
+      if (popweights[0]<m_wtthres) continue;
       if (2.*constituents->Mass(popped)+0.1<
 	  constituents->Mass(pair.first)+constituents->Mass(pair.second))
-	weight = 1.;
+	std::fill(popweights.begin(), popweights.end(), 1);
       if (popped.IsDiQuark()) {
-	if (int(pair.first.Kfcode())==4)  weight *= m_charm_baryon_modifier;
-	if (int(pair.second.Kfcode())==4) weight *= m_charm_baryon_modifier;
-	if (int(pair.first.Kfcode())==5)  weight *= m_beauty_baryon_modifier;
-	if (int(pair.second.Kfcode())==5) weight *= m_beauty_baryon_modifier;
+	if (int(pair.first.Kfcode())==4)  scale(m_charm_baryon_modifier);
+	if (int(pair.second.Kfcode())==4) scale(m_charm_baryon_modifier);
+	if (int(pair.first.Kfcode())==5)  scale(m_beauty_baryon_modifier);
+	if (int(pair.second.Kfcode())==5) scale(m_beauty_baryon_modifier);
       }
       if (popped.Kfcode()==3 ||
 	  popped.Kfcode()==3101 || popped.Kfcode()==3103 ||
 	  popped.Kfcode()==3201 || popped.Kfcode()==3203 ||
 	  popped.Kfcode()==3303) {
-	if (int(pair.first.Kfcode())==4)  weight *= m_charm_strange_modifier;
-	if (int(pair.second.Kfcode())==4) weight *= m_charm_strange_modifier;
-	if (int(pair.first.Kfcode())==5)  weight *= m_beauty_strange_modifier;
-	if (int(pair.second.Kfcode())==5) weight *= m_beauty_strange_modifier;
+	if (int(pair.first.Kfcode())==4)  scale(m_charm_strange_modifier);
+	if (int(pair.second.Kfcode())==4) scale(m_charm_strange_modifier);
+	if (int(pair.first.Kfcode())==5)  scale(m_beauty_strange_modifier);
+	if (int(pair.second.Kfcode())==5) scale(m_beauty_strange_modifier);
       }
       if (m_transitions.find(pair)==m_transitions.end())
 	m_transitions[pair] = new Double_Transition_List;
@@ -64,9 +73,13 @@ void Double_Transitions::FillMap(Single_Transitions * singletransitions)
 	  Flavour_Pair hads;
 	  hads.first  = hit1->first;
 	  hads.second = hit2->first;
-	  double wt   = weight*hit1->second*hit2->second;
-	  if (wt<m_wtthres) continue;
-	  (*m_transitions[pair])[hads] = wt;
+	  std::vector<double> weights;
+	  for (size_t ivar=0; ivar<m_n_soft_variations; ++ivar) {
+	    double wt = modifiers[ivar]*hit1->second[ivar]*hit2->second[ivar];
+	    weights.push_back(popweights[ivar] * wt);
+	  }
+	  // no cut on the weight here, a variation could cross it
+	  (*m_transitions[pair])[hads] = weights;
 	}
       }
     }
@@ -76,13 +89,17 @@ void Double_Transitions::FillMap(Single_Transitions * singletransitions)
 void Double_Transitions::Normalise() {
   for (Double_Transition_Map::iterator dtmit=m_transitions.begin();
        dtmit!=m_transitions.end();dtmit++) {
-    double totweight = 0.;
+    std::vector<double> totweights(m_n_soft_variations,0);
     for (Double_Transition_List::iterator dtlit=dtmit->second->begin();
-	 dtlit!=dtmit->second->end();dtlit++)
-      totweight += dtlit->second;
+	 dtlit!=dtmit->second->end();dtlit++) {
+      for (size_t ivar=0; ivar<m_n_soft_variations; ++ivar)
+	totweights[ivar] += dtlit->second[ivar];
+    }
     for (Double_Transition_List::iterator dtlit=dtmit->second->begin();
-	 dtlit!=dtmit->second->end();dtlit++)
-      dtlit->second /= totweight;
+	 dtlit!=dtmit->second->end();dtlit++){
+      for (size_t ivar=0; ivar<m_n_soft_variations; ++ivar)
+	if (totweights[ivar] != 0.) dtlit->second[ivar] /= totweights[ivar];
+    }
   }
 }
 
@@ -109,15 +126,15 @@ void Double_Transitions::Print(const bool & full) {
 	checkit[dtlit->first.first] = 0.;
       if (checkit.find(dtlit->first.second)==checkit.end())
 	checkit[dtlit->first.second] = 0.;
-      checkit[dtlit->first.first]  += dtlit->second;
-      checkit[dtlit->first.second] += dtlit->second;
+      checkit[dtlit->first.first]  += dtlit->second[0];
+      checkit[dtlit->first.second] += dtlit->second[0];
       if (full)
 	msg_Out()<<"  -> ["<<dtlit->first.first<<" + "
 		 <<dtlit->first.second<<"], "
 		 <<"weight = "<<dtlit->second<<"\n";
       if (count) {
-	if (dtlit->first.first.IsBaryon()) baryon += dtlit->second;
-	else meson += dtlit->second;
+	if (dtlit->first.first.IsBaryon()) baryon += dtlit->second[0];
+	else meson += dtlit->second[0];
       }
     }
     if (count) msg_Out()<<" --> meson/baryon rate = "

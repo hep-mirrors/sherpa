@@ -8,8 +8,11 @@ namespace AHADIC {
   class Gluon_Splitter : public Splitter_Base {
   private:
     int    m_mode;
-    double m_alpha, m_arg, m_x, m_y, m_lastmass;
+    std::vector<double> m_alpha;
+    std::vector<double> m_zprobs;
+    double m_arg, m_x, m_y, m_lastmass;
     bool   m_lastB, m_lastC;
+    size_t m_n_gluon_variations {0};
     
     long int  m_kin_fails{ 0 };
     
@@ -26,17 +29,28 @@ namespace AHADIC {
     void      UpdateSpectator(const ATOOLS::Vec4D & clumom);
   public:
     Gluon_Splitter(std::list<Cluster *> * cluster_list,
-		   Soft_Cluster_Handler * softclusters) :
-      Splitter_Base(cluster_list,softclusters) {}
+		   Soft_Cluster_Handler * softclusters,
+		   Flavour_Selector     * flavourselector,
+		   KT_Selector          * ktselector,
+		   Hadronisation_Reweighting   * reweighting) :
+      Splitter_Base(cluster_list,softclusters,flavourselector,ktselector,
+		    reweighting) {}
     ~Gluon_Splitter();
 
-    void   Init(const bool & isgluon=true);
+    void   Init();
+    double FragmentationFunction(double z, double zmin, double zmax, double a);
+    double FragmentationFunctionProb(double z, double zmin, double zmax, double a);
     double WeightFunction(const double & z,
 			  const double & zmin=0.,const double & zmax=1.,
 			  const unsigned int & cnt=0);
     inline void GetLast(double & lastmass, bool & isB, bool & isC) {
       lastmass = m_lastmass; isB = m_lastB; isC = m_lastC;
     }
+
+    void   ZAccepted(const double & z,
+		     const double & zmin,const double & zmax,
+		     const unsigned int & cnt);
+
   };
 }
 

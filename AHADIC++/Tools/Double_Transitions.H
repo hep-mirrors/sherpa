@@ -2,6 +2,7 @@
 #define AHADIC_Tools_Double_Transitions_H
 
 #include "AHADIC++/Tools/Single_Transitions.H"
+#include "ATOOLS/Org/Message.H"
 
 
 namespace AHADIC {
@@ -19,23 +20,28 @@ namespace AHADIC {
     }
   };
 
-  typedef std::map<Flavour_Pair,double,
+  typedef std::map<Flavour_Pair,std::vector<double>,
   		   Flavour_Pair_Sorting_Mass>         Double_Transition_List;
 
   typedef std::map<Flavour_Pair,
 		   Double_Transition_List *>          Double_Transition_Map;
   
+  class Hadronisation_Reweighting;
+
   class Double_Transitions {
   private:
     Double_Transition_Map m_transitions;
     double m_wtthres;
-    double m_charm_strange_modifier, m_beauty_strange_modifier;
-    double m_charm_baryon_modifier, m_beauty_baryon_modifier;
+    std::vector<double> m_charm_strange_modifier, m_beauty_strange_modifier;
+    std::vector<double> m_charm_baryon_modifier, m_beauty_baryon_modifier;
 
-    void FillMap(Single_Transitions * singles);
+    void FillMap(Single_Transitions * singles,
+		 Hadronisation_Reweighting * reweighting);
     void Normalise();
+    size_t m_n_soft_variations {0};
   public:
-    Double_Transitions(Single_Transitions * singles);
+    Double_Transitions(Single_Transitions * singles,
+		       Hadronisation_Reweighting * reweighting);
     ~Double_Transitions();
     
     Flavour_Pair             GetLightestTransition(const Flavour_Pair & flavs);

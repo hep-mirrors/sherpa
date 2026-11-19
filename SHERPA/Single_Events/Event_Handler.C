@@ -148,7 +148,8 @@ void Event_Handler::ResetNonPerturbativePhases()
 {
   for (Phase_Iterator pit=p_phases->begin();pit!=p_phases->end();++pit) {
     if ((*pit)->Type()==eph::Hadronization) {
-      (*pit)->CleanUp();
+      // mode 1: the event is retried from the parton shower
+      (*pit)->CleanUp(1);
     }
   }
 }

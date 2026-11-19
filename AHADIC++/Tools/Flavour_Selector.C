@@ -1,4 +1,5 @@
 #include "AHADIC++/Tools/Flavour_Selector.H"
+#include "AHADIC++/Tools/Hadronisation_Reweighting.H"
 #include "AHADIC++/Tools/Hadronisation_Parameters.H"
 #include "AHADIC++/Tools/Constituents.H"
 #include "ATOOLS/Math/Random.H"
@@ -7,7 +8,8 @@
 using namespace AHADIC;
 using namespace ATOOLS;
 
-Flavour_Selector::Flavour_Selector() {}
+Flavour_Selector::Flavour_Selector(Hadronisation_Reweighting * reweighting) :
+  p_reweighting(reweighting) {}
 
 Flavour_Selector::~Flavour_Selector() {
   for (FDIter fdit=m_options.begin();fdit!=m_options.end();fdit++) 
@@ -17,42 +19,62 @@ Flavour_Selector::~Flavour_Selector() {
   
 ATOOLS::Flavour Flavour_Selector::
 operator()(const double & Emax,const bool & vetodi) {
-  double disc = Norm(Emax,vetodi) * ran->Get();
+  ATOOLS::Flavour ret;
+
+  Norm(Emax,vetodi);
+
+  double disc {m_norms[0] * ran->Get()};
   for (FDIter fdit=m_options.begin();fdit!=m_options.end();fdit++) {
     if (vetodi && fdit->first.IsDiQuark()) continue;
-    if (fdit->second->popweight>0. && fdit->second->massmin<Emax/2.) 
-      disc -= fdit->second->popweight;
+    if (fdit->second->popweights[0]>0. && fdit->second->massmin<Emax/2.)
+      disc -= fdit->second->popweights[0];
     if (disc<=0.) {
       // have to bar flavours for diquarks
-      return fdit->first.IsDiQuark()?fdit->first.Bar():fdit->first;
+      ret = fdit->first.IsDiQuark()?fdit->first.Bar():fdit->first;
+      break;
     }
   }
-  THROW(fatal_error, "No flavour selected.");
+
+  auto opt {m_options.find(ret)};
+  if(opt == m_options.end())
+    opt = m_options.find(ret.Bar());
+  if(opt == m_options.end())
+    THROW(fatal_error, "No flavour selected.");
+  if(m_norms[0] == 0) return ret;
+  if (p_reweighting->Active() && m_n_flavour_variations > 1) {
+    for (size_t ivar=0; ivar<m_n_flavour_variations; ++ivar)
+      m_probs[ivar] = opt->second->popweights[ivar] / m_norms[ivar];
+    p_reweighting->FlavourSelectionReweighting(m_probs);
+  }
+
+  return ret;
 }
 
-double Flavour_Selector::Norm(const double & mmax,const bool & vetodi) 
+void Flavour_Selector::Norm(const double & mmax,const bool & vetodi)
 {
-  double sumwt(0.), wt;
+  std::fill(m_norms.begin(), m_norms.end(), 0);
   for (FDIter fdit=m_options.begin();fdit!=m_options.end();fdit++) {
     if (vetodi && fdit->first.IsDiQuark()) continue;
-    if (fdit->second->popweight>0. && fdit->second->massmin<mmax/2.) {
-      wt = fdit->second->popweight; 
-      sumwt += wt;
+    if (fdit->second->popweights[0]>0. && fdit->second->massmin<mmax/2.) {
+      for (size_t ivar=0; ivar<m_n_flavour_variations; ++ivar)
+        m_norms[ivar] += fdit->second->popweights[ivar];
     }   
   } 
-  return sumwt;
 }
 
-void Flavour_Selector::InitWeights() {
+void Flavour_Selector::Init() {
   Constituents * constituents(hadpars->GetConstituents());
   m_mmin = constituents->MinMass();
+  m_n_flavour_variations = p_reweighting->NumberOfFlavourVariations();
+  m_norms.resize(m_n_flavour_variations);
+  m_probs.resize(m_n_flavour_variations);
   DecaySpecs * decspec;
   for (FlavCCMap_Iterator fdit=constituents->CCMap.begin();
        fdit!=constituents->CCMap.end();fdit++) {
     if (!fdit->first.IsAnti()) {
       decspec = new DecaySpecs;
-      decspec->popweight = constituents->TotWeight(fdit->first);
       decspec->massmin   = constituents->Mass(fdit->first);
+      decspec->popweights = constituents->Weights(fdit->first);
       m_options[fdit->first] = decspec;
     }
   }

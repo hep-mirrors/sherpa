@@ -13,28 +13,39 @@ using namespace std;
 
 
 Ahadic::Ahadic(string shower) :
-  m_softclusters(Soft_Cluster_Handler(&m_hadron_list)),
+  m_reweighting(),
+  m_flavourselector(&m_reweighting),
+  m_ktselector(KT_Selector(&m_reweighting)),
+  m_softclusters(Soft_Cluster_Handler(&m_hadron_list,&m_ktselector,&m_reweighting)),
   m_beamparticles(Beam_Particles_Shifter(&m_singlet_list, &m_softclusters)),
   m_sformer(Singlet_Former(&m_singlet_list)),
-  m_singletchecker(Singlet_Checker(&m_singlet_list, &m_softclusters)),
-  m_gluondecayer(Gluon_Decayer(&m_cluster_list, &m_softclusters)),
-  m_clusterdecayer(Cluster_Decayer(&m_cluster_list, &m_softclusters))
+  m_singletchecker(Singlet_Checker(&m_singlet_list, &m_softclusters,&m_flavourselector,&m_ktselector,&m_reweighting)),
+  m_gluondecayer(Gluon_Decayer(&m_cluster_list, &m_softclusters,&m_flavourselector,&m_ktselector,&m_reweighting)),
+  m_clusterdecayer(Cluster_Decayer(&m_cluster_list, &m_softclusters, &m_flavourselector,&m_ktselector,&m_reweighting))
 {
   rpa->gen.AddCitation(1, "Ahadic is described in \\cite{Chahal:2022rid}.");
   ReadMassParameters();
   // hadpars is a module-global singleton: construct + initialise it exactly
   // once behind a guard (and delete/null it in ~Ahadic), so a second
   // fragmentation handler does not leak the first one's tables.
-  if (!hadpars) {
+  const bool newhadpars = !hadpars;
+  if (newhadpars) {
     hadpars = new Hadronisation_Parameters();
-    hadpars->Init(shower);
+    hadpars->ReadParameters(shower);
   }
+
+  m_reweighting.Initialize();
+
+  if (newhadpars) hadpars->Init(&m_reweighting);
+
+  m_flavourselector.Init();
   m_sformer.Init();
   m_beamparticles.Init();
   m_softclusters.Init();
   m_singletchecker.Init();
   m_gluondecayer.Init();
   m_clusterdecayer.Init();
+  m_ktselector.Init();
 }
 
 Ahadic::~Ahadic()
@@ -46,14 +57,19 @@ Ahadic::~Ahadic()
 Return_Value::code Ahadic::Hadronize(Blob_List * blobs)
 {
   static std::string mname(METHOD);
+  bool hadronized = false;
   Return_Value::IncCall(mname);
   Return_Value::code result = Return_Value::Nothing;
+
+  m_reweighting.ResetCall();
+
   for (Blob_List::iterator blit = blobs->begin(); blit != blobs->end();) {
     if ((*blit)->Has(blob_status::needs_hadronization)) {
       Blob* blob = (*blit);
       result = Hadronize(blob);
       switch (result) {
       case Return_Value::Success:
+        hadronized = true;
         break;
       case Return_Value::Retry_Event:
       case Return_Value::New_Event:
@@ -81,6 +97,14 @@ Return_Value::code Ahadic::Hadronize(Blob_List * blobs)
     blit++;
   }
   if (m_shrink) Shrink(blobs);
+
+  if (hadronized && m_reweighting.Active()) {
+    Blob *blob(blobs->FindFirst(btp::Signal_Process));
+    if (blob == NULL)
+      blob = blobs->FindFirst(btp::Hard_Collision);
+    m_reweighting.ApplyVariationWeights(blob);
+  }
+
   return result;
 }
 

@@ -33,7 +33,10 @@ namespace AHADIC {
     bool LastStep();
   public:
     Gluon_Decayer(std::list<Cluster *> * cluster_list,
-		  Soft_Cluster_Handler * softclusters);
+		  Soft_Cluster_Handler * softclusters,
+		  Flavour_Selector     * flavourselector,
+		  KT_Selector          * ktselector,
+		  Hadronisation_Reweighting   * reweighting);
     ~Gluon_Decayer();
     void Init();
     void Reset();    
