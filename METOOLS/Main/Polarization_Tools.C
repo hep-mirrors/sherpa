@@ -20,8 +20,6 @@
 using namespace METOOLS;
 using namespace ATOOLS;
 using namespace std;
-//using SpinorBasis = std::vector<Polarization_Spinor>;
-
 
 Polarization_Vector::Polarization_Vector(Vec4D p, bool anti,
                                          bool out) : std::vector<Vec4C>()
@@ -45,16 +43,6 @@ Polarization_Vector::Polarization_Vector(Vec4D p, Vec4D ref_mom) : std::vector<V
   pop_back();
 }
 
-/*void Polarization_Spinor::Init(Vec4D p, Vec4D ref_mom)
-{
-  if (std::fabs(ref_mom.Abs2()) > 1e-8) {      // vorher: ref_mom.Abs2() > 1e-8
-    THROW(fatal_error, "new reference vector has to be light-like")
-  }
-  m_k  = ref_mom;
-  m_kp = SpinorType(1,  m_k);
-  m_km = SpinorType(-1, m_k);
-}
-*/
 void Polarization_Spinor::Init(
     Vec4D p,
     Vec4D ref_mom)
@@ -70,76 +58,46 @@ void Polarization_Spinor::Init(
               "new reference vector has to be light-like")
     }
 
-  
     m_k = ref_mom;
-
     m_kp = SpinorType(-1, m_k);
-
-
     m_km = SpinorType(+1, m_k);
 
 }
 Polarization_Spinor_Basis::Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,double M2,const ATOOLS::Vec4D& ref_mom,bool anti, bool out)
 {
     m_s.reserve(2);
-
     // Helicity -1
     m_s.emplace_back(p, M2, -1, ref_mom, anti, out);
-
     // Helicity +1
     m_s.emplace_back(p, M2, +1, ref_mom, anti, out);
 
 }
+
 Polarization_Spinor_Basis::Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,double M2,bool anti,bool out)
   : Polarization_Spinor_Basis(p,M2,ATOOLS::Vec4D(1.0, 0.0, 1.0, 0.0),anti,out)
 {
 }
-/*Polarization_Spinor_Basis::Polarization_Spinor_Basis(const ATOOLS::Vec4D& p, double M2,const ATOOLS::Vec4D& ref_mom, bool anti, bool out) {
-  std::cerr << "[CTOR 1] Start"
-              << " anti=" << anti
-              << " out=" << out
-              << " p=" << p
-              << " M2=" << M2
-              << " ref=" << ref_mom
-              << std::endl;
-  m_s.reserve(2);
-  std::cerr << "[CTOR 2] Reserve done" << std::endl;
-
-  m_s.emplace_back(METOOLS::CSpinor<double>(1, 1, +1, p, 0, 0, 0, 0, M2), +1);
-  std::cerr << "[CTOR 3] First spinor done" << std::endl;
-
-  m_s.emplace_back(METOOLS::CSpinor<double>(1, 1, -1, p, 0, 0, 0, 0, M2), -1);
-  std::cerr << "[CTOR 4] Second spinor done"
-              << " size=" << m_s.size()
-              << std::endl;
-  std::cerr << "BASIS CONSTRUCTED"
-              << " size=" << m_s.size()
-              << " anti=" << anti
-              << " out=" << out
-              << std::endl;
-
-}*/
 
 void Polarization_Spinor::FillComponents()
 {  
-  /*std::cout << "FILL COMPONENTS"
+  std::cout << "FILL COMPONENTS"
           << " this=" << static_cast<const void*>(this)
           << " anti=" << m_anti
           << " out=" << m_out
           << " hel=" << m_hel
           << " p=" << m_p
           << " k=" << m_k
-          << std::endl;*/
+          << std::endl;
   typedef std::complex<double> C;
   //std::cout << "FC 1: start, m_k=" << m_k << " m_p=" << m_p << " hel=" << m_hel << std::endl;
   const double m = sqrt(std::max(m_M2, 0.0));
 
   //particles: h=-1 antiparticles: h=+1
   const int hel = m_anti ? m_hel : -m_hel;
-  /*std::cout << "FILL COMPONENTS"
+  std::cout << "FILL COMPONENTS"
           << " anti=" << m_anti
           << " hel=" << m_hel
-          << std::endl;*/
+          << std::endl;
   // masseloser Spinor zur Referenz k mit entgegengesetzter Helizität
   METOOLS::CSpinor<double> spinor(1, 1, hel, m_k);
   //std::cout << "FC 2: uk gebaut " << uk[0] << " " << uk[1] << " " << uk[2] << " " << uk[3] << std::endl;
@@ -216,12 +174,12 @@ const double residual =
     sqrt(residual2) /
     ((std::abs(m_p[0]) + pabs + m) * sqrt(norm2));
 
-/*std::cout << std::setprecision(12)
+std::cout << std::setprecision(12)
           << "DIRAC TEST"
           << " anti=" << m_anti
           << " hel=" << m_hel
           << " residual=" << residual
-          << std::endl;*/
+          << std::endl;
 
   // Dirac scalar: ubar*u or vbar*v
 
@@ -242,73 +200,132 @@ const double ratio = ubaru / udu;
 const double expected =
     (m_anti ? -1.0 : +1.0) * m / m_p[0];
 
-/*std::cout << std::setprecision(12)
+std::cout << std::setprecision(12)
           << "NORM TEST"
           << " anti=" << m_anti
           << " hel=" << m_hel
           << " ratio=" << ratio
           << " expected=" << expected
           << " diff=" << std::abs(ratio-expected)
-          << std::endl;*/
+          << std::endl;
 
+
+const double eps =
+    1e-12 * std::max(1.0, std::abs(m_p[0]));
+
+if (std::isfinite(pabs) && pabs > eps) {
+
+
+    const double nx = m_p[1] / pabs;
+    const double ny = m_p[2] / pabs;
+    const double nz = m_p[3] / pabs;
+
+    const Complex H0 =
+        nz*m_u[0] + Complex(nx,-ny)*m_u[1];
+
+    const Complex H1 =
+        Complex(nx,ny)*m_u[0] - nz*m_u[1];
+
+    const Complex H2 =
+        nz*m_u[2] + Complex(nx,-ny)*m_u[3];
+
+    const Complex H3 =
+        Complex(nx,ny)*m_u[2] - nz*m_u[3];
+
+    const double norm2 =
+        std::norm(m_u[0]) +
+        std::norm(m_u[1]) +
+        std::norm(m_u[2]) +
+        std::norm(m_u[3]);
+
+    const double helicity =
+        (
+            std::conj(m_u[0])*H0 +
+            std::conj(m_u[1])*H1 +
+            std::conj(m_u[2])*H2 +
+            std::conj(m_u[3])*H3
+        ).real() / norm2;
+
+    std::cout << "HELICITY TEST"
+              << " anti=" << m_anti
+              << " out=" << m_out
+              << " m_hel=" << m_hel
+              << " physical_helicity=" << helicity
+              << std::endl;
+}
+else {
+    std::cerr << "HELICITY TEST skipped"
+              << " E=" << m_p[0]
+              << " pabs=" << pabs
+              << " eps=" << eps
+              << std::endl;
 }
 
-/*Polarization_Spinor::Polarization_Spinor(Vec4D p, double M2, int h, Vec4D ref_mom, bool anti, bool out)
-  : m_hel(h), m_p(p), m_ref(ref_mom), m_M2(M2), m_anti(anti), m_out(out)
-{
-  if (h != 1 && h != -1) {
-    THROW(fatal_error, "helicity must be +1 or -1")
-  }
-  //std::cout << "P1: ctor hel=" << h << std::endl;
-  Init(p, ref_mom);     // setzt m_k, m_kp, m_km (die Zeilen davor sind doppelt, kannst du löschen)
-  //std::cout << "P2: Init ok" << std::endl;
-  FillComponents();     // schreibt m_u[0..3]
-}*/
-Polarization_Spinor::Polarization_Spinor(
-    Vec4D p,
-    double M2,
-    int h,
-    Vec4D ref_mom,
-    bool anti,
-    bool out)
-    : m_hel(h),
-      m_p(p),
-      m_ref(ref_mom),
-      m_M2(M2),
-      m_anti(anti),
-      m_out(out)
-{
-    
+std::cerr << "MOMENTUM CHECK"
+          << " E=" << m_p[0]
+          << " pabs=" << pabs
+          << " p2=" << m_p.Abs2()
+          << std::endl;
 
+//const double pabs = m_p.PSpat();
+
+if (pabs > 1e-12) {
+
+    const double nx = m_p[1] / pabs;
+    const double ny = m_p[2] / pabs;
+    const double nz = m_p[3] / pabs;
+
+    const double kabs = std::sqrt(
+        m_k[1]*m_k[1] +
+        m_k[2]*m_k[2] +
+        m_k[3]*m_k[3]
+    );
+
+    const double alignment =
+        -(m_k[1]*nx + m_k[2]*ny + m_k[3]*nz) / kabs;
+
+    const double null_error =
+        std::abs(m_k.Abs2());
+
+    const double pk = m_p * m_k;
+
+    std::cerr << "\n========== HELICITY AXIS CHECK ==========\n";
+
+    std::cerr << "anti=" << m_anti
+              << " hel=" << m_hel
+              << " out=" << m_out << "\n";
+
+    std::cerr << "Reference alignment = " << alignment << "\n";
+    std::cerr << "Reference null error = " << null_error << "\n";
+    std::cerr << "p.k = " << pk << "\n";
+
+    const bool axis_ok =
+        std::abs(alignment - 1.0) < 1e-10 &&
+        null_error < 1e-8 &&
+        pk > 1e-12;
+
+    std::cerr << "HELICITY AXIS: "
+              << (axis_ok ? "PASSED" : "FAILED")
+              << std::endl;
+}
+}
+
+Polarization_Spinor::Polarization_Spinor(Vec4D p, double M2, int h, Vec4D ref_mom, bool anti, bool out)
+    : m_hel(h), m_p(p), m_ref(ref_mom), m_M2(M2), m_anti(anti), m_out(out)
+{
     if (h != 1 && h != -1) {
         THROW(fatal_error, "helicity must be +1 or -1")
     }
 
     Init(p, ref_mom);
-
     FillComponents();
 }
 
-/*Polarization_Spinor::Polarization_Spinor(Vec4D p, int h, Vec4D ref_mom, bool anti, bool out)
-  : m_hel(h), m_p(p), m_ref(ref_mom), m_M2(0.0), m_anti(anti), m_out(out)
-{ 
-  if (h != 1 && h != -1) {
-    THROW(fatal_error, "helicity must be +1 or -1")
-  }
-  Init(p, ref_mom);
-  FillComponents();
-}*/
 
 void METOOLS::Polarization_Spinor_Basis::BoostBack(const ATOOLS::Vec4D& beta) {
-  //std::cout << "B1: Basis::BoostBack, size=" << m_s.size() << std::endl;
   //ATOOLS::Poincare_Spinor spinboost(beta);       // wie Poincare momboost(beta)
 
   //QUESTION: is it smart to give beta to this method instead of the spinor?
-  /*std::cerr << "[BB 1] Enter"
-              << " size=" << m_s.size()
-              << " beta=" << beta
-              << " beta2=" << beta.Abs2()
-              << std::endl;*/
   if (beta== ATOOLS::Vec4D(0.,0.,0.,0.)) {
      //std::cerr << "[BB] Zero boost, return" << std::endl;
     return;
@@ -319,32 +336,14 @@ void METOOLS::Polarization_Spinor_Basis::BoostBack(const ATOOLS::Vec4D& beta) {
 
         THROW(fatal_error, "Invalid spinor basis size");
     }
-    //std::cerr << "[BB 2] Before Spinor_Boost constructor" << std::endl;
 
   ATOOLS::Spinor_Boost boost(beta);
-  //std::cerr << "[BB 3] Spinor_Boost constructed"<< std::endl;
 
-  //std::cout << "B3: Spinor " << i << " geboostet" << std::endl;
   // each component of spinor vector gets a boost
   for (size_t i(0); i<m_s.size(); ++i) {
-    /*std::cerr << "[BB 4] Before boost spinor " << i
-                  << " address=" << &m_s.at(i)
-                  << std::endl;
-
-        std::cerr << "  spinor = "
-                  << m_s[i][0] << " "
-                  << m_s[i][1] << " "
-                  << m_s[i][2] << " "
-                  << m_s[i][3]
-                  << std::endl;*/
-
    
     boost.BoostBack(m_s[i]);
-    //std::cerr << "[BB 5] After boost spinor " << i<< std::endl;
- 
   }
-
-   //std::cerr << "[BB 6] BoostBack finished" << std::endl;
 }
 
 void Polarization_Vector::Init(Vec4D p, Vec4D ref_mom)
@@ -538,7 +537,7 @@ void Polarization_Vector::Test(Vec4D p)
 
 std::vector<std::vector<Complex>>
 Polarization_Spinor_Basis::BasisTrafo(const Polarization_Spinor_Basis& old_basis, bool pol_checks) const {
-  /*std::cout << "\n========== BASIS TRAFO DEBUG ==========\n";
+std::cout << "\n========== BASIS TRAFO DEBUG ==========\n";
 
 std::cout << "NEW BASIS:"
           << " anti=" << (*this)[0].IsAnti()
@@ -554,7 +553,7 @@ std::cout << "OLD BASIS:"
           << " hel1=" << old_basis[1].Hel()
           << "\n";
 
-std::cout << "=======================================\n";*/
+std::cout << "=======================================\n";
   if (old_basis.size() != 2) {
     THROW(fatal_error, "BasisTrafo_Spinor expects two spinors in old basis")
   }
@@ -585,17 +584,7 @@ if ((*this)[0].IsAnti() != (*this)[1].IsAnti() ||
           "Inconsistent particle/antiparticle states inside basis");
 }
   const size_t m_nhel = old_basis.size();
-  //Polarization_Spinor partner(m_p,m_M2,-m_hel,m_ref,m_anti,m_out);
-  //if (m_beta != ATOOLS::Vec4D(0.,0.,0.,0.)){
-    // BoostBack_Spinor(partner, m_beta);
-  //}
-  /*std::array<const Polarization_Spinor*,2> new_spinor;
-  new_spinor[0] = (m_hel > 0) ? this : &partner;
-  new_spinor[1] = (m_hel > 0) ? &partner : this;
-  std::cout << "p = " << m_p << ", hel = " << m_hel << ", ref = " << m_ref << "\n";
-  std::cout << "m_kp = " << m_kp << "\n m_km = " << m_km << "\n";
-  std::cout << "this[0..3] = " << (*this)[0] << ", " << (*this)[1] << ", "
-          << (*this)[2] << ", " << (*this)[3] << "\n";*/
+  
   // erstelle koeffizientenmatrix
   vector<vector<Complex>> coeff(m_nhel, vector<Complex>(m_nhel, Complex(0, 0)));
 
@@ -604,11 +593,6 @@ if ((*this)[0].IsAnti() != (*this)[1].IsAnti() ||
   std::array<std::array<Complex,2>, 2> array_old_basis_inv;
   std::array<std::array<Complex,2>, 2> array_new_basis;
 
-  // for debugging
- // for (size_t i(0); i<2; i++)
-  //std::cout << "old[" << i << "] = ( "
-    //        << old_basis[i][0] << ", " << old_basis[i][1] << ", "
-     //       << old_basis[i][2] << ", " << old_basis[i][3] << " )\n";
   //determinante
   Complex det = old_basis[0][0] * old_basis[1][1] - old_basis[1][0] * old_basis[0][1];
   //if (abs(det.real()) < 1e-8 && abs(det.imag()) < 1e-8){
@@ -692,16 +676,14 @@ if (pol_checks) {
 
         const Complex gamma5_ref = sign * ref;
 
-        const double e_gamma5 =
-            std::abs(rec - gamma5_ref);
+        const double e_gamma5 =std::abs(rec - gamma5_ref);
 
         err_direct2 += e_direct * e_direct;
         err_gamma52 += e_gamma5 * e_gamma5;
 
         norm2 += std::norm(ref);
 
-        if (e_direct >
-            1e-8 * std::max(1.0, std::abs(ref))) {
+        if (e_direct > 1e-8 * std::max(1.0, std::abs(ref))) {
 
             std::cout << "Polarization_Warning:"
                       << " spinor=" << i
@@ -713,62 +695,8 @@ if (pol_checks) {
     }
 
     const double norm = std::max(1e-30, std::sqrt(norm2));
-
-    /*std::cout << std::setprecision(12)
-              << "RECONSTRUCTION TEST spinor=" << i
-              << " direct_error=" << std::sqrt(err_direct2)/norm
-              << " gamma5_error=" << std::sqrt(err_gamma52)/norm
-              << std::endl;*/
-}
-
-   /* pol_checks=true;
-    if (pol_checks) {
-  for (size_t k(0); k<4; k++) {
-    Complex rec(0,0);
-    for (size_t j(0); j<m_nhel; j++) rec += coeff[i][j] * old_basis[j][k];
-    const Complex ref = (*this)[i][k];
-    if (std::abs(rec - ref) > 1e-8 * std::max(1.0, std::abs(ref))) {
-      std::cout << "Polarization_Warning: spinor " << i << " component " << k
-                << ": rekonstruiert " << rec << " vs. tatsaechlich " << ref << std::endl;
-    }
+   }
   }
-}*/
-    /*if (pol_checks) {
-      if (((fabs(zero_comp.real()) > 1e-8 || fabs(array_new_basis[i][0].real()) > 1e-8) &&
-           ((array_new_basis[i][0] - zero_comp).real() > fabs(zero_comp.real()) * 1e-8)) ||
-          ((fabs(zero_comp.imag()) > 1e-8 || fabs(array_new_basis[i][0].imag()) > 1e-8) &&
-           ((array_new_basis[i][0] - zero_comp).imag() > fabs(zero_comp.imag()) * 1e-8))) {
-        std::cout << "Polarization_Warning in " << METHOD <<
-                  ": Testing polarisation spinor transformation's system of equations - "
-                  "zeroth component of polarization spinor failed..." << std::endl;
-        msg_Out() << "zeroth component of the new polarization spinr calculated from linear superposition "
-                  << std::setprecision(20) << array_new_basis[i][0] << std::endl;
-        msg_Out() << "has to be the same as the zeroth component in new "
-                     "polarization spinor" << std::setprecision(20) <<
-                  zero_comp << std::endl;
-      }
-      if (((fabs(one_comp.real()) > 1e-8 || fabs(array_new_basis[i][1].real()) > 1e-8) &&
-           ((array_new_basis[i][1] - one_comp).real() > fabs(one_comp.real()) * 1e-8)) ||
-          ((fabs(one_comp.imag()) > 1e-8 || fabs(array_new_basis[i][1].imag()) > 1e-8) &&
-           ((array_new_basis[i][1] - one_comp).imag() > fabs(one_comp.imag()) * 1e-8))) {
-        std::cout << "Polarization_Warning in " << METHOD <<
-                  ": Testing polarisation spinor transformation's system of equations - "
-                  "first component of polarization spinor failed..." << std::endl;
-        msg_Out() << "first component of the new polarization spinor calculated from linear superposition "
-                  << std::setprecision(20) << array_new_basis[i][1] << std::endl;
-        msg_Out() << "has to be the same as the first component in new polarization spinor" <<
-                  std::setprecision(20) << one_comp << std::endl;
-      }
-    }*/
-   
-   /* if (pol_checks) {
-      if (std::abs(array_new_basis[i][2] - two_comp)   > 1e-8 * std::max(1.0, std::abs(array_new_basis[i][2])) ||
-      std::abs(array_new_basis[i][3] - three_comp) > 1e-8 * std::max(1.0, std::abs(array_new_basis[i][3]))) {
-      msg_Out() << "Polarization_Warning in " << METHOD << ": components 2/3 of the transformed spinor do not match" << std::endl;
-      }
-    } */
-  }
- 
   return coeff;
 }
 

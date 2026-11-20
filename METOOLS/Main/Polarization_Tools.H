@@ -75,26 +75,7 @@ namespace METOOLS
     
   };
 
-  /*class Polarization_Spinor_Basis {
-    // member
-    std::vector<Polarization_Spinor> m_s;   // [0]: hel +1, [1]: hel -1
-  public:
-    //Polarization_Spinor_Basis(const ATOOLS::Vec4D& p, double M2, bool anti = false, bool out = false);   // Helizitätsbasis wie in der Amplitude
-    Polarization_Spinor_Basis(ATOOLS::Vec4D p,double M2,const ATOOLS::Vec4D& ref_mom, bool anti,bool out);
-    Polarization_Spinor_Basis(const ATOOLS::Vec4D& p, double M2,const ATOOLS::Vec4D& ref_mom,
-                            bool anti=false, bool out=false);
-
-    size_t size() const { return m_s.size(); }
-    Polarization_Spinor& operator[](size_t i) { return m_s[i]; }
-    const Polarization_Spinor& operator[](size_t i) const { return m_s[i]; }
-
-    // wie momboost.BoostBack(new_polarization[i]) bei Spin 1
-    void BoostBack(const ATOOLS::Vec4D& beta);
-
-    // *this = neue Basis, old_basis = alte Basis, alte basis wird nicht verändert, weil const
-    std::vector<std::vector<Complex>> BasisTrafo(const Polarization_Spinor_Basis& old_basis,
-                                               bool pol_checks=false) const;
-  };*/
+  
   class Polarization_Spinor_Basis {
 
     std::vector<Polarization_Spinor> m_s;
@@ -102,36 +83,19 @@ namespace METOOLS
 public:
 
     // Konstruktor ohne expliziten Referenzimpuls
-    Polarization_Spinor_Basis(
-        const ATOOLS::Vec4D& p,
-        double M2,
-        bool anti = false,
-        bool out = false
-    );
+    Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,double M2,bool anti = false,bool out = false);
 
     // Konstruktor mit explizitem Referenzimpuls
-    Polarization_Spinor_Basis(
-        const ATOOLS::Vec4D& p,
-        double M2,
-        const ATOOLS::Vec4D& ref_mom,
-        bool anti = false,
-        bool out = false
-    );
+    Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,double M2,const ATOOLS::Vec4D& ref_mom,bool anti = false,bool out = false);
 
     size_t size() const { return m_s.size(); }
 
     Polarization_Spinor& operator[](size_t i) { return m_s[i]; }
 
-    const Polarization_Spinor& operator[](size_t i) const {
-        return m_s[i];
-    }
-    // Diese Deklaration hat gefehlt!
+    const Polarization_Spinor& operator[](size_t i) const {return m_s[i]; }
     void BoostBack(const ATOOLS::Vec4D& beta);
 
-    std::vector<std::vector<Complex>> BasisTrafo(
-        const Polarization_Spinor_Basis& old_basis,
-        bool pol_checks = false
-    ) const;
+    std::vector<std::vector<Complex>> BasisTrafo(const Polarization_Spinor_Basis& old_basis,bool pol_checks = false) const;
 };
   
   class Polarization_Tensor : public std::vector<ATOOLS::CMatrix> {

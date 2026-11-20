@@ -253,6 +253,10 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
   ATOOLS::Vec4D new_ref_mom(m_new_refmom);
   bool require_trafo = false;
 
+  std::cerr << "Sherpa Spinor DefaultGauge = "
+          << ATOOLS::Spinor<double>::DefaultGauge()
+          << std::endl;
+
   if (!(m_spinbasis=="ComixDefault" && refsystem == "Lab")) {
     // Determination of transformation coefficients and transformation of decay matrices
     METOOLS::Amplitude2_Tensor *tmp_amps(pol_amps);
@@ -364,6 +368,8 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         // the center of mass of one intermediate particle as reference frame the same problems in defining a spin
         // axis occur compared to the RestFrames reference system
         // in this case, the spin axis is defined as the particle's direction of flight in the laboratory frame too
+        std::cerr << "helicity basis"
+          << std::endl;
         if (mom.PSpat() < 1e-12) new_ref_mom = ATOOLS::Vec4D(direction[0], -direction[1], -direction[2], -direction[3]);
         else new_ref_mom = ATOOLS::Vec4D(1., -ATOOLS::Vec3D(mom) / mom.PSpat());
       }
@@ -384,110 +390,19 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         
         const double M2 = mom.Abs2();            
         //std::cout << "A: vor Basis-Bau" << std::endl;
-        // new basis
-        //METOOLS::Polarization_Spinor new_spinor(mom,M2,+1,new_ref_mom);
+        // calculation of spinors with new reference vector
 
         METOOLS::Polarization_Spinor_Basis new_spinor_pair(mom,M2,new_ref_mom, anti, out);
-       
-
-          /*std::cerr << "[3] beta=" << beta
-          << " beta2=" << beta.Abs2()
-          << std::endl;
-          std::cout << "\nBASIS CONFIGURATION"
-          << " particle_nr="
-          << tmp_amps->CurrentParticle().Number()
-          << " anti=" << anti
-          << " out=" << out
-          << std::endl;*/
-
-        // debugging print
-        /*METOOLS::Polarization_Spinor_Basis twin(mom, M2, new_ref_mom, anti, out);
-        const auto ci = new_spinor_pair.BasisTrafo(twin, false);
-        std::cout << std::setprecision(17) << "TWIN nr=" << tmp_amps->CurrentParticle().Number()
-            << " |c00|^2=" << std::norm(ci[0][0])
-            << " mom=" << mom << " ref=" << new_ref_mom << std::endl;*/
-
-
-        // ---- Test 3 (temporär): gleiche feste Achse +x für t und tb, im COM ----
-        //const ATOOLS::Vec4D ref_test(1.0, 1.0, 0.0, 0.0);   // lichtartig
-        //METOOLS::Polarization_Spinor_Basis new_spinor_pair(mom, M2, ref_test, anti, out);
-       
-       
-        // std::cout << "E: nach BasisTrafo" << std::endl;
-        //std::cout << "beta = " << beta << "  refsystem = " << refsystem << std::endl;
-        // boost back in LabFrame
         if (beta != ATOOLS::Vec4D(0.0, 0.0, 0.0, 0.0)) {
-          //std::cout << "B0: beta=" << beta << " beta^2=" << beta.Abs2() << std::endl;
-          //new_spinor_pair.BoostBack(beta);
           //std::cout << "erster Boost ging" << std::endl;
      
           new_spinor_pair.BoostBack(beta);
-
           momboost.BoostBack(mom);       
         }
+        // section for trying to find out how the spin axis are oriented
+        //--------------------------------
 
-        const double mass = std::sqrt(std::max(0.0, M2));
-
-        /*std::cerr << "\n========== POST BOOST CHECK =========="
-          << "\nmom after boost = " << mom
-          << "\nmass after boost = " << std::sqrt(mom.Abs2())
-          << std::endl;
-
-        for (size_t i = 0; i < new_spinor_pair.size(); ++i) {
-
-          const auto& s = new_spinor_pair[i];
-
-          const double sign = anti ? -1.0 : +1.0;
-
-          const double pp = mom[0] + mom[3];
-          const double pm = mom[0] - mom[3];
-
-          const Complex pt(mom[1], mom[2]);
-
-          // Dirac residual
-
-          Complex R[4];
-
-          R[0] = -sign*mass*s[0] + pm*s[2] - std::conj(pt)*s[3];
-
-          R[1] = -sign*mass*s[1] - pt*s[2]+ pp*s[3];
-
-          R[2] = pp*s[0] + std::conj(pt)*s[1] - sign*mass*s[2];
-
-          R[3] = pt*s[0] + pm*s[1] - sign*mass*s[3];
-
-          double residual2 = 0.0;
-          double norm2 = 0.0;
-
-          for (size_t a = 0; a < 4; ++a) {
-            residual2 += std::norm(R[a]);
-            norm2 += std::norm(s[a]);
-          }
-
-        const double pabs = std::sqrt(mom[1]*mom[1] +mom[2]*mom[2] +mom[3]*mom[3]);
-
-        const double residual =std::sqrt(residual2) /((std::abs(mom[0]) + pabs + mass) *std::sqrt(norm2));
-
-    // Dirac norm
-
-        const double ubaru = 2.0 * (std::conj(s[0])*s[2] +std::conj(s[1])*s[3]).real();
-
-        const double ratio = ubaru / norm2;
-
-        const double expected =
-        sign * mass / std::abs(mom[0]);
-
-        std::cerr << std::setprecision(12)
-              << "POST BOOST SPINOR " << i
-              << " anti=" << anti
-              << " Dirac residual=" << residual
-              << " ratio=" << ratio
-              << " expected=" << expected
-              << " norm_diff=" << std::abs(ratio-expected)
-              << std::endl;
-          }
-
-        std::cerr << "========================================\n";*/
+        //--------------------------------
 
         const int number = tmp_amps->CurrentParticle().Number();
         const auto key_anti = std::make_pair(number, anti);
@@ -499,50 +414,8 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
 
           it = default_spinors.emplace(key_anti, std::move(default_basis)).first;
         }
-        //std::cout << "Boost ging" << std::endl;
-        //auto it = default_spinors.find(tmp_amps->CurrentParticle().Number());
-        //if (it == default_spinors.end()) THROW(fatal_error, "no default spinors for this particle")
-        // ---- Debug 1: Labeltest (Identität im Lab, danach löschen) ----
-        /*static int nprint = 0;
-        bool m_pol_checks = true;
-        if (m_pol_checks && nprint++ < 40) {
-          const double pabs = std::sqrt(mom[1]*mom[1] + mom[2]*mom[2] + mom[3]*mom[3]);
-          const ATOOLS::Vec4D k_hel(pabs, mom[1], mom[2], mom[3]);   // lichtartig, Richtung p̂ im Lab
-          METOOLS::Polarization_Spinor_Basis test(mom, M2, k_hel, anti, out);
-          const auto c = test.BasisTrafo(it->second, false);
-          std::cout << "LABELTEST nr=" << tmp_amps->CurrentParticle().Number()
-            << " anti=" << anti << " out=" << out
-            << " |c00|^2=" << std::norm(c[0][0])
-            << " |c01|^2=" << std::norm(c[0][1]) << std::endl;
-          }*/
-          // Residuum von (pslash - sgn*m) u, chirale Darstellung (L,R), u[0..3]
-
-
-          // mom: Lab-Impuls, it->second: Default-Basis, new_spinor_pair: neue Basis (schon zurückgeboostet)
-          
         
-// ---- Ende Debug 1 ----
-// ---- Debug 2: Kovarianztest der Boost-Kette ---
-          /*static int nprint2 = 0;
-          if (m_pol_checks && nprint2++ < 40) {
-          ATOOLS::Vec4D k_lab = new_ref_mom;                 // new_ref_mom: noch COM, wie beim Bau der Basis
-          if (beta != ATOOLS::Vec4D(0.0, 0.0, 0.0, 0.0)) momboost.BoostBack(k_lab);
-          METOOLS::Polarization_Spinor_Basis direct(mom, M2, k_lab, anti, out);   // mom: jetzt Lab
-          const auto c2 = new_spinor_pair.BasisTrafo(direct, false);
-          std::cout << "KOVTEST nr=" << tmp_amps->CurrentParticle().Number()
-            << " anti=" << anti << " k_lab^2=" << k_lab.Abs2()
-            << " |c00|^2=" << std::norm(c2[0][0])
-            << " |c11|^2=" << std::norm(c2[1][1])
-            << " |c01|^2=" << std::norm(c2[0][1]) 
-             << std::endl;
-          }
-
-          static int nprint3 = 0;
-          if (m_pol_checks && nprint3++ < 20)
-          std::cout << "COMCHECK nr=" << tmp_amps->CurrentParticle().Number()
-            << " beta=" << beta << " mom_ref=" << mom << std::endl;
-
-        //--- end of debug --------------------------------------*/
+        //bool m_pol_checks = true;
 
         coeff_in = new_spinor_pair.BasisTrafo(it->second, m_pol_checks);
         //std::cout << "coeff_in = " << coeff_in << "  refsystem = " << refsystem << std::endl;
