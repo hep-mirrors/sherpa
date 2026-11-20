@@ -389,14 +389,21 @@ namespace LHEH5 {
     return std::nullopt;
   }
 
-  struct FastjetKtParams { double R; double y; };
+  // `y_max` is unset if the criterion does not restrict the jet rapidity.
+  struct FastjetKtParams { double R; std::optional<double> y_max; };
 
-  // Parse a JET_CRITERION string of the form FASTJET[A:kt,R:<R>,y:<y>].
+  // Parse a JET_CRITERION string of the form FASTJET[A:kt,R:<R>,Y:<Y>].
   // Returns nullopt if the string is not a FASTJET criterion (e.g. the
   // default shower-driven one); throws if it is FASTJET but uses an
   // algorithm or arguments we cannot propagate to Pepper. Pepper hard-
   // codes kt clustering in (η,φ) space, so anything other than A:kt
   // would silently disagree with the host-side jet definition.
+  //
+  // The arguments must be interpreted exactly as Sherpa's own FASTJET
+  // criterion does (see PHASIC++/Selectors/FastJet_Criterion.C): its keys
+  // are case-sensitive, R defaults to 0.4, and Y defaults to 100, which,
+  // like an explicit Y:100, means no rapidity cut at all. In particular,
+  // Sherpa ignores a lower-case "y", so we must not take it as a cut.
   std::optional<FastjetKtParams>
   ParseFastjetKtJetCriterion(const std::string& crit)
   {
@@ -413,7 +420,7 @@ namespace LHEH5 {
     };
 
     bool has_kt {false};
-    std::optional<double> R, y;
+    double R {0.4}, Y {100.0};
     std::stringstream ss {m[1].str()};
     std::string token;
     while (std::getline(ss, token, ',')) {
@@ -438,20 +445,27 @@ namespace LHEH5 {
       else if (key == "R") {
         R = std::stod(val);
       }
-      else if (key == "y" || key == "Y") {
-        y = std::stod(val);
+      else if (key == "Y") {
+        Y = std::stod(val);
+      }
+      else if (key == "y") {
+        THROW(invalid_input,
+              "Pepper_Reader: the JET_CRITERION argument \"y\" is ignored "
+              "by Sherpa, whose keys are case-sensitive; use \"Y\" for "
+              "the rapidity cut.");
       }
       else {
         THROW(not_implemented,
               "Pepper_Reader: unsupported JET_CRITERION argument \""
-              + key + "\"; only A, R, and y can be propagated to Pepper.");
+              + key + "\"; only A, R, and Y can be propagated to Pepper.");
       }
     }
-    if (!has_kt || !R || !y)
+    if (!has_kt)
       THROW(invalid_input,
-            "Pepper_Reader: JET_CRITERION must specify A:kt, R:<R>, and "
-            "y:<y> to be propagated to Pepper.");
-    return FastjetKtParams{*R, *y};
+            "Pepper_Reader: JET_CRITERION must specify A:kt to be "
+            "propagated to Pepper.");
+    return FastjetKtParams{R, Y == 100.0 ? std::nullopt
+                                         : std::optional<double>{Y}};
   }
 
   // A set of jet cuts in the form Pepper can apply them: a minimum
@@ -590,7 +604,7 @@ namespace LHEH5 {
   //  - the CKKW merging scale, together with the FastJet kt criterion
   //    defining when an emission counts as a jet. Pepper only
   //    implements kt clustering in (y, phi), so we require
-  //    JET_CRITERION: FASTJET[A:kt,R:<R>,y:<y>] and refuse to proceed
+  //    JET_CRITERION: FASTJET[A:kt,R:<R>,Y:<Y>] and refuse to proceed
   //    otherwise -- the default JET_CRITERION (the shower generator)
   //    has no Pepper-side counterpart and would silently disagree.
   //
@@ -618,9 +632,9 @@ namespace LHEH5 {
               "Pepper_Reader: multi-jet merging is on (CKKW="
               + ToString(*ckkw) + "), but JET_CRITERION=\"" + crit
               + "\" cannot be propagated to Pepper. Set JET_CRITERION: "
-              "FASTJET[A:kt,R:<R>,y:<y>] in the run card so the Sherpa "
+              "FASTJET[A:kt,R:<R>,Y:<Y>] in the run card so the Sherpa "
               "and Pepper jet definitions agree.");
-      LoosenJetCuts(cuts, Jet_Cut_Params{*ckkw, kt->R, kt->y});
+      LoosenJetCuts(cuts, Jet_Cut_Params{*ckkw, kt->R, kt->y_max});
       sources.push_back("CKKW=" + ToString(*ckkw));
     }
 

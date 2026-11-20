@@ -939,9 +939,12 @@ Two sources are taken into account:
   when an emission counts as a jet.
   Pepper only implements :math:`k_T` clustering in :math:`(y,\phi)`,
   so a merged run has to set
-  ``JET_CRITERION: FASTJET[A:kt,R:<R>,y:<y>]``;
+  ``JET_CRITERION: FASTJET[A:kt,R:<R>,Y:<Y>]``;
   Sherpa aborts otherwise
   rather than let the two jet definitions disagree silently.
+  As for the criterion itself, ``R`` defaults to 0.4,
+  and a missing ``Y``, or ``Y:100``, means no rapidity cut.
+  The keys are case-sensitive.
 
 - the jet-finder selectors :option:`FastjetFinder`,
   :option:`NJetFinder` and :option:`FastjetSelector`,
