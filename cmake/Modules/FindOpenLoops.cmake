@@ -25,11 +25,13 @@ if (OPENLOOPS_ROOT_DIR OR OPENLOOPS_DIR OR (DEFINED ENV{OPENLOOPS_ROOT_DIR}) OR 
 endif()
 set(OPENLOOPS_VERSION 0.0.0)
 
+# proclib/channels_public.rinfo exists only after a process library has been installed,
+# pyol/config/default.cfg is part of every OpenLoops installation
 if (OPENLOOPS_SEARCH_DIRS)
-  find_path(OPENLOOPS_PREFIX proclib/channels_public.rinfo PATHS ${OPENLOOPS_SEARCH_DIRS} PATH_SUFFIXES . lib/openloops lib64/openloops  NO_DEFAULT_PATH)
+  find_path(OPENLOOPS_PREFIX NAMES proclib/channels_public.rinfo pyol/config/default.cfg PATHS ${OPENLOOPS_SEARCH_DIRS} PATH_SUFFIXES . lib/openloops lib64/openloops  NO_DEFAULT_PATH)
   find_library(OPENLOOPS_LIBRARY NAMES openloops PATHS ${OPENLOOPS_SEARCH_DIRS}  PATH_SUFFIXES . lib lib64 lib/openloops/lib lib64/openloops/lib NO_DEFAULT_PATH)
 else()
-  find_path(OPENLOOPS_PREFIX proclib/channels_public.rinfo PATH_SUFFIXES . lib/openloops lib64/openloops )
+  find_path(OPENLOOPS_PREFIX NAMES proclib/channels_public.rinfo pyol/config/default.cfg PATH_SUFFIXES . lib/openloops lib64/openloops )
   find_library(OPENLOOPS_LIBRARY NAMES openloops PATH_SUFFIXES .  lib lib64  lib/openloops/lib lib64/openloops/lib)
 endif()
 find_path(OPENLOOPS_INCLUDE_DIR openloops.mod PATH_SUFFIXES include/openloops/lib_src/openloops/mod/)
