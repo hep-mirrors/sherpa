@@ -7,6 +7,7 @@
 #include "ATOOLS/Math/Poincare.H"
 #include "ATOOLS/Org/My_File.H"
 #include <algorithm>
+#include <array>
 
 using namespace PHASIC;
 using namespace ATOOLS;
@@ -425,30 +426,34 @@ bool Multi_Channel::ReadIn(std::string pID) {
 	       <<"  "<<rname<<" vs. "<<name<<endl;
     return 0;
   }
-  m_readin=true;
-  *ifile>>n_points>>n_contrib>>s1xmin;
+  long unsigned int npoints, ncontrib;
+  double xmin;
+  *ifile>>npoints>>ncontrib>>xmin;
 
-  double sum=0;
+  // Validate every channel name before applying anything: a partially applied
+  // set would leave sum(alpha) != 1 and bias the multi-channel weight.
+  std::vector<std::array<double,4> > cached(channels.size());
   for (size_t i=0;i<channels.size();i++) {
     *ifile>>rname>>points>>alpha>>alphasave>>weight>>res1>>res2;
-    sum+= alpha;
     if (rname != channels[i]->Name()) {
       msg_Error()<<METHOD<<"(): Error reading in pID="<<pID<<endl
 		 <<"  name of Single_Channel not consistent ("<<i<<")"<<endl
-		 <<"  "<<name<<" vs. "<<channels[i]->Name()<<endl;
+		 <<"  "<<rname<<" vs. "<<channels[i]->Name()<<endl;
       return 0;
-      if (rname.substr(0,rname.length()-1)!=
-          channels[i]->Name().substr(0,rname.length()-1)) {
-	msg_Error()<<"   return 0."<<std::endl;
-	return 0;
-      }
     }
-    channels[i]->SetAlpha(alpha);
-    channels[i]->SetAlphaSave(alphasave);
-    channels[i]->SetRes1(res1);
-    channels[i]->SetRes2(res2);
+    cached[i]={alpha,alphasave,res1,res2};
   }
   ifile.Close();
+  m_readin=true;
+  n_points=npoints;
+  n_contrib=ncontrib;
+  s1xmin=xmin;
+  for (size_t i=0;i<channels.size();i++) {
+    channels[i]->SetAlpha(cached[i][0]);
+    channels[i]->SetAlphaSave(cached[i][1]);
+    channels[i]->SetRes1(cached[i][2]);
+    channels[i]->SetRes2(cached[i][3]);
+  }
   for (size_t i=0;i<channels.size();i++) channels[i]->ReadIn(pID);
   return 1;
 }
