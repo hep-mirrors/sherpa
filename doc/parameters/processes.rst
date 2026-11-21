@@ -959,6 +959,9 @@ that setting still wins.
 Sherpa's ``SCALES`` choice is also best-effort aligned
 with Pepper's hard-coded :math:`\mu^2` setters
 (see Pepper's ``main.mu2``);
+with the ``METS`` scale setter, its core scale is used,
+and Sherpa's ``Default`` and ``TTBar`` core scales
+map onto Pepper's ``Sherpa_default_hh`` and ``Sherpa_ttbar``;
 mismatches do not change physics
 (Sherpa reweights every event to its own scale),
 but reduce the overall unweighting efficiency.
