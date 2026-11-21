@@ -248,7 +248,8 @@ namespace LHEH5 {
 
   // Try to map Sherpa's SCALES string onto one of Pepper's hard-coded
   // μ² scale setters. Pepper only ships a handful (m_Z^2, m_W^2,
-  // m_t^2, H_Tp^2, H_Tp^2/2, H_T^2/2, H_TM^2/2), so we recognise the
+  // m_t^2, H_Tp^2, H_Tp^2/2, H_T^2/2, H_TM^2/2, and replicas of Sherpa's
+  // Default and TTBar core scales), so we recognise these core scales and the
   // two simplest Sherpa forms: VAR{sqr(<mass>)}{sqr(<mass>)} for the
   // fixed-mass cases, and VAR{H_X[/2]}{H_X[/2]} for the H_T-style
   // ones where the divisor matches Pepper's hard-coded /2. Sherpa's
@@ -258,12 +259,15 @@ namespace LHEH5 {
   // found.
   std::string MapSherpaScalesToPepperSpec(const std::string& sherpa_scales)
   {
-    // Sherpa's bare-named core scale setters. "Default" replicates
-    // Sherpa's Default_Core_Scale on the Pepper side, currently only
-    // implemented for hh collisions.
+    // Sherpa's bare-named core scale setters, which Pepper replicates:
+    // "Default" (Sherpa's Default_Core_Scale, on the Pepper side only
+    // implemented for hh collisions) and "TTBar" (TTBar_Core_Scale).
     static const std::regex default_pattern{R"(^\s*Default\s*$)"};
     if (std::regex_match(sherpa_scales, default_pattern))
       return "Sherpa_default_hh";
+    static const std::regex ttbar_pattern{R"(^\s*TTBar\s*$)"};
+    if (std::regex_match(sherpa_scales, ttbar_pattern))
+      return "Sherpa_ttbar";
 
     // Accept either VAR{X} or VAR{X}{X}: Pepper carries a single μ²,
     // so a one-arg form is unambiguous, and a two-arg form is only
@@ -354,7 +358,7 @@ namespace LHEH5 {
       msg_Info() << " (core scale \"" << effective << "\")";
     msg_Info() << " onto one of Pepper's hard-coded scale setters "
                   "(m_Z^2, m_W^2, m_t^2, H_Tp^2, H_Tp^2/2, H_T^2/2, H_TM^2/2, "
-		  "Sherpa_default_hh). This does NOT affect physics, "
+		  "Sherpa_default_hh, Sherpa_ttbar). This does NOT affect physics, "
                   "since Sherpa reweights each event to its own scale, "
                   "but Pepper's unweighting efficiency may be reduced. "
                   "Please contact the Pepper authors if you need a "
