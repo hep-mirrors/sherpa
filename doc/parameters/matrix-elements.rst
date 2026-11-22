@@ -176,9 +176,7 @@ is evaluated as usual. Default: ``false``.
      event are no longer resampled until its squared amplitude is
      non-zero. Physical results are unaffected, but random numbers are
      drawn in a different order, such that runs with and without the
-     setting do not give identical events. For events written out
-     without a shower, it has not been verified that their colour
-     configuration always has a non-zero squared amplitude.
+     setting do not give identical events.
 
 .. _SCALES:
 
