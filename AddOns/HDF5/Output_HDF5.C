@@ -115,9 +115,22 @@ namespace SHERPA {
       m_max = 1.;
     }
 
-    bool SetSumSqrColors(Cluster_Amplitude *const ampl)
+    bool SetSumSqrColorsWithoutReader(Cluster_Amplitude *const ampl)
     {
       Process_Base *proc(ampl->Proc<Process_Base>());
+      // The squared amplitudes of the colour orderings must be evaluated
+      // in full: for an event read in, COMIX:SKIP_ME_FOR_READ_EVENTS would
+      // replace them by the coupling factor, the same for all orderings.
+      Event_Reader *const read(proc->EventReader());
+      proc->SetEventReader(NULL);
+      const bool result(SetSumSqrColors(ampl,proc));
+      proc->SetEventReader(read);
+      return result;
+    }
+
+    bool SetSumSqrColors(Cluster_Amplitude *const ampl,
+                         Process_Base *const proc)
+    {
       std::shared_ptr<Color_Integrator> colint{
           proc->Integrator()->ColorIntegrator()};
       colint->GenerateOrders();
@@ -231,7 +244,7 @@ namespace SHERPA {
 	ampl->CreateLeg(p->Momentum(),p->Flav(),col);
       }
       msg_Debugging()<<"before color setting "<<*ampl<<"\n";
-      while (!SetSumSqrColors(ampl)) {
+      while (!SetSumSqrColorsWithoutReader(ampl)) {
 	msg_Debugging()<<"color setting failed. generate new point\n";
 	while (!ci->GeneratePoint());
 	const PHASIC::Int_Vector &ni(ci->I()), &nj(ci->J());
