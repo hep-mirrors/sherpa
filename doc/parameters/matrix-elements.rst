@@ -133,6 +133,53 @@ This parameter specifies how to perform the helicity algebra in hard matrix elem
 The available options are :option:`0` for the generator-specific default,
 :option:`1` for sum, and :option:`2` for sampling.
 
+.. _SKIP_ME_FOR_READ_EVENTS:
+
+COMIX:SKIP_ME_FOR_READ_EVENTS
+=============================
+
+.. index:: SKIP_ME_FOR_READ_EVENTS
+
+Events read in from an external source (see :ref:`Event_Files` and
+:ref:`Event_Source`) are reweighted to Sherpa's own scales by evaluating
+their matrix element both at the scales stored with the event and at
+Sherpa's. For leading-order events, the squared amplitude cancels in
+this ratio. Setting
+
+.. code-block:: yaml
+
+   COMIX:
+     SKIP_ME_FOR_READ_EVENTS: true
+
+lets Comix skip its evaluation and apply only the factor by which the
+running couplings change the weight. The event weights are unchanged,
+but event generation can be much faster, in particular at high jet
+multiplicities and when summing over colours (see :ref:`COLOR_SCHEME`).
+The evaluation is only skipped where this leaves the weight unchanged,
+i.e. for leading-order processes of a single coupling order, without a
+K-factor or with the one used in CKKW merging (which includes the
+leading-order multiplicities of MENLOPS). Otherwise, the matrix element
+is evaluated as usual. Default: ``false``.
+
+.. note::
+
+   With this setting enabled,
+
+   * the matrix-element weight information of read-in events holds the
+     coupling factor instead of the squared amplitude. This concerns the
+     ``EXTRA__MEWeight`` and ``EXTRA__PSWeight`` entries of the event
+     output (e.g. HepMC3 and HDF5), and the ROOT NTuple output
+     (``EVENT_OUTPUT: Root[...]``). Leave the setting disabled if any of
+     these is needed.
+
+   * with colour sampling, Comix's default, the colours of a read-in
+     event are no longer resampled until its squared amplitude is
+     non-zero. Physical results are unaffected, but random numbers are
+     drawn in a different order, such that runs with and without the
+     setting do not give identical events. For events written out
+     without a shower, it has not been verified that their colour
+     configuration always has a non-zero squared amplitude.
+
 .. _SCALES:
 
 SCALES
