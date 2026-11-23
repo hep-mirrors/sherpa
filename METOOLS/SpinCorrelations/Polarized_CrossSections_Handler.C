@@ -8,6 +8,11 @@
 #include "ATOOLS/Org/Scoped_Settings.H"
 #include "METOOLS/SpinCorrelations/Spin_Density.H"
 #include "ATOOLS/Math/Poincare_Spinor.H"
+#include <complex>
+#include <cmath>
+#include <algorithm>
+#include <limits>
+#include <sstream>
 
 using namespace METOOLS;
 using namespace ATOOLS;
@@ -248,14 +253,38 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
                                                              std::map<std::pair<int,bool>, METOOLS::Polarization_Spinor_Basis>& default_spinors,
                                                              ATOOLS::Vec4D beta, std::string refsystem) const {
 
+  // pol_amps is copy of prod_amps
   METOOLS::Amplitude2_Tensor* pol_amps = new METOOLS::Amplitude2_Tensor(*prod_amps);
+  //pol_amps->Print(std::cout, "POL_AMPS");
+  //pol_amps->PrintStructure(std::cout, "POL_AMPS", 0);
   std::vector<METOOLS::Decay_Matrix> trafo_decay_matrices = std::vector<METOOLS::Decay_Matrix>();
   ATOOLS::Vec4D new_ref_mom(m_new_refmom);
   bool require_trafo = false;
 
-  std::cerr << "Sherpa Spinor DefaultGauge = "
-          << ATOOLS::Spinor<double>::DefaultGauge()
-          << std::endl;
+  // DEBUG: print original COMIX spin-density tensor
+/*static bool tensor_dumped = false;
+
+if (!tensor_dumped && prod_amps != nullptr) {
+
+    tensor_dumped = true;
+
+    std::ostringstream output;
+
+    prod_amps->Print(
+        output,
+        "COMIX ORIGINAL PRODUCTION TENSOR"
+    );
+
+    msg_Info()
+        << "\n========== COMIX SPIN TENSOR ==========\n"
+        << output.str()
+        << "\n=======================================\n";
+
+    msg_Info()
+        << "COMIX tensor Trace = "
+        << prod_amps->Trace()
+        << std::endl;
+}*/
 
   if (!(m_spinbasis=="ComixDefault" && refsystem == "Lab")) {
     // Determination of transformation coefficients and transformation of decay matrices
@@ -272,7 +301,6 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
                            "massive vector bosons")
       // if massive vector boson or fermion require basis transformation
       if (tmp_amps->SpinDegreesofFreedom()==3 || tmp_amps-> SpinDegreesofFreedom()==2) require_trafo = true;
-
       // Determination of necessary particle information
       ATOOLS::Vec4D mom(tmp_amps->CurrentParticle().Momentum());
       // is current particle a final state particle?
@@ -368,8 +396,7 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         // the center of mass of one intermediate particle as reference frame the same problems in defining a spin
         // axis occur compared to the RestFrames reference system
         // in this case, the spin axis is defined as the particle's direction of flight in the laboratory frame too
-        std::cerr << "helicity basis"
-          << std::endl;
+       
         if (mom.PSpat() < 1e-12) new_ref_mom = ATOOLS::Vec4D(direction[0], -direction[1], -direction[2], -direction[3]);
         else new_ref_mom = ATOOLS::Vec4D(1., -ATOOLS::Vec3D(mom) / mom.PSpat());
       }
@@ -391,13 +418,22 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         const double M2 = mom.Abs2();            
         //std::cout << "A: vor Basis-Bau" << std::endl;
         // calculation of spinors with new reference vector
-
+        //METOOLS::Polarization_Spinor::s_triad = false;
+        //if (refsystem=="COM") METOOLS::Polarization_Spinor::s_triad = true;
+        //else METOOLS::Polarization_Spinor::s_triad = false;
         METOOLS::Polarization_Spinor_Basis new_spinor_pair(mom,M2,new_ref_mom, anti, out);
+        //METOOLS::Polarization_Spinor::s_triad = false;
+        // Completeness before boost
+        //METOOLS::CheckCompleteness(new_spinor_pair,mom,mom.Abs2(),anti);
         if (beta != ATOOLS::Vec4D(0.0, 0.0, 0.0, 0.0)) {
           //std::cout << "erster Boost ging" << std::endl;
      
           new_spinor_pair.BoostBack(beta);
-          momboost.BoostBack(mom);       
+          momboost.BoostBack(mom);    
+          // Vollständigkeitstest nach dem Boost
+          //CheckCompleteness(new_spinor_pair, mom, mom.Abs2(), anti);
+          //METOOLS::CheckCompleteness(new_spinor_pair,mom,mom.Abs2(),anti);
+      
         }
         // section for trying to find out how the spin axis are oriented
         //--------------------------------
@@ -414,12 +450,47 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
 
           it = default_spinors.emplace(key_anti, std::move(default_basis)).first;
         }
-        
+        /*static long ncall = 0;
+std::cout << "[call " << ++ncall << "] this=" << this << " refsystem=" << refsystem
+          << " beta=" << beta << " number=" << number << " anti=" << anti
+          << " out=" << out << std::endl;*/
         //bool m_pol_checks = true;
 
         coeff_in = new_spinor_pair.BasisTrafo(it->second, m_pol_checks);
         //std::cout << "coeff_in = " << coeff_in << "  refsystem = " << refsystem << std::endl;
+       /* {
+  const Complex a = coeff_in[0][0], b = coeff_in[0][1];
+  const Complex c = coeff_in[1][0], d = coeff_in[1][1];
+  // C^dagger C: Diagonale = |a|^2+|c|^2 und |b|^2+|d|^2, Nebendiagonale = conj(a)*b + conj(c)*d
+  const double n0  = std::norm(a) + std::norm(c);
+  const double n1  = std::norm(b) + std::norm(d);
+  const double off = std::abs(std::conj(a) * b + std::conj(c) * d);
+  std::cout << "[C] number=" << number << " anti=" << anti << " out=" << out
+            << "  C=[(" << a << "),(" << b << ");(" << c << "),(" << d << ")]"
+            << "  |C00|=" << std::abs(a)
+            << "  dev=" << std::max({std::abs(n0 - 1.0), std::abs(n1 - 1.0), off})
+            << std::endl;
 
+}*/
+
+
+/*{ // Debug: Spinachse im Ruhesystem des Teilchens relativ zu dessen Impuls
+  ATOOLS::Vec4D p = mom, k = new_ref_mom, pr = mom;
+  ATOOLS::Poincare rest(mom);          // ins Ruhesystem von mom (reiner Boost, keine Wigner-Rotation)
+  rest.Boost(k);
+  rest.Boost(pr);                      // Kontrolle: muss (m,0,0,0) sein
+  const double kn = std::sqrt(k[1]*k[1] + k[2]*k[2] + k[3]*k[3]);
+  const double pn = std::sqrt(p[1]*p[1] + p[2]*p[2] + p[3]*p[3]);
+  const double cosang = (k[1]*p[1] + k[2]*p[2] + k[3]*p[3]) / (kn * pn);
+  std::cout << "[axis] number=" << tmp_amps->CurrentParticle().Number() << " anti=" << anti << " out=" << out
+            << "  cos(s,p)=" << cosang
+            << "  s_hat=(" << k[1]/kn << "," << k[2]/kn << "," << k[3]/kn << ")"
+            << "  p_hat=(" << p[1]/pn << "," << p[2]/pn << "," << p[3]/pn << ")"
+            << "  |ptest|=" << std::abs(pr[1]) + std::abs(pr[2]) + std::abs(pr[3])
+            << "  k^2=" << new_ref_mom.Abs2()
+            << "  beta=" << beta
+            << std::endl;
+}*/
         coeff_out = std::vector<std::vector<Complex>>(coeff_in);
         // determine complex conjugate coefficients
         for (size_t i(0); i < coeff_in.size(); ++i) {
@@ -479,22 +550,78 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
             if (anti) decay_matrix.PolBasisTrafo(coeff_out, coeff_in);
             else decay_matrix.PolBasisTrafo(coeff_in, coeff_out);
           }
+          
           trafo_decay_matrices.push_back(decay_matrix);
           break;
         }
       }
       tmp_amps = tmp_amps->Next()[0];
     }
+    //-------debug
+    
     while (tmp_amps->IsP_Next());
     // Transformation of production tensor
+    static int n_dump = 0;
+    const bool dump = (n_dump < 8);
+
+    // 1. Dump VOR der Transformation
+    /*if (dump) {
+        std::ostringstream before;
+        pol_amps->Print(before, "pol_amps VOR PolBasisTrafo");
+
+         msg_Info() << "\n===== [dump " << n_dump
+               << "] VOR Trafo =====\n"
+               << before.str()
+               << "Trace = " << pol_amps->Trace()
+               << std::endl;
+    }*/
     if (require_trafo) pol_amps->PolBasisTrafo(coeff_vec, conj_coeff_vec, 0);
-  }
+  //}
   else trafo_decay_matrices = std::vector<METOOLS::Decay_Matrix>(decay_matrices);
   if (trafo_decay_matrices.size()!=decay_matrices.size()){
     THROW(fatal_error, "Vector of decay matrices does not contain the same hard decaying particles as the given "
                        "production tensor!")
   }
+    // 3. Dump NACH der Transformation
+   /*if (dump) {
+    std::ostringstream after;
+    pol_amps->Print(after, "pol_amps NACH PolBasisTrafo");
 
+    msg_Info() << "\n===== [dump " << n_dump
+               << "] NACH Trafo =====\n"
+               << after.str()
+               << "Trace = " << pol_amps->Trace()
+               << std::endl;
+
+    ++n_dump;
+    }*/
+      // Transformation of production tensor
+   // static int n_dump = 0;
+    //const bool dump = (n_dump < 8);            // erste Aufrufe: Lab und COM von ~4 Ereignissen
+
+    /*if (dump) {
+      std::ostringstream before;
+      pol_amps->Print(before, "pol_amps VOR PolBasisTrafo");
+      msg_Info() << "\n===== [dump " << n_dump << "] VOR Trafo =====\n" << before.str()
+                 << "Trace = " << pol_amps->Trace() << std::endl;
+    }
+
+    if (require_trafo) pol_amps->PolBasisTrafo(coeff_vec, conj_coeff_vec, 0);
+    else trafo_decay_matrices = std::vector<METOOLS::Decay_Matrix>(decay_matrices);
+  if (trafo_decay_matrices.size()!=decay_matrices.size()){
+    THROW(fatal_error, "Vector of decay matrices does not contain the same hard decaying particles as the given "
+                       "production tensor!")
+  }
+
+    if (dump) {
+      std::ostringstream after;
+      pol_amps->Print(after, "pol_amps NACH PolBasisTrafo");
+      msg_Info() << "\n===== [dump " << n_dump << "] NACH Trafo =====\n" << after.str()
+                 << "Trace = " << pol_amps->Trace() << std::endl;
+      ++n_dump;
+    }
+  }*/
+}
   // Multiplication of production tensor and decay matrices to get the actual polarized matrix elements
   if (!decay_matrices.empty()){
     for (const auto & current_trafo_decay_matrix : trafo_decay_matrices){
@@ -506,6 +633,7 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
   // Labeling the polarized matrix elements and storing results in p_polweights
   PolWeights_Map* polWeightMap = new METOOLS::PolWeights_Map(pol_amps, m_trans_mode, m_customweights,
                                                              m_singlepol_channel, m_pol_checks);
+  //bool m_pol_checks=true;
   if (m_pol_checks) Tests((*signalblob)["ATensor"]->Get<METOOLS::Amplitude2_Tensor*>(), pol_amps);
   delete pol_amps;
   return polWeightMap;
@@ -534,3 +662,4 @@ void Polarized_CrossSections_Handler::Tests(const METOOLS::Amplitude2_Tensor* am
   delete tmpTrafoTensor;
 }
 
+                                                             

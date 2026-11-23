@@ -343,7 +343,7 @@ void Amplitude2_Tensor::UpdateParticlePointers(const std::map<Particle*,Particle
   }
 }
 
-void Amplitude2_Tensor::Print(std::ostream& ostr, string label) const
+/*void Amplitude2_Tensor::Print(std::ostream& ostr, string label) const
 {
   if (m_value!=Complex(-1.0,0.0)) {
     ostr<<"  "<<label<<": "<<m_value<<endl;
@@ -356,6 +356,55 @@ void Amplitude2_Tensor::Print(std::ostream& ostr, string label) const
   }
   else {
     ostr<<"  nothing here yet, ";
+  }
+}*/
+void Amplitude2_Tensor::Print(std::ostream& ostr, string label) const
+{
+  if (m_value != Complex(-1.0, 0.0)) {
+    ostr << label << " : " << m_value << endl;
+  }
+  else if (p_next) {
+    for (size_t i = 0; i < p_next->size(); ++i) {
+      string new_label =
+        label + " " + ToString(p_part->Flav())
+        + "[" + ToString(i) + "]";
+
+      (*p_next)[i]->Print(ostr, new_label);
+    }
+  }
+  else {
+    ostr << label << " : nothing here yet" << endl;
+  }
+}
+
+void Amplitude2_Tensor::PrintStructure(std::ostream& ostr,
+                                       string label,
+                                       size_t level) const
+{
+  for (size_t i = 0; i < level; ++i)
+    ostr << "  ";
+
+  ostr << label;
+
+  if (m_value != Complex(-1.0, 0.0)) {
+    ostr << "  value = " << m_value << endl;
+    return;
+  }
+
+  ostr << "  n = ";
+
+  if (p_next)
+    ostr << p_next->size() << endl;
+  else {
+    ostr << "no children" << endl;
+    return;
+  }
+
+  for (size_t i = 0; i < p_next->size(); ++i) {
+    string new_label =
+      ToString(p_part->Flav()) + "[" + ToString(i) + "]";
+
+    (*p_next)[i]->PrintStructure(ostr, new_label, level + 1);
   }
 }
 

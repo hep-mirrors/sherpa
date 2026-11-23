@@ -53,6 +53,7 @@ namespace METOOLS
 
     void Init(ATOOLS::Vec4D p, ATOOLS::Vec4D ref_mom); //default vector prüfen
     void FillComponents();   // schreibt m_u[0..3] aus m_p, m_ref, m_M2, m_hel
+    //void FillComponentsTriad();
     
     SpinorType SP(const ATOOLS::Vec4D &p, int h) const;
  
@@ -63,6 +64,7 @@ namespace METOOLS
     Polarization_Spinor(ATOOLS::Vec4D p, double M2, int h, ATOOLS::Vec4D ref_mom=ATOOLS::Vec4D(1.0,SQRT_05,SQRT_05,0.0), bool anti=false, bool out=false);
     void Test(ATOOLS::Vec4D p=ATOOLS::Vec4D(3.0399e+00, 1.7523e+00,-1.4883e-01, 3.1938e-01));
 
+    //static bool s_triad;
     int Hel() const {return m_hel; }
     void BoostBack(const ATOOLS::Vec4D& beta);
 
@@ -96,6 +98,7 @@ public:
     void BoostBack(const ATOOLS::Vec4D& beta);
 
     std::vector<std::vector<Complex>> BasisTrafo(const Polarization_Spinor_Basis& old_basis,bool pol_checks = false) const;
+
 };
   
   class Polarization_Tensor : public std::vector<ATOOLS::CMatrix> {

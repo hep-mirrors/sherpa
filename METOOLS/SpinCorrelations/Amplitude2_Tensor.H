@@ -93,6 +93,7 @@ namespace METOOLS {
     inline const size_t SpinDegreesofFreedom() const { return m_nhel; }
 
     void Print(std::ostream& ostr, std::string label) const;
+    void PrintStructure(std::ostream& ostr, std::string label, size_t level) const;
     friend std::ostream& operator<<(std::ostream&, const Amplitude2_Tensor&);
 
     static bool SortCrit(const std::pair<ATOOLS::Particle*, size_t>& p1,
