@@ -100,16 +100,19 @@ double CCFM_KFactor_Setter::KFactor(const ATOOLS::NLO_subevt &evt)
 
 double CCFM_KFactor_Setter::KFactor(const int mode)
 {
-  if (!m_on || p_meps->Amplitudes().empty()) return m_weight=1.0;
-  Cluster_Amplitude *ampl(p_meps->Amplitudes().back());
+  if (!m_on) return m_weight=1.0;
+  Cluster_Amplitude *ampl(NULL);
   if (p_proc->Info().Has(nlo_type::real)) {
-    if (p_proc->GetSubevtList()->back()->p_ampl &&
-	p_proc->GetSubevtList()->back()->p_ampl->Next())
-      ampl=p_proc->GetSubevtList()->back()->p_ampl->Next();
-    else {
+    const NLO_subevt *real(p_proc->GetRSSubevtList()->back());
+    if (real->p_ampl==NULL || real->p_ampl->Next()==NULL) {
       msg_Debugging()<<"Real emission amplitude not found\n";
       return m_weight=1.0;
     }
+    ampl=real->p_ampl->Next();
+  }
+  else {
+    if (p_meps->Amplitudes().empty()) return m_weight=1.0;
+    ampl=p_meps->Amplitudes().back();
   }
   DEBUG_FUNC(p_proc->Name()<<", mode = "<<mode);
   double mur2(p_proc->ScaleSetter()->Scale(stp::ren));

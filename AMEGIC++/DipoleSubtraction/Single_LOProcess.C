@@ -1491,6 +1491,7 @@ void AMEGIC::Single_LOProcess::FillCombinations()
 bool AMEGIC::Single_LOProcess::Combinable
 (const size_t &idi,const size_t &idj)
 {
+  if (m_ccombs.empty()) FillCombinations();
   Combination_Set::const_iterator 
     cit(m_ccombs.find(std::pair<size_t,size_t>(idi,idj)));
   return cit!=m_ccombs.end();
@@ -1499,6 +1500,7 @@ bool AMEGIC::Single_LOProcess::Combinable
 const Flavour_Vector &AMEGIC::Single_LOProcess::
 CombinedFlavour(const size_t &idij)
 {
+  if (m_cflavs.empty()) FillCombinations();
   CFlavVector_Map::const_iterator fit(m_cflavs.find(idij));
   if (fit==m_cflavs.end()) THROW(fatal_error,"Invalid request");
   return fit->second;
