@@ -540,9 +540,19 @@ double Single_Real_Correction::operator()(const ATOOLS::Vec4D_Vector &_mom,const
       double real = p_tree_process->operator()(&mom.front())*p_tree_process->Norm();
       if (IsBad(real) || real == 0. ) res=false;
       if (s_model->MixedAlphaQEDScheme()) {
-        msg_Debugging() << "Mixed alphaQED scheme: correcting default alpha to alpha0 in "<<METHOD<<"\n";
-        if (p_nlomc) real *= p_nlomc->AlphaQED()/m_subtermlist[0]->Coupling();
-        else real *= MODEL::aqed->AqedThomson()/m_subtermlist[0]->Coupling();
+        int qed(-1);
+        for (size_t i(0); i<m_subtermlist.size(); ++i) {
+          if (m_subtermlist[i]->GetSubtractionType()==sbt::qed) {
+            qed=i;
+            break;
+          }
+        }
+        // apply mixed alpha scheme if real contains any QED splitting
+        if (qed>=0) {
+          msg_Debugging() << "Mixed alphaQED scheme: correcting default alpha to alpha0 in "<<METHOD<<"\n";
+          if (p_nlomc) real *= p_nlomc->AlphaQED()/m_subtermlist[qed]->Coupling();
+          else real *= MODEL::aqed->AqedThomson()/m_subtermlist[qed]->Coupling();
+        }
       }
       m_realevt.m_me = real;
       m_realevt.m_mewgt = real;

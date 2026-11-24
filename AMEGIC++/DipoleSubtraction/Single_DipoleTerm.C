@@ -692,7 +692,7 @@ double Single_DipoleTerm::operator()(const ATOOLS::Vec4D * mom,
 
   m_lastxs = M2 * df * p_dipole->SPFac() * Norm();
   if (m_lastxs) m_lastxs*=m_lastk=KFactor(2|((m_mcmode&2)?4:0));
-  if (s_model->MixedAlphaQEDScheme()) {
+  if (s_model->MixedAlphaQEDScheme() && m_stype==sbt::qed) {
     msg_Debugging() << "Mixed alphaQED scheme: correcting default alpha to alpha0 in "<<METHOD<<"\n";
     if (p_nlomc) m_lastxs *= p_nlomc->AlphaQED()/Coupling();
     else m_lastxs *= MODEL::aqed->AqedThomson()/Coupling();

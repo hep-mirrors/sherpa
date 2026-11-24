@@ -996,7 +996,7 @@ double Single_Virtual_Correction::Get_KPTerms(PDF_Base *pdfa, PDF_Base *pdfb,
     res+=p_kpterms_qcd->Get(pdfa,pdfb,m_x0,m_x1,eta0,eta1,muf2,muf2,sf,sf,fl0,fl1);
   if (p_kpterms_ew  && p_LO_process->HasInitialStateQEDEmitter()) {
     double kpew = p_kpterms_ew->Get(pdfa,pdfb,m_x0,m_x1,eta0,eta1,muf2,muf2,sf,sf,fl0,fl1);
-    if (s_model->MixedAlphaQEDScheme()) {
+    if (s_model->MixedAlphaQEDScheme() && m_stype==sbt::qed) {
       msg_Debugging() << "Mixed alphaQED scheme: correcting default alpha to alpha0 in "<<METHOD<<"\n";
       if (p_nlomc) {
         kpew *= p_nlomc->AlphaQED()/p_loopme->AlphaQED();

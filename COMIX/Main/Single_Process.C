@@ -495,16 +495,26 @@ double COMIX::Single_Process::Partonic(const Vec4D_Vector &p,
 	m_subs.MultME(m_w);
       }
       if (s_model->MixedAlphaQEDScheme()) {
-        msg_Debugging() << "Mixed alphaQED scheme: correcting default alpha to alpha0 in "<<METHOD<<"\n";
-        if (p_nlomc) {
-          m_dxs *= p_nlomc->AlphaQED()/m_cpls.Get("Alpha_QED")->Default();
-          if (p_map) m_subs.MultME(MODEL::aqed->AqedThomson()/m_cpls.Get("Alpha_QED")->Default());
-          else p_bg->SubEvts().MultME(MODEL::aqed->AqedThomson()/m_cpls.Get("Alpha_QED")->Default());
+        int qed(-1);
+        for (size_t i(0); i<m_subs.size(); ++i) {
+          if (m_subs[i]->m_stype==sbt::qed) {
+            qed=i;
+            break;
+          }
         }
-        else {
-          m_dxs *= MODEL::aqed->AqedThomson()/m_cpls.Get("Alpha_QED")->Default();
-          if (p_map) m_subs.MultME(MODEL::aqed->AqedThomson()/m_cpls.Get("Alpha_QED")->Default());
-          else p_bg->SubEvts().MultME(MODEL::aqed->AqedThomson()/m_cpls.Get("Alpha_QED")->Default());
+        // apply mixed alpha scheme if real contains any QED splitting
+        if (qed>=0) {
+          msg_Debugging() << "Mixed alphaQED scheme: correcting default alpha to alpha0 in "<<METHOD<<"\n";
+          if (p_nlomc) {
+            m_dxs *= p_nlomc->AlphaQED()/m_cpls.Get("Alpha_QED")->Default();
+            if (p_map) m_subs.MultME(p_nlomc->AlphaQED()/m_cpls.Get("Alpha_QED")->Default());
+            else p_bg->SubEvts().MultME(p_nlomc->AlphaQED()/m_cpls.Get("Alpha_QED")->Default());
+          }
+          else {
+            m_dxs *= MODEL::aqed->AqedThomson()/m_cpls.Get("Alpha_QED")->Default();
+            if (p_map) m_subs.MultME(MODEL::aqed->AqedThomson()/m_cpls.Get("Alpha_QED")->Default());
+            else p_bg->SubEvts().MultME(MODEL::aqed->AqedThomson()/m_cpls.Get("Alpha_QED")->Default());
+          }
         }
       }
     }
