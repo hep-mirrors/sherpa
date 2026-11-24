@@ -93,15 +93,39 @@ void Polarization_Spinor::FillComponents()
   const double m = sqrt(std::max(m_M2, 0.0));
 
   //particles: h=-1 antiparticles: h=+1
+
+  // should this be the other way around? ---> checked and is correct
   const int hel = m_anti ? m_hel : -m_hel;
   /*std::cout << "FILL COMPONENTS"
           << " anti=" << m_anti
           << " hel=" << m_hel
           << std::endl;*/
+
+  //
   // masseloser Spinor zur Referenz k mit entgegengesetzter Helizität
-  METOOLS::CSpinor<double> spinor(1, 1, hel, m_k);
+
+  // ahhhhhhh hier könnte ein fehler sein, eventuell ist das nicht der adjungierte spinor wenn 
+  // ich anti oder out entsprechend hab
+  /*int m_b = 1;
+  int m_r = 1;
+  if ((!(m_out==1) && m_anti==1)|| (m_out==1 && !(m_anti==1))) {
+    std::cout << "bar construction" << std::endl;
+    if (m_anti==1) m_b = -1;
+    if (m_out==1) m_r = 1;
+    else m_r = -1;
+  }
+  else {
+    std::cout << "no bar construction" << std::endl;
+  }*/
+
+  // construct column spinor, r=+1 particle (u), r=-1 antiparticle (v)
+  const int r = m_anti ? -1 : +1;
+  const int b = +1;
+
+  METOOLS::CSpinor<double> spinor(r, b, hel, m_k);
   //std::cout << "FC 2: uk gebaut " << uk[0] << " " << uk[1] << " " << uk[2] << " " << uk[3] << std::endl;
 
+  // reference momentum normalization
   const double pk = m_p * m_k;            // Minkowski-Produkt
   //std::cout << "FC 3: p.k=" << pk << std::endl;
 
@@ -110,23 +134,187 @@ void Polarization_Spinor::FillComponents()
   }
   const double N = sqrt(2.0 * pk);
 
+  // momentum components
   const double p0 = m_p[0], p1 = m_p[1], p2 = m_p[2], p3 = m_p[3];
   const C i(0.0, 1.0);
 
-  // p·sigma = ((p3, p1 - i p2), (p1 + i p2, -p3))
+  // p·sigma = ((p3, p1 - i p2), (p1 + i p2, -p3)) Pauli Matrizen
+  // weyl representation of p.sigma and p.bar_sigma
   const C s00 = p3,          s01 = p1 - i*p2;
   const C s10 = p1 + i*p2,   s11 = -p3;
 
   // (pslash uk): oben = (p0 - p·sigma) * uk[2..3], unten = (p0 + p·sigma) * uk[0..1]
+  // for massive spinors -> have to take into account that is done another way for adjoint spinors
+  // --> für gebarte spinoren muss das andersrum
+
+  // apply p splash to the reference vector
   C t[4];
   t[0] = (p0 - s00)*spinor[2] - s01*spinor[3];
   t[1] = -s10*spinor[2] + (p0 - s11)*spinor[3];
   t[2] = (p0 + s00)*spinor[0] + s01*spinor[1];
   t[3] = s10*spinor[0] + (p0 + s11)*spinor[1];
 
+  // construct the massive spinor
   const double sign = m_anti ? -1.0 : +1.0;
 
   for (size_t a(0); a<4; ++a) m_u[a] = (t[a] + sign*m*spinor[a]) / N;
+
+  // Dirac adjoint for outgoing particles and incoming antis
+  if (m_out != m_anti){
+    METOOLS::CSpinor<double> result(r,b,m_u[0],m_u[1],m_u[2],m_u[3]);
+    result = result.Bar();
+
+    for (size_t a = 0; a < 4; ++a) {
+      m_u[a] = result[a];
+    }
+    static_cast<METOOLS::CSpinor<double>&>(*this) = result;
+  }
+  else{
+    static_cast<METOOLS::CSpinor<double>&>(*this) =
+      METOOLS::CSpinor<double>(r, b, m_u[0], m_u[1], m_u[2], m_u[3]);
+  }
+
+  // ------------------------------------------------------------
+// DEBUG: Test Dirac equation
+// ------------------------------------------------------------
+
+/*if (m_out == m_anti)
+{
+  typedef std::complex<double> C;
+
+  const double p0 = m_p[0];
+  const double p1 = m_p[1];
+  const double p2 = m_p[2];
+  const double p3 = m_p[3];
+
+  const C I(0.0, 1.0);
+
+  const C s00 = p3;
+  const C s01 = p1 - I*p2;
+  const C s10 = p1 + I*p2;
+  const C s11 = -p3;
+
+  C t[4];
+
+  t[0] = (p0-s00)*m_u[2] - s01*m_u[3];
+  t[1] = -s10*m_u[2] + (p0-s11)*m_u[3];
+
+  t[2] = (p0+s00)*m_u[0] + s01*m_u[1];
+  t[3] = s10*m_u[0] + (p0+s11)*m_u[1];
+
+  const double sign = m_anti ? +1.0 : -1.0;
+
+  double residual = 0.0;
+  double norm = 0.0;
+
+  for (int a = 0; a < 4; ++a)
+  {
+    const C r = t[a] + sign*m*m_u[a];
+
+    residual += std::norm(r);
+    norm += std::norm(m_u[a]);
+  }
+
+  residual = std::sqrt(residual);
+  norm = std::sqrt(norm);
+
+  std::cout << "\n--- Dirac equation test ---\n";
+  std::cout << "anti = " << m_anti
+            << ", out = " << m_out << '\n';
+  std::cout << "Residual = " << residual << '\n';
+  std::cout << "Relative residual = "
+            << residual / std::max(norm, 1e-30) << '\n';
+
+  if (residual / std::max(norm, 1e-30) > 1e-10)
+    std::cout << "WARNING: Dirac equation NOT satisfied!\n";
+  else
+    std::cout << "Dirac equation OK\n";
+}*/
+// ------------------------------------------------------------
+// DEBUG: Test Dirac equation for adjoint spinors
+// ------------------------------------------------------------
+
+/*if (m_out != m_anti)
+{
+  typedef std::complex<double> C;
+
+  const double p0 = m_p[0];
+  const double p1 = m_p[1];
+  const double p2 = m_p[2];
+  const double p3 = m_p[3];
+
+  const C I(0.0, 1.0);
+
+  const C s00 = p3;
+  const C s01 = p1 - I*p2;
+  const C s10 = p1 + I*p2;
+  const C s11 = -p3;
+
+  C t[4];
+
+  // Right multiplication: bar(psi) * slash(p)
+  t[0] = (p0+s00)*m_u[2] + s10*m_u[3];
+  t[1] = s01*m_u[2] + (p0+s11)*m_u[3];
+
+  t[2] = (p0-s00)*m_u[0] - s10*m_u[1];
+  t[3] = -s01*m_u[0] + (p0-s11)*m_u[1];
+
+  // u-bar: (slash(p)-m) = 0
+  // v-bar: (slash(p)+m) = 0
+  const double sign = m_anti ? +1.0 : -1.0;
+
+  double residual = 0.0;
+  double norm = 0.0;
+
+  for (int a = 0; a < 4; ++a)
+  {
+    const C r = t[a] + sign*m*m_u[a];
+
+    residual += std::norm(r);
+    norm += std::norm(m_u[a]);
+  }
+
+  residual = std::sqrt(residual);
+  norm = std::sqrt(norm);
+
+  std::cout << "\n--- Adjoint Dirac equation test ---\n";
+  std::cout << "anti = " << m_anti
+            << ", out = " << m_out << '\n';
+  std::cout << "Residual = " << residual << '\n';
+  std::cout << "Relative residual = "
+            << residual / std::max(norm, 1e-30) << '\n';
+
+  if (residual / std::max(norm, 1e-30) > 1e-10)
+    std::cout << "WARNING: Adjoint Dirac equation NOT satisfied!\n";
+  else
+    std::cout << "Adjoint Dirac equation OK\n";
+}*/
+// ------------------------------------------------------------
+// DEBUG: Test Bar consistency
+// ------------------------------------------------------------
+
+/*if (m_out != m_anti)
+{
+  METOOLS::CSpinor<double> check(
+    m_anti ? -1 : +1,
+    +1,
+    m_u[0], m_u[1], m_u[2], m_u[3]
+  );
+  METOOLS::CSpinor<double> original(
+  r, +1,
+  m_u[0], m_u[1], m_u[2], m_u[3]
+);
+  const auto expected = original.Bar();
+
+double error = 0.0;
+
+for (int a = 0; a < 4; ++a)
+  error += std::norm(expected[a] - m_u[a]);
+
+std::cout << "Bar consistency error = "
+          << std::sqrt(error) << '\n';
+}*/
+}
   //std::cout << "FC 4: fertig" << std::endl;
   // --------------------------------------------------------
 // Dirac equation test
@@ -135,7 +323,7 @@ void Polarization_Spinor::FillComponents()
 // antiparticle: (pslash + m) v = 0
 // --------------------------------------------------------
 
-const double dirac_sign = m_anti ? -1.0 : +1.0;
+/*const double dirac_sign = m_anti ? -1.0 : +1.0;
 
 const double pp = m_p[0] + m_p[3];
 const double pm = m_p[0] - m_p[3];
@@ -174,12 +362,12 @@ const double residual =
     sqrt(residual2) /
     ((std::abs(m_p[0]) + pabs + m) * sqrt(norm2));
 
-/*std::cout << std::setprecision(12)
+std::cout << std::setprecision(12)
           << "DIRAC TEST"
           << " anti=" << m_anti
           << " hel=" << m_hel
           << " residual=" << residual
-          << std::endl;*/
+          << std::endl;
 
   // Dirac scalar: ubar*u or vbar*v
 
@@ -198,7 +386,7 @@ const double udu =
 const double ratio = ubaru / udu;
 
 const double expected =
-    (m_anti ? -1.0 : +1.0) * m / m_p[0];
+    (m_anti ? -1.0 : +1.0) * m / m_p[0];*/
 
 /*std::cout << std::setprecision(12)
           << "NORM TEST"
@@ -207,7 +395,7 @@ const double expected =
           << " ratio=" << ratio
           << " expected=" << expected
           << " diff=" << std::abs(ratio-expected)
-          << std::endl;*/
+          << std::endl;
 
 
 const double eps =
@@ -246,20 +434,20 @@ if (std::isfinite(pabs) && pabs > eps) {
             std::conj(m_u[3])*H3
         ).real() / norm2;
 
-    /*std::cout << "HELICITY TEST"
+    std::cout << "HELICITY TEST"
               << " anti=" << m_anti
               << " out=" << m_out
               << " m_hel=" << m_hel
               << " physical_helicity=" << helicity
-              << std::endl;*/
+              << std::endl;
 }
-else {
-    /*std::cerr << "HELICITY TEST skipped"
+//else {
+    std::cerr << "HELICITY TEST skipped"
               << " E=" << m_p[0]
               << " pabs=" << pabs
               << " eps=" << eps
               << std::endl;*/
-}
+//}
 
 /*std::cerr << "MOMENTUM CHECK"
           << " E=" << m_p[0]
@@ -269,7 +457,7 @@ else {
 
 //const double pabs = m_p.PSpat();
 
-if (pabs > 1e-12) {
+/*if (pabs > 1e-12) {
 
     const double nx = m_p[1] / pabs;
     const double ny = m_p[2] / pabs;
@@ -287,7 +475,7 @@ if (pabs > 1e-12) {
     const double null_error =
         std::abs(m_k.Abs2());
 
-    /*const double pk = m_p * m_k;
+    const double pk = m_p * m_k;
 
     std::cerr << "\n========== HELICITY AXIS CHECK ==========\n";
 
@@ -307,8 +495,8 @@ if (pabs > 1e-12) {
     std::cerr << "HELICITY AXIS: "
               << (axis_ok ? "PASSED" : "FAILED")
               << std::endl;*/
-}
-}
+//}
+//}
 
 
 //bool Polarization_Spinor::s_triad = false;

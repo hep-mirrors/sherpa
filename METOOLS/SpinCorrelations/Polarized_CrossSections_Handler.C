@@ -262,7 +262,7 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
   bool require_trafo = false;
 
   // DEBUG: print original COMIX spin-density tensor
-/*static bool tensor_dumped = false;
+static bool tensor_dumped = false;
 
 if (!tensor_dumped && prod_amps != nullptr) {
 
@@ -284,8 +284,7 @@ if (!tensor_dumped && prod_amps != nullptr) {
         << "COMIX tensor Trace = "
         << prod_amps->Trace()
         << std::endl;
-}*/
-
+}
   if (!(m_spinbasis=="ComixDefault" && refsystem == "Lab")) {
     // Determination of transformation coefficients and transformation of decay matrices
     METOOLS::Amplitude2_Tensor *tmp_amps(pol_amps);
@@ -451,46 +450,14 @@ if (!tensor_dumped && prod_amps != nullptr) {
           it = default_spinors.emplace(key_anti, std::move(default_basis)).first;
         }
         /*static long ncall = 0;
-std::cout << "[call " << ++ncall << "] this=" << this << " refsystem=" << refsystem
+        std::cout << "[call " << ++ncall << "] this=" << this << " refsystem=" << refsystem
           << " beta=" << beta << " number=" << number << " anti=" << anti
           << " out=" << out << std::endl;*/
         //bool m_pol_checks = true;
 
         coeff_in = new_spinor_pair.BasisTrafo(it->second, m_pol_checks);
         //std::cout << "coeff_in = " << coeff_in << "  refsystem = " << refsystem << std::endl;
-       /* {
-  const Complex a = coeff_in[0][0], b = coeff_in[0][1];
-  const Complex c = coeff_in[1][0], d = coeff_in[1][1];
-  // C^dagger C: Diagonale = |a|^2+|c|^2 und |b|^2+|d|^2, Nebendiagonale = conj(a)*b + conj(c)*d
-  const double n0  = std::norm(a) + std::norm(c);
-  const double n1  = std::norm(b) + std::norm(d);
-  const double off = std::abs(std::conj(a) * b + std::conj(c) * d);
-  std::cout << "[C] number=" << number << " anti=" << anti << " out=" << out
-            << "  C=[(" << a << "),(" << b << ");(" << c << "),(" << d << ")]"
-            << "  |C00|=" << std::abs(a)
-            << "  dev=" << std::max({std::abs(n0 - 1.0), std::abs(n1 - 1.0), off})
-            << std::endl;
-
-}*/
-
-
-/*{ // Debug: Spinachse im Ruhesystem des Teilchens relativ zu dessen Impuls
-  ATOOLS::Vec4D p = mom, k = new_ref_mom, pr = mom;
-  ATOOLS::Poincare rest(mom);          // ins Ruhesystem von mom (reiner Boost, keine Wigner-Rotation)
-  rest.Boost(k);
-  rest.Boost(pr);                      // Kontrolle: muss (m,0,0,0) sein
-  const double kn = std::sqrt(k[1]*k[1] + k[2]*k[2] + k[3]*k[3]);
-  const double pn = std::sqrt(p[1]*p[1] + p[2]*p[2] + p[3]*p[3]);
-  const double cosang = (k[1]*p[1] + k[2]*p[2] + k[3]*p[3]) / (kn * pn);
-  std::cout << "[axis] number=" << tmp_amps->CurrentParticle().Number() << " anti=" << anti << " out=" << out
-            << "  cos(s,p)=" << cosang
-            << "  s_hat=(" << k[1]/kn << "," << k[2]/kn << "," << k[3]/kn << ")"
-            << "  p_hat=(" << p[1]/pn << "," << p[2]/pn << "," << p[3]/pn << ")"
-            << "  |ptest|=" << std::abs(pr[1]) + std::abs(pr[2]) + std::abs(pr[3])
-            << "  k^2=" << new_ref_mom.Abs2()
-            << "  beta=" << beta
-            << std::endl;
-}*/
+     
         coeff_out = std::vector<std::vector<Complex>>(coeff_in);
         // determine complex conjugate coefficients
         for (size_t i(0); i < coeff_in.size(); ++i) {
@@ -561,8 +528,8 @@ std::cout << "[call " << ++ncall << "] this=" << this << " refsystem=" << refsys
     
     while (tmp_amps->IsP_Next());
     // Transformation of production tensor
-    static int n_dump = 0;
-    const bool dump = (n_dump < 8);
+    //static int n_dump = 0;
+    //const bool dump = (n_dump < 8);
 
     // 1. Dump VOR der Transformation
     /*if (dump) {
@@ -576,7 +543,7 @@ std::cout << "[call " << ++ncall << "] this=" << this << " refsystem=" << refsys
                << std::endl;
     }*/
     if (require_trafo) pol_amps->PolBasisTrafo(coeff_vec, conj_coeff_vec, 0);
-  //}
+  }
   else trafo_decay_matrices = std::vector<METOOLS::Decay_Matrix>(decay_matrices);
   if (trafo_decay_matrices.size()!=decay_matrices.size()){
     THROW(fatal_error, "Vector of decay matrices does not contain the same hard decaying particles as the given "
@@ -621,7 +588,7 @@ std::cout << "[call " << ++ncall << "] this=" << this << " refsystem=" << refsys
       ++n_dump;
     }
   }*/
-}
+  //}
   // Multiplication of production tensor and decay matrices to get the actual polarized matrix elements
   if (!decay_matrices.empty()){
     for (const auto & current_trafo_decay_matrix : trafo_decay_matrices){
