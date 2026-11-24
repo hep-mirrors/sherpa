@@ -724,7 +724,7 @@ double Single_Virtual_Correction::Calc_V_WhenMapped
       for (size_t i(0);i<_mom.size();++i) cms.Boost(_mom[i]);
     }
     m_dsijqcd=p_partner->m_dsijqcd;
-    return Calc_V(_mom, varmode);
+    return Calc_V(_mom, varmode)*p_partner->m_lastknlo;
   }
   return 0.;
 }
@@ -926,7 +926,7 @@ double Single_Virtual_Correction::Get_KPTerms(PDF_Base *pdfa, PDF_Base *pdfb,
     res+=p_kpterms_qcd->Get(pdfa,pdfb,m_x0,m_x1,eta0,eta1,muf2,muf2,sf,sf,fl0,fl1);
   if (p_kpterms_ew  && p_LO_process->HasInitialStateQEDEmitter())
     res+=p_kpterms_ew->Get(pdfa,pdfb,m_x0,m_x1,eta0,eta1,muf2,muf2,sf,sf,fl0,fl1);
-  return res * p_partner->m_lastki;
+  return res * p_partner->m_lastknlo;
 }
 
 void Single_Virtual_Correction::CheckBorn()
@@ -1055,28 +1055,23 @@ double Single_Virtual_Correction::operator()(const ATOOLS::Vec4D_Vector &mom,
                            m_dsijqcd,m_dsijew,mode);
   AttachChargeFactors();
   PrintDSij();
-  double kfactorb((m_bvimode&1)?KFactor(1|2):1.0);
-  double kfactorvi(m_lastki=m_lastk=(m_bvimode&6)?KFactor((m_bvimode&1)?0:2):1.0);
-  m_lastb=Calc_B()*kfactorb;
+  // the O(alpha_s) expansion of the K-factor is removed for the Born only
+  const double kborn((m_bvimode&1)?KFactor(1|2):1.0);
+  const double knlo((m_bvimode&6)?KFactor((m_bvimode&1)?0:2):1.0);
+  m_lastknlo=m_lastk=knlo;
+  m_lastb=Calc_B();
 
   if ((m_stype!=sbt::none) && (m_pinfo.m_fi.m_nlotype&nlo_type::born) &&
-      (m_bvimode&1)) {
-    m_lastk=kfactorb;
-    B=m_lastb*m_lastk;
-  }
+      (m_bvimode&1)) B=m_lastb;
 
   if ((m_stype!=sbt::none) && (m_pinfo.m_fi.m_nlotype&nlo_type::vsub) &&
       (m_bvimode&2)) {
-    m_lastki=kfactorb;
-    I=Calc_I(mom)*m_lastki;
+    I=Calc_I(mom);
     Calc_KP(mom);
   }
 
   if ((m_stype!=sbt::none) && (m_pinfo.m_fi.m_nlotype&nlo_type::loop) &&
-      (m_bvimode&4)) {
-    m_lastki=kfactorb;
-    V=Calc_V(mom, varmode)*m_lastki;
-  }
+      (m_bvimode&4)) V=Calc_V(mom, varmode);
 
   if (p_loopme)
     for (size_t i(0);i<p_loopme->ME_AssContribs_Size();++i)
@@ -1086,12 +1081,16 @@ double Single_Virtual_Correction::operator()(const ATOOLS::Vec4D_Vector &mom,
   if (m_checkfinite) CheckFinite(I,V);
   if (m_checkborn)   CheckBorn();
 
+  B*=kborn;
+  V*=knlo;
+  I*=knlo;
+  if (p_loopme)
+    for (size_t i(0);i<p_loopme->ME_AssContribs_Size();++i)
+      m_wass[i]*=knlo;
+
   m_lastbxs=B;
   m_lastv=V;
   m_lasti=I;
-  if (p_loopme)
-    for (size_t i(0);i<p_loopme->ME_AssContribs_Size();++i)
-      m_wass[i] *= m_lastk;
   double M2(B+V+I);
 
 
@@ -1113,8 +1112,8 @@ double Single_Virtual_Correction::operator()(const ATOOLS::Vec4D_Vector &mom,
                        <<"\n  B = "<<B<<" ,  V = "<<V
 	               <<" ,  I = "<<I<<"\n  V+I = "<<V+I
                        <<" ,  \\delta = "<<(V+I)/B
-                       <<"\n  K(B) = "<<kfactorb
-                       <<" ,  K(VI) = "<<kfactorvi
+                       <<"\n  K(B) = "<<kborn
+                       <<" ,  K(VI) = "<<knlo
                        <<"\n  norm = "<<m_Norm<<std::endl;
     for (size_t i=0;i<m_nin+m_nout;i++)
       msg_Error()<<"  "<<i<<": "<<mom[i]<<std::endl;
@@ -1208,7 +1207,7 @@ void Single_Virtual_Correction::FillMEwgts(ATOOLS::ME_Weight_Info& wgtinfo)
   wgtinfo.m_y1=wgtinfo.m_swap?m_x1:m_x0;
   wgtinfo.m_y2=wgtinfo.m_swap?m_x0:m_x1;
   if (wgtinfo.m_type&mewgttype::VI)
-    for (size_t i=0;i<2;i++) wgtinfo.m_wren[i]=m_cmur[i]*=m_lastki;
+    for (size_t i=0;i<2;i++) wgtinfo.m_wren[i]=m_cmur[i]*=m_lastknlo;
   if (p_kpterms_qcd) p_kpterms_qcd->FillMEwgts(wgtinfo);
   if (p_kpterms_ew)  p_kpterms_ew->FillMEwgts(wgtinfo);
   for (size_t i=2;i<wgtinfo.m_wren.size();++i) wgtinfo.m_wren[i]*=m_lastk;
