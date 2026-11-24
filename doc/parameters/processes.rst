@@ -451,14 +451,23 @@ An example to specify an error target of 2% for
 Max_Epsilon
 ===========
 
-Sets epsilon for maximum weight reduction.  The key idea is to allow
-weights larger than the maximum during event generation, as long as
-the fraction of the cross section represented by corresponding events
-is at most the epsilon factor times the total cross section. In other
-words, the relative contribution of overweighted events to the
-inclusive cross section is at most epsilon.
-The weights enter with their absolute value and include the enhancement of
-:ref:`Enhance_Function`. The maximum is determined per partonic subprocess.
+Sets epsilon for the maximum weight reduction in (partially) unweighted
+event generation, see :ref:`EVENT_GENERATION_MODE`. Events are unweighted
+against a reduced maximum :math:`w_\text{max}` instead of the largest
+weight. With ``PartiallyUnweighted``, events above it carry the weight
+:math:`w/w_\text{max}`. :math:`w_\text{max}` is the smallest value for
+which the weights above it sum to at most a fraction epsilon of all weights:
+
+.. math::
+
+   \sum_{|w_i|>w_\text{max}} |w_i| \le \epsilon \sum_i |w_i|
+
+The :math:`w_i` are the weights of the integration points of each partonic
+subprocess, including the enhancement of :ref:`Enhance_Function`.
+``Max_Epsilon`` can be chosen between 0 (fully unweighted) and 1 (fully
+weighted). The default is 0.001. If all weights have the same sign and no
+enhancement is used, ``Max_Epsilon`` can be read as the maximal fraction
+of the cross section carried by overweighted events.
 
 .. _NLO_Mode:
 
