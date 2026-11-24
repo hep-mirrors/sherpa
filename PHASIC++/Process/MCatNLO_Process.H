@@ -16,6 +16,17 @@ namespace PDF {
 namespace MODEL { class Running_AlphaS; }
 
 namespace PHASIC {
+  struct bvi {
+    enum mode {
+      Default = 0,
+      Separate  = 1,
+      QCD       = 2,
+      EW        = 3
+    };
+  };
+
+  std::ostream & operator<<(std::ostream & s,const bvi::mode & ws);
+  std::istream & operator>>(std::istream & s, bvi::mode &ws);
 
   class ME_Generators;
   class Jet_Finder;
@@ -40,6 +51,7 @@ namespace PHASIC {
     int    m_fomode, m_psmode, m_hpsmode, m_kfacmode;
     //! Book-keeping for NLO corrections
     bool   m_qcd, m_ew;
+    bvi::mode m_bmode;
     //! Book-keeping to track whether event was S or H
     bool   m_wassevent;
     size_t m_evttype;
