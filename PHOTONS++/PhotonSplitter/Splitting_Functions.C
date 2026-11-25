@@ -49,7 +49,10 @@ void Splitting_Function::SetSpec(Spectator *spec)
 {
   p_spec = spec;
   m_flspec = spec->GetFlavour();
-  m_mk2 = sqr(m_flspec.Mass(1));
+  // use the actual virtuality of the spectator: an unstable spectator (e.g. a
+  // rho from a hadron decay) is not at its pole mass, and MakeKinematics
+  // assumes pk^2 = mk2 when it rescales pk
+  m_mk2 = spec->Momentum().Abs2();
 }
 
 void Splitting_Function::AddSpec(Spectator *spec)
