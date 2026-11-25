@@ -196,7 +196,7 @@ two sets of partons per beam, see below (``KT_RECOIL``).
   ``Single_Gaussian``, ``Double_Gaussian``, ``X-Dependent_Gaussian`` and
   ``None`` (the latter switching the spatial distribution off).
 
-:option:`MATTER_RADIUS_1 (default for nucleons: 0.85, for mesons/photons: 0.75)`
+:option:`MATTER_RADIUS_1 (default for nucleons: 0.9813, for mesons/photons: 0.75)`
   The radius of the (inner) Gaussian in fm. If used with the
   double-Gaussian matter form, this value must be smaller than ``MATTER_RADIUS_2``.
 
@@ -206,7 +206,7 @@ two sets of partons per beam, see below (``KT_RECOIL``).
   :math:`f^2` is distributed by the inner Gaussian :math:`r_1`, another fraction
   :math:`(1-f)^2` is distributed by the outer Gaussian :math:`r_2`,
   and the remaining fraction :math:`2f(1-f)` is distributed by the combined radius
-  :math:`r_\text{tot} = \sqrt{\frac{r_1^2+r_2^2}{2}}`. Defaults to ``0.65`` for nucleons.
+  :math:`r_\text{tot} = \sqrt{\frac{r_1^2+r_2^2}{2}}`. Defaults to ``0.5837`` for nucleons.
 
 :option:`MATTER_RADIUS_2`
     Defaults to ``1.0``. It is only used for the case of a double-Gaussian

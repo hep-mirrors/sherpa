@@ -60,7 +60,7 @@ length of all colour connections :math:`ij` as
 :option:`Q_0` (default: 1.)
    :math:`Q_0` in the logarithmic version of the momentum-space distance.
 
-:option:`ETA_Q` (default: 0.63)
+:option:`ETA_Q` (default: 0.9794)
    :math:`\eta_Q` in the probability above.
 
 :option:`RESHUFFLE` (default: 1/9)

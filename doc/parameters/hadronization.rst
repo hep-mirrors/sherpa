@@ -201,9 +201,9 @@ J=3/J=4 quantum numbers they would apply to.
 And finally, some modifiers are applied to individual hadrons, with defaults
 depending on whether the CSS or the Dire parton shower is used:
 
-* ``ETA_MODIFIER`` (default 2.2 for the CSS shower, 2.82 for Dire), and
+* ``ETA_MODIFIER`` (default 2.761 for the CSS shower, 2.82 for Dire), and
 
-* ``ETA_PRIME_MODIFIER`` (default 4.5 for the CSS shower, 2.03 for Dire).
+* ``ETA_PRIME_MODIFIER`` (default 2.302 for the CSS shower, 2.03 for Dire).
 
 Cluster transition to hadrons - flavour part
 --------------------------------------------
@@ -221,23 +221,23 @@ end of the parton shower and in the decay of clusters.  They are
 further modified by relative probabilities with respect to the
 production of up/down flavours through the parameters
 
-* ``STRANGE_FRACTION`` (default 0.46), the fraction of strange vs.
+* ``STRANGE_FRACTION`` (default 0.4299), the fraction of strange vs.
   up/down quarks popped from the vacuum,
 
-* ``BARYON_FRACTION`` (default 0.17), the fraction of diquark-antidiquark
+* ``BARYON_FRACTION`` (default 0.2204), the fraction of diquark-antidiquark
   vs. quark-antiquark pairs popped from the vacuum,
 
-* ``P_QS_by_P_QQ_norm`` (default 0.56), entering the probability
+* ``P_QS_by_P_QQ_norm`` (default 0.7248), entering the probability
   :math:`P_{QS}/P_{QQ}` to pop a diquark containing one strange quark
   relative to an all up/down diquark, given by this parameter multiplied
   by ``STRANGE_FRACTION``,
 
-* ``P_SS_by_P_QQ_norm`` (default 0.056), entering the probability
+* ``P_SS_by_P_QQ_norm`` (default 0.02930), entering the probability
   :math:`P_{SS}/P_{QQ}` to pop a doubly-strange diquark relative to an all
   up/down diquark, given by this parameter multiplied by the square of
   ``STRANGE_FRACTION``, and
 
-* ``P_QQ1_by_P_QQ0`` (default 0.60), the relative probability of popping a
+* ``P_QQ1_by_P_QQ0`` (default 0.5325), the relative probability of popping a
   spin-1 vs. a spin-0 diquark.
 
 Whether a cluster may transition directly onto its lightest same-flavour
@@ -336,12 +336,12 @@ energy of the gluon is selected according to a flat distribution.
 In clusters decaying to hadrons, the magnitude of the transverse momentum
 is drawn from a half-Gaussian (folded normal) distribution of width
 
-* ``KT_0`` (default 1.21 GeV),
+* ``KT_0`` (default 1.320 GeV),
 
 resampled until it falls below an upper limit set by the energy available
 to the splitting and, by default, by
 
-* ``PT_MAX`` (default 0.68 GeV).
+* ``PT_MAX`` (default 0.7641 GeV).
 
 Since ``PT_MAX`` is smaller than ``KT_0`` by default, it is usually this
 cutoff, rather than the width of the underlying Gaussian, that determines
@@ -401,7 +401,7 @@ splitting parameter is accepted with a weight following one of two forms,
 * mode 1: :math:`[z(1-z)]^\alpha`, which always vanishes at both endpoints
   for :math:`\alpha>0`,
 
-using a single exponent ``ALPHA_G`` (default 0.97).
+using a single exponent ``ALPHA_G`` (default 0.6320).
 
 For the splitting of a cluster into two new clusters, a richer,
 Beta-distribution-like weight :math:`z^\alpha(1-z)^\beta` is used, with the
@@ -409,13 +409,13 @@ exponents chosen depending on the type of constituent at each end of the
 splitting -- a light quark, a "leading" parton produced in the perturbative
 phase, a diquark, or a beam-remnant particle:
 
-* ``ALPHA_L``/``BETA_L``/``GAMMA_L`` (defaults 3.9/0.18/0.48) for light
+* ``ALPHA_L``/``BETA_L``/``GAMMA_L`` (defaults 2.904/0.5394/0.3594) for light
   quarks (the default category),
 
-* ``ALPHA_H``/``BETA_H``/``GAMMA_H`` (defaults -0.6/1.8/0.024) for leading
+* ``ALPHA_H``/``BETA_H``/``GAMMA_H`` (defaults 0.9437/1.028/0.07544) for leading
   partons,
 
-* ``ALPHA_D``/``BETA_D``/``GAMMA_D`` (defaults 3.4/0.72/0.77) for diquarks,
+* ``ALPHA_D``/``BETA_D``/``GAMMA_D`` (defaults 3.761/0.5405/0.02235) for diquarks,
   and
 
 * ``ALPHA_B``/``BETA_B``/``GAMMA_B`` (defaults 14.2/1.6/8.1) for

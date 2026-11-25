@@ -22,7 +22,7 @@ MI_Parameters::MI_Parameters() :
   m_parameters[string("pt_0(IR)")]
     = s["PT_0(IR)"].SetDefault(0.5).Get<double>();
   m_parameters_vector[string("pt_min(ref)")]
-    = s["PT_Min(ref)"].SetDefault({1.10}).GetVector<double>();
+    = s["PT_Min(ref)"].SetDefault({1.936}).GetVector<double>();
   m_parameters[string("pt_min(IR)")]
     = s["PT_Min(IR)"].SetDefault(1.00).Get<double>();
   m_parameters[string("Ecms(ref)")]
@@ -61,7 +61,7 @@ MI_Parameters::MI_Parameters() :
     = s["MU_F_FACTOR"].SetDefault(0.5).Get<double>();
   m_parameters[string("E_min")] = s["E_Min"].SetDefault(0.25).Get<double>();
   m_parameters_vector[string("SigmaND_Norm")]
-    = s["SIGMA_ND_NORM"].SetDefault({0.44}).GetVector<double>();
+    = s["SIGMA_ND_NORM"].SetDefault({0.2618}).GetVector<double>();
   m_parameters[string("AQM_Strange")]
     = s["AQM_STRANGE_FACTOR"].SetDefault(0.0).Get<double>();
   m_parameters[string("PomeronIntercept")]
@@ -108,7 +108,7 @@ MI_Parameters::MI_Parameters() :
   m_flags[string("nS_bins")]
     = s["nS_bins"].SetDefault(40).Get<size_t>();
   m_flags[string("nB_bins")]
-    = s["nB_bins"].SetDefault(20).Get<size_t>();
+    = s["nB_bins"].SetDefault(500).Get<size_t>();
   m_flags[string("nMaxScatters")]
     = s["N_MaxScatters"].SetDefault(10000).Get<size_t>();
 

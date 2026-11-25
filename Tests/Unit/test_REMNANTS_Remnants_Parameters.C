@@ -13,9 +13,17 @@ using namespace ATOOLS;
 TEST_CASE("Remnants_Parameters serves the hardcoded per-flavour default tune",
           "[REMNANTS::Remnants_Parameters]") {
 
-  SECTION("no YAML override -> the built-in defaults per flavour") {
+  SECTION("the per-flavour settings are read") {
     Test_Setup::InitGlobals();
-    Settings::InitializeMainSettings(std::string{"REMNANTS: {}"});
+    Settings::InitializeMainSettings(std::string{
+        "REMNANTS: {"
+        "2212: {MATTER_FORM: Double_Gaussian, MATTER_RADIUS_1: 0.85, "
+               "MATTER_RADIUS_2: 1.0, MATTER_FRACTION_1: 0.75, SOFT_EXPONENT: 0.08}, "
+        "211: {MATTER_FORM: Single_Gaussian, MATTER_RADIUS_1: 0.75, "
+              "SOFT_EXPONENT: 0.0}, "
+        "22: {MATTER_FORM: Single_Gaussian, MATTER_RADIUS_1: 0.75}, "
+        "11: {MATTER_FORM: None, MATTER_RADIUS_1: 1.e-12}"
+        "}"});
     Test_Setup::RegisterParticles();
     Remnants_Parameters rp;
 
@@ -23,11 +31,11 @@ TEST_CASE("Remnants_Parameters serves the hardcoded per-flavour default tune",
                   electron(kf_e);
 
     // proton (nucleon tune)
-    CHECK(rp.KT_Form(proton)    == primkT_form::gauss_limited);
-    CHECK(rp.KT_Recoil(proton)  == primkT_recoil::beam_vs_shower);
     CHECK(rp.Matter_Form(proton) == matter_form::double_gaussian);
-    CHECK(rp.Get(proton, "MATTER_RADIUS_1") == Catch::Approx(0.85));
-    CHECK(rp.Get(proton, "SOFT_EXPONENT")   == Catch::Approx(0.08));
+    CHECK(rp.Get(proton, "MATTER_RADIUS_1")   == Catch::Approx(0.85));
+    CHECK(rp.Get(proton, "MATTER_RADIUS_2")   == Catch::Approx(1.0));
+    CHECK(rp.Get(proton, "MATTER_FRACTION_1") == Catch::Approx(0.75));
+    CHECK(rp.Get(proton, "SOFT_EXPONENT")     == Catch::Approx(0.08));
 
     // charged pion (meson tune)
     CHECK(rp.Matter_Form(pion)  == matter_form::single_gaussian);
@@ -39,7 +47,6 @@ TEST_CASE("Remnants_Parameters serves the hardcoded per-flavour default tune",
     CHECK(rp.Get(photon, "MATTER_RADIUS_1") == Catch::Approx(0.75));
 
     // electron (lepton tune)
-    CHECK(rp.KT_Form(electron)    == primkT_form::none);
     CHECK(rp.Matter_Form(electron) == matter_form::none);
     CHECK(rp.Get(electron, "MATTER_RADIUS_1") == Catch::Approx(1e-12));
   }
@@ -50,16 +57,19 @@ TEST_CASE("Remnants_Parameters serves the hardcoded per-flavour default tune",
     Test_Setup::RegisterParticles();
     Remnants_Parameters rp;
 
-    const Flavour lambda(3122), kaon(321), none(kf_none);
+    const Flavour proton(kf_p_plus), pion(kf_pi_plus), lambda(3122), kaon(321),
+                  none(kf_none);
 
     // an exotic baryon (Lambda) is not in the tune -> proton defaults
-    CHECK(rp.KT_Form(lambda)     == primkT_form::gauss_limited);
-    CHECK(rp.Matter_Form(lambda) == matter_form::double_gaussian);
-    CHECK(rp.Get(lambda, "MATTER_RADIUS_1") == Catch::Approx(0.85));
+    CHECK(rp.KT_Form(lambda)     == rp.KT_Form(proton));
+    CHECK(rp.Matter_Form(lambda) == rp.Matter_Form(proton));
+    CHECK(rp.Get(lambda, "MATTER_RADIUS_1")
+          == Catch::Approx(rp.Get(proton, "MATTER_RADIUS_1")));
 
     // an exotic meson (kaon) is not in the tune -> pion defaults
-    CHECK(rp.Matter_Form(kaon) == matter_form::single_gaussian);
-    CHECK(rp.Get(kaon, "MATTER_RADIUS_1") == Catch::Approx(0.75));
+    CHECK(rp.Matter_Form(kaon) == rp.Matter_Form(pion));
+    CHECK(rp.Get(kaon, "MATTER_RADIUS_1")
+          == Catch::Approx(rp.Get(pion, "MATTER_RADIUS_1")));
 
     // the empty flavour: enum getters short-circuit to none (production never
     // calls the scalar Get() with kf_none, which has no registered kf here)
@@ -70,19 +80,23 @@ TEST_CASE("Remnants_Parameters serves the hardcoded per-flavour default tune",
 
   SECTION("a per-pid YAML entry overrides the default for that flavour") {
     Test_Setup::InitGlobals();
+    Settings::InitializeMainSettings(std::string{"REMNANTS: {}"});
+    Test_Setup::RegisterParticles();
+    const Flavour proton(kf_p_plus);
+    Remnants_Parameters rp0;
+    const double      soft = rp0.Get(proton, "SOFT_EXPONENT");
+    const primkT_form kt   = rp0.KT_Form(proton);
+
     Settings::InitializeMainSettings(std::string{
         "REMNANTS: {2212: {MATTER_RADIUS_1: 1.234, MATTER_FORM: Single_Gaussian}}"});
-    Test_Setup::RegisterParticles();
     Remnants_Parameters rp;
-
-    const Flavour proton(kf_p_plus);
 
     // overridden keys take the YAML value ...
     CHECK(rp.Get(proton, "MATTER_RADIUS_1") == Catch::Approx(1.234));
     CHECK(rp.Matter_Form(proton) == matter_form::single_gaussian);
     // ... while un-overridden keys keep their defaults
-    CHECK(rp.Get(proton, "SOFT_EXPONENT") == Catch::Approx(0.08));
-    CHECK(rp.KT_Form(proton) == primkT_form::gauss_limited);
+    CHECK(rp.Get(proton, "SOFT_EXPONENT") == Catch::Approx(soft));
+    CHECK(rp.KT_Form(proton) == kt);
   }
 
   SECTION("a per-pid override now applies to the antiparticle too") {
@@ -134,11 +148,6 @@ TEST_CASE("Remnants_Parameters serves the on-the-fly variation vectors",
       // the nominal entry is exactly what the scalar getter reports
       CHECK(var.front() == Catch::Approx(rp.Get(proton, key)));
     }
-
-    CHECK(rp.GetVariationVector(proton, "MATTER_RADIUS_1").front()
-          == Catch::Approx(0.85));
-    CHECK(rp.GetVariationVector(proton, "MATTER_FRACTION_1").front()
-          == Catch::Approx(0.65));
   }
 
   SECTION("a YAML list yields the full variation vector, Get() the nominal") {
@@ -219,7 +228,6 @@ TEST_CASE("Remnants_Parameters serves the on-the-fly variation vectors",
     const std::vector<double> lambda =
         rp.GetVariationVector(Flavour(3122), "MATTER_RADIUS_1");
     REQUIRE(lambda.size() == 1);
-    CHECK(lambda.front() == Catch::Approx(0.85));
   }
 }
 
@@ -262,6 +270,22 @@ TEST_CASE("REMNANTS settings enums round-trip through their stream operators",
     // kf_none) and intentionally has no operator<< token, so it is excluded.
     for (auto v : {primkT_recoil::democratic, primkT_recoil::beam_vs_shower})
       CHECK(RoundTrip(v) == v);
+  }
+
+  SECTION("the kT form and recoil are read from the settings") {
+    Test_Setup::InitGlobals();
+    Settings::InitializeMainSettings(std::string{
+        "REMNANTS: {"
+        "2212: {KT_FORM: Gauss_Limited, KT_RECOIL: Beam_vs_Shower}, "
+        "11: {KT_FORM: None}"
+        "}"});
+    Test_Setup::RegisterParticles();
+    Remnants_Parameters rp;
+
+    const Flavour proton(kf_p_plus), electron(kf_e);
+    CHECK(rp.KT_Form(proton)   == primkT_form::gauss_limited);
+    CHECK(rp.KT_Recoil(proton) == primkT_recoil::beam_vs_shower);
+    CHECK(rp.KT_Form(electron) == primkT_form::none);
   }
 
   SECTION("matter_form") {

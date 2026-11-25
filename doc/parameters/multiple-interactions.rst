@@ -95,7 +95,7 @@ Perturbative scales
     The absolute minimum (floor) of the IR regulator, see formula below. Defaults to ``0.5``.
 
 :option:`PT_Min(ref)`
-    Value :math:`p_\text{T,min}^\text{(ref)}` for the calculation of the IR cutoff, see formula below. Defaults to ``1.10``.
+    Value :math:`p_\text{T,min}^\text{(ref)}` for the calculation of the IR cutoff, see formula below. Defaults to ``1.936``.
 
 :option:`PT_Min(IR)`
     The absolute minimum (floor) of the IR cutoff, see formula below. Defaults to ``1.0``.
@@ -149,7 +149,7 @@ Integration controls
 
 :option:`SIGMA_ND_NORM`
     Specifies the factor to scale the non-diffractive cross section calculated in the MPI initialisation.
-    Defaults to ``0.44``.
+    Defaults to ``0.2618``.
 
 :option:`nPT_bins`
     Controls the number of bins for the numerical integration of
@@ -163,7 +163,7 @@ Integration controls
     fixed, i.e. in the case of EPA photons. Defaults to ``40``.
 
 :option:`nB_bins`
-    Number of bins used to tabulate the impact-parameter dependence of the matter overlap. Defaults to ``20``.
+    Number of bins used to tabulate the impact-parameter dependence of the matter overlap. Defaults to ``500``.
 
 :option:`N_MaxScatters`
     Upper limit on the number of additional scatters generated per event. Defaults to ``10000``.

@@ -20,7 +20,7 @@ Reconnection_Reweighting::~Reconnection_Reweighting() {}
 
 void Reconnection_Reweighting::Initialize() {
   auto s = Settings::GetMainSettings()["COLOUR_RECONNECTIONS"];
-  m_etaQ2     = s["ETA_Q"].SetDefault({0.63}).GetVector<double>();
+  m_etaQ2     = s["ETA_Q"].SetDefault({0.9794}).GetVector<double>();
   m_reshuffle = s["RESHUFFLE"].SetDefault({1./9.}).GetVector<double>();
 
   for (size_t i{0}; i<m_etaQ2.size(); ++i)
