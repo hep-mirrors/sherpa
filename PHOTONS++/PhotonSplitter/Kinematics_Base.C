@@ -47,15 +47,22 @@ bool Kinematics_FF::MakeKinematics(const double z, const double y, const double 
   Vec4D n_perp(0.0,cross(Vec3D(pij),Vec3D(pk)));
   Poincare cms(pij+pk);
   cms.Boost(rpij);
+  bool fixed_n_perp(false);
   if (n_perp.PSpat2()<=rpa->gen.SqrtAccu()) {
     msg_Debugging()<<"Set fixed n_perp\n";
     n_perp=Vec4D(0.0,1.0,1.0,0.0);
     Poincare zrot(rpij,Vec4D::ZVEC);
     zrot.RotateBack(n_perp);
+    fixed_n_perp=true;
   }
   n_perp*=1.0/n_perp.PSpat();
   Vec4D l_perp(0.0,cross(Vec3D(rpij),Vec3D(n_perp)));
   l_perp*=1.0/l_perp.PSpat();
+  // A fixed n_perp is perpendicular to rpij in the c.m. frame of pij+pk, but
+  // it is combined with lab-frame momenta below, so boost it to the lab frame.
+  // (A lab-frame cross(pij,pk) is perpendicular to the boost axis and is the
+  // same in both frames.)
+  if (fixed_n_perp) cms.BoostBack(n_perp);
   double Q2(Q.Abs2()), sij(y*(Q2-mk2)+(1.0-y)*(mi2+mj2));
   double po(sqr(Q2-mij2-mk2)-4.0*mij2*mk2);
   double pn(sqr(Q2-sij-mk2)-4.0*sij*mk2);
