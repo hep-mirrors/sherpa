@@ -33,3 +33,26 @@ into Sherpa, please read the info page (`info Manual/Sherpa.info`)
 or run `cmake -LAH` to find out more about the available options.
 
 Check out our [Getting started section](Manual/source/manual/getting-started.rst) for additional guidance.
+
+
+## Contributing - AI policy
+
+We recognise that LLMs and other AI-assisted tools can be useful for software development. We do not prohibit their use, but **AI-generated code and content which you choose to commit here is your responsibility**.
+
+Whether you are opening an issue, commenting on an existing discussion, or submitting a merge request, please review and verify AI-generated content before submitting it.
+
+In particular:
+
+- **Code and merge requests:** Do not commit AI-authored commits without carefully checking (and preferably editing) the commit message in addition to the code. Merge request descriptions should be primarily human-authored, concise, and correct to the best of your knowledge. Before you commit code to our repository, we trust that you have checked its content and understand its effects. You should be prepared to explain it to reviewers without resorting to AI.
+- **Issues and feature requests:** Make sure that the problem you are reporting actually exists or that the proposed feature addresses a real need. When presenting a bug or issue, include a run card which reproduces the issue. Do not present an LLM's speculation, assumptions or invented details as facts.
+- **Comments and discussions:** Please avoid submitting lengthy AI-generated commentary that has not been checked for accuracy or relevance. More text is not necessarily more useful.
+- **Documentation:** Verify technical claims, examples and references rather than assuming that generated text is accurate.
+- **In all cases:** You should be able to explain and stand behind the content you submit.
+
+The goal is not to discourage the use of AI tools. They can be useful assistants, but they should assist your work rather than replace your understanding of it.
+
+> Do your thinking before asking someone else to do your thinking.
+
+Sherpa maintainers should not be expected to act as the fact-checking, debugging or editing stage for unreviewed AI-generated content. Contributions that contain substantial amounts of unverified or irrelevant generated content may therefore be returned to the contributor or closed without detailed review.
+
+This AI policy is based on that of [Rivet](https://gitlab.com/hepcedar/rivet).
