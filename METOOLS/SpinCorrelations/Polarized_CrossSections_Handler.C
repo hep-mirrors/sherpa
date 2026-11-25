@@ -128,8 +128,9 @@ const{
   //std::map<int, SpinorType> default_spinors = std::map<int, SpinorType>();
   // Calculate polarization fractions for each desired reference system
   //std::map<int, METOOLS::Polarization_Spinor_Basis> default_spinors = std::map<int,METOOLS::Polarization_Spinor_Basis>();
-  std::map<std::pair<int, bool>,METOOLS::Polarization_Spinor_Basis> default_spinors;
-  //std::map<int, METOOLS::Polarization_Spinor> default_spinors = std::map<int,METOOLS::Polarization_Spinor>();
+  //std::map<std::pair<int, bool>,METOOLS::Polarization_Spinor_Basis> default_spinors;
+  //std::map<int, METOOLS::Polarization_Spinor> default_spinors;
+  SpinorMap default_spinors;
   std::vector<METOOLS::PolWeights_Map*> polweights;
   for (const auto & current_refsystem : m_refsystem){
     ATOOLS::Vec4D beta = ATOOLS::Vec4D();
@@ -250,7 +251,8 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
                                                              const METOOLS::Amplitude2_Tensor* prod_amps,
                                                              const std::vector<METOOLS::Decay_Matrix>& decay_matrices,
                                                              std::map<int, METOOLS::Polarization_Vector>& default_polarization_vectors,
-                                                             std::map<std::pair<int,bool>, METOOLS::Polarization_Spinor_Basis>& default_spinors,
+                                                             //std::map<int, METOOLS::Polarization_Spinor_Basis>& default_spinors,
+                                                             SpinorMap& default_spinors,
                                                              ATOOLS::Vec4D beta, std::string refsystem) const {
 
   // pol_amps is copy of prod_amps
@@ -262,7 +264,7 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
   bool require_trafo = false;
 
   // DEBUG: print original COMIX spin-density tensor
-static bool tensor_dumped = false;
+/*static bool tensor_dumped = false;
 
 if (!tensor_dumped && prod_amps != nullptr) {
 
@@ -284,7 +286,7 @@ if (!tensor_dumped && prod_amps != nullptr) {
         << "COMIX tensor Trace = "
         << prod_amps->Trace()
         << std::endl;
-}
+}*/
   if (!(m_spinbasis=="ComixDefault" && refsystem == "Lab")) {
     // Determination of transformation coefficients and transformation of decay matrices
     METOOLS::Amplitude2_Tensor *tmp_amps(pol_amps);
@@ -338,12 +340,69 @@ if (!tensor_dumped && prod_amps != nullptr) {
         }
       }
       //hier werden default_spinors befüllt
+
+
       if (spin == 0.5) {
+
+    const int number = tmp_amps->CurrentParticle().Number();
+
+    std::cout << "\n========== DEFAULT SPINORS ==========\n";
+    std::cout << "Particle number: " << number << "\n";
+    std::cout << "Momentum:        " << mom << "\n";
+    std::cout << "Reference mom:   " << m_old_refmom << "\n";
+    std::cout << "Anti:            " << anti << "\n";
+    std::cout << "Out:             " << out << "\n";
+
+    auto it = default_spinors.find(number);
+
+    if (it == default_spinors.end()) {
+
+        std::cout << "Status: NEW BASIS -> INSERTING\n";
+
+        auto result = default_spinors.emplace(
+            number,
+            METOOLS::Polarization_Spinor_Basis(
+                mom, mom.Abs2(), m_old_refmom, anti, out
+            )
+        );
+
+        const auto& basis = result.first->second;
+
+        for (size_t i = 0; i < basis.size(); ++i) {
+            std::cout << "\nSpinor " << i << ":\n";
+
+            for (size_t mu = 0; mu < 4; ++mu) {
+                std::cout << "  [" << mu << "] = "
+                          << basis[i][mu] << "\n";
+            }
+        }
+
+    } else {
+
+        std::cout << "Status: BASIS ALREADY EXISTS -> REUSING\n";
+
+        const auto& basis = it->second;
+
+        for (size_t i = 0; i < basis.size(); ++i) {
+            std::cout << "\nStored spinor " << i << ":\n";
+
+            for (size_t mu = 0; mu < 4; ++mu) {
+                std::cout << "  [" << mu << "] = "
+                          << basis[i][mu] << "\n";
+            }
+        }
+    }
+
+    std::cout << "=====================================\n";
+}
+
+
+      /*if (spin == 0.5) {
         
         //if (default_spinors.find(tmp_amps->CurrentParticle().Number()) == default_spinors.end()) {
         //  default_spinors.emplace(tmp_amps->CurrentParticle().Number(), METOOLS::Polarization_Spinor_Basis(mom, mom.Abs2()));
         //}
-        /*std::cerr << "erste 0.5 schleife" << std::endl;
+        std::cerr << "erste 0.5 schleife" << std::endl;
         const int number = tmp_amps->CurrentParticle().Number();
 
         // Key: particle number + particle/antiparticle
@@ -358,17 +417,96 @@ if (!tensor_dumped && prod_amps != nullptr) {
         )
         );
         std::cerr << "nach erster 0.5 schleife" << std::endl;
-        }*/
+        }
         const int number = tmp_amps->CurrentParticle().Number();
         const auto key = std::make_pair(number, anti);
+        const double M2 = mom.Abs2();
 
-        METOOLS::Polarization_Spinor_Basis tmp_basis(mom, mom.Abs2(), m_old_refmom, anti, false);
+        METOOLS::Polarization_Spinor_Basis tmp_basis(mom, mom.Abs2(), m_old_refmom, anti, out);
+        std::cout << "=== new_spinor_pair ===\n"
+              << "anti = " << anti << ", out = " << out << '\n'
+              << "mom = " << mom << '\n'
+              << "M2 = " << M2 << '\n'
+              << "new_ref_mom = " << m_old_refmom << '\n';
+        for (size_t i = 0; i < tmp_basis.size(); ++i) {
+        std::cout << "Spinor " << i << ":\n";
+
+        for (size_t j = 0; j < 4; ++j) {
+            std::cout << "  [" << j << "] = "
+                      << tmp_basis[i][j] << '\n';
+        }
+        }
+
+      std::cout << "========================\n";
 
         auto result = default_spinors.emplace(
           key, std::move(tmp_basis)
         );
 
+      }*/
+      
+      /*if (spin == 0.5) {
+        const int number =
+        tmp_amps->CurrentParticle().Number();
+      std::cout << "\n========== DEFAULT SPINORS ==========\n";
+      std::cout << "Particle number: " << number << "\n";
+      std::cout << "Momentum:        " << mom << "\n";
+      std::cout << "Reference mom:   " << m_old_refmom << "\n";
+      std::cout << "Anti:            " << anti << "\n";
+      std::cout << "Out:             " << out << "\n";
+
+
+      if (default_spinors.find(number) == default_spinors.end()) {
+
+        default_spinors.emplace(number,
+            METOOLS::Polarization_Spinor_Basis(mom,mom.Abs2(),m_old_refmom,anti,out));
       }
+        /*const int number = tmp_amps->CurrentParticle().Number();
+        const auto key = std::make_pair(number, anti);
+        const double M2 = mom.Abs2();
+
+        std::cout << "\nTrying spinor basis:"
+              << "\n number = " << number
+              << "\n anti   = " << anti
+              << "\n out    = " << out
+              << "\n mom    = " << mom
+              << "\n ref    = " << m_old_refmom
+              << '\n';
+
+        auto it = default_spinors.find(key);
+
+        if (it == default_spinors.end()) {
+
+          auto result = default_spinors.emplace(key,METOOLS::Polarization_Spinor_Basis(mom, M2, m_old_refmom, anti, out));
+
+          std::cout << "New basis inserted: " << result.second << '\n';
+        }
+        else {
+          std::cout << "Basis ALREADY EXISTS!\n";
+
+          for (size_t i = 0; i < it->second.size(); ++i) {
+            std::cout << "Stored spinor " << i
+                      << " hel=" << it->second[i].Hel()
+                      << " B=" << it->second[i].B()
+                      << " anti=" << it->second[i].IsAnti()
+                      << " out=" << it->second[i].IsOut()
+                      << '\n';
+
+            for (size_t j = 0; j < 4; ++j) {
+                std::cout << "  [" << j << "] = "
+                          << it->second[i][j] << '\n';
+            }
+          }
+        }*/
+    
+        /*if (default_spinors.find(key) == default_spinors.end()){
+          default_spinors.emplace(key,METOOLS::Polarization_Spinor_Basis(mom,mom.Abs2(),m_old_refmom,anti,out));
+          auto result = default_spinors.emplace(key, METOOLS::Polarization_Spinor_Basis(
+              mom, mom.Abs2(), m_old_refmom, anti, out));
+        std::cout << "Spinor basis inserted: "<< result.second << '\n';
+        }*/
+
+      //}
 
       // for refsystem=RestFrames polarization of a particle is defined in its own rest frame, therefore beta is
       // different for each particle
@@ -415,46 +553,43 @@ if (!tensor_dumped && prod_amps != nullptr) {
       else if (spin==0.5){
         
         const double M2 = mom.Abs2();            
-        //std::cout << "A: vor Basis-Bau" << std::endl;
-        // calculation of spinors with new reference vector
-        //METOOLS::Polarization_Spinor::s_triad = false;
-        //if (refsystem=="COM") METOOLS::Polarization_Spinor::s_triad = true;
-        //else METOOLS::Polarization_Spinor::s_triad = false;
+        
         METOOLS::Polarization_Spinor_Basis new_spinor_pair(mom,M2,new_ref_mom, anti, out);
-        //METOOLS::Polarization_Spinor::s_triad = false;
-        // Completeness before boost
-        //METOOLS::CheckCompleteness(new_spinor_pair,mom,mom.Abs2(),anti);
+        /*std::cout << "=== new_spinor_pair ===\n"
+              << "anti = " << anti << ", out = " << out << '\n'
+              << "mom = " << mom << '\n'
+              << "M2 = " << M2 << '\n'
+              << "new_ref_mom = " << new_ref_mom << '\n';
+
+    for (size_t i = 0; i < new_spinor_pair.size(); ++i) {
+        std::cout << "Spinor " << i << ":\n";
+
+        for (size_t j = 0; j < 4; ++j) {
+            std::cout << "  [" << j << "] = "
+                      << new_spinor_pair[i][j] << '\n';
+        }
+    }
+
+    std::cout << "========================\n";*/
+    
         if (beta != ATOOLS::Vec4D(0.0, 0.0, 0.0, 0.0)) {
-          //std::cout << "erster Boost ging" << std::endl;
-     
           new_spinor_pair.BoostBack(beta);
           momboost.BoostBack(mom);    
-          // Vollständigkeitstest nach dem Boost
-          //CheckCompleteness(new_spinor_pair, mom, mom.Abs2(), anti);
-          //METOOLS::CheckCompleteness(new_spinor_pair,mom,mom.Abs2(),anti);
-      
         }
-        // section for trying to find out how the spin axis are oriented
-        //--------------------------------
-
-        //--------------------------------
 
         const int number = tmp_amps->CurrentParticle().Number();
-        const auto key_anti = std::make_pair(number, anti);
-        auto it = default_spinors.find(key_anti);
+        //const auto key_anti = std::make_pair(number, anti);
+        //auto it = default_spinors.find(key_anti);
+        auto it = default_spinors.find(number);
 
         if (it == default_spinors.end()) {
 
           METOOLS::Polarization_Spinor_Basis default_basis(mom, mom.Abs2(), anti, false);
 
-          it = default_spinors.emplace(key_anti, std::move(default_basis)).first;
+          //it = default_spinors.emplace(key_anti, std::move(default_basis)).first;
+          it = default_spinors.emplace(number, std::move(default_basis)).first;
         }
-        /*static long ncall = 0;
-        std::cout << "[call " << ++ncall << "] this=" << this << " refsystem=" << refsystem
-          << " beta=" << beta << " number=" << number << " anti=" << anti
-          << " out=" << out << std::endl;*/
-        //bool m_pol_checks = true;
-
+       
         coeff_in = new_spinor_pair.BasisTrafo(it->second, m_pol_checks);
         //std::cout << "coeff_in = " << coeff_in << "  refsystem = " << refsystem << std::endl;
      

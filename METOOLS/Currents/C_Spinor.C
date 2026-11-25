@@ -23,7 +23,7 @@ METOOLS::operator<<(std::ostream &ostr,const CSpinor<Scalar> &s)
 
 template <class Scalar> void CSpinor<Scalar>::
 Construct(const int h,const Vec4<Scalar> &p,Scalar m2,const int ms)
-{
+{ // for spinors at rest
   if (Abs(p[1])==0.0 && Abs(p[2])==0.0 && Abs(p[3])==0.0) {
     SComplex rte(csqrt(p[0]));
     if ((m_r>0)^(h<0)) {// u+(p,m) / v-(p,m)
@@ -44,7 +44,7 @@ Construct(const int h,const Vec4<Scalar> &p,Scalar m2,const int ms)
       *this=Bar();
     }
   }
-  else {
+  else { // spinors not at rest
   Vec4<Scalar> ph(p[0]<0.0?-p.PSpat():p.PSpat(),p[1],p[2],p[3]);
   if ((m_r>0)^(h<0)) {// u+(p,m) / v-(p,m) 
     Spinor<Scalar> sh(1,ph); 
