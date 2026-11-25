@@ -58,9 +58,9 @@ void Remnants_Parameters::SetNucleonDefaults()
   parmsP->params["REFERENCE_ENERGY"]        = 7000.;
   parmsP->params["ENERGY_SCALING_EXPO"]     = 0.08;
   parmsP->m_form                            = matter_form::double_gaussian;
-  parmsP->SetVaried("MATTER_RADIUS_1",   0.85);
+  parmsP->SetVaried("MATTER_RADIUS_1",   0.9813);
   parmsP->SetVaried("MATTER_RADIUS_2",   1.00);
-  parmsP->SetVaried("MATTER_FRACTION_1", 0.65);
+  parmsP->SetVaried("MATTER_FRACTION_1", 0.5837);
   parmsP->SetVaried("SOFT_EXPONENT",     0.08);
   m_defaults[Flavour(kf_p_plus)]            = parmsP;
   m_defaults[Flavour(kf_p_plus).Bar()]      = new remnant_parameters(*parmsP);
