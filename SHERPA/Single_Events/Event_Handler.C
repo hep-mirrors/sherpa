@@ -16,6 +16,8 @@
 #include <algorithm>
 
 #include <cassert>
+#include <cmath>
+#include <sstream>
 
 using namespace SHERPA;
 using namespace ATOOLS;
@@ -38,17 +40,79 @@ Event_Handler::Event_Handler():
   if (m_varstats!="Ratio" && m_varstats!="Total" && m_varstats!="None")
     THROW(fatal_error,"Unknown VARIATION_STATISTICS '"+m_varstats+"'.");
   m_decayer = s["DECAYER"].SetDefault(kf_none).Get<int>();
+  m_checkmassshell = s["CHECK_MASS_SHELL"].SetDefault(1).Get<int>();
   m_lastrss=0;
   s_objects.push_back(this);
 }
 
 Event_Handler::~Event_Handler()
 {
+  if (!m_massshellfails.empty() && msg_LevelIsInfo()) {
+    msg_Out()<<"Final-state mass-shell fail statistics:\n";
+    for (const auto &fail : m_massshellfails)
+      msg_Out()<<"  "<<fail.first<<": "<<fail.second<<" particles\n";
+  }
   Reset();
   m_blobs.Clear();
   EmptyEventPhases();
 
   if (p_phases)   { delete p_phases;   p_phases   = NULL; }
+}
+
+// Why a final-state particle is not on its mass shell; empty if it is.
+// - non-finite momentum;
+// - spacelike, p^2 < -tol: never physical; with pT ~ 0 it also means
+//   E < |pz|, i.e. a NaN rapidity in analyses;
+// - colourless particles with negligible width: p^2 neither at the
+//   (hadron or pole) mass squared nor at 0 (massless matrix-element
+//   particles, e.g. the scattered lepton in DIS, are accepted).
+// Partons and diquarks (parton-level runs) and broad resonances are not
+// checked for their mass.
+// tol = 1e-11 E^2 + 1e-10 GeV^2 covers the rounding of E^2-|p|^2 after
+// boosts.
+std::string Event_Handler::MassShellProblem(const Particle *part,
+                                            double &dev) const
+{
+  const Vec4D &mom(part->Momentum());
+  for (size_t i(0);i<4;++i)
+    if (!std::isfinite(mom[i])) { dev=mom[i]; return "non-finite momentum"; }
+  const Flavour &fl(part->Flav());
+  if (fl.Strong() || fl.IsDiQuark()) return "";
+  const double p2(mom.Abs2()), m2(sqr(fl.HadMass()));
+  const double tol(1.0e-11*sqr(mom[0])+1.0e-10);
+  dev=p2-m2;
+  if (p2<-tol) return "spacelike";
+  if (fl.Width()>1.0e-6*fl.HadMass()) return "";
+  if (std::abs(p2-m2)<=tol || std::abs(p2-sqr(fl.Mass(true)))<=tol ||
+      std::abs(p2)<=tol) return "";
+  return "off shell";
+}
+
+bool Event_Handler::FinalStateOnMassShell()
+{
+  bool ok(true);
+  for (Blob *blob : m_blobs) {
+    for (int i(0);i<blob->NOutP();++i) {
+      Particle *part(blob->OutParticle(i));
+      if (part->DecayBlob()!=NULL) continue;
+      double dev(0.0);
+      const std::string problem(MassShellProblem(part,dev));
+      if (problem.empty()) continue;
+      ok=false;
+      std::ostringstream typestr;
+      typestr<<blob->Type();
+      std::string type(typestr.str());
+      type.erase(type.find_last_not_of(' ')+1);
+      if (++m_massshellfails[type]<=5) {
+        msg_Error()<<"Event_Handler: "<<problem<<" final-state "
+                   <<part->Flav()<<" "<<part->Momentum()
+                   <<" (p^2-m^2 = "<<dev<<") from "<<type<<" ["
+                   <<blob->ShortProcessName()<<"] ("
+                   <<m_massshellfails[type]<<")\n";
+      }
+    }
+  }
+  return ok;
 }
 
 void Event_Handler::AddEventPhase(Event_Phase_Handler * phase)
@@ -399,6 +463,12 @@ bool Event_Handler::GenerateStandardPerturbativeEvent(eventtype::code &mode)
                    <<(*bit)->CheckChargeConservation()<<". Rejecting event.\n";
 	return false;
       }
+    }
+    if (m_checkmassshell && !FinalStateOnMassShell() &&
+        m_checkmassshell>1) {
+      msg_Error()<<METHOD<<"(): "
+                 <<"Final state not on its mass shell. Rejecting event.\n";
+      return false;
     }
   }
 

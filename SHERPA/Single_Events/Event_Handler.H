@@ -28,6 +28,11 @@ namespace SHERPA {
     std::string m_varstats;
     size_t m_lastrss;
     int m_decayer;
+    // CHECK_MASS_SHELL: 0 = off, 1 = report (default), 2 = report and reject
+    // the event
+    int m_checkmassshell;
+    // failures per type of the blob that produced the particle
+    std::map<std::string,unsigned long int> m_massshellfails;
 
     Phase_List        * p_phases;
     ATOOLS::Blob_List   m_blobs, m_sblobs;
@@ -53,6 +58,9 @@ namespace SHERPA {
     void AddReweightingFactors(const ATOOLS::Weights_Map&,
                                const bool subtract=false);
     int  IterateEventPhases(eventtype::code & mode);
+    std::string MassShellProblem(const ATOOLS::Particle *part,
+                                 double &dev) const;
+    bool FinalStateOnMassShell();
 
     void MPISync();
 
