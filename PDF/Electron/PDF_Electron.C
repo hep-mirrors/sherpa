@@ -83,12 +83,12 @@ PDF_Electron::PDF_Electron(const Flavour _bunch,const int _izetta,const int _ord
   m_q2min=1e-12;
   m_q2max=1.e14;
 
-  m_owscheme=s["PDFE_OVERWEIGHT_SCHEME"].SetDefault(overweight::linear)
+  m_owscheme=s["PDFE_OVERWEIGHT_SCHEME"].SetDefault(overweight::constant)
 	                                .Get<overweight::scheme>();
   msg_Info()<<METHOD<<"(): overweight scheme: "<<m_owscheme
 	                <<", delta = "<<m_delta<<" , eps = "<<m_eps<<std::endl;
 
-  m_ascheme = s["PDFE_ALPHA_SCHEME"].SetDefault(alpha::thomson)
+  m_ascheme = s["PDFE_ALPHA_SCHEME"].SetDefault(alpha::running)
 	                            .Get<alpha::scheme>();
   msg_Info()<<METHOD<<"(): alpha scheme: "<<m_ascheme<<std::endl;
 
