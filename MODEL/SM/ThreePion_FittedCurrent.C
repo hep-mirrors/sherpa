@@ -13,6 +13,7 @@
 #include <cmath>
 #include <set>
 #include <sstream>
+#include <vector>
 
 using namespace METOOLS;
 using namespace ATOOLS;
@@ -86,6 +87,11 @@ struct Fitted_ThreePion_Current::Impl {
 
   double coupling[6];
   Pole   pole[4];
+  // further constant-width poles (Fit: Extra) with a complex coupling per
+  // product, and omega'' on the rho(1450) product (Fit: G)
+  struct Extra_Pole { std::string name; double mass, width; Complex coupling[3]; };
+  std::vector<Extra_Pole> extra;
+  Complex omega2_rho1450;
   double rho770_mass, rho770_width, pion_mass;
   // rho-omega mixing on the omega term (Fit: RhoOmegaMixing), off for epsilon = 0
   double mix_eps, mix_kappa, mix_rho_mass, mix_rho_width;
@@ -102,7 +108,21 @@ struct Fitted_ThreePion_Current::Impl {
   //! current and is set to something the fitted current cannot honour
   static bool ConflictsWithFittedCurrent(Scoped_Settings & s,const std::string & key);
   static void CheckSettings();
+  //! a coupling given as a real number or as [Re, Im]; 0 if absent
+  static Complex ReadComplex(Scoped_Settings s,const std::string & what);
 };
+
+Complex Fitted_ThreePion_Current::Impl::ReadComplex(Scoped_Settings s,
+                                                    const std::string & what) {
+  if (s.IsList()) {
+    const std::vector<double> v(s.SetDefault(std::vector<double>{0.,0.}).GetVector<double>());
+    if (v.size()!=2)
+      THROW(fatal_error,"THREE_PION_FORM_FACTOR: Fit: "+what+" must be a real "
+            "number or [Re, Im].");
+    return Complex(v[0],v[1]);
+  }
+  return Complex(s.SetDefault(0.).Get<double>(),0.);
+}
 
 bool Fitted_ThreePion_Current::Impl::
 ConflictsWithFittedCurrent(Scoped_Settings & s,const std::string & key) {
@@ -158,21 +178,35 @@ Fitted_ThreePion_Current & Fitted_ThreePion_Current::Instance() {
 Fitted_ThreePion_Current::Fitted_ThreePion_Current() : p_impl(new Impl) {
   Impl::CheckSettings();
   Impl & d(*p_impl);
-  // the fit of the update_decay_currents branch: couplings A - F refitted
-  // there against Belle II 2024 below 2.5 GeV with exactly the line shapes of
-  // this file (commit 16462ab6e, FF_0_Isoscalar3Pi::FixParameters) [GeV^-3].
-  // The published values of C, D, F (-0.77, -1.12, -0.59) belong to the
-  // paper's own propagators.
+  // the built-in fit: the e+e- -> pi+ pi- pi0 cross sections between 0.62 and
+  // 3 GeV (Belle II 2024, BaBar 2021, BESIII 2019, BESIII 2024 with its
+  // rho(770) pi and rho(1450) pi cross sections, SND, CMD-2), fitted with
+  // exactly the line shapes of this file: eq. (10) with E = 0 (the phi on the
+  // rho(770) product only), rho-omega mixing, omega'' on the rho(1450) product
+  // (G) and two further poles (Extra) [couplings in GeV^-3, masses and widths
+  // in GeV]. The previous defaults, a fit of A - F to Belle II 2024 below
+  // 2.5 GeV (commit 16462ab6e), were 18.20, -0.87, -0.5068, -1.1262, -0.1954,
+  // -0.6368 with the poles of hep-ph/0512180.
   const char * const coupling_names[6] = { "A", "B", "C", "D", "E", "F" };
-  const double fitted_couplings[6] = { 18.20, -0.87, -0.5068, -1.1262, -0.1954, -0.6368 };
-  // the isoscalar poles, constant-width Breit-Wigners: omega(782) and
-  // phi(1020) at the particle-table masses of the fitting branch with the
-  // widths it gave them, omega' and omega'' at hep-ph/0512180's own states
-  const Impl::Pole fitted_poles[4] = { { "omega(782)",  0.78194, 0.00868  },
-                                       { "phi(1020)",   1.01941, 0.004249 },
-                                       { "omega(1375)", 1.375,   0.250    },
-                                       { "omega(1631)", 1.631,   0.245    } };
+  const double fitted_couplings[6] = { 16.9805, -1.06308, -2.38823, 0.380197, 0., -0.0829581 };
+  // the isoscalar poles, constant-width Breit-Wigners
+  const Impl::Pole fitted_poles[4] = { { "omega(782)",  0.782467, 0.0086057  },
+                                       { "phi(1020)",   1.019,    0.00401642 },
+                                       { "omega(1375)", 1.30196,  0.518594   },
+                                       { "omega(1631)", 1.6539,   0.12765    } };
+  const double  fitted_mixing(0.00201569);
+  const Complex fitted_G(0.794691,-0.628902);
+  const Impl::Extra_Pole fitted_extra[2] =
+    { { "omega_x", 2.07348, 0.247064, { Complex( 0.028579, 0.124814),
+                                        Complex( 0.0361941,-0.0141845), Complex(0.,0.) } },
+      { "omega_y", 1.64937, 0.447363, { Complex(-1.78682,  0.812486),
+                                        Complex(-0.877541, 0.848836),  Complex(0.,0.) } } };
+  // Without a Fit block the current is the built-in fit. A Fit block replaces
+  // it: the couplings and pole masses and widths it leaves out take the
+  // built-in values, while RhoOmegaMixing, G and Extra are off unless it gives
+  // them, so that a card written for eq. (10) alone gives exactly that current.
   Scoped_Settings fit{ Settings::GetMainSettings()["THREE_PION_FORM_FACTOR"]["Fit"] };
+  const bool builtin(!fit.IsSetExplicitly());
   for (size_t i(0);i<6;++i)
     d.coupling[i] = fit[coupling_names[i]].SetDefault(fitted_couplings[i]).Get<double>();
   for (size_t i(0);i<4;++i) {
@@ -180,6 +214,27 @@ Fitted_ThreePion_Current::Fitted_ThreePion_Current() : p_impl(new Impl) {
     Scoped_Settings p{ fit[fitted_poles[i].name] };
     d.pole[i].mass  = p["Mass"].SetDefault(fitted_poles[i].mass).Get<double>();
     d.pole[i].width = p["Width"].SetDefault(fitted_poles[i].width).Get<double>();
+  }
+  // beyond eq. (10): omega'' on the rho(1450) product, and further poles
+  d.omega2_rho1450 = builtin ? fitted_G : Impl::ReadComplex(fit["G"],"G");
+  if (builtin) {
+    d.extra.assign(fitted_extra,fitted_extra+2);
+  }
+  else {
+    const char * const product_names[3] = { "rho(770)", "rho(1450)", "rho(1700)" };
+    for (Scoped_Settings e : fit["Extra"].GetItems()) {
+      Impl::Extra_Pole x;
+      x.name  = e["Name"].SetDefault("").Get<std::string>();
+      x.mass  = e["Mass"].SetDefault(0.).Get<double>();
+      x.width = e["Width"].SetDefault(0.).Get<double>();
+      if (x.mass<=0. || x.width<=0.)
+        THROW(fatal_error,"THREE_PION_FORM_FACTOR: Fit: Extra: every pole needs a "
+              "positive Mass and Width ('"+x.name+"').");
+      for (size_t k(0);k<3;++k)
+        x.coupling[k] = Impl::ReadComplex(e[product_names[k]],
+                                          "Extra: "+x.name+": "+product_names[k]);
+      d.extra.push_back(x);
+    }
   }
   // rho(770): the fitting branch's particle-table rho(770) and pi+, for both
   // charges (the two have the same entry there)
@@ -191,7 +246,7 @@ Fitted_ThreePion_Current::Fitted_ThreePion_Current() : p_impl(new Impl) {
   // kappa s/(M_rho^2 - s - i M_rho Gamma_rho)], kappa = (g_omegagamma/
   // g_rhogamma)^2 = (16.2/4.9)^2 (text after their eq. 30)
   Scoped_Settings mix{ fit["RhoOmegaMixing"] };
-  d.mix_eps       = mix["Epsilon"].SetDefault(0.).Get<double>();
+  d.mix_eps       = mix["Epsilon"].SetDefault(builtin ? fitted_mixing : 0.).Get<double>();
   d.mix_kappa     = mix["Kappa"].SetDefault(sqr(16.2/4.9)).Get<double>();
   d.mix_rho_mass  = mix["Mass"].SetDefault(0.77526).Get<double>();
   d.mix_rho_width = mix["Width"].SetDefault(0.1491).Get<double>();
@@ -200,8 +255,8 @@ Fitted_ThreePion_Current::Fitted_ThreePion_Current() : p_impl(new Impl) {
                       ["RhoOmegaMixing"]["Active"].SetDefault(false).Get<bool>());
   if (d.mix_eps!=0. && chainmix)
     THROW(fatal_error,"THREE_PION_FORM_FACTOR: RhoOmegaMixing: {Active: true} and "
-          "Fit: RhoOmegaMixing: {Epsilon != 0} both add rho-omega mixing; switch "
-          "one of them off.");
+          "Fit: RhoOmegaMixing: {Epsilon != 0} both add rho-omega mixing (the "
+          "built-in fit has it); switch one of them off.");
 
   for (size_t k(0);k<3;++k)
     d.iso[k].reset(NewIsoscalar(Tower(k),Complex(1.,0.)));
@@ -224,7 +279,8 @@ Fitted_ThreePion_Current::Fitted_ThreePion_Current() : p_impl(new Impl) {
   }
 
   std::ostringstream str;
-  str<<"fitted current (hep-ph/0512180 eq. (10), update_decay_currents fit): A-F =";
+  str<<"fitted current (hep-ph/0512180 eq. (10), "<<(builtin?"built-in fit":"Fit block")
+     <<"): A-F =";
   for (size_t i(0);i<6;++i) str<<" "<<d.coupling[i];
   str<<"; constant-width isoscalars";
   for (size_t i(0);i<4;++i)
@@ -234,6 +290,11 @@ Fitted_ThreePion_Current::Fitted_ThreePion_Current() : p_impl(new Impl) {
   if (d.mix_eps!=0.)
     str<<"; rho-omega mixing eps = "<<d.mix_eps<<", kappa = "<<d.mix_kappa
        <<", rho ["<<d.mix_rho_mass<<", "<<d.mix_rho_width<<"]";
+  if (d.omega2_rho1450!=Complex(0.,0.))
+    str<<"; omega'' on rho(1450) G = "<<d.omega2_rho1450;
+  for (const Impl::Extra_Pole & x : d.extra)
+    str<<"; extra pole "<<x.name<<" ["<<x.mass<<", "<<x.width<<"] couplings "
+       <<x.coupling[0]<<" "<<x.coupling[1]<<" "<<x.coupling[2];
   d.description = str.str();
   msg_Info()<<"Fitted_ThreePion_Current: "<<d.description<<"\n";
 }
@@ -280,6 +341,14 @@ Propagator_Base * Fitted_ThreePion_Current::NewIsoscalar(const Tower & k,
     add(Iso::omega1631,Cpl::F);
     break;
   }
+  if (k==Tower::rho1450 && d.omega2_rho1450!=Complex(0.,0.))
+    iso->Add(new Impl::Constant_Width_BreitWigner(d.P(Iso::omega1631).mass,
+                                                  d.P(Iso::omega1631).width),
+             scale*d.omega2_rho1450);
+  for (const Impl::Extra_Pole & x : d.extra)
+    if (x.coupling[size_t(k)]!=Complex(0.,0.))
+      iso->Add(new Impl::Constant_Width_BreitWigner(x.mass,x.width),
+               scale*x.coupling[size_t(k)]);
   return iso;
 }
 

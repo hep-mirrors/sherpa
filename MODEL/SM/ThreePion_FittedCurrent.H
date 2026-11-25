@@ -10,10 +10,9 @@ namespace METOOLS {
   /*!
     THREE_PION_FORM_FACTOR: Current, which gamma* -> pi+ pi- pi0 current the
     hep-ph/0512180 eq. (10), with
-      BW_V    = M^2/(M^2 - q^2 - i M Gamma), constant width, at the masses of
-                the fit: omega(782) and phi(1020) at the particle-table masses
-                of the fitting branch, omega' = omega(1375) and omega'' =
-                omega(1631) at hep-ph/0512180's own masses and widths;
+      BW_V    = M^2/(M^2 - q^2 - i M Gamma), constant width, at the fitted
+                masses and widths of omega(782), phi(1020), omega' =
+                omega(1375) and omega'' = omega(1631);
       H_k     = the rho_k line shape summed over the three pion pairs, all plus:
                 the neutral rho at s_+-, the charged one at s_+0 and s_-0;
       rho(770)  Gounaris-Sakurai with the imaginary part M Gamma(s)
@@ -23,6 +22,20 @@ namespace METOOLS {
                 M^2/(M^2 - s - i sqrt(s) Gamma(s)) with the running width of
                 the line-shape registry (METOOLS/FormFactors/Rho_Decays.C, the
                 same code as on the fitting branch).
+    Beyond eq. (10) the isoscalar factors can carry further constant-width
+    poles (Fit keys):
+      G       omega'' on the rho(1450) product (omega(1650) -> rho(1450) pi,
+              arXiv:2110.00520), a real number or [Re, Im];
+      Extra   a list of isoscalar poles {Name, Mass, Width, rho(770), rho(1450),
+              rho(1700)}, each rho key the complex coupling [Re, Im] (or a real
+              number) of the pole on that product, e.g. the excited omega near
+              2.1 GeV of arXiv:2401.14711.
+    Every factor stays a sum of Breit-Wigners.
+    Without a Fit block the current is the built-in fit to the e+e- -> pi+ pi-
+    pi0 data between 0.62 and 3 GeV: eq. (10) with E = 0, rho-omega mixing, G
+    and two Extra poles near 2.07 and 1.65 GeV. A Fit block replaces it: the
+    couplings and pole masses and widths it leaves out take the built-in
+    values, while RhoOmegaMixing, G and Extra are off unless it gives them.
   */
   class Fitted_ThreePion_Current {
   public:
