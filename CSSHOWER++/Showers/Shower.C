@@ -1,4 +1,5 @@
 #include "CSSHOWER++/Showers/Shower.H"
+#include "CSSHOWER++/Showers/Shower_Enhancement.H"
 #include "CSSHOWER++/Tools/Parton.H"
 #include "MODEL/Main/Model_Base.H"
 #include "PHASIC++/Selectors/Jet_Finder.H"
@@ -57,6 +58,19 @@ Shower::Shower(PDF::ISR_Handler* isr, const int qcd, const int qed, int type)
     if (helpsvv[i].size()==2) {
       m_efac[helpsvv[i][0]]=ToType<double>(helpsvv[i][1]);
     }
+  for (const auto &entry : pss["ENHANCE_FUNCTION"].GetMatrix<std::string>()) {
+    if (entry.size()!=2 || entry[0].empty())
+      THROW(fatal_error, "SHOWER: ENHANCE_FUNCTION requires [splitting selector, expression] entries");
+    if (m_efunction.count(entry[0]))
+      THROW(fatal_error, "Duplicate SHOWER: ENHANCE_FUNCTION selector: "+entry[0]);
+    const auto function = std::make_shared<Shower_Enhancement>(entry[1]);
+    if (!function->HasBound() && !HasEFac(entry[0]))
+      THROW(fatal_error, "SHOWER: ENHANCE_FUNCTION requires an upper range limit or an explicit ENHANCE bound for "+entry[0]);
+    m_efunction[entry[0]] = function;
+    const double bound = EFac(entry[0]);
+    if (IsBad(bound) || bound < 1.)
+      THROW(fatal_error, "SHOWER: ENHANCE_FUNCTION requires a finite proposal bound >= 1 for "+entry[0]);
+  }
   m_sudakov.SetShower(this);
   m_sudakov.SetMassThreshold(mth);
   m_sudakov.SetScaleScheme(scs);
@@ -87,10 +101,26 @@ Shower::~Shower()
 
 double Shower::EFac(const std::string &sfk) const
 {
+  const auto function = EFacFunction(sfk);
+  if (function && function->HasBound()) return function->Bound();
   for (std::map<std::string,double,ATOOLS::String_Sort>::const_reverse_iterator
 	 eit=m_efac.rbegin();eit!=m_efac.rend();++eit)
     if (sfk.find(eit->first)!=std::string::npos) return eit->second;
   return 1.0;
+}
+
+bool Shower::HasEFac(const std::string &sfk) const
+{
+  for (auto eit=m_efac.rbegin(); eit!=m_efac.rend(); ++eit)
+    if (sfk.find(eit->first)!=std::string::npos) return true;
+  return false;
+}
+
+std::shared_ptr<Shower_Enhancement> Shower::EFacFunction(const std::string &sfk) const
+{
+  for (auto eit=m_efunction.rbegin(); eit!=m_efunction.rend(); ++eit)
+    if (sfk.find(eit->first)!=std::string::npos) return eit->second;
+  return nullptr;
 }
 
 bool Shower::EvolveShower(Singlet * actual,const size_t &maxem,size_t &nem)
@@ -387,6 +417,7 @@ void Shower::MakeTransition(Parton *split, const ATOOLS::Flavour &fla,
       //while keeping the correct spectator mass
     }
     else {
+      // this is an FI transition
       const Vec4D q = (pspect - pemitt);
       const Vec4D qLong = Vec4D(q[0],0.0,0.0,q[3]);
       const double Q2 = q.Abs2(); 
@@ -398,7 +429,7 @@ void Shower::MakeTransition(Parton *split, const ATOOLS::Flavour &fla,
     }
   }
   else {
-    msg_Error() << METHOD << "Something horrible happened.";
+    msg_Error() << METHOD << "Transitions from the initial state are not allowed.";
     exit(EXIT_FAILURE);
   }
   split->SetMomentum(pemitt);
@@ -460,7 +491,12 @@ bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
         SetXBj(*it);
     kt2win = 0.;
     Parton *split = SelectSplitting(kt2win);
-
+    if ( split != NULL ) {
+      msg_IODebugging() << "Selected split: \n" << *split << "\n";
+    }
+    else {
+      msg_IODebugging() << "No split selected. kt2win = " << kt2win << "\n";
+    }
     if (split == NULL) { // Singlet evolution is terminated
       msg_Debugging() << "No emission\n";
       ResetScales(p_actual->KtNext());
@@ -486,7 +522,7 @@ bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
     } else if (split->Transition() && m_flavC == (ATOOLS::Flavour)(kf_none)) {
       // Handles transitions
       const double tr_weight {split->Weight()};
-      msg_Debugging() << "Transition " << m_flavA << " -> " << m_flavB << "  ("
+      msg_IODebugging() << "Transition " << m_flavA << " -> " << m_flavB << "  ("
                       << m_flavC << ") "
                       << " at kt = " << sqrt(split->KtTest()) << "( "
                       << sqrt(split->GetSing()->KtNext()) << " .. "
@@ -498,9 +534,11 @@ bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
                       << " to false.\n";
       m_weightsmap["Sudakov"] *= tr_weight;
       MakeTransition(split, m_flavA, m_flavB);
-      msg_Debugging() << "after transition\n" << *split << "\n" << *split->GetSpect() << "\n";
-      msg_Debugging() << "FS --> Exiting Transition handling in" << METHOD
+      msg_IODebugging() << "after transition\n" << *split << "\n" << *split->GetSpect() << "\n"
                       << " Shower weight: " << m_weightsmap["PS"] << endl;
+      ResetScales(kt2win);
+      ++nem;
+      if (p_actual->NME()+nem>m_maxpart || nem >= maxem) return true;
     } else {
       msg_Debugging() << "Emission " << m_flavA << " -> " << m_flavB << " "
                       << m_flavC << " at kt = " << sqrt(split->KtTest()) << "( "
@@ -509,7 +547,7 @@ bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
                       << ", y = " << split->YTest() << " for\n"
                       << *split << *split->GetSpect() << "\n";
       m_last[0] = m_last[1] = m_last[2] = m_last[3] = NULL;
-      if (kt2win < split->GetSing()->KtNext()) { // FS: Edge case
+      if (kt2win < split->GetSing()->KtNext()) {
         msg_Debugging() << "... Defer split ...\n\n";
         ResetScales(split->GetSing()->KtNext());
         if (p_actual->NLO() & 32) {
@@ -661,7 +699,11 @@ Parton *Shower::SelectSplitting(double & kt2win) {
   for (PLiter splitter = p_actual->begin();
        splitter!=p_actual->end();splitter++) {
     if (TrialEmission(kt2win,*splitter)) winner = *splitter;
+    msg_IODebugging() << METHOD << ": Trial emission for " << (*splitter)->GetFlavour().IDName() << ": "
+                    << (winner == *splitter ? "selected" : "rejected") << "\n";
   }
+  msg_IODebugging() << METHOD << ": Selected splitting: " << (winner ? winner->GetFlavour().IDName() : "none")
+          << " at kt = " << sqrt(kt2win) << "\n";
   return winner;
 }
 
@@ -674,20 +716,31 @@ bool Shower::TrialEmission(double & kt2win,Parton * split)
     if (m_sudakov.Generate(split,kt2win)) {
       m_sudakov.GetSplittingParameters(kt2,z,y,phi);
       split->SetWeight(m_sudakov.Weight());
+      msg_IODebugging() << METHOD << ": trial at " << kt2 << " with old kt2win: " << kt2win << "\n";
+      msg_IODebugging() << METHOD << ": flavours: A = " <<  m_sudakov.GetFlavourA().IDName()
+                      << ", B = " << m_sudakov.GetFlavourB().IDName()
+                      << ", C = " << m_sudakov.GetFlavourC().IDName() << "\n";
+      if (split->Transition() && m_sudakov.GetFlavourC() == (ATOOLS::Flavour)(kf_none)) {
+          kt2win = sqr(m_sudakov.GetFlavourB().Mass(1))*0.99999; // ensures that if the transition actually occurs, the next evolution window won´t trigger it again.
+          split->SetTest(kt2, z, y, phi);
+          split->SetCol(m_sudakov.GetCol());
+          m_flavA = m_sudakov.GetFlavourA();
+          m_flavB = m_sudakov.GetFlavourB();
+          m_flavC = m_sudakov.GetFlavourC();
+          return true;
+        }
       if (kt2 > kt2win) {
         kt2win = kt2;
         m_flavA = m_sudakov.GetFlavourA();
         m_flavB = m_sudakov.GetFlavourB();
         m_flavC = m_sudakov.GetFlavourC();
-        if (split->Transition() && m_flavC == (ATOOLS::Flavour)(kf_none)) {
-          kt2win = kt2 * (1.01);
-          // split->SetFlavour(m_sudakov.Selected()->GetFlavourB());
-          split->SetTest(kt2, z, y, phi);
-        } else {
-          m_lastcpl = m_sudakov.Selected()->Coupling()->Last();
-          split->SetCol(m_sudakov.GetCol());
-          split->SetTest(kt2, z, y, phi);
-        }
+        m_lastcpl = m_sudakov.Selected()->Coupling()->Last();
+        split->SetCol(m_sudakov.GetCol());
+        split->SetTest(kt2, z, y, phi);
+        msg_IODebugging() << METHOD << ": winner at " << kt2 << " with old kt2win: " << kt2win << "\n";
+        msg_IODebugging() << METHOD << ": flavours: A = " <<  m_sudakov.GetFlavourA().IDName()
+                      << ", B = " << m_sudakov.GetFlavourB().IDName()
+                      << ", C = " << m_sudakov.GetFlavourC().IDName() << "\n";
         return true;
       }
     }

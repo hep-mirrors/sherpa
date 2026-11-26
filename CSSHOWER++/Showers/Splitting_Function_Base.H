@@ -1,6 +1,7 @@
 #ifndef CSSHOWER_Showers_Splitting_Function_Base_H
 #define CSSHOWER_Showers_Splitting_Function_Base_H
 
+#include <memory>
 #include "CSSHOWER++/Showers/SF_Key.H"
 #include "CSSHOWER++/Showers/SF_Coupling.H"
 #include "CSSHOWER++/Showers/SF_Lorentz.H"
@@ -14,6 +15,7 @@ namespace CSSHOWER {
 
   class Parton;
   class Shower;
+  class Shower_Enhancement;
 
   class Splitting_Function_Base {
 
@@ -27,7 +29,10 @@ namespace CSSHOWER {
     SF_Coupling *p_cf;
     cstp::code m_type;
     double m_lastint, m_lastacceptwgt, m_lastscale;
-    double m_symf, m_polfac, m_lpdf, m_efac, m_mth;
+    double m_symf, m_polfac, m_efac, m_mth;
+    std::shared_ptr<Shower_Enhancement> m_efunction;
+    double m_lastlocalefac = 1.;
+    mutable double m_lpdf;
     double m_facscalefactor;
     int m_on, m_qcd, m_scs;
     std::vector<Parton*> m_specs;
@@ -69,7 +74,7 @@ namespace CSSHOWER {
     double GetXPDF(const double &scale,const double &x,
 		   const ATOOLS::Flavour &a,const int beam,
 		   const int mode=0);
-    bool CheckPDF(const double &x,const ATOOLS::Flavour &a,const int beam);
+    bool CheckPDF(const double &x,const ATOOLS::Flavour &a,const int beam) const;
 
     Parton *SelectSpec();
     bool PureQCD() const;
@@ -77,6 +82,8 @@ namespace CSSHOWER {
     void SetEFac(Shower *const shower);
 
     double EFac() const;
+    double EFac(double z, double y, double x, double t, double Q2);
+    double LastEFac() const { return m_lastlocalefac; }
 
     Parton *SetSpec(Parton *const spec);
 
@@ -133,14 +140,22 @@ public:
   const ATOOLS::Flavour &GetFlavourB() const { return m_flout; }
   const ATOOLS::Flavour &GetFlavourC() const { return m_flout2; }
   int GetCol() const { return m_col; }
+  double GetXPDF(const double &scale,const double &x,
+                 const ATOOLS::Flavour &a,const int beam,
+                 const int mode) const;
 };
 
 struct STcmp {
   bool operator()(const One2One_Transition_Base &a,
                   const One2One_Transition_Base &b) const {
-    if (a.OutMass() <= b.OutMass())
-      return true;
-    return false;
+    // Primary ordering by outgoing mass
+    if (a.OutMass() > b.OutMass()) return true;
+    if (a.OutMass() < b.OutMass()) return false;
+    // If masses are equal, use a deterministic tie-breaker 
+    if (a.SudArg() > b.SudArg()) return true;
+    if (a.SudArg() < b.SudArg()) return false;
+    // Fallback: order by flavour content
+    return a.GetFlavourB().Kfcode() < b.GetFlavourB().Kfcode();
   }
 };
 typedef std::set<One2One_Transition_Base, STcmp> ST_Set;

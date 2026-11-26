@@ -160,6 +160,7 @@ void Initialization_Handler::RegisterDefaults()
       });
   s["SHOWER"].DeclareMatrixSettingsWithEmptyDefault({
       "ENHANCE",
+      "ENHANCE_FUNCTION",
       });
   s["EVENT_OUTPUT"].UseNoneReplacements();
   s["VARIATIONS"].UseNoneReplacements();
@@ -238,6 +239,8 @@ void Initialization_Handler::RegisterDefaults()
   pss["IS_PT2MIN"].SetDefault(2.0);
   pss["PT2MIN_GSPLIT_FACTOR"].SetDefault(1.0);
   pss["FS_AS_FAC"].SetDefault(1.0);
+  pss["FIXED_ALPHAS"].SetDefault(-1.0);
+  pss["DISABLE_PDF_RESCALING"].SetDefault(false);
   pss["IS_AS_FAC"].SetDefault(0.5);
   pss["PDF_FAC"].SetDefault(1.0);
   pss["SCALE_FACTOR"].SetDefault(1.);

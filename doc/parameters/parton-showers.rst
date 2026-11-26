@@ -200,3 +200,44 @@ from gluon splittings below their mass threshold. This behaviour can
 be steered using :option:`SHOWER:FORCED_IS_QUARK_SPLITTING`.
 Its precise kinematics are governed by :option:`SHOWER:FORCED_SPLITTING_GLUON_SCALING`.
 
+For testing purposes, :option:`SHOWER:FIXED_ALPHAS` can be set to a nonnegative
+constant. The CS shower then uses this alpha_s value,
+with its usual colour factors, in all QCD splitting kernels and their
+veto bounds.
+This mode bypasses coupling scale shifts and renormalisation counterterms;
+alternative shower couplings used for reweighting also retain this
+constant. Matrix-element couplings and PDFs are unaffected. 
+
+For CS shower debugging, :option:`SHOWER:DISABLE_PDF_RESCALING` (default
+``false``) removes the PDF ratios from positive-scale evaluations of the
+shower splitting. Overestimates, beam momentum limits and
+hard-process PDFs are unchanged. 
+
+Likewise, the splitting kinematic can be biased using:
+ - ``SHOWER: ENHANCE``, for flat enhancement
+ - ``SHOWER: ENHANCE_FUNCTION`` with the same convention of the hard-event
+``Enhance_Function`` ``VAR{expression}``, optionally followed
+by ``|minimum|maximum`` to freeze the evaluated factor at those limits::
+
+   SHOWER:
+     ENHANCE:
+       - ['S{G}{G}{chi(c0)(1P)}', 100] 
+     ENHANCE_FUNCTION:
+       - ['S{G}{G}{chi(c0)(1P)}', 'VAR{1+99*pow(z,8)}|1|100']
+
+The available variables are the same as the ones in splitting trials in the shower, hard-event momenta ``p[i]`` are not available. 
+
+With explicit range limits, the upper limit is the proposal bound B used
+by ``EFac()`` to generate trial scales. It overrides any matching
+``ENHANCE`` value, including zero, and no separate ``ENHANCE`` entry is
+needed. 
+
+B must be finite and at least one; every evaluated local factor b must be
+finite and satisfy 0 < b <= B. Range limits freeze the function output as
+specified. Invalid local values otherwise raise an error. 
+
+Trial acceptance uses b/B times the usual kernel-to-overestimate ratio.
+Accepted trials carry 1/b and rejected trials carry the corresponding
+physical-to-biased survival correction. Both corrections enter the shower
+weights, including spectator competition. Beware that a sharply localized enhancement may therefore generate many
+rejected trials. 

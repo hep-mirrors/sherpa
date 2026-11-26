@@ -19,7 +19,7 @@ bool CSSHOWER::Sudakov::s_init=false;
 
 Sudakov::Sudakov(PDF::ISR_Handler *isr,const int qcd,const int qed) :
   m_qcdmode(qcd), m_ewmode(qed), m_enableQuarkonia(0), m_pdfmin(1.0e-4, 1.0e-2),
-  m_reweightscalecutoff {0.0}, m_keeprewinfo {false}
+  m_reweightscalecutoff {0.0}, m_keeprewinfo {false}, m_transition_int(0)
 {
   p_pdf = new PDF::PDF_Base*[2];
   for (int i=0;i<2; i++) p_pdf[i] = isr->PDF(i);
@@ -128,6 +128,7 @@ void Sudakov::InitSplittingFunctions(MODEL::Model_Base *md,const int kfmode)
   case 0:
     AddQuarkoniaSplittingFunctions(md, kfmode);
     AddGluonThresholds(md);
+    AddOctetMesonSplittingFunctions(md, kfmode);
     msg_Debugging() << METHOD << " Quarkonia initialised.\n";
     break; 
   case 1:
@@ -137,6 +138,16 @@ void Sudakov::InitSplittingFunctions(MODEL::Model_Base *md,const int kfmode)
   case 2:
     AddQuarkoniaSplittingFunctions(md, kfmode);
     msg_Debugging() << METHOD << " Quarkonia splitting functions initialised.\n";
+    break;
+  case 3:
+    AddGluonThresholds(md);
+    AddOctetMesonSplittingFunctions(md, kfmode);
+    msg_Debugging() << METHOD << " Gluon thresholds and Octet meson splitting functions initialised.\n";
+    break;
+  case 4:
+    AddQuarkoniaSplittingFunctions(md, kfmode);
+    AddOctetMesonSplittingFunctions(md, kfmode);
+    msg_Debugging() << METHOD << " Quarkonia and   Octet meson splitting functions initialised.\n";
     break;
   default:
   msg_Debugging() << METHOD << " Skip Quarkonia initialisation.\n"; 
@@ -176,102 +187,115 @@ void Sudakov::AddQuarkoniaSplittingFunctions(Model_Base *md, const int kfmode) {
             << " splitting functions\n";
   Kabbala g3("g_3", sqrt(4. * M_PI * md->ScalarConstant("alpha_S")));
   Kabbala cpl0 = g3 * Kabbala("i", Complex(0., 1.));
-  Flavour Quark_flav(kf_c);
+  Flavour Quark_flav;
   Flavour Gluon_flav(kf_gluon);
   Single_Vertex v;
   // if (!flav.IsOn()) continue;
-  // This is c -> c J/psi(1S)
-  list<kf_code> singlets = {kf_J_psi_1S, kf_psi_2S, kf_chi_c1_1P}; //, kf_chi_b2_3P_oct};
+
+  // This is c -> c singlets
+  list<kf_code> singlets = {kf_J_psi_1S, kf_eta_c_1S, kf_h_c1, kf_chi_c0_1P, kf_chi_c1_1P, kf_chi_c2_1P};
+                            // kf_Upsilon_1S, kf_eta_b, kf_h_b1, kf_chi_b0_1P, kf_chi_b1_1P, kf_chi_b2_1P}; 
+  list<string> splitypes = {"FF3S1_Quarkonia", "FF1S0_Quarkonia", "FF2Sp1P1_Quarkonia", "FF3P0_Quarkonia", "FF2Sp1P1_Quarkonia", "FF3P2_Quarkonia"};
+                            // "FF3S1_Quarkonia", "FF1S0_Quarkonia", "FF2Sp1P1_Quarkonia", "FF3P0_Quarkonia", "FF2Sp1P1_Quarkonia", "FF3P2_Quarkonia"};  
   for (list<kf_code>::iterator kfit = singlets.begin();
        kfit != singlets.end(); kfit++) 
   {   
       Flavour singletflav(*kfit);
       v = Single_Vertex();
+      Quark_flav = Flavour((singletflav.Kfcode() / 10) % 10);
       v.AddParticle(Quark_flav.Bar());
       v.AddParticle(Quark_flav);
       v.AddParticle(singletflav);
       v.Color.push_back(Color_Function(cf::D, 1, 2));
-      v.Lorentz.push_back("FFV_Quarkonia");
-      v.cpl.push_back(cpl0); // Check later
+      v.Lorentz.push_back(splitypes.front());
+      splitypes.pop_front();
+      v.cpl.push_back(cpl0);
       v.order[0] = 1;
-      Add(new Splitting_Function_Base(
-          SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, 1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
       v.in[0] = v.in[0].Bar();
       v.in[1] = v.in[1].Bar();
-      Add(new Splitting_Function_Base(
-          SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, 1, m_pdfmin)));
-  // Add(new Splitting_Function_Base(
-  //   SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode, 1, m_pdfmin)));
-      // v = Single_Vertex();
-      // v.AddParticle(Quark_flav);
-      // v.AddParticle(Quark_flav.Bar());
-      // v.AddParticle(singletflav);
-      // v.Color.push_back(Color_Function(cf::D, 1, 2));
-      // v.Lorentz.push_back("FFV_Quarkonia");
-      // v.cpl.push_back(cpl0); // Check later
-      // v.order[0] = 1;
-      // Add(new Splitting_Function_Base(
-      //     SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, 1, m_pdfmin)));
-  }
-  // Add(new Splitting_Function_Base(
-  //   SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode, 1, m_pdfmin)));
-  
-  // This is c -> c J/Psi(1S)8
-  list<kf_code> octetmesonsV = {
-    kf_3S1_c, kf_3P1_c}; //, kf_chi_b2_3P_oct};
-  for (list<kf_code>::iterator kfit = octetmesonsV.begin();
-       kfit != octetmesonsV.end(); kfit++) 
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+      msg_IODebugging() << METHOD << ": added splitting functions for " << singletflav.IDName() << "\n";
+    }
+  // This is c -> c 3S1/1S0 octets
+  list<kf_code> octetmesons = {kf_3S1_c, kf_1S0_c};//, kf_3S1_b, kf_1S0_b};
+  splitypes = {"FF3S1_Quarkonia", "FF1S0_Quarkonia"};//, "FF3S1_Quarkonia", "FF1S0_Quarkonia"};
+  for (list<kf_code>::iterator kfit = octetmesons.begin();
+       kfit != octetmesons.end(); kfit++) 
   {
       Flavour octetflav(*kfit);
       v = Single_Vertex();
+      Quark_flav = Flavour((octetflav.Kfcode() / 10) % 10);
       v.AddParticle(Quark_flav.Bar());
       v.AddParticle(Quark_flav);
       v.AddParticle(octetflav);
-      // No clue of how to write T^a_{i,j} T^{a}_{k,l} in this form 
       v.Color.push_back(Color_Function(cf::T,3,2,1));
-      v.Lorentz.push_back("FFV_Quarkonia");
+      v.Lorentz.push_back(splitypes.front());
+      splitypes.pop_front();
       v.cpl.push_back(cpl0); // Check later
       v.order[0] = 1;
-      Add(new Splitting_Function_Base(
-          SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, 1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, 1, m_pdfmin)));
+      // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
       v.in[0] = v.in[0].Bar();
       v.in[1] = v.in[1].Bar();
-      Add(new Splitting_Function_Base(
-          SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, 1, m_pdfmin)));
-  }
-  list<kf_code> octetmesonsS = {kf_1S0_c, kf_3P0_c}; //, kf_chi_b2_3P_oct};
-  for (list<kf_code>::iterator kfit = octetmesonsS.begin();
-       kfit != octetmesonsS.end(); kfit++) 
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, 1, m_pdfmin)));
+      // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+      msg_Out() << METHOD << ": added splitting functions for " << octetflav.IDName() << "\n";
+        }
+  // This if g -> g Quarkonia
+  singlets  = {kf_eta_c_1S, kf_chi_c0_1P, kf_chi_c1_1P, kf_chi_c2_1P};
+//               kf_eta_b, kf_chi_b0_1P, kf_chi_b1_1P, kf_chi_b2_1P};
+  splitypes = {"VV1S0_Quarkonia", "VV3P0_Quarkonia", "VV3P1_Quarkonia", "VV3P2_Quarkonia"};
+              //  "VV1S0_Quarkonia", "VV3P0_Quarkonia", "VV3P1_Quarkonia", "VV3P2_Quarkonia"};
+  for (list<kf_code>::iterator kfit = singlets.begin();
+       kfit != singlets.end(); kfit++) 
   {
-      Flavour octetflav(*kfit);
-      v = Single_Vertex();
-      v.AddParticle(Quark_flav.Bar());
-      v.AddParticle(Quark_flav);
-      v.AddParticle(octetflav);
-      // No clue of how to write T^a_{i,j} T^{a}_{k,l} in this form 
-      v.Color.push_back(Color_Function(cf::T,3,2,1));
-      v.Lorentz.push_back("FFS_Quarkonia");
-      v.cpl.push_back(cpl0); // Check later
-      v.order[0] = 1;
-      Add(new Splitting_Function_Base(
-          SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, 1, m_pdfmin)));
-      v.in[0] = v.in[0].Bar();
-      v.in[1] = v.in[1].Bar();
-      Add(new Splitting_Function_Base(
-          SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, 1, m_pdfmin)));
-  } 
-  // This if g -> eta_c g
-  // still needs substantial debugging and tuning
-  v = Single_Vertex();
-  v.AddParticle(Gluon_flav);
-  v.AddParticle(Flavour(kf_eta_c_1S));
-  v.AddParticle(Gluon_flav);
-  v.Color.push_back(Color_Function(cf::G, 1, 3));
-  v.Lorentz.push_back("VSV_Quarkonia");
-  v.cpl.push_back(cpl0); // Check later
-  v.order[0] = 1;
-  Add(new Splitting_Function_Base(
-      SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, 1, m_pdfmin)));
+    Flavour singletflav(*kfit);
+    v = Single_Vertex();
+    v.AddParticle(Gluon_flav);
+    v.AddParticle(Gluon_flav);
+    v.AddParticle(singletflav);
+    v.Color.push_back(Color_Function(cf::G, 1, 3));
+    v.Lorentz.push_back(splitypes.front());
+    splitypes.pop_front();
+    v.cpl.push_back(cpl0); // Check later
+    v.order[0] = 1;
+    Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+    // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+    Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+    // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+    Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+    // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+    Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+    // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+  }
+
   msg_Out() << METHOD << ": by now " << m_splittings.size()
             << " splitting functions\n"
             << "============================================================\n";
@@ -331,42 +355,22 @@ void Sudakov::AddOctetMesonSplittingFunctions(Model_Base *md,
 
 void Sudakov::AddGluonThresholds(Model_Base *md) {
   Running_AlphaS as = md->ScalarConstant("alpha_S");
-  double mc = ATOOLS::Flavour(kf_c).Mass(true);
-  double mb = ATOOLS::Flavour(kf_b).Mass(true);
-  list<kf_code> c_octetvectors = {kf_3S1_c};
+  list<kf_code> c_octetvectors = {kf_3S1_c, kf_1S0_c}; 
   ST_Set *stset;
   m_stmap[Flavour(kf_gluon)] = stset = new ST_Set;
   double arg;
-  arg = 0.5 * (M_PI * as(sqr(2*mc)) / (24 * pow(mc, 3))) *
-        GetLDME(kf_3S1_c) * (1. - (11./6. * v8_2))*tr_efac; // SDME for g -> ccb (3S_1)_8
-  stset->insert(
-      One2One_Transition_Base(Flavour(kf_gluon), Flavour(kf_3S1_c), arg, 1));
   
-  // stset->insert(One2One_Transition_Base(
-  //     Flavour(kf_gluon), Flavour(kf_J_psi_1S),
-  //       0.5 * 10E5 * 8.28E-04 * pow(as(sqr(2*mc))/mc,3)*ldme_J_psi_1S, 1));
-
-
-  // list<kf_code> b_octetvectors = {kf_3S1_b_8_Upsilon_1S, kf_3S1_b_8_Upsilon_2S, kf_3S1_b_8_Upsilon_3S, kf_3S1_b_8_chi_b0_1P, kf_3S1_b_8_chi_b0_2P,
-  //   kf_3S1_b_8_chi_b1_1P, kf_3S1_b_8_chi_b1_2P, kf_3S1_b_8_chi_b2_1P, kf_3S1_b_8_chi_b2_2P};
-  // map<kf_code, double> bLDME = {
-  //     // ldmes from FO tune.
-  //     {kf_3S1_b_8_Upsilon_1S,  ldme_3S1_b_8_Upsilon_1S},
-  //     {kf_3S1_b_8_Upsilon_2S,  ldme_3S1_b_8_Upsilon_2S},
-  //     {kf_3S1_b_8_Upsilon_3S,  ldme_3S1_b_8_Upsilon_3S},
-  //     {kf_3S1_b_8_chi_b0_1P,   ldme_3S1_b_8_chi_b0_1P},
-  //     {kf_3S1_b_8_chi_b0_2P,   ldme_3S1_b_8_chi_b0_2P},
-  //     {kf_3S1_b_8_chi_b1_1P,   ldme_3S1_b_8_chi_b1_1P},
-  //     {kf_3S1_b_8_chi_b1_2P,   ldme_3S1_b_8_chi_b1_2P},
-  //     {kf_3S1_b_8_chi_b2_1P,   ldme_3S1_b_8_chi_b2_1P},
-  //     {kf_3S1_b_8_chi_b2_2P,   ldme_3S1_b_8_chi_b2_2P}};
-  // for (list<kf_code>::iterator octit = b_octetvectors.begin();
-  //      octit != b_octetvectors.end(); octit++) {
-  //   arg = 0.5 * (M_PI * as(sqr(2*mb)) / (24 * pow(mb, 3))) *
-  //         bLDME[*octit] * tr_efac; // SDME for g -> ccb (3S_1)_8
-  //   stset->insert(
-  //       One2One_Transition_Base(Flavour(kf_gluon), Flavour(*octit), arg, 1));
-  // }
+  for (list<kf_code>::iterator octit = c_octetvectors.begin();
+       octit != c_octetvectors.end(); octit++) {
+    double m = 0.0;
+    if (Flavour(*octit).IsB_Hadron()) m = ATOOLS::Flavour(kf_b).Mass(true);
+    else if (Flavour(*octit).IsC_Hadron()) m = ATOOLS::Flavour(kf_c).Mass(true);
+        arg = 0.5 * (M_PI * as(sqr(2 * m)) / (24 * pow(m, 3))) *
+          GetLDME(*octit) * (1. - (11. / 6. * v8_2)) * tr_efac;
+    One2One_Transition_Base t(Flavour(kf_gluon), Flavour(*octit), arg, 1);
+    t.SetPDF(p_pdf);
+    stset->insert(t);
+  }
 }
 
 void Sudakov::SetCoupling(Model_Base *md, const double &k0sqi,
@@ -487,6 +491,10 @@ bool Sudakov::Generate(Parton* split, double kt2win)
        split->GetLeft()==NULL) ||
       ((cc==8 || (split->GetType()==pst::FS?cc:-cc)==-3) &&
        split->GetRight()==NULL)) {
+    msg_Out()<<"Sudakov::Generate():\n"
+       <<"   Invalid color flow for "<<split->GetFlavour().IDName() << " cc: " << cc 
+       <<" and type = "<<split->GetType()
+       <<" ("<<split->GetLeft()<<", "<<split->GetRight()<<").\n";
     THROW(fatal_error,"Invalid color flow.");
   }
   m_cfl  = split->GetFlavour();
@@ -521,10 +529,16 @@ bool Sudakov::Generate(Parton* split, double kt2win)
 	slist.push_back(*pit);
     }
   }
+  const size_t weights_begin = split->Weights().size();
+  double acceptance_weight = 1.;
   double t0(Min(m_k0sqi, m_k0sqf)), t, y, z, phi;
   Parton *spect(NULL);
   Splitting_Function_Base *selected(NULL);
   for (size_t i(0);i<slist.size();++i) {
+    // if (i > 0) {
+    //   msg_IODebugging()<<" OVERRIDE: skipping all but the first spectator.\n";
+    //   break;
+    // }
     int success(Generate(split,slist[i],t0,kt2win,t,y,z,phi));
     if (success!=0) {
       msg_IODebugging()<<"shrink evolution window "<<t0<<" -> "<<t<<"\n";
@@ -534,7 +548,18 @@ bool Sudakov::Generate(Parton* split, double kt2win)
       m_st     = t0 = t;
       spect    = slist[i];
       selected = p_selected;
+      if (selected->GetFlavourC() != Flavour(kf_none))
+        acceptance_weight = success < 0 ? 1. : 1./selected->LastEFac();
     }
+  }
+  // Only the winning ordinary splitting carries an acceptance correction.
+  // Mustretain every rejection above the final competition boundary, including from losing spectators.
+  if (!selected || selected->GetFlavourC() != Flavour(kf_none)) {
+    m_weight = acceptance_weight;
+    const double stopping_scale = Max(t0, kt2win);
+    for (size_t i = weights_begin; i < split->Weights().size(); ++i)
+      if (split->Weights()[i].first > stopping_scale)
+        m_weight *= split->Weights()[i].second;
   }
   p_spect = NULL;
   p_selected = NULL;
@@ -553,6 +578,7 @@ bool Sudakov::Generate(Parton* split, double kt2win)
 int Sudakov::Generate(Parton *split,Parton *spect,
 		      double t0,double kt2win,double &t,double &y,double &z,double &phi)
 {
+  msg_IODebugging() << "Generating splitting for " << split->GetFlavour().IDName() << " at t0 = " << t0 << "\n";
   ClearSpecs();
   ResetLastInt();
   p_split=split;
@@ -657,25 +683,55 @@ int Sudakov::Generate(Parton *split,Parton *spect,
       const double random = ran->Get();
       double tra_P = 0.;
       double sur_P = 1.;
-      double tr_Q2 = (p_split->Momentum() + p_spect->Momentum()).Abs2();
-      for (auto transit = transitions->begin(); transit != transitions->end();
-           transit++) {
+      double tr_Q2 = p_spect->GetType() == pst::FS ? (p_split->Momentum() + p_spect->Momentum()).Abs2() : -(p_split->Momentum() - p_spect->Momentum()).Abs2();
+      for (ST_Set::iterator transit = transitions->begin(); transit != transitions->end(); ++transit) {
         double tr_mass = transit->OutMass();
         double tr_spmass = sqrt(Max(0., p_spect->Momentum().Abs2()));
         double tr_thr = sqr(tr_mass + tr_spmass);
-        double tr_phw = 
-            sqrt(sqr(tr_Q2) + sqr(sqr(tr_mass)) + sqr(sqr(tr_spmass)) -
-                 2 * (tr_Q2 * sqr(tr_mass) + tr_Q2 * sqr(tr_spmass) +
-                      sqr(tr_mass * tr_spmass))) /
-            fabs(tr_Q2 - sqr(tr_spmass));
-        if (!((tr_Q2 > tr_thr) && split->KtStart() > transit->OutMass2() && t < transit->OutMass2())) continue;
+        double eta = p_spect->GetType() == pst::IS ? p_spect->Xbj() : 1.;
+        double tr_phw;
+        if (p_spect->GetType() == pst::FS) {
+          tr_phw = sqrt(sqr(tr_Q2) + sqr(sqr(tr_mass)) + sqr(sqr(tr_spmass)) -
+               2 * (tr_Q2 * sqr(tr_mass) + tr_Q2 * sqr(tr_spmass) + sqr(tr_mass * tr_spmass)))
+               / fabs(tr_Q2 - sqr(tr_spmass));
+        } else {
+          const ATOOLS::Flavour spec_fl = p_spect->GetFlavour();
+          if (spec_fl.Kfcode() == kf_none) {
+            THROW(fatal_error, "Error, spectator has no flavour.");
+          }
+
+          const int beamIdx = p_spect->Beam();
+          const double num = transit->GetXPDF(sqr(tr_mass),
+                                            eta * (1 - sqr(tr_mass) / tr_Q2),
+                                            spec_fl,
+                                            beamIdx,
+                                            0);
+          const double den = transit->GetXPDF(sqr(tr_mass),
+                                            eta,
+                                            spec_fl,
+                                            beamIdx,
+                                            0);
+          if (!std::isfinite(num) || !std::isfinite(den) || den == 0.0) {
+            msg_Error() << METHOD << ": bad GetXPDF num="<<num<<" den="<<den<<", skipping transition\n";
+            continue;
+          }
+          tr_phw = num / den;
+        }
+        msg_IODebugging() << METHOD << ", checking transition for "
+                          << transit->GetFlavourB().IDName() << ",  tr_th: " << tr_thr << "\n tr_Q2: "<< tr_Q2 << " t: "<< t << " Kt: " << split->KtStart() << " outmass2: " << transit->OutMass2() << "\n";
+        if (!((tr_Q2 > tr_thr) && split->KtStart() > transit->OutMass2() && t < transit->OutMass2())) {
+          msg_IODebugging() << "transition to " << transit->GetFlavourB().IDName() << " is not possible\n"
+                            << "tr_Q2: " << tr_Q2 << " tr_thr: " << tr_thr << " split->KtStart(): " << split->KtStart() 
+                            << " transit->OutMass2(): " << transit->OutMass2() << "\n";
+          continue;
+        }
         tra_P += sur_P * (1. - exp(-tr_phw * transit->SudArg()));
         sur_P *= exp(-tr_phw * transit->SudArg());
-        msg_Debugging() << METHOD << ", checking transition for "
-                        << transit->GetFlavourB().IDName() << ", " << random
-                        << " < " << tra_P << ",  trw: " << tr_phw << endl;
-        if (random < tra_P) {
-          msg_Debugging() << "Found " << split->GetFlavour()
+        msg_IODebugging() << "Evaluating transition to " << transit->GetFlavourB().IDName()  << " P decay: " << 1 - exp(-tr_phw * transit->SudArg()) << "\n";
+        if (random > tra_P) {
+          msg_IODebugging() << "Rejected transition to " << transit->GetFlavourB().IDName() << " with  " << random << " > " << tra_P << " sur_P: " << sur_P << "\n";
+        } else {
+          msg_IODebugging() << "Found " << split->GetFlavour()
                           << " (" << split->GetFlow(1) << ", " << split->GetFlow(2) << ") "
                           << "between t = " << split->KtStart() << " and t = " << t << "\n"
                           << "spectator is: " << spect->GetFlavour() << "  " << spect->Momentum() << endl
@@ -690,11 +746,15 @@ int Sudakov::Generate(Parton *split,Parton *spect,
           p_selected = (Splitting_Function_Base *)(&*transit);
           split->SetTransition(true); // make this a transition tag.
           m_weight = 1./tr_efac;
+          // tr_efac = 1.;
           return true;
         }
       }
     } // closes transition handling
+    // return false; //HACK Force exit 
 
+    // ProduceT can cross the boundary in its final step.
+    if (t < Max(t0, kt2win)) return 0;
     SelectOne();
     split->SetSpect(p_spect=p_selected->SelectSpec());
     z = Z();
@@ -721,8 +781,6 @@ int Sudakov::Generate(Parton *split,Parton *spect,
 				  (*m_splitter)->GetFlavourC());
       x = 0.;
       if (y<0.0 || y>1.0) continue;
-      if (((*m_splitter)->GetFlavourC().Kfcode() == kf_J_psi_1S) && (y*(Q2 - mi2 - mj2 - mk2) + mi2 + mj2 < mj2/(1-z) + mi2/z)) continue;
-      if (((*m_splitter)->GetFlavourB().Kfcode() == kf_J_psi_1S) && (y*(Q2 - mi2 - mj2 - mk2) + mi2 + mj2 < mj2/z + mi2/(1-z))) continue;
     }
       break;
     case (cstp::FI) : {
@@ -769,7 +827,8 @@ int Sudakov::Generate(Parton *split,Parton *spect,
     }
     const bool veto(Veto(Q2, x,t,y,z));
     if (m_keeprewinfo) {
-      const double accwgt(Selected()->LastAcceptanceWeight());
+      // Variation weights correct physical survival at the proposal rate B*H.
+      const double accwgt(Selected()->LastAcceptanceWeight()/Selected()->EFac());
       const double lastscale(Selected()->LastScale());
       if (accwgt < 1.0 && accwgt > 0.0 && lastscale > m_reweightscalecutoff) {
         Sudakov_Reweighting_Info info;
@@ -916,8 +975,12 @@ double Sudakov::OverIntegrated(const double zmin,const double zmax,
 	m_lastint += (*m_splitter)->OverIntegrated(zmin,zmax,scale,xbj);
 	if (m_lastint>0. && m_lastint <0.) cout<<(*this);
       }
-    }
+    }  
   }
+  msg_IODebugging()<<"   OverIntegrated : "<<m_lastint<<" for "
+     <<p_split->GetFlavour().IDName()
+     <<" with spectator "<<p_spect->GetFlavour().IDName()
+     <<" at scale "<<scale<<"\n";
   return m_lastint;
 }
 
@@ -933,17 +996,17 @@ bool Sudakov::Veto(double Q2,double x,double t,double y,double z) {
 
 bool Sudakov::Splitting(double Q2,double x,double t,double y,double z) {
   double wt = RejectionWeight(z,y,x,t,Q2);
-  double efac=p_selected->EFac();
+  const double bound=p_selected->EFac();
+  const double efac=p_selected->EFac(z,y,x,t,Q2);
+  const double physical_acceptance=wt/bound;
+  // Keep the constant-enhancement path numerically unchanged.
+  if (efac!=bound) wt*=efac/bound;
   double rn(ran->Get());
-  // msg_Out() << "Splitting " <<  p_selected->GetFlavourA().IDName() 
-  // << " -> " << p_selected->GetFlavourB().IDName() <<  "  " << p_selected->GetFlavourC().IDName() <<
-  // "\t ran : " << rn << "  wt: " << wt <<  "  op: " << operator()(z,y,x,t,Q2) 
-  // << "  overe: " << Overestimated(z,y) << std::endl;
   if (rn>wt) {
-    if (efac!=1.0) {
-      m_weight*=(1.0-wt/efac)/(1.0-wt);
+    if (bound!=1.0 || efac!=1.0) {
+      m_weight*=(1.0-physical_acceptance)/(1.0-wt);
       p_split->Weights().push_back
-	(std::make_pair(t,(1.0-wt/efac)/(1.0-wt)));
+	(std::make_pair(t,(1.0-physical_acceptance)/(1.0-wt)));
     }
     return false;
   }

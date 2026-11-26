@@ -330,7 +330,7 @@ void Hadron_Init::Init() {
   AddHadron(kf_3P0_c,              4.,   0.65, 0.0132, 0,0,false,1,0,  "3P0(c)8","3P0_{c}^{(8)}");
   AddHadron(kf_3P1_c,              4.,   0.65, 0.0132, 0,2,false,1,0,  "3P1(c)8","3P1_{c}^{(8)}");
   AddHadron(kf_3P2_c,              4.,   0.65, 0.0132, 0,4,false,1,0,  "3P2(c)8","3P2_{c}^{(8)}");
-  
+
   AddHadron(kf_1S0_b,              11.,   0.65, 0.0132, 0,0,false,1,0,  "1S0(b)8","1S0_{b}^{(8)}");
   AddHadron(kf_3S1_b,              11.,   0.65, 0.0132, 0,2,false,1,0,  "3S1(b)8","3S1_{b}^{(8)}");
   AddHadron(kf_3P0_b,              11.,   0.65, 0.0132, 0,0,false,1,0,  "3P0(b)8","3P0_{b}^{(8)}");
