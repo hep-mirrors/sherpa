@@ -101,6 +101,8 @@ public:
 
     const Polarization_Spinor& operator[](size_t i) const {return m_s[i]; }
     void BoostBack(const ATOOLS::Vec4D& beta);
+    // Selbsttest: Starrheit der Basis unter Drehung um die z-Achse
+    static void SelfTestRigidity(const ATOOLS::Vec4D& p, double M2, bool anti);
 
     std::vector<std::vector<Complex>> BasisTrafo(const Polarization_Spinor_Basis& old_basis,bool pol_checks = false) const;
 

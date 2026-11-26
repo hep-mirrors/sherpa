@@ -51,17 +51,17 @@ void Polarization_Spinor::Init(Vec4D p, Vec4D ref_mom)
     }
 
     m_k = ref_mom;
-    m_kp = SpinorType(-1, m_k);
-    m_km = SpinorType(+1, m_k);
+    m_kp = SpinorType(+1, m_k);
+    m_km = SpinorType(-1, m_k);
 
 }
 Polarization_Spinor_Basis::Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,double M2,const ATOOLS::Vec4D& ref_mom,bool anti, bool out)
 {
     m_s.reserve(2);
     // Helicity -1
-    m_s.emplace_back(p, M2, -1, ref_mom, anti, out);
-    // Helicity +1
     m_s.emplace_back(p, M2, +1, ref_mom, anti, out);
+    // Helicity +1
+    m_s.emplace_back(p, M2, -1, ref_mom, anti, out);
 
 }
 
@@ -87,21 +87,7 @@ void Polarization_Spinor::FillComponents()
   const int b = +1;
 
   METOOLS::CSpinor<double> spinor(r, b, hel, m_k);
-  //std::cout << "FC 2: uk gebaut " << uk[0] << " " << uk[1] << " " << uk[2] << " " << uk[3] << std::endl;
-  /*std::cout << "\n===== REFERENCE SPINOR =====\n";
-  std::cout << "r = " << r << " b = " << b
-          << " hel = " << hel << "\n";
-
-  std::cout << "k = " << m_k << "\n";
-
-  std::cout << "Reference spinor components:\n";
-
-  for (size_t a = 0; a < 4; ++a) {
-    std::cout << "spinor[" << a << "] = "
-              << spinor[a] << "\n";
-  }
-
-  std::cout << "============================\n";*/
+  
   // reference momentum normalization
   const double pk = m_p * m_k;            // Minkowski-Produkt
   //std::cout << "FC 3: p.k=" << pk << std::endl;
@@ -122,8 +108,6 @@ void Polarization_Spinor::FillComponents()
 
   // (pslash uk): oben = (p0 - p·sigma) * uk[2..3], unten = (p0 + p·sigma) * uk[0..1]
   // for massive spinors -> have to take into account that is done another way for adjoint spinors
-  // --> für gebarte spinoren muss das andersrum
-
   // apply p splash to the reference vector
   C t[4];
   t[0] = (p0 - s00)*spinor[2] - s01*spinor[3];
@@ -132,25 +116,21 @@ void Polarization_Spinor::FillComponents()
   t[3] = s10*spinor[0] + (p0 + s11)*spinor[1];
 
   // construct the massive spinor
+  //const double phi = std::atan2(m_p[2], m_p[1]);
   const double sign = m_anti ? -1.0 : +1.0;
-
+  //const std::complex<double> ph = std::polar(1.0, sign * m_hel * phi / 2.0);
+  //for (size_t a = 0; a < 4; ++a) m_u[a] *= ph;
+  //for (size_t a(0); a<4; ++a) m_u[a] = (t[a] + sign*m*spinor[a]) / N;
   for (size_t a(0); a<4; ++a) m_u[a] = (t[a] + sign*m*spinor[a]) / N;
-  static_cast<METOOLS::CSpinor<double>&>(*this) =
+  
+  // am Ende von FillComponents(), vor der Zuweisung an die Basisklasse
+const double phi = std::atan2(m_p[2], m_p[1]);
+const double s   = m_anti ? -1.0 : +1.0;
+const std::complex<double> ph = std::polar(1.0, s * m_hel * phi / 2.0);
+for (size_t a = 0; a < 4; ++a) m_u[a] *= ph;
+static_cast<METOOLS::CSpinor<double>&>(*this) =
       METOOLS::CSpinor<double>(r, b, m_u[0], m_u[1], m_u[2], m_u[3]);
-  // Dirac adjoint for outgoing particles and incoming antis
-  /*if (m_out != m_anti){
-    METOOLS::CSpinor<double> result(r,b,m_u[0],m_u[1],m_u[2],m_u[3]);
-    result = result.Bar();
-
-    for (size_t a = 0; a < 4; ++a) {
-      m_u[a] = result[a];
-    }
-    static_cast<METOOLS::CSpinor<double>&>(*this) = result;
-  }
-  else{
-    static_cast<METOOLS::CSpinor<double>&>(*this) =
-      METOOLS::CSpinor<double>(r, b, m_u[0], m_u[1], m_u[2], m_u[3]);
-  }*/
+  
 }
 
 Polarization_Spinor::Polarization_Spinor(Vec4D p, double M2, int h, Vec4D ref_mom, bool anti, bool out)
@@ -175,13 +155,27 @@ Polarization_Spinor::Polarization_Spinor(const METOOLS::CSpinor<double>& s,
  Polarization_Spinor_Basis
 Polarization_Spinor_Basis::FromComix(const ATOOLS::Vec4D& p, double M2,
                                      int masssign, bool anti, bool out)
-{
-  const int r = anti ? -1 : +1;               // u-artig / v-artig
+{  
+  // m_out > 0 incoming
+  const int m_out = out ? -1 : +1;
+
+  // Entspricht anti ^ (m_dir > 0) in ConstructJ()
+  const bool first_branch = anti ^ (m_out > 0);
+  const int r = first_branch ? -1 : +1;
+  const int b = anti ? -1 : +1;               // u-artig / v-artig
   std::vector<Polarization_Spinor> s;
   s.reserve(2);
-  for (int h : {-1, +1}) {
+
+
+  for (int h : {+1, -1}) {
     // b=+1: Spaltenspinor, Construct macht dann kein Bar()
-    METOOLS::CSpinor<double> c(r, +1, h, p, 0, 0, 0, 0, M2, masssign);
+    METOOLS::CSpinor<double> c(r, b, h, p, 0, 0, 0, 0, M2, masssign);
+    if (h==+1){
+      c.SetH(first_branch ? 1 : 0);
+    }
+    else{
+      c.SetH(first_branch ? 0 : 1);
+    }
     s.emplace_back(c, p, M2, h, anti, out);
   }
   return Polarization_Spinor_Basis(std::move(s));
@@ -412,26 +406,32 @@ void Polarization_Vector::Test(Vec4D p)
 
 
 std::vector<std::vector<Complex>>
-Polarization_Spinor_Basis::BasisTrafo(
-    const Polarization_Spinor_Basis& old_basis,
-    bool pol_checks) const
+Polarization_Spinor_Basis::BasisTrafo(const Polarization_Spinor_Basis& old_basis, bool pol_checks) const
 {
+    //Polarization_Spinor_Basis old_work = old_basis;
+
+Polarization_Spinor_Basis old_work = old_basis;
+
+if (old_basis[0].IsAnti()) {
+    for (size_t j = 0; j < old_work.size(); ++j) {
+        static_cast<METOOLS::CSpinor<double>&>(old_work[j]) =
+            old_basis[j].Bar();
+    }
+}
+
+
     const size_t n  = 2;
     const size_t nc = 4;
 
-    for (size_t i=0;i<n;++i)
-  if ((*this)[i].B() != old_basis[i].B())
-    THROW(fatal_error, "BasisTrafo: bases differ in B() (row vs column)");
-
+   
     if (size() != n || old_basis.size() != n) {
-        THROW(fatal_error,
-              "BasisTrafo: spinor bases must contain exactly two spinors");
+        THROW(fatal_error,"BasisTrafo: spinor bases must contain exactly two spinors");
     }
-
+    
+    const bool anti = (*this)[0].IsAnti();
     for (size_t i = 0; i < n; ++i) {
-        if ((*this)[i].IsAnti() != old_basis[i].IsAnti()) {
-            THROW(fatal_error,
-                  "BasisTrafo: particle/antiparticle mismatch");
+        if ((*this)[i].IsAnti() != anti || old_basis[i].IsAnti() != anti) {
+            THROW(fatal_error,"BasisTrafo: particle/antiparticle mismatch");
         }
     }
 
@@ -439,14 +439,47 @@ Polarization_Spinor_Basis::BasisTrafo(
     Complex rhs[2][2] = {};
     Complex Ginv[2][2] = {};
 
+    // Dirac metric: gamma^0 = diag(1,1,-1,-1)
+    const double metric[4] = {1.0, 1.0, 1.0, 1.0};
+    std::cout << "\n===== OLD BASIS =====\n";
+
+for (size_t i = 0; i < 2; ++i) {
+    std::cout << "old[" << i << "]"
+              << " B=" << old_work[i].B()
+              << " R=" << old_work[i].R()
+              << " anti=" << old_work[i].IsAnti()
+              << '\n';
+
+    for (size_t mu = 0; mu < 4; ++mu) {
+        std::cout << "  [" << mu << "] = "
+                  << old_work[i][mu] << '\n';
+    }
+}
+
+std::cout << "\n===== NEW BASIS =====\n";
+
+for (size_t i = 0; i < 2; ++i) {
+    std::cout << "new[" << i << "]"
+              << " B=" << (*this)[i].B()
+              << " R=" << (*this)[i].R()
+              << " anti=" << (*this)[i].IsAnti()
+              << '\n';
+
+    for (size_t mu = 0; mu < 4; ++mu) {
+        std::cout << "  [" << mu << "] = "
+                  << (*this)[i][mu] << '\n';
+    }
+}
     // --------------------------------------------------
     // 1. Gram matrix of the old basis
     // --------------------------------------------------
     for (size_t j = 0; j < n; ++j) {
         for (size_t k = 0; k < n; ++k) {
             for (size_t mu = 0; mu < nc; ++mu) {
-                G[j][k] +=
-                    conj(old_basis[j][mu]) * old_basis[k][mu];
+
+                const double g = anti ? metric[mu] : 1.0;
+                //G[j][k] += g * conj(old_basis[j][mu]) * old_basis[k][mu];
+                G[j][k] += g * conj(old_work[j][mu]) * old_work[k][mu];
             }
         }
     }
@@ -457,17 +490,16 @@ Polarization_Spinor_Basis::BasisTrafo(
     for (size_t i = 0; i < n; ++i) {
         for (size_t j = 0; j < n; ++j) {
             for (size_t mu = 0; mu < nc; ++mu) {
-                rhs[j][i] +=
-                    conj(old_basis[j][mu]) * (*this)[i][mu];
+                const double g = anti ? metric[mu] : 1.0;
+                //rhs[j][i] += g * conj(old_basis[j][mu]) * (*this)[i][mu];
+                rhs[j][i] += g * conj(old_work[j][mu]) * (*this)[i][mu];
             }
         }
     }
 
-    // --------------------------------------------------
     // 3. Invert the 2x2 Gram matrix
-    // --------------------------------------------------
-    const Complex det =
-        G[0][0] * G[1][1] - G[0][1] * G[1][0];
+
+    const Complex det = G[0][0] * G[1][1] - G[0][1] * G[1][0];
 
     if (std::abs(det) < 1e-14) {
         THROW(fatal_error,
@@ -493,18 +525,34 @@ Polarization_Spinor_Basis::BasisTrafo(
             }
         }
     }
+    for (size_t i = 0; i < 2; ++i) {
+
+    Complex a(0.0, 0.0);
+    Complex b(0.0, 0.0);
+
+    // Best fit using ordinary component-wise least squares
+    for (size_t j = 0; j < 2; ++j) {
+        for (size_t mu = 0; mu < 4; ++mu) {
+            //a += conj(old_basis[j][mu]) * (*this)[i][mu];
+            a += conj(old_work[j][mu]) * (*this)[i][mu];
+            b += conj((*this)[i][mu]) * (*this)[i][mu];
+        }
+    }
+
+    std::cout << "new spinor " << i
+              << " norm = " << b << '\n';
+}
     // Print transformation matrix
 //std::cout << "\n===== BasisTrafo matrix =====" << std::endl;
 
-/*for (size_t i = 0; i < n; ++i) {
+for (size_t i = 0; i < n; ++i) {
     for (size_t j = 0; j < n; ++j) {
         std::cout << "coeff[" << i << "][" << j << "] = "
                   << coeff[i][j] << std::endl;
     }
-  }*/
-  pol_checks=false;
-    // --------------------------------------------------
-    // 5. Reconstruct new basis and calculate errors
+  }
+  pol_checks=true;
+   // 6. Reconstruction test
     // --------------------------------------------------
     if (pol_checks) {
         for (size_t i = 0; i < n; ++i) {
@@ -516,7 +564,8 @@ Polarization_Spinor_Basis::BasisTrafo(
 
                 for (size_t j = 0; j < n; ++j) {
                     reconstructed +=
-                        coeff[i][j] * old_basis[j][mu];
+                        //coeff[i][j] * old_basis[j][mu];
+                        coeff[i][j] * old_work[j][mu];
                 }
 
                 const Complex diff =
@@ -527,164 +576,20 @@ Polarization_Spinor_Basis::BasisTrafo(
             }
 
             const double rel_error =
-                norm2 > 0.0 ? std::sqrt(error2 / norm2) : 0.0;
+                norm2 > 0.0
+                ? std::sqrt(error2 / norm2)
+                : 0.0;
 
             std::cout << "BasisTrafo: spinor " << i
                       << ", relative reconstruction error = "
-                      << rel_error << std::endl;
+                      << rel_error << '\n';
         }
     }
-    
+
 
     return coeff;
 
 }
-
-
-/*std::vector<std::vector<Complex>>Polarization_Spinor_Basis::BasisTrafo(
-    const Polarization_Spinor_Basis& old_basis,bool pol_checks) const
-{
-    const size_t n = 2;
-    const size_t nc = 4;
-
-    if (size() != n || old_basis.size() != n) {
-        THROW(fatal_error,
-              "BasisTrafo_Spinor expects two spinors in both bases");
-    }
-
-    // Particle / antiparticle sector check
-    for (size_t i = 0; i < n; ++i) {
-        if ((*this)[i].IsAnti() != old_basis[i].IsAnti()) {
-            THROW(fatal_error,
-                  "BasisTrafo: particle/antiparticle mismatch");
-        }
-    }
-
-    // ---------------------------------------------------------
-    // Gram matrix of old basis:
-    //
-    // G[j][k] = sum_mu conj(old[j][mu]) * old[k][mu]
-    // ---------------------------------------------------------
-
-    Complex G[2][2] = {};
-    Complex rhs[2][2] = {};
-
-    for (size_t i = 0; i < n; ++i) {
-
-        for (size_t j = 0; j < n; ++j) {
-
-            for (size_t k = 0; k < n; ++k) {
-
-                for (size_t mu = 0; mu < nc; ++mu) {
-
-                    G[j][k] +=
-                        std::conj(old_basis[j][mu])
-                        * old_basis[k][mu];
-
-                }
-            }
-
-            // rhs[j][i] = old[j]^dagger * new[i]
-
-            for (size_t mu = 0; mu < nc; ++mu) {
-
-                rhs[j][i] +=
-                    std::conj(old_basis[j][mu])
-                    * (*this)[i][mu];
-
-            }
-        }
-    }
-
-    // ---------------------------------------------------------
-    // Invert Gram matrix
-    // ---------------------------------------------------------
-
-    const Complex det =
-          G[0][0] * G[1][1]
-        - G[0][1] * G[1][0];
-
-    if (std::abs(det) < 1.0e-12) {
-        THROW(fatal_error,
-              "Old spinor basis is linearly dependent");
-    }
-
-    Complex Ginv[2][2];
-
-    Ginv[0][0] =  G[1][1] / det;
-    Ginv[0][1] = -G[0][1] / det;
-    Ginv[1][0] = -G[1][0] / det;
-    Ginv[1][1] =  G[0][0] / det;
-
-    // ---------------------------------------------------------
-    // Calculate coefficients:
-    //
-    // C = rhs^T * G^(-1)
-    //
-    // new[i] = sum_j C[i][j] * old[j]
-    // ---------------------------------------------------------
-
-    std::vector<std::vector<Complex>> coeff(
-        n, std::vector<Complex>(n, Complex(0.0, 0.0)));
-
-    for (size_t i = 0; i < n; ++i) {
-        for (size_t j = 0; j < n; ++j) {
-            for (size_t k = 0; k < n; ++k) {
-                coeff[i][j] += rhs[k][i] * Ginv[k][j];
-            }
-        }
-    }
-
-    // ---------------------------------------------------------
-    // Check reconstruction using all four components
-    // ---------------------------------------------------------
-
-    for (size_t i = 0; i < n; ++i) {
-
-        double error2 = 0.0;
-        double norm2 = 0.0;
-
-        for (size_t mu = 0; mu < nc; ++mu) {
-
-            Complex reconstructed(0.0, 0.0);
-
-            for (size_t j = 0; j < n; ++j) {
-                reconstructed +=
-                    coeff[i][j] * old_basis[j][mu];
-            }
-
-            const Complex difference =
-                reconstructed - (*this)[i][mu];
-
-            error2 += std::norm(difference);
-            norm2 += std::norm((*this)[i][mu]);
-
-            if (pol_checks) {
-                std::cout
-                    << "BasisTrafo: state=" << i
-                    << " component=" << mu
-                    << " reconstructed=" << reconstructed
-                    << " actual=" << (*this)[i][mu]
-                    << " difference=" << difference
-                    << std::endl;
-            }
-        }
-
-        const double rel_error =
-            std::sqrt(error2 / std::max(norm2, 1.0e-30));
-
-        std::cout << "BasisTrafo relative reconstruction error, state "
-                  << i << " = " << rel_error << std::endl;
-
-        if (rel_error > 1.0e-8) {
-            std::cerr
-                << "WARNING: New spinor is not contained in old basis!"
-                << std::endl;
-        }
-    }
-
-    return coeff;
-}*/
 
 
 vector<vector<Complex>> Polarization_Vector::BasisTrafo(const Polarization_Vector& old_basis, bool pol_checks) const {
@@ -944,3 +849,55 @@ void Polarization_Tensor::Test(Vec4D p)
   std::cout<<"... "<<(success?"passed":"failed")<<std::endl<<std::endl;
 }
 
+namespace {
+  typedef std::complex<double> C;
+
+  ATOOLS::Vec4D RotZ(const ATOOLS::Vec4D& v, double a) {
+    const double c = std::cos(a), s = std::sin(a);
+    return ATOOLS::Vec4D(v[0], c*v[1]-s*v[2], s*v[1]+c*v[2], v[3]);
+  }
+
+  // Helizitäts-Referenzvektor wie in deinem Code: k = (1, -n)
+  ATOOLS::Vec4D HelRef(const ATOOLS::Vec4D& p) {
+    const double ps = std::sqrt(p[1]*p[1]+p[2]*p[2]+p[3]*p[3]);
+    return ATOOLS::Vec4D(1., -p[1]/ps, -p[2]/ps, -p[3]/ps);
+  }
+
+  METOOLS::CSpinor<double> Column(const Polarization_Spinor& s) {
+    METOOLS::CSpinor<double> c = s;       // Slicing ist gewollt
+    if (c.B() < 0) c = c.Bar();           // sicherheitshalber auf Spaltenform
+    return c;
+  }
+}
+
+void METOOLS::Polarization_Spinor_Basis::SelfTestRigidity
+(const ATOOLS::Vec4D& p, double M2, bool anti)
+{
+  std::cout << "\n=== SelfTestRigidity: anti=" << anti << " p=" << p << " ===\n";
+  for (double a : {0.3, 1.7, -2.4}) {
+    const ATOOLS::Vec4D pr = RotZ(p, a);
+    Polarization_Spinor_Basis b0(p,  M2, HelRef(p),  anti, true);
+    Polarization_Spinor_Basis b1(pr, M2, HelRef(pr), anti, true);
+
+    const C S[4] = { std::polar(1.,-a/2), std::polar(1.,a/2),
+                     std::polar(1.,-a/2), std::polar(1.,a/2) };
+
+    for (size_t i = 0; i < 2; ++i) {                 // i=0: h=-1, i=1: h=+1
+      const int h = i ? +1 : -1;
+      const auto u0 = Column(b0[i]);
+      const auto u1 = Column(b1[i]);
+      C ratio[4];
+      double dev = 0.;
+      for (size_t c = 0; c < 4; ++c) {
+        ratio[c] = u1[c] / (S[c]*u0[c]);
+        dev = std::max(dev, std::abs(ratio[c]-ratio[0]));
+      }
+      const C expect = std::polar(1., (anti ? +1. : -1.) * h * a / 2.);
+      std::cout << "  alpha=" << a << " h=" << h
+                << "  ratio=" << ratio[0]
+                << "  |Komponenten-Abw.|=" << dev
+                << "  erwartet(Herleitung)=" << expect << "\n";
+    }
+  }
+  std::cout << "=== Ende SelfTestRigidity ===\n";
+}
