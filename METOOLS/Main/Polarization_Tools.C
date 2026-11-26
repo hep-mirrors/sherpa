@@ -79,8 +79,8 @@ void Polarization_Spinor::FillComponents()
   const double m = sqrt(std::max(m_M2, 0.0));
 
   //particles: h=-1 antiparticles: h=+1
-  //const int hel = m_anti ? m_hel : -m_hel;
-  const int hel = -m_hel;
+  const int hel = m_anti ? m_hel : -m_hel;
+  //const int hel = -m_hel;
 
   // construct column spinor, r=+1 particle (u), r=-1 antiparticle (v)
   const int r = m_anti ? -1 : +1;
@@ -419,6 +419,10 @@ Polarization_Spinor_Basis::BasisTrafo(
     const size_t n  = 2;
     const size_t nc = 4;
 
+    for (size_t i=0;i<n;++i)
+  if ((*this)[i].B() != old_basis[i].B())
+    THROW(fatal_error, "BasisTrafo: bases differ in B() (row vs column)");
+
     if (size() != n || old_basis.size() != n) {
         THROW(fatal_error,
               "BasisTrafo: spinor bases must contain exactly two spinors");
@@ -484,7 +488,8 @@ Polarization_Spinor_Basis::BasisTrafo(
     for (size_t i = 0; i < n; ++i) {
         for (size_t j = 0; j < n; ++j) {
             for (size_t k = 0; k < n; ++k) {
-                coeff[i][j] += rhs[k][i] * Ginv[k][j];
+                //coeff[i][j] += rhs[k][i] * Ginv[k][j];
+                coeff[i][j] += Ginv[j][k] * rhs[k][i];
             }
         }
     }
@@ -497,7 +502,7 @@ Polarization_Spinor_Basis::BasisTrafo(
                   << coeff[i][j] << std::endl;
     }
   }*/
-  pol_checks=true;
+  pol_checks=false;
     // --------------------------------------------------
     // 5. Reconstruct new basis and calculate errors
     // --------------------------------------------------
@@ -524,9 +529,9 @@ Polarization_Spinor_Basis::BasisTrafo(
             const double rel_error =
                 norm2 > 0.0 ? std::sqrt(error2 / norm2) : 0.0;
 
-            //std::cout << "BasisTrafo: spinor " << i
-            //          << ", relative reconstruction error = "
-            //          << rel_error << std::endl;
+            std::cout << "BasisTrafo: spinor " << i
+                      << ", relative reconstruction error = "
+                      << rel_error << std::endl;
         }
     }
     

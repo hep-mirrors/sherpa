@@ -343,23 +343,22 @@ if (!tensor_dumped && prod_amps != nullptr) {
       }
       //hier werden default_spinors befüllt
       if (spin == 0.5) {
-  const int number = tmp_amps->CurrentParticle().Number();
-  const ATOOLS::Flavour fl = tmp_amps->CurrentParticle().Flav();  // Zugriff anpassen
+        const int number = tmp_amps->CurrentParticle().Number();
+        const ATOOLS::Flavour fl = tmp_amps->CurrentParticle().Flav();  // Zugriff anpassen
 
-  // Basis hängt von mom ab: jedes Mal neu bauen
-  default_spinors.erase(number);
-  default_spinors.emplace(number,
-      METOOLS::Polarization_Spinor_Basis::FromComix(
-          mom, ATOOLS::sqr(fl.Mass()), fl.MassSign(), anti, out));
-  bool m_debug_spinors = true;
-  if (m_debug_spinors) {
-    const auto& basis = default_spinors.at(number);
-    std::cout << "default spinors: particle " << number << " p=" << mom
+        // Basis hängt von mom ab: jedes Mal neu bauen
+        default_spinors.erase(number);
+        default_spinors.emplace(number,
+        METOOLS::Polarization_Spinor_Basis::FromComix(mom, ATOOLS::sqr(fl.Mass()), fl.MassSign(), anti, out));
+        bool m_debug_spinors = true;
+        if (m_debug_spinors) {
+        const auto& basis = default_spinors.at(number);
+        std::cout << "default spinors: particle " << number << " p=" << mom
               << " anti=" << anti << " out=" << out << "\n";
-    for (size_t i = 0; i < basis.size(); ++i)
-      std::cout << "  h=" << (i == 0 ? -1 : +1) << ": " << basis[i] << "\n";
-  }
-}
+        for (size_t i = 0; i < basis.size(); ++i)
+            std::cout << "  h=" << (i == 0 ? -1 : +1) << ": " << basis[i] << "\n";
+        }
+      }
 
       /*if (spin == 0.5) {
 
