@@ -1178,33 +1178,33 @@ void Amplitude::SetCouplings() const
 #ifdef DEBUG__CF
   msg_Debugging()<<METHOD<<"(): {\n";
 #endif
-  for (size_t i(0);i<m_cpls.size();++i) {
-    MODEL::Coupling_Data *aqcd(m_cpls[i].p_aqcd);
-    MODEL::Coupling_Data *aqed(m_cpls[i].p_aqed);
-    double gsfac(aqcd?sqrt(aqcd->Factor()):1.0);
-    double gwfac(aqed?sqrt(aqed->Factor()):1.0);
-    double fac(1.0);
-    Vertex *v(m_cpls[i].p_v);
-    size_t oqcd(m_cpls[i].m_oqcd), oew(m_cpls[i].m_oew);
-    if (aqcd && oqcd) {
-#ifdef DEBUG__CF
-      msg_Debugging()<<"  qcd: "<<aqcd->Factor()<<" ^ "<<oqcd/2.
-		     <<" = "<<intpow(gsfac,oqcd)<<"\n";
-#endif
-      fac*=intpow(gsfac,oqcd);
-    }
-    if (aqed && oew) {
-#ifdef DEBUG__CF
-      msg_Debugging()<<"  qed: "<<aqed->Factor()<<" ^ "<<oew/2.
-		     <<" = "<<intpow(gwfac,oew)<<"\n";
-#endif
-      fac*=intpow(gwfac,oew);
-    }
-    v->SetCplFac(fac);
-  }
+  for (size_t i(0);i<m_cpls.size();++i)
+    m_cpls[i].p_v->SetCplFac(AmplitudeCouplingFactor(m_cpls[i]));
 #ifdef DEBUG__CF
   msg_Debugging()<<"}\n";
 #endif
+}
+
+double Amplitude::AmplitudeCouplingFactor(const Coupling_Info &ci) const
+{
+  double fac(1.0);
+  if (ci.p_aqcd && ci.m_oqcd) {
+    const double gsfac(sqrt(ci.p_aqcd->Factor()));
+#ifdef DEBUG__CF
+    msg_Debugging()<<"  qcd: "<<ci.p_aqcd->Factor()<<" ^ "<<ci.m_oqcd/2.
+		   <<" = "<<intpow(gsfac,ci.m_oqcd)<<"\n";
+#endif
+    fac*=intpow(gsfac,ci.m_oqcd);
+  }
+  if (ci.p_aqed && ci.m_oew) {
+    const double gwfac(sqrt(ci.p_aqed->Factor()));
+#ifdef DEBUG__CF
+    msg_Debugging()<<"  qed: "<<ci.p_aqed->Factor()<<" ^ "<<ci.m_oew/2.
+		   <<" = "<<intpow(gwfac,ci.m_oew)<<"\n";
+#endif
+    fac*=intpow(gwfac,ci.m_oew);
+  }
+  return fac;
 }
 
 void Amplitude::ResetJ()
@@ -1857,9 +1857,9 @@ bool Amplitude::CouplingFactor(double &fac) const
     if (m_cpls[i].m_oqcd!=ci.m_oqcd || m_cpls[i].m_oew!=ci.m_oew ||
 	m_cpls[i].p_aqcd!=ci.p_aqcd || m_cpls[i].p_aqed!=ci.p_aqed)
       return false;
-  // SetCouplings() scales each amplitude by sqrt(factor)^order
-  if (ci.p_aqcd) fac*=intpow(ci.p_aqcd->Factor(),ci.m_oqcd);
-  if (ci.p_aqed) fac*=intpow(ci.p_aqed->Factor(),ci.m_oew);
+  // the squared amplitude is rescaled by the square of what SetCouplings()
+  // applies to the amplitude
+  fac=sqr(AmplitudeCouplingFactor(ci));
   return true;
 }
 

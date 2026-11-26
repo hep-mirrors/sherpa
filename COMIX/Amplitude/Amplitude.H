@@ -173,6 +173,9 @@ namespace COMIX {
     void CalcJL();
 
     void SetCouplings() const;
+    // Factor by which the running couplings rescale an amplitude ending in
+    // the vertex of ci, relative to their default values.
+    double AmplitudeCouplingFactor(const Coupling_Info &ci) const;
 
     double EpsSchemeFactor(const ATOOLS::Vec4D_Vector &mom) const;
 
