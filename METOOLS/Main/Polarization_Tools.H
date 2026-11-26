@@ -59,6 +59,7 @@ namespace METOOLS
  
   public:
     Polarization_Spinor(const METOOLS::CSpinor<double>& s, int h);
+    Polarization_Spinor(const METOOLS::CSpinor<double>& s,const ATOOLS::Vec4D& p, double M2,int h, bool anti, bool out);
     
     Polarization_Spinor(ATOOLS::Vec4D p, int h, ATOOLS::Vec4D ref_mom=ATOOLS::Vec4D(1.0,SQRT_05,SQRT_05,0.0), bool anti=false, bool out=false);
     Polarization_Spinor(ATOOLS::Vec4D p, double M2, int h, ATOOLS::Vec4D ref_mom=ATOOLS::Vec4D(1.0,SQRT_05,SQRT_05,0.0), bool anti=false, bool out=false);
@@ -81,9 +82,13 @@ namespace METOOLS
   class Polarization_Spinor_Basis {
 
     std::vector<Polarization_Spinor> m_s;
+    explicit Polarization_Spinor_Basis(std::vector<Polarization_Spinor> s)
+    : m_s(std::move(s)) {}
 
 public:
-
+    // Comix-Spinoren (Helizitätsbasis im Labor), Reihenfolge [h=-1, h=+1]
+    static Polarization_Spinor_Basis FromComix(const ATOOLS::Vec4D& p, double M2,
+                                             int masssign, bool anti, bool out);
     // Konstruktor ohne expliziten Referenzimpuls
     Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,double M2,bool anti = false,bool out = false);
 

@@ -43,16 +43,8 @@ Polarization_Vector::Polarization_Vector(Vec4D p, Vec4D ref_mom) : std::vector<V
   pop_back();
 }
 
-void Polarization_Spinor::Init(
-    Vec4D p,
-    Vec4D ref_mom)
+void Polarization_Spinor::Init(Vec4D p, Vec4D ref_mom)
 {
-    /*std::cerr << "[INIT 1] Enter"
-              << " p=" << p
-              << " ref=" << ref_mom
-              << " ref2=" << ref_mom.Abs2()
-              << std::endl;*/
-
     if (std::fabs(ref_mom.Abs2()) > 1e-8) {
         THROW(fatal_error,
               "new reference vector has to be light-like")
@@ -78,45 +70,17 @@ Polarization_Spinor_Basis::Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,doub
 {
 }
 
+
 void Polarization_Spinor::FillComponents()
 {  
-/*std::cout << "FILL COMPONENTS"
-          << " this=" << static_cast<const void*>(this)
-          << " anti=" << m_anti
-          << " out=" << m_out
-          << " hel=" << m_hel
-          << " p=" << m_p
-          << " k=" << m_k
-          << std::endl;*/
+
   typedef std::complex<double> C;
-  //std::cout << "FC 1: start, m_k=" << m_k << " m_p=" << m_p << " hel=" << m_hel << std::endl;
+  
   const double m = sqrt(std::max(m_M2, 0.0));
 
   //particles: h=-1 antiparticles: h=+1
-
-  // should this be the other way around? ---> checked and is correct
-  const int hel = m_anti ? m_hel : -m_hel;
-  /*std::cout << "FILL COMPONENTS"
-          << " anti=" << m_anti
-          << " hel=" << m_hel
-          << std::endl;*/
-
-  //
-  // masseloser Spinor zur Referenz k mit entgegengesetzter Helizität
-
-  // ahhhhhhh hier könnte ein fehler sein, eventuell ist das nicht der adjungierte spinor wenn 
-  // ich anti oder out entsprechend hab
-  /*int m_b = 1;
-  int m_r = 1;
-  if ((!(m_out==1) && m_anti==1)|| (m_out==1 && !(m_anti==1))) {
-    std::cout << "bar construction" << std::endl;
-    if (m_anti==1) m_b = -1;
-    if (m_out==1) m_r = 1;
-    else m_r = -1;
-  }
-  else {
-    std::cout << "no bar construction" << std::endl;
-  }*/
+  //const int hel = m_anti ? m_hel : -m_hel;
+  const int hel = -m_hel;
 
   // construct column spinor, r=+1 particle (u), r=-1 antiparticle (v)
   const int r = m_anti ? -1 : +1;
@@ -124,20 +88,20 @@ void Polarization_Spinor::FillComponents()
 
   METOOLS::CSpinor<double> spinor(r, b, hel, m_k);
   //std::cout << "FC 2: uk gebaut " << uk[0] << " " << uk[1] << " " << uk[2] << " " << uk[3] << std::endl;
-  std::cout << "\n===== REFERENCE SPINOR =====\n";
-std::cout << "r = " << r << " b = " << b
+  /*std::cout << "\n===== REFERENCE SPINOR =====\n";
+  std::cout << "r = " << r << " b = " << b
           << " hel = " << hel << "\n";
 
-std::cout << "k = " << m_k << "\n";
+  std::cout << "k = " << m_k << "\n";
 
-std::cout << "Reference spinor components:\n";
+  std::cout << "Reference spinor components:\n";
 
-for (size_t a = 0; a < 4; ++a) {
+  for (size_t a = 0; a < 4; ++a) {
     std::cout << "spinor[" << a << "] = "
               << spinor[a] << "\n";
-}
+  }
 
-std::cout << "============================\n";
+  std::cout << "============================\n";*/
   // reference momentum normalization
   const double pk = m_p * m_k;            // Minkowski-Produkt
   //std::cout << "FC 3: p.k=" << pk << std::endl;
@@ -171,9 +135,10 @@ std::cout << "============================\n";
   const double sign = m_anti ? -1.0 : +1.0;
 
   for (size_t a(0); a<4; ++a) m_u[a] = (t[a] + sign*m*spinor[a]) / N;
-
+  static_cast<METOOLS::CSpinor<double>&>(*this) =
+      METOOLS::CSpinor<double>(r, b, m_u[0], m_u[1], m_u[2], m_u[3]);
   // Dirac adjoint for outgoing particles and incoming antis
-  if (m_out != m_anti){
+  /*if (m_out != m_anti){
     METOOLS::CSpinor<double> result(r,b,m_u[0],m_u[1],m_u[2],m_u[3]);
     result = result.Bar();
 
@@ -185,422 +150,8 @@ std::cout << "============================\n";
   else{
     static_cast<METOOLS::CSpinor<double>&>(*this) =
       METOOLS::CSpinor<double>(r, b, m_u[0], m_u[1], m_u[2], m_u[3]);
-  }
-
-  // ------------------------------------------------------------
-// DEBUG: Test Dirac equation
-// ------------------------------------------------------------
-
-/*if (m_out == m_anti)
-{
-  typedef std::complex<double> C;
-
-  const double p0 = m_p[0];
-  const double p1 = m_p[1];
-  const double p2 = m_p[2];
-  const double p3 = m_p[3];
-
-  const C I(0.0, 1.0);
-
-  const C s00 = p3;
-  const C s01 = p1 - I*p2;
-  const C s10 = p1 + I*p2;
-  const C s11 = -p3;
-
-  C t[4];
-
-  t[0] = (p0-s00)*m_u[2] - s01*m_u[3];
-  t[1] = -s10*m_u[2] + (p0-s11)*m_u[3];
-
-  t[2] = (p0+s00)*m_u[0] + s01*m_u[1];
-  t[3] = s10*m_u[0] + (p0+s11)*m_u[1];
-
-  const double sign = m_anti ? +1.0 : -1.0;
-
-  double residual = 0.0;
-  double norm = 0.0;
-
-  for (int a = 0; a < 4; ++a)
-  {
-    const C r = t[a] + sign*m*m_u[a];
-
-    residual += std::norm(r);
-    norm += std::norm(m_u[a]);
-  }
-
-  residual = std::sqrt(residual);
-  norm = std::sqrt(norm);
-
-  std::cout << "\n--- Dirac equation test ---\n";
-  std::cout << "anti = " << m_anti
-            << ", out = " << m_out << '\n';
-  std::cout << "Residual = " << residual << '\n';
-  std::cout << "Relative residual = "
-            << residual / std::max(norm, 1e-30) << '\n';
-
-  if (residual / std::max(norm, 1e-30) > 1e-10)
-    std::cout << "WARNING: Dirac equation NOT satisfied!\n";
-  else
-    std::cout << "Dirac equation OK\n";
-}*/
-// ------------------------------------------------------------
-// DEBUG: Test Dirac equation for adjoint spinors
-// ------------------------------------------------------------
-
-/*if (m_out != m_anti)
-{
-  typedef std::complex<double> C;
-
-  const double p0 = m_p[0];
-  const double p1 = m_p[1];
-  const double p2 = m_p[2];
-  const double p3 = m_p[3];
-
-  const C I(0.0, 1.0);
-
-  const C s00 = p3;
-  const C s01 = p1 - I*p2;
-  const C s10 = p1 + I*p2;
-  const C s11 = -p3;
-
-  C t[4];
-
-  // Right multiplication: bar(psi) * slash(p)
-  t[0] = (p0+s00)*m_u[2] + s10*m_u[3];
-  t[1] = s01*m_u[2] + (p0+s11)*m_u[3];
-
-  t[2] = (p0-s00)*m_u[0] - s10*m_u[1];
-  t[3] = -s01*m_u[0] + (p0-s11)*m_u[1];
-
-  // u-bar: (slash(p)-m) = 0
-  // v-bar: (slash(p)+m) = 0
-  const double sign = m_anti ? +1.0 : -1.0;
-
-  double residual = 0.0;
-  double norm = 0.0;
-
-  for (int a = 0; a < 4; ++a)
-  {
-    const C r = t[a] + sign*m*m_u[a];
-
-    residual += std::norm(r);
-    norm += std::norm(m_u[a]);
-  }
-
-  residual = std::sqrt(residual);
-  norm = std::sqrt(norm);
-
-  std::cout << "\n--- Adjoint Dirac equation test ---\n";
-  std::cout << "anti = " << m_anti
-            << ", out = " << m_out << '\n';
-  std::cout << "Residual = " << residual << '\n';
-  std::cout << "Relative residual = "
-            << residual / std::max(norm, 1e-30) << '\n';
-
-  if (residual / std::max(norm, 1e-30) > 1e-10)
-    std::cout << "WARNING: Adjoint Dirac equation NOT satisfied!\n";
-  else
-    std::cout << "Adjoint Dirac equation OK\n";
-}*/
-// ------------------------------------------------------------
-// DEBUG: Test Bar consistency
-// ------------------------------------------------------------
-
-/*if (m_out != m_anti)
-{
-  METOOLS::CSpinor<double> check(
-    m_anti ? -1 : +1,
-    +1,
-    m_u[0], m_u[1], m_u[2], m_u[3]
-  );
-  METOOLS::CSpinor<double> original(
-  r, +1,
-  m_u[0], m_u[1], m_u[2], m_u[3]
-);
-  const auto expected = original.Bar();
-
-double error = 0.0;
-
-for (int a = 0; a < 4; ++a)
-  error += std::norm(expected[a] - m_u[a]);
-
-std::cout << "Bar consistency error = "
-          << std::sqrt(error) << '\n';
+  }*/
 }
-typedef std::complex<double> Cu;
-
-    Cu norm(0., 0.);
-    bool finite = true;
-
-    for (size_t i = 0; i < 4; ++i) {
-        norm += std::conj(m_u[i]) * m_u[i];
-
-        if (!std::isfinite(m_u[i].real()) ||
-            !std::isfinite(m_u[i].imag())) {
-            finite = false;
-        }
-    }
-
-    std::cout << "\n===== SPINOR DEBUG =====\n";
-    std::cout << "p      = " << m_p << "\n";
-    std::cout << "M2     = " << m_M2 << "\n";
-    std::cout << "hel    = " << m_hel << "\n";
-    std::cout << "anti   = " << m_anti << "\n";
-    std::cout << "out    = " << m_out << "\n";
-    std::cout << "ref    = " << m_ref << "\n";
-
-    for (size_t i = 0; i < 4; ++i) {
-        std::cout << "u[" << i << "] = "
-                  << m_u[i] << "\n";
-    }
-
-    std::cout << "Euclidean norm^2 = " << norm << "\n";
-    std::cout << "Finite components = " << finite << "\n";
-    std::cout << "========================\n";*/
-}
-  //std::cout << "FC 4: fertig" << std::endl;
-  // --------------------------------------------------------
-// Dirac equation test
-//
-// particle:     (pslash - m) u = 0
-// antiparticle: (pslash + m) v = 0
-// --------------------------------------------------------
-
-/*const double dirac_sign = m_anti ? -1.0 : +1.0;
-
-const double pp = m_p[0] + m_p[3];
-const double pm = m_p[0] - m_p[3];
-
-const C pt(m_p[1], m_p[2]);
-
-C R[4];
-
-R[0] = -dirac_sign*m*m_u[0]
-       + pm*m_u[2] - std::conj(pt)*m_u[3];
-
-R[1] = -dirac_sign*m*m_u[1]
-       - pt*m_u[2] + pp*m_u[3];
-
-R[2] = pp*m_u[0] + std::conj(pt)*m_u[1]
-       - dirac_sign*m*m_u[2];
-
-R[3] = pt*m_u[0] + pm*m_u[1]
-       - dirac_sign*m*m_u[3];
-
-double residual2 = 0.0;
-double norm2 = 0.0;
-
-for (size_t a = 0; a < 4; ++a) {
-    residual2 += std::norm(R[a]);
-    norm2 += std::norm(m_u[a]);
-}
-
-const double pabs = sqrt(
-    m_p[1]*m_p[1] +
-    m_p[2]*m_p[2] +
-    m_p[3]*m_p[3]
-);
-
-const double residual =
-    sqrt(residual2) /
-    ((std::abs(m_p[0]) + pabs + m) * sqrt(norm2));
-
-std::cout << std::setprecision(12)
-          << "DIRAC TEST"
-          << " anti=" << m_anti
-          << " hel=" << m_hel
-          << " residual=" << residual
-          << std::endl;
-
-  // Dirac scalar: ubar*u or vbar*v
-
-const double ubaru =
-    2.0 * (
-        std::conj(m_u[0])*m_u[2] +
-        std::conj(m_u[1])*m_u[3]
-    ).real();
-
-const double udu =
-    std::norm(m_u[0]) +
-    std::norm(m_u[1]) +
-    std::norm(m_u[2]) +
-    std::norm(m_u[3]);
-
-const double ratio = ubaru / udu;
-
-const double expected =
-    (m_anti ? -1.0 : +1.0) * m / m_p[0];*/
-
-/*std::cout << std::setprecision(12)
-          << "NORM TEST"
-          << " anti=" << m_anti
-          << " hel=" << m_hel
-          << " ratio=" << ratio
-          << " expected=" << expected
-          << " diff=" << std::abs(ratio-expected)
-          << std::endl;
-
-
-const double eps =
-    1e-12 * std::max(1.0, std::abs(m_p[0]));
-
-if (std::isfinite(pabs) && pabs > eps) {
-
-
-    const double nx = m_p[1] / pabs;
-    const double ny = m_p[2] / pabs;
-    const double nz = m_p[3] / pabs;
-
-    const Complex H0 =
-        nz*m_u[0] + Complex(nx,-ny)*m_u[1];
-
-    const Complex H1 =
-        Complex(nx,ny)*m_u[0] - nz*m_u[1];
-
-    const Complex H2 =
-        nz*m_u[2] + Complex(nx,-ny)*m_u[3];
-
-    const Complex H3 =
-        Complex(nx,ny)*m_u[2] - nz*m_u[3];
-
-    const double norm2 =
-        std::norm(m_u[0]) +
-        std::norm(m_u[1]) +
-        std::norm(m_u[2]) +
-        std::norm(m_u[3]);
-
-    const double helicity =
-        (
-            std::conj(m_u[0])*H0 +
-            std::conj(m_u[1])*H1 +
-            std::conj(m_u[2])*H2 +
-            std::conj(m_u[3])*H3
-        ).real() / norm2;
-
-    std::cout << "HELICITY TEST"
-              << " anti=" << m_anti
-              << " out=" << m_out
-              << " m_hel=" << m_hel
-              << " physical_helicity=" << helicity
-              << std::endl;
-}
-//else {
-    std::cerr << "HELICITY TEST skipped"
-              << " E=" << m_p[0]
-              << " pabs=" << pabs
-              << " eps=" << eps
-              << std::endl;*/
-//}
-
-/*std::cerr << "MOMENTUM CHECK"
-          << " E=" << m_p[0]
-          << " pabs=" << pabs
-          << " p2=" << m_p.Abs2()
-          << std::endl;*/
-
-//const double pabs = m_p.PSpat();
-
-/*if (pabs > 1e-12) {
-
-    const double nx = m_p[1] / pabs;
-    const double ny = m_p[2] / pabs;
-    const double nz = m_p[3] / pabs;
-
-    const double kabs = std::sqrt(
-        m_k[1]*m_k[1] +
-        m_k[2]*m_k[2] +
-        m_k[3]*m_k[3]
-    );
-
-    const double alignment =
-        -(m_k[1]*nx + m_k[2]*ny + m_k[3]*nz) / kabs;
-
-    const double null_error =
-        std::abs(m_k.Abs2());
-
-    const double pk = m_p * m_k;
-
-    std::cerr << "\n========== HELICITY AXIS CHECK ==========\n";
-
-    std::cerr << "anti=" << m_anti
-              << " hel=" << m_hel
-              << " out=" << m_out << "\n";
-
-    std::cerr << "Reference alignment = " << alignment << "\n";
-    std::cerr << "Reference null error = " << null_error << "\n";
-    std::cerr << "p.k = " << pk << "\n";
-
-    const bool axis_ok =
-        std::abs(alignment - 1.0) < 1e-10 &&
-        null_error < 1e-8 &&
-        pk > 1e-12;
-
-    std::cerr << "HELICITY AXIS: "
-              << (axis_ok ? "PASSED" : "FAILED")
-              << std::endl;*/
-//}
-//}
-
-
-//bool Polarization_Spinor::s_triad = false;
-
-/*void Polarization_Spinor::FillComponentsTriad()
-{
-  typedef std::complex<double> C;
-  const C I(0.0, 1.0);
-  const double m = std::sqrt(std::max(m_M2, 0.0));
-  const double E = m_p[0], px = m_p[1], py = m_p[2], pz = m_p[3];
-  const double pa = std::sqrt(px*px + py*py + pz*pz);
-  if (pa < 1.0e-12) THROW(fatal_error, "triad basis needs |p| > 0")
-
-  // k = Flugrichtung des Tops im ttbar-Ruhesystem, Strahlachse = z
-  const double sg = m_anti ? -1.0 : 1.0;
-  const double k[3] = { sg*px/pa, sg*py/pa, sg*pz/pa };
-  const double c = k[2], s = std::sqrt(std::max(0.0, 1.0 - c*c));
-  double r[3];
-  if (s > 1.0e-9) { r[0] = -k[0]*c/s; r[1] = -k[1]*c/s; r[2] = (1.0 - k[2]*c)/s; }
-  else            { r[0] = 1.0; r[1] = 0.0; r[2] = 0.0; }
-  const double n[3] = { k[1]*r[2]-k[2]*r[1], k[2]*r[0]-k[0]*r[2], k[0]*r[1]-k[1]*r[0] };  // n = k x r
-
-  // Rotationsmatrix mit Spalten (r, n, k) -> Quaternion (Shepperd)
-  const double R[3][3] = { {r[0], n[0], k[0]}, {r[1], n[1], k[1]}, {r[2], n[2], k[2]} };
-  double q0, qx, qy, qz;
-  const double t = R[0][0] + R[1][1] + R[2][2];
-  if (t > 0.0) {
-    const double w = 2.0*std::sqrt(1.0 + t);
-    q0 = 0.25*w; qx = (R[2][1]-R[1][2])/w; qy = (R[0][2]-R[2][0])/w; qz = (R[1][0]-R[0][1])/w;
-  } else if (R[0][0] > R[1][1] && R[0][0] > R[2][2]) {
-    const double w = 2.0*std::sqrt(1.0 + R[0][0] - R[1][1] - R[2][2]);
-    q0 = (R[2][1]-R[1][2])/w; qx = 0.25*w; qy = (R[0][1]+R[1][0])/w; qz = (R[0][2]+R[2][0])/w;
-  } else if (R[1][1] > R[2][2]) {
-    const double w = 2.0*std::sqrt(1.0 + R[1][1] - R[0][0] - R[2][2]);
-    q0 = (R[0][2]-R[2][0])/w; qx = (R[0][1]+R[1][0])/w; qy = 0.25*w; qz = (R[1][2]+R[2][1])/w;
-  } else {
-    const double w = 2.0*std::sqrt(1.0 + R[2][2] - R[0][0] - R[1][1]);
-    q0 = (R[1][0]-R[0][1])/w; qx = (R[0][2]+R[2][0])/w; qy = (R[1][2]+R[2][1])/w; qz = 0.25*w;
-  }
-  // U = q0 - i q.sigma;  Spalte 0 = Spin +1/2 entlang k, Spalte 1 = Spin -1/2 (Dreibein r,n,k)
-  const C u00 = q0 - I*qz, u01 = -I*qx - qy, u10 = -I*qx + qy, u11 = q0 + I*qz;
-
-  C xi[2];
-  if (!m_anti) {                       // Teilchen: '+' = Spin +k, '-' = Spin -k
-    if (m_hel > 0) { xi[0] = u00;  xi[1] = u10; }
-    else           { xi[0] = u01;  xi[1] = u11; }
-  } else {                             // Antiteilchen: eta = -i sigma2 chi^*
-    if (m_hel > 0) { xi[0] = u01;  xi[1] = u11; }      // phys. Spin +k  -> eta = Spalte 1
-    else           { xi[0] = -u00; xi[1] = -u10; }     // phys. Spin -k  -> eta = -Spalte 0
-  }
-
-  const double N = std::sqrt(2.0*(E + m));
-  const C pt(px, py);                                  // px + i py
-  const C A00 = E - pz + m, A01 = -std::conj(pt), A10 = -pt,         A11 = E + pz + m;  // p.sigma + m
-  const C B00 = E + pz + m, B01 =  std::conj(pt), B10 =  pt,         B11 = E - pz + m;  // p.sigmabar + m
-  const double sgn = m_anti ? -1.0 : 1.0;
-  m_u[0] =       (A00*xi[0] + A01*xi[1]) / N;
-  m_u[1] =       (A10*xi[0] + A11*xi[1]) / N;
-  m_u[2] = sgn * (B00*xi[0] + B01*xi[1]) / N;
-  m_u[3] = sgn * (B10*xi[0] + B11*xi[1]) / N;
-}*/
 
 Polarization_Spinor::Polarization_Spinor(Vec4D p, double M2, int h, Vec4D ref_mom, bool anti, bool out)
     : m_hel(h), m_p(p), m_ref(ref_mom), m_M2(M2), m_anti(anti), m_out(out)
@@ -613,6 +164,28 @@ Polarization_Spinor::Polarization_Spinor(Vec4D p, double M2, int h, Vec4D ref_mo
     FillComponents();
 }
 
+Polarization_Spinor::Polarization_Spinor(const METOOLS::CSpinor<double>& s,
+                                         const ATOOLS::Vec4D& p, double M2,
+                                         int h, bool anti, bool out)
+  : m_hel(h), m_p(p), m_M2(M2), m_anti(anti), m_out(out)
+{
+  // m_u liegt in der Basisklasse: Zuweisung kopiert Komponenten, r, b, On, H, Farben
+  static_cast<METOOLS::CSpinor<double>&>(*this) = s;
+}
+ Polarization_Spinor_Basis
+Polarization_Spinor_Basis::FromComix(const ATOOLS::Vec4D& p, double M2,
+                                     int masssign, bool anti, bool out)
+{
+  const int r = anti ? -1 : +1;               // u-artig / v-artig
+  std::vector<Polarization_Spinor> s;
+  s.reserve(2);
+  for (int h : {-1, +1}) {
+    // b=+1: Spaltenspinor, Construct macht dann kein Bar()
+    METOOLS::CSpinor<double> c(r, +1, h, p, 0, 0, 0, 0, M2, masssign);
+    s.emplace_back(c, p, M2, h, anti, out);
+  }
+  return Polarization_Spinor_Basis(std::move(s));
+}
 
 void METOOLS::Polarization_Spinor_Basis::BoostBack(const ATOOLS::Vec4D& beta) {
   //ATOOLS::Poincare_Spinor spinboost(beta);       // wie Poincare momboost(beta)
@@ -916,14 +489,14 @@ Polarization_Spinor_Basis::BasisTrafo(
         }
     }
     // Print transformation matrix
-std::cout << "\n===== BasisTrafo matrix =====" << std::endl;
+//std::cout << "\n===== BasisTrafo matrix =====" << std::endl;
 
-for (size_t i = 0; i < n; ++i) {
+/*for (size_t i = 0; i < n; ++i) {
     for (size_t j = 0; j < n; ++j) {
         std::cout << "coeff[" << i << "][" << j << "] = "
                   << coeff[i][j] << std::endl;
     }
-  }
+  }*/
   pol_checks=true;
     // --------------------------------------------------
     // 5. Reconstruct new basis and calculate errors
@@ -951,9 +524,9 @@ for (size_t i = 0; i < n; ++i) {
             const double rel_error =
                 norm2 > 0.0 ? std::sqrt(error2 / norm2) : 0.0;
 
-            std::cout << "BasisTrafo: spinor " << i
-                      << ", relative reconstruction error = "
-                      << rel_error << std::endl;
+            //std::cout << "BasisTrafo: spinor " << i
+            //          << ", relative reconstruction error = "
+            //          << rel_error << std::endl;
         }
     }
     
@@ -1108,218 +681,7 @@ for (size_t i = 0; i < n; ++i) {
     return coeff;
 }*/
 
-/*std::vector<std::vector<Complex>>
-Polarization_Spinor_Basis::BasisTrafo(const Polarization_Spinor_Basis& old_basis, bool pol_checks) const {
-std::cout << "\n========== BASIS TRAFO DEBUG ==========\n";
 
-std::cout << "NEW BASIS:"
-          << " anti=" << (*this)[0].IsAnti()
-          << " out=" << (*this)[0].IsOut()
-          << " hel0=" << (*this)[0].Hel()
-          << " hel1=" << (*this)[1].Hel()
-          << "\n";
-
-std::cout << "OLD BASIS:"
-          << " anti=" << old_basis[0].IsAnti()
-          << " out=" << old_basis[0].IsOut()
-          << " hel0=" << old_basis[0].Hel()
-          << " hel1=" << old_basis[1].Hel()
-          << "\n";
-
-std::cout << "=======================================\n";
-const size_t m_nhel = old_basis.size();
-  if (size() != 2 || old_basis.size() != 2) {
-    THROW(fatal_error, "BasisTrafo_Spinor expects two spinors in both bases")
-  }
-  for (size_t i = 0; i < m_nhel; ++i) {
-        std::cout << "\nBasisTrafo comparison, i=" << i << std::endl;
-
-    std::cout << "NEW: anti=" << (*this)[i].IsAnti()
-              << " out=" << (*this)[i].IsOut()
-              << " hel=" << (*this)[i].Hel()
-              << " B=" << (*this)[i].B()
-              << std::endl;
-
-    std::cout << "OLD: anti=" << old_basis[i].IsAnti()
-              << " out=" << old_basis[i].IsOut()
-              << " hel=" << old_basis[i].Hel()
-              << " B=" << old_basis[i].B()
-              << std::endl;
-
-        if ((*this)[i].IsAnti() != old_basis[i].IsAnti()) {
-            THROW(fatal_error,
-                  "BasisTrafo: particle/antiparticle mismatch");
-        }
-
-        if ((*this)[i].IsOut() != old_basis[i].IsOut()) {
-            THROW(fatal_error,
-                  "BasisTrafo: incoming/outgoing mismatch");
-        }
-    //}
-
-  // ------------------------------------------------------------
-// Check whether old and new basis belong to the same
-// particle / antiparticle sector.
-// ------------------------------------------------------------
-
-const bool new_anti = (*this)[0].IsAnti();
-const bool old_anti = old_basis[0].IsAnti();
-
-if (new_anti != old_anti) {
-
-    std::cerr
-        << "BASIS TRAFO ERROR: particle/antiparticle mismatch"
-        << "\nNEW anti=" << new_anti
-        << "\nOLD anti=" << old_anti
-        << std::endl;
-
-    THROW(fatal_error,
-          "BasisTrafo cannot mix particle and antiparticle spinors");
-
-}
-if ((*this)[0].IsAnti() != (*this)[1].IsAnti() ||
-    old_basis[0].IsAnti() != old_basis[1].IsAnti()) {
-
-    THROW(fatal_error,
-          "Inconsistent particle/antiparticle states inside basis");
-}
-// end of debug---------------------------
-  
-  
-  // erstelle arrays, um dinge besser zu speichern
-  std::array<std::array<Complex,2>, 2> array_old_basis;
-  std::array<std::array<Complex,2>, 2> array_old_basis_inv;
-  std::array<std::array<Complex,2>, 2> array_new_basis;
-
-  for (size_t i(0); i<m_nhel; i++){
-    for (size_t j(0); j<m_nhel; j++){
-      array_new_basis[i][j] = (*this)[i][j];
-      array_old_basis[i][j] = old_basis[i][j];
-    }
-  }
-  std::cout << "\n===== ADJOINT TEST =====\n";
-
-for (size_t i = 0; i < 2; ++i) {
-
-    auto bar_old = old_basis[i].Bar();
-
-    std::cout << "\nState " << i << std::endl;
-
-    for (size_t j = 0; j < 4; ++j) {
-
-        std::cout << "NEW[" << j << "] = "
-                  << (*this)[i][j]
-                  << "   Bar(OLD)[" << j << "] = "
-                  << bar_old[j]
-                  << std::endl;
-    }
-}
-
-std::cout << "=======================\n";
-  //determinante
-  Complex det = old_basis[0][0] * old_basis[1][1] - old_basis[1][0] * old_basis[0][1];
-  //Complex det = old_basis[0][1] * old_basis[1][2] - old_basis[1][1] * old_basis[0][2];
-  //if (abs(det.real()) < 1e-8 && abs(det.imag()) < 1e-8){
-  if (std::abs(det) < 1e-8){
-    std::cout << "determinante is" << det << std::endl;
-    THROW(fatal_error, "matrix of polarisation vectors in old spin basis is not invertible")
-  }
-
-  //inverse
-  array_old_basis_inv[0][0]=(Complex(1, 0) / det)*(old_basis[1][1]);
-  array_old_basis_inv[0][1]=(Complex(1, 0) / det)*(-old_basis[0][1]);
-  array_old_basis_inv[1][0]=(Complex(1, 0) / det)*(-old_basis[1][0]);
-  array_old_basis_inv[1][1]=(Complex(1, 0) / det)*(old_basis[0][0]);
-
-  // erstelle koeffizientenmatrix
-  vector<vector<Complex>> coeff(m_nhel, vector<Complex>(m_nhel, Complex(0, 0)));
-
-  // calculate basis transformation matrix: coeff = new_basis * (old_basis)^-1; each row contains the coeff for one
-  // polarisation vector in new basis
-  Complex tmp(0, 0);
-  Complex test(0, 0);
-  for (size_t i(0); i<m_nhel; i++){
-    Complex zero_comp(0, 0), one_comp(0, 0), two_comp(0,0), three_comp(0,0);
-    for (size_t j(0); j<m_nhel; j++){
-      tmp = Complex(0, 0);
-      test = Complex(0, 0);
-      for (size_t k(0); k<m_nhel; k++){
-        tmp += (array_new_basis[i][k] * array_old_basis_inv[k][j]);
-        test += (array_old_basis_inv[i][k] * array_old_basis[k][j]);
-      }
-
-      coeff[i][j] = tmp;
-
-      // test, whether inverse matrix is calculated correctly
-      if ((i==j && (abs(test.real()-1)>1e-8 || abs(test.imag())>1e-8)) || (i!=j &&
-                                                                           (abs(test.real())>1e-8 || abs(test.imag())>1e-8))){
-        THROW(fatal_error, "multiplication of matrix and its inverse does not result in identity matrix")
-      }
-      // test, whether transformation also works for the zeroth component of the polarisation vectors
-      zero_comp += coeff[i][j] * old_basis[j][0];
-      // test system of equation's solution
-      one_comp += coeff[i][j] * old_basis[j][1];
-      two_comp   += coeff[i][j] * old_basis[j][2];
-      three_comp += coeff[i][j] * old_basis[j][3];
-      //std::cout << "i=" << i << " j=" << j << " test=" << test << " det=" << det << std::endl;
-      
-    }
-    pol_checks = true;
-
-if (pol_checks) {
-
-    double err_direct2 = 0.0;
-    double err_gamma52 = 0.0;
-    double norm2 = 0.0;
-
-    for (size_t k = 0; k < 4; ++k) {
-
-        Complex rec(0.0, 0.0);
-
-        for (size_t j = 0; j < m_nhel; ++j) {
-            rec += coeff[i][j] * old_basis[j][k];
-        }
-
-        const Complex ref = (*this)[i][k];
-
-        // Direct reconstruction:
-        // reconstructed = actual
-
-        const double e_direct = std::abs(rec - ref);
-
-        // Gamma5 hypothesis:
-        // reconstructed = -gamma5 * actual
-        //
-        // -gamma5 = diag(+1,+1,-1,-1)
-
-        const double sign = (k < 2 ? +1.0 : -1.0);
-
-        const Complex gamma5_ref = sign * ref;
-
-        const double e_gamma5 =std::abs(rec - gamma5_ref);
-
-        err_direct2 += e_direct * e_direct;
-        err_gamma52 += e_gamma5 * e_gamma5;
-
-        norm2 += std::norm(ref);
-
-        if (e_direct > 1e-8 * std::max(1.0, std::abs(ref))) {
-
-            std::cout << "Polarization_Warning:"
-                      << " spinor=" << i
-                      << " component=" << k
-                      << " reconstructed=" << rec
-                      << " actual=" << ref
-                      << std::endl;
-        }
-    }
-
-    const double norm = std::max(1e-30, std::sqrt(norm2));
-   }
-  }
-  return coeff;
-}
-*/
 vector<vector<Complex>> Polarization_Vector::BasisTrafo(const Polarization_Vector& old_basis, bool pol_checks) const {
   // TODO: Generalization to other particles than massive spin 1 particles
   // TODO: Avoid matrix formulation

@@ -78,6 +78,7 @@ void Polarized_CrossSections_Handler::InitRefMoms() {
   ATOOLS::Settings& s = ATOOLS::Settings::GetMainSettings();
   int n = s["COMIX_DEFAULT_GAUGE"].Get<int>();
   m_old_refmom = ATOOLS::Vec4D(1.0, 0.0, 1.0, 0.0);
+  
   /*
   switch(n) {
     case 1: m_old_refmom=ATOOLS::Vec4D(1.0, 0.0, invsqrttwo, invsqrttwo); break;
@@ -104,6 +105,7 @@ void Polarized_CrossSections_Handler::InitRefMoms() {
     m_helicitybasis = true;
   }
     // setting new reference vector if ComixDefault is chosen for the spin basis
+    // could be a problem for spinors (spin==0.5)
   else if (m_spinbasis=="ComixDefault"){
     m_new_refmom = ATOOLS::Vec4D(m_old_refmom);
   }
@@ -340,9 +342,26 @@ if (!tensor_dumped && prod_amps != nullptr) {
         }
       }
       //hier werden default_spinors befüllt
-
-
       if (spin == 0.5) {
+  const int number = tmp_amps->CurrentParticle().Number();
+  const ATOOLS::Flavour fl = tmp_amps->CurrentParticle().Flav();  // Zugriff anpassen
+
+  // Basis hängt von mom ab: jedes Mal neu bauen
+  default_spinors.erase(number);
+  default_spinors.emplace(number,
+      METOOLS::Polarization_Spinor_Basis::FromComix(
+          mom, ATOOLS::sqr(fl.Mass()), fl.MassSign(), anti, out));
+  bool m_debug_spinors = true;
+  if (m_debug_spinors) {
+    const auto& basis = default_spinors.at(number);
+    std::cout << "default spinors: particle " << number << " p=" << mom
+              << " anti=" << anti << " out=" << out << "\n";
+    for (size_t i = 0; i < basis.size(); ++i)
+      std::cout << "  h=" << (i == 0 ? -1 : +1) << ": " << basis[i] << "\n";
+  }
+}
+
+      /*if (spin == 0.5) {
 
     const int number = tmp_amps->CurrentParticle().Number();
 
@@ -359,12 +378,8 @@ if (!tensor_dumped && prod_amps != nullptr) {
 
         std::cout << "Status: NEW BASIS -> INSERTING\n";
 
-        auto result = default_spinors.emplace(
-            number,
-            METOOLS::Polarization_Spinor_Basis(
-                mom, mom.Abs2(), m_old_refmom, anti, out
-            )
-        );
+        auto result = default_spinors.emplace(number,METOOLS::Polarization_Spinor_Basis(
+                mom, mom.Abs2(), m_old_refmom, anti, out));
 
         const auto& basis = result.first->second;
 
@@ -387,14 +402,13 @@ if (!tensor_dumped && prod_amps != nullptr) {
             std::cout << "\nStored spinor " << i << ":\n";
 
             for (size_t mu = 0; mu < 4; ++mu) {
-                std::cout << "  [" << mu << "] = "
-                          << basis[i][mu] << "\n";
+                std::cout << "  [" << mu << "] = " << basis[i][mu] << "\n";
             }
         }
     }
 
     std::cout << "=====================================\n";
-}
+}*/
 
 
       /*if (spin == 0.5) {
@@ -570,7 +584,7 @@ if (!tensor_dumped && prod_amps != nullptr) {
         }
     }
 
-    std::cout << "========================\n";*/
+        std::cout << "========================\n";*/
     
         if (beta != ATOOLS::Vec4D(0.0, 0.0, 0.0, 0.0)) {
           new_spinor_pair.BoostBack(beta);
