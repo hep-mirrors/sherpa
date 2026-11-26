@@ -27,7 +27,7 @@ namespace AMISIC {
     Matter_Overlap           * p_overlap;
     MI_Reweighting           * p_reweighting;
     
-    double         m_pt2, m_pt2min, m_prefabpt2, m_b;
+    double         m_pt2, m_pt2min, m_b;
     ATOOLS::Vec4D  m_deltapos;
     double         m_S, m_lastpt2, m_nextpt2, m_residualx1, m_residualx2;
     bool           m_done, m_needsTrigger;
@@ -98,7 +98,6 @@ namespace AMISIC {
     inline const double & PT2()       const { return m_pt2; }
     inline const bool   & Done()      const { return m_done; }
     inline const bool   & NeedsTrig() const { return m_needsTrigger; }
-    inline const double   & PrefabPT2() const { return m_prefabpt2; }
   };
 }
 

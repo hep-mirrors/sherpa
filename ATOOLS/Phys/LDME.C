@@ -11,7 +11,8 @@
 std::unordered_map<kf_code, double > ldme_sin_map;
 std::map<kf_code, std::map<kf_code, double>> ldme_oct_map;
 decay_channels d_1S0_c, d_3S1_c, d_3P0_c, d_3P1_c, d_3P2_c;
-std::vector<decay_channels> d_alldecays_charm;
+decay_channels d_1S0_b, d_3S1_b, d_3P0_b, d_3P1_b, d_3P2_b;
+std::vector<decay_channels> d_alldecays_charm, d_alldecays_b;
 
 using namespace ATOOLS;
 
@@ -41,6 +42,8 @@ void LoadLDMEMap(){
   static bool loaded = false;
   if(loaded) return;
 
+// Setting up the decay channels for the octet states. 
+// ccbar 
   d_1S0_c.kfc = kf_1S0_c; 
   d_1S0_c.name = "1S0"; 
   d_1S0_c.decays = {kf_J_psi_1S, kf_eta_c_1S, kf_psi_2S};
@@ -57,6 +60,24 @@ void LoadLDMEMap(){
   d_3P2_c.name = "3P2";
   d_3P2_c.decays = {kf_J_psi_1S, kf_psi_2S};
   d_alldecays_charm = {d_3S1_c, d_1S0_c, d_3P0_c, d_3P1_c, d_3P2_c};
+// bbbar
+  d_1S0_b.kfc = kf_1S0_b; 
+  d_1S0_b.name = "1S0"; 
+  d_1S0_b.decays = {kf_eta_b, kf_Upsilon_1S, kf_Upsilon_2S, kf_Upsilon_3S};
+  d_3S1_b.kfc = kf_3S1_b; 
+  d_3S1_b.name = "3S1"; 
+  d_3S1_b.decays = {kf_eta_b, kf_Upsilon_1S, kf_Upsilon_2S, kf_Upsilon_3S, kf_chi_b0_1P, kf_chi_b0_2P, 
+    kf_chi_b1_1P, kf_chi_b1_2P, kf_chi_b2_1P, kf_chi_b2_2P};
+  d_3P0_b.kfc = kf_3P0_b; 
+  d_3P0_b.name = "3P0";
+  d_3P0_b.decays = {kf_Upsilon_1S, kf_Upsilon_2S, kf_Upsilon_3S};
+  d_3P1_b.kfc = kf_3P1_b; 
+  d_3P1_b.name = "3P1";
+  d_3P1_b.decays = {kf_Upsilon_1S, kf_Upsilon_2S, kf_Upsilon_3S};
+  d_3P2_b.kfc = kf_3P2_b; 
+  d_3P2_b.name = "3P2";
+  d_3P2_b.decays = {kf_Upsilon_1S, kf_Upsilon_2S, kf_Upsilon_3S};
+  d_alldecays_b = {d_3S1_b, d_1S0_b, d_3P0_b, d_3P1_b, d_3P2_b};
 
   LoadLDME();
   auto onia = Settings::GetMainSettings()["QUARKONIA"];
@@ -74,10 +95,14 @@ void LoadLDME()
 {
   static bool loaded = false;
   if (loaded) return;
-
-  //OCTETS values from tune
-  //CCBAR
   auto onia = Settings::GetMainSettings()["QUARKONIA"];
+  /////////////////////////////
+  // OCTETS
+  // Setting default values
+  // based on tune.
+  /////////////////////////////
+
+  // CCBAR
   onia["1S0_441"].SetDefault(0.); //still need tuning
   onia["1S0_443"].SetDefault(53.49E-03);
   onia["1S0_100443"].SetDefault(48.806E-03);
@@ -98,29 +123,51 @@ void LoadLDME()
   onia["3P2_100443"].SetDefault(5.*ldme_3P0_100443);
 
   //BBBAR
-  
-
+  onia["1S0_551"].SetDefault(0.); //still need tuning
+  onia["1S0_553"].SetDefault(53.49E-03);
+  onia["1S0_100553"].SetDefault(48.806E-03);
+  onia["1S0_200553"].SetDefault(48.806E-03);
+  onia["3S1_551"].SetDefault(0.);
+  onia["3S1_553"].SetDefault(6.414E-03);
+  onia["3S1_100553"].SetDefault(4.943E-03);
+  onia["3S1_200553"].SetDefault(4.943E-03);
+  onia["3S1_10551"].SetDefault(13.591E-03);
+  double ldme_3S1_b_8_chi_b0_1P = onia["3S1_10551"].Get<double>();
+  onia["3S1_20553"].SetDefault(3.*ldme_3S1_b_8_chi_b0_1P);
+  onia["3S1_555"].SetDefault(5.*ldme_3S1_b_8_chi_b0_1P);
+  onia["3P0_553"].SetDefault(0.0);
+  double ldme_3P0_553 = onia["3P0_553"].Get<double>();
+  onia["3P0_100553"].SetDefault(0.0);
+  double ldme_3P0_100553 = onia["3P0_100553"].Get<double>();
+  onia["3P1_553"].SetDefault(3.*ldme_3P0_553);
+  onia["3P1_100553"].SetDefault(3.*ldme_3P0_100553);
+  onia["3P2_553"].SetDefault(5.*ldme_3P0_553);
+  onia["3P2_1004553"].SetDefault(5.*ldme_3P0_100553);
   //---------------------------------------------------
-  //SINGLETS   values from hep-ph/9503356
+  /////////////////////////////
+  // SINGLETS  
+  // values from hep-ph/9503356
+  /////////////////////////////
+
   //CCBAR
-  double cf = 3.*3./(2.*M_PI); //we convert to LDMEs to keep it consistent
-  onia["441"].SetDefault(cf*0.810);
-  onia["443"].SetDefault(cf*0.810);
-  onia["100443"].SetDefault(cf*0.529);
-  onia["10441"].SetDefault(cf*0.075);
-  onia["20443"].SetDefault(3.*cf*0.075);
-  onia["445"].SetDefault(5.*cf*0.075);
+  double ldmefactor = 3.*3./(2.*M_PI); // we convert to LDMEs to keep it consistent
+  onia["441"].SetDefault(ldmefactor*0.810);
+  onia["443"].SetDefault(ldmefactor*0.810);
+  onia["100443"].SetDefault(ldmefactor*0.529);
+  onia["10441"].SetDefault(ldmefactor*0.075);
+  onia["20443"].SetDefault(3.*ldmefactor*0.075);
+  onia["445"].SetDefault(5.*ldmefactor*0.075);
   //BBBAR
-  onia["551"].SetDefault(cf*6.477);
-  onia["553"].SetDefault(cf*6.477);
-  onia["100553"].SetDefault(3.*cf*.234);
-  onia["200553"].SetDefault(3.*cf*2.474);
-  onia["10551"].SetDefault(cf*1.417);
-  onia["20553"].SetDefault(3.*cf*1.417);
-  onia["555"].SetDefault(5.*cf*1.417);
-  onia["110551"].SetDefault(cf*1.654);
-  onia["120553"].SetDefault(3.*cf*1.654);
-  onia["100555"].SetDefault(5.*cf*1.654);
+  onia["551"].SetDefault(ldmefactor*6.477);
+  onia["553"].SetDefault(ldmefactor*6.477);
+  onia["100553"].SetDefault(3.*ldmefactor*.234);
+  onia["200553"].SetDefault(3.*ldmefactor*2.474);
+  onia["10551"].SetDefault(ldmefactor*1.417);
+  onia["20553"].SetDefault(3.*ldmefactor*1.417);
+  onia["555"].SetDefault(5.*ldmefactor*1.417);
+  onia["110551"].SetDefault(ldmefactor*1.654);
+  onia["120553"].SetDefault(3.*ldmefactor*1.654);
+  onia["100555"].SetDefault(5.*ldmefactor*1.654);
 
   auto load = [&](auto& group, kf_code kfc, const char* key)
   {

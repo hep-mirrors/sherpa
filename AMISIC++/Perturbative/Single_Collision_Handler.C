@@ -71,20 +71,18 @@ double Single_Collision_Handler::PrefabricateBlob(const int & mode, const double
   ///////////////////////////////////////////////////////////////////////////
   double wt = 1., pt2;
   bool success, done;
-  // std::cout<<"Prefab entered with mode: "<<mode<<'\n';
   if (mode!=0) {
     Blob * blob = nullptr;
     size_t trials(0);
+    if(m_pt2min>maxpt2) THROW(critical_error, "No possible pt2 for trigger blob.");
     while (!blob) {
-      if (++trials>1000000)
-	THROW(critical_error,"Could not prefabricate a trigger blob.");
+      if (++trials>10000)THROW(critical_error,"Could not prefabricate a trigger blob.");
       do{
         done = false;
         success = p_integrator->TrialEvent(m_S,p_overlap);
         pt2 = p_integrator->PT2();
-        if(m_pt2min>maxpt2) {std::cout<<"No possible pt2\n"; break;}
         if(!forced){
-          if(pt2<maxpt2) done = true;
+          if(pt2>m_pt2min) done = true;
         }
         else if(pt2<maxpt2&&pt2>m_pt2min){
           done = true;}
@@ -94,75 +92,12 @@ double Single_Collision_Handler::PrefabricateBlob(const int & mode, const double
     double x1 = p_integrator->X(0);
     double x2 = p_integrator->X(1);
     m_prefabs[p_integrator->PT2()] = blob;
-    m_prefabpt2 = p_integrator->PT2();
     Weights_Map wmap;
     wmap["TriggerWeight"] = wt;
-    // blob->AddData("MEWeight",new Blob_Data<double>(wt));
+    blob->AddData("MEWeight",new Blob_Data<double>(wt));
     blob->AddData("WeightsMap",new Blob_Data<Weights_Map>(wmap));
-    // blob->AddData("MEWeight",new Blob_Data<double>(wt));
-    // auto MEWeight = blob->GetData().find("MEWeight");
-    // std::cout<<"pt2: "<<m_prefabpt2<<" weight: "<<wt<<" ME_weight: "<<MEWeight->second->Get<double>()<<'\n';
   }
-  // std::cout<<"After prefabrication: "<<m_prefabs.size()<<'\n';
   return wt;
-}
-
-// void Single_Collision_Handler::SwitchSignalTriggerWeights(Blob * signal, Blob * trigger){
-//   double signalweight, triggerweight;
-//   auto sit = signal->GetData().find("MEWeight");
-//   if (sit != signal->GetData().end()) {
-//       signalweight = sit->second->Get<double>();
-//   }
-//   auto tit = trigger->GetData().find("MEWeight");
-//   if (tit != trigger->GetData().end()) {
-//       triggerweight = tit->second->Get<double>();
-//   }
-//   signal->AddData("MEWeight",new Blob_Data<double>(triggerweight));
-//   trigger->AddData("MEWeight",new Blob_Data<double>(signalweight));
-// }
-
-Blob * Single_Collision_Handler::SwitchSignalWithTrigger(Blob * signal)
-{
-    Weights_Map swmap, twmap;
-    double tweight, sweight, sweightnorm;
-    Blob * trigger = m_prefabs[p_integrator->PT2()];
-    auto sit = signal->GetData().find("WeightsMap");
-    auto tit = trigger->GetData().find("WeightsMap");
-
-    auto mesit = signal->GetData().find("Weight_Norm");
-    auto metit = trigger->GetData().find("MEWeight");
-
-    if (sit == signal->GetData().end()) std::cout<<"NO weightsmap for signal\n";
-    if (tit == trigger->GetData().end()) std::cout<<"NO weightsmap for trigger\n";
-    if (mesit == signal->GetData().end()) std::cout<<"NO MEweight for signal\n";
-        
-    if (sit == signal->GetData().end() || 
-        tit == trigger->GetData().end() ||
-        mesit == signal->GetData().end()) {
-          std::cout<<"RETURNED\n";
-        return nullptr;
-    }
-
-    swmap = sit->second->Get<Weights_Map>();
-    twmap = tit->second->Get<Weights_Map>();
-    sweightnorm = mesit->second->Get<double>();
-    sweight = metit->second->Get<double>();
-    signal->SetType(btp::Hard_Collision);
-    // trigger->SetType(btp::Signal_Process);
-
-    // swmap["TriggerWeight"] = sweight;
-    tweight = twmap.Get("TriggerWeight",0);
-    // sweight = 
-    // sit->second->Set<Weights_Map>(swmap);
-    // tit->second->Set<Weights_Map>(swmap);
-    // metit->second->Set<double>(1);
-    trigger->AddData("Weight_Norm",new Blob_Data<double>(sweight));
-    // std::cout<<"SWEIGHT: "<<sweight<<" TWEIGHT: "<<tweight<<
-    // " SWEIGHTNORM: "<<sweightnorm<<" Sweight/sweightnorm: "<<sweight/sweightnorm<<'\n';
-    // metit->second->Set<double>(sweight);
-    // std::cout<<"Before Triggerweight: "<<triggerweight<<" signalweight: "<<signalweight<<'\n';
-    // std::cout<<"After Triggerweight: "<<tit->second->Get<double>()<<" signalweight: "<<sit->second->Get<double>()<<'\n';
-    return trigger;
 }
 
 bool Single_Collision_Handler::FirstMPI(Blob * signal) {
@@ -243,7 +178,14 @@ bool Single_Collision_Handler::FirstMinBiasScatter(Blob * blob) {
   // Switching Sudakov evolution back on: m_done = false
   ///////////////////////////////////////////////////////////////////////////////
   blob->AddData("Trials",new Blob_Data<size_t>(1));
-  blob->AddData("Weight_Norm",new Blob_Data<double>(p_xsecs->XSnd()));
+  ///////////////////////////////////////////////////////////////////////////////
+  // !! Weight_Norm never retrieved, temporary fix is using the WeightsMap
+  ///////////////////////////////////////////////////////////////////////////////
+  Weights_Map wmapMinBias;
+  wmapMinBias["MinBiasNorm"] = p_xsecs->XStot()*1.e9;
+  blob->AddData("WeightsMap",new Blob_Data<Weights_Map>(wmapMinBias));
+  blob->AddData("Weight_Norm",new Blob_Data<double>(1.));
+  // blob->AddData("Weight_Norm",new Blob_Data<double>(p_xsecs->XSnd()));
   m_done = false;
   return true;
 }
@@ -260,8 +202,15 @@ bool Single_Collision_Handler::FirstRescatter(Blob * blob) {
   ///////////////////////////////////////////////////////////////////////////////
   if (p_reweighting) p_reweighting->SetOverlapRatios(m_S, m_b);
   if (NextScatter(blob)) {
+    ///////////////////////////////////////////////////////////////////////////////
+    // !! Weight_Norm never retrieved, temporary fix is using the WeightsMap
+    ///////////////////////////////////////////////////////////////////////////////
+    Weights_Map wmapMinBias;
+    wmapMinBias["MinBiasNorm"] = p_xsecs->XStot()*1.e9;
+    blob->AddData("WeightsMap",new Blob_Data<Weights_Map>(wmapMinBias));
+    blob->AddData("Weight_Norm",new Blob_Data<double>(1.)); 
     blob->AddData("Trials",new Blob_Data<size_t>(1));
-    blob->AddData("Weight_Norm",new Blob_Data<double>(p_xsecs->XSnd()));
+    // blob->AddData("Weight_Norm",new Blob_Data<double>(p_xsecs->XSnd()));
     blob->AddStatus(blob_status::needs_beamRescatter);
     return true;
   }
@@ -289,15 +238,12 @@ bool Single_Collision_Handler::NextScatter(Blob * blob) {
   while (!done) {
     switch (SelectPT2()) {
     case 1:
-      // std::cout<<"case 1 in nextScatter\n";
       ////////////////////////////////////////////////////////////////////////
       // pt^2 is smaller than the pt^2 of the hardest pre-fabricated blob,
       // we will copy it over and remove it from the (ordered) list.
       ////////////////////////////////////////////////////////////////////////
       CopyPrefabricatedBlob(blob);
       m_prefabs.erase(--m_prefabs.end());
-      // m_nextblob = nullptr;
-      // m_nextpt2  = -1.;
       m_lastpt2 = m_pt2;
       if(true){
       double z1 = 0., z2 = 0.;
@@ -307,11 +253,7 @@ bool Single_Collision_Handler::NextScatter(Blob * blob) {
       }
       m_deltapos = Vec4D(0.,0.,0.,0.);
       p_overlap->SelectPositionForScatter(m_b,z1,m_pt2,z2,m_pt2,m_deltapos);
-    //   blob->SetStatus(blob_status::needs_showers);
-	  //   blob->SetId();
     }
-      // blob->SetStatus(blob_status::needs_showers);
-      // std::cout<<"Successfully copied blob\n";
       return true;
     case 0:
       ////////////////////////////////////////////////////////////////////////
@@ -322,20 +264,20 @@ bool Single_Collision_Handler::NextScatter(Blob * blob) {
       fill = p_processes->FillHardScatterBlob(blob,m_lastpt2);
       if (fill==1) {
         m_lastpt2 = m_pt2;
-	double x1 = 0., x2 = 0.;
-	if ((*blob)["PDFInfo"]!=NULL) {
-	  x1 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x1;
-	  x2 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x2;
-	}
-	m_deltapos = Vec4D(0.,0.,0.,0.);
-	p_overlap->SelectPositionForScatter(m_b,x1,m_pt2,x2,m_pt2,m_deltapos);
-	blob->SetType(btp::Hard_Collision);
-	blob->SetStatus(blob_status::needs_showers);
-	blob->SetId();
-	return true;
+        double x1 = 0., x2 = 0.;
+        if ((*blob)["PDFInfo"]!=NULL) {
+          x1 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x1;
+          x2 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x2;
+        }
+        m_deltapos = Vec4D(0.,0.,0.,0.);
+        p_overlap->SelectPositionForScatter(m_b,x1,m_pt2,x2,m_pt2,m_deltapos);
+        blob->SetType(btp::Hard_Collision);
+        blob->SetStatus(blob_status::needs_showers);
+        blob->SetId();
+        return true;
       }
       else {
-	if (fill==-1) THROW(fatal_error,"mismatched sequence of pt^2");
+	      if (fill==-1) THROW(fatal_error,"mismatched sequence of pt^2");
       }
       break;
     case -1:
@@ -389,9 +331,9 @@ int Single_Collision_Handler::SelectPT2() {
   while (true) {
     m_pt2 = p_overestimator->TrialPT2(m_pt2);
     if (m_pt2<=m_pt2min)  return -1;
-    if (m_pt2<=m_nextpt2) {m_pt2 = m_nextpt2; return 1; }
+    if (m_pt2<=m_nextpt2 && m_nextpt2 < m_lastpt2) {m_pt2 = m_nextpt2; return 1; }
     if(!p_integrator->MakeKinematics(m_pt2,m_S,0.,p_integrator->GenerateRandomNumbers()) && !p_processes->IsMassiveKinematics()) continue;
-    // At the Moment we approximate the DynamicRadius with the massless case.
+    // Approximate the DynamicRadius with the massless case.
     p_overlap->FixDynamicRadius(p_integrator->X(0),p_integrator->X(1));
     double wt = ( p_processes->PDFnorm()*(*p_processes).Integrated()/
 		  (*p_overestimator)(m_pt2,1.) *
@@ -423,7 +365,6 @@ void Single_Collision_Handler::CopyPrefabricatedBlob(Blob * blob) {
   }
   for (String_BlobDataBase_Map::const_iterator sdit=m_nextblob->GetData().begin();
        sdit!=m_nextblob->GetData().end();sdit++) {
-    // if (sdit->first!="WeightsMap") // not sure why this was here in the first place, do check!
       blob->AddData(sdit->first,sdit->second->ClonePtr());
   }
   blob->SetId();

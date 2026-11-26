@@ -174,7 +174,7 @@ void Amisic::InitParametersAndType(PDF::ISR_Handler *const isr,
     }
   }
   m_maxNscatters = size_t((*mipars)["nMaxScatters"]);
-  m_triggerswitch = bool((*mipars)["UE_Trigger_only"]);
+  m_triggerswitch = bool((*mipars)["TriggerSwitching"]);
 }
 
 bool Amisic::InitMPIs(const double & ptmax,const double & x1,const double & x2,
@@ -259,45 +259,24 @@ bool Amisic::FirstMinBias(Blob * blob) {
     m_b            = m_singlecollision.B();
     m_producedSoft = m_singlecollision.Done();
     blob->UnsetStatus(blob_status::needs_minBias);
+    double signalpt2 = sqr((*blob)["MI_Scale"]->Get<double>());
+    if (!p_soft && m_singlecollision.NeedsTrig()) {
+      if(m_triggerswitch) m_weight = m_singlecollision.PrefabricateBlob(1);
+      else m_weight = m_singlecollision.PrefabricateBlob(1); 
+     }
     return true;
   }
   return false;
 }
 
 bool Amisic::FirstMPI(Blob * blob) {
-  // std::cout<<"ENters firstMPI\n";
-  // Reset();
   UpdateForNewS();
   double signalpt2 = sqr((*blob)["MI_Scale"]->Get<double>());
   Blob * signal = blob;
-  // std::cout<<"FIRST MPI BLOB TYPE: "<<(blob->Type()==btp::Signal_Process)<<
-  // " PT2: "<<maxpt2<<'\n';
-  // std::cout<<"UpdatedForNewS\n";
-  // std::cout<<"p_soft: "<<p_soft<<" needs trig: "<<m_singlecollision.NeedsTrig()<<'\n';
   m_singlecollision.Reset();
   if (!p_soft && m_singlecollision.NeedsTrig()) {
-    if(m_triggerswitch){
-      // std::cout<<"SWITCHING ON\n";
-      // do{
-      // m_singlecollision.Reset();
-
-      m_weight = m_singlecollision.PrefabricateBlob(1);
-    // }while(m_singlecollision.PrefabPT2()<signalpt2);
-      // double m_weight2 = m_singlecollision.PrefabricateBlob(1, signalpt2);
-      // std::cout<<"m_weight: "<<m_weight<<" m_weight with maxpt: "<<m_weight2<<'\n';
-    // }
-      //If the pt2 of the Prefabricated blob in the UE is larger than the signal's then it becomes the signal.
-      // if(m_singlecollision.PrefabPT2()>signalpt2) {
-        //  signal = m_singlecollision.SwitchSignalWithTrigger(blob);
-      // std::cout<<" Prefabpt2: "<<m_singlecollision.PrefabPT2()<<" vs signalpt2: "<<signalpt2<<'\n';
-      // THROW(critical_error, "HERE IT SWITCHED");
-    // }
-    }
-    else{
-      m_weight = m_singlecollision.PrefabricateBlob(1, signalpt2, true);
-      
-    // if(m_weight>ran->Get()) {std::cout<<"weight: "<<m_weight<<'\n'; m_singlecollision.PrefabricateBlob(1, m_singlecollision.PrefabPT2());}
-    }
+    if(m_triggerswitch) m_weight = m_singlecollision.PrefabricateBlob(1);
+    else m_weight = m_singlecollision.PrefabricateBlob(1, signalpt2, true); 
   }
   if (!m_singlecollision.FirstMPI(signal)) return false;
   m_b = m_singlecollision.B();

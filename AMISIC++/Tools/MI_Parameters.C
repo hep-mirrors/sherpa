@@ -135,9 +135,10 @@ MI_Parameters::MI_Parameters() :
     = s["N_MaxScatters"].SetDefault(10000).Get<size_t>();
 
   m_flags[string("QuarkoniaOn")] 
-    = s["QuarkoniaOn"].SetDefault(1).Get<bool>();
+    = s["QuarkoniaOn"].SetDefault(false).Get<bool>();
   m_flags[string("UE_Trigger_only")] 
-    = s["UE_Trigger_only"].SetDefault(0).Get<bool>();
+    = s["TriggerSwitching"].SetDefault(false).Get<bool>();
+    
 
 
   size_t twopions = s["TwoPionInterference"].SetDefault(0).Get<size_t>();

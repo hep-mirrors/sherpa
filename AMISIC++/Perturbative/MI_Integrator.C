@@ -42,7 +42,7 @@ bool MI_Integrator::TrialEvent(const double & s,Matter_Overlap * mo) {
   do {
     m_pt2 = 1./(invpt2min-ran->Get()*pt2vol);
     if(MakeKinematics(m_pt2,s, 0., GenerateRandomNumbers())) //This is just a pre-test. The actual kinematics is generated for each process with different mass in the Integrated()
-      wt  = (*p_procs).Integrated(true)*sqr(m_pt2)*pt2vol/m_xstriggermax;
+      wt  = (*p_procs).Integrated()*sqr(m_pt2)*pt2vol/m_xsmax;
     else wt = 0.;
     if(wt>1) std::cout<<"weight: "<<wt<<'\n';
     if (trials>10000) {std::cout<<"returning false"<<wt<<"\n"; return false;}
@@ -62,7 +62,6 @@ operator()(const double & s,Matter_Overlap * mo,const double & b, const double &
   ////////////////////////////////////////////////////////////////////////////
   if (4.*m_pt2min>=(1.-1.e-6)*s) return 0.;
   double mass2 = sqr(mass);
-  // for(size_t i = 2; i < 4; i++) if(flavs[i].IsMassive()) m_mass = flavs[i].Mass(), m_mass2 = sqr(m_mass);
   double pt2max = sqr(s-mass2)/(4.*s);
   double invpt2min = 1./m_pt2min, invpt2max = 1./pt2max;
   double pt2vol    = invpt2min-invpt2max;
@@ -88,15 +87,12 @@ operator()(const double & s,Matter_Overlap * mo,const double & b, const double &
     ////////////////////////////////////////////////////////////////////////
     GetKinematicsCache().clear();
     if (MakeKinematics(m_pt2,s, mass, GenerateRandomNumbers())) {
-      // THROW(fatal_error,"MakeKinematics in MI_Integrator::operator()!");
       if (mo && mo->IsDynamic()) {
 	mo->FixDynamicRadius(m_x[0],m_x[1]);
 	mowt = (*mo)(b);
       }
-      xs = (*p_procs).Integrated()* pt2vol * sqr(m_pt2); //m_yvol is the culprit.
-      xstrigger = (*p_procs).Integrated(true)*pt2vol *sqr(m_pt2);
+      xs = (*p_procs).Integrated()* pt2vol * sqr(m_pt2); 
       if (xs>m_xsmax) m_xsmax = xs;
-      if (xstrigger>m_xstriggermax) m_xstriggermax = xstrigger; 
       sum  += xs * mowt;
       sum2 += sqr(xs * mowt);
     }
@@ -126,18 +122,9 @@ operator()(const double & s,Matter_Overlap * mo,const double & b, const double &
 
 bool MI_Integrator::
 MakeKinematics(const double & pt2,const double & s, const double & mass, std::array<double,2> rand) {
-  // std::cout<<"MakeKinematics was called with pt2 = "<<pt2<<", s = "<<s<<" Valid: "<<m_valid<<" mass: "<<m_mass<<"\n";
-  // std::cout << std::setprecision(17)
-  //         << "mass=" << mass
-  //         << " m_mass=" << m_mass
-  //         << " pt2=" << pt2
-  //         << " m_pt2=" << m_pt2
-  //         << " valid=" << m_valid
-  //         << std::endl;
   ////////////////////////////////////////////////////////////////////////////
-  // Kinematics for 2 to 2, with one massive outgoing particle
+  // Kinematics for 2 to 2, with maximum one massive outgoing particle
   ////////////////////////////////////////////////////////////////////////////
-  // for(size_t i = 2; i < 4; i++) if(flavs[i].IsMassive()) m_mass = flavs[i].Mass();
   for (const auto &cache : m_kinematicsCache) {
     if (cache.pt2 == pt2 && cache.s == s && cache.mass == mass && cache.rand == rand) {
       m_pt2 = cache.pt2;
@@ -161,9 +148,7 @@ MakeKinematics(const double & pt2,const double & s, const double & mass, std::ar
   m_s = s;
   double mt2 = m_pt2+mass2;
   double xt = (sqrt(m_pt2)+sqrt(mt2))/sqrt(s);
-  // double xtalt = sqrt(4.*m_pt2/s);
-  if (xt>1.){m_kinematicsCache.push_back({m_pt2, m_s, mass, rand, allowed, -1, -1, -1, 0.,  {-1,-1},{-1,-1}});
-  std::cout<<"Kinematics not allowed! xt: "<<xt<<std::endl; return false;}
+  if (xt>1.){m_kinematicsCache.push_back({m_pt2, m_s, mass, rand, allowed, -1, -1, -1, 0.,  {-1,-1},{-1,-1}}); return false;}
   //////////////////////////////////////////////////////////////////////////
   // Generate two trial rapidities and keep the integration volume.
   ////////////////////////////////////////////////////////////////////////////
@@ -180,8 +165,6 @@ MakeKinematics(const double & pt2,const double & s, const double & mass, std::ar
   ////////////////////////////////////////////////////////////////////////////
   m_x[0] = (sqrt(mt2) *exp( m_y[0]) + sqrt(pt2)*exp( m_y[1]))/sqrt(s);
   m_x[1] = (sqrt(mt2) *exp(-m_y[0]) + sqrt(pt2)*exp(-m_y[1]))/sqrt(s);
-  // double m_x1 = xtalt*(exp(m_y[0])+exp(m_y[1]))/2.;
-  // double m_x2 = xtalt*(exp(-m_y[0])+exp(-m_y[1]))/2.;
   ////////////////////////////////////////////////////////////////////////////
   // TODO: Misses term for incoming masses, we will hope for the best by
   //       treating them as massless - that could be improved in the future.

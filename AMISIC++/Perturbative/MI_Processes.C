@@ -137,49 +137,21 @@ void MI_Processes::FilterTriggerProcesses() {
     (*git)->FilterTriggerProcesses(m_triggers,&m_triggerprocs);
 }
 
-
-// double MI_Processes::operator()() {
-//   ///////////////////////////////////////////////////////////////////////////
-//   // Assuming the mandelstam parameters etc. have already been determined
-//   // in the integrator, we can just call extract them.
-//   ///////////////////////////////////////////////////////////////////////////
-//   double shat = m_integrator.SHat();
-//   double that = m_integrator.THat();
-//   double uhat = m_integrator.UHat();
-//   double x1   = m_integrator.X(0);
-//   double x2   = m_integrator.X(1);
-//   // std::cout<<"PT2: "<<m_pt2<<"\n";
-//   // THROW(fatal_error,"MI_Processes::operator()");
-//   return (*this)(m_integrator);
-// }
-
 double MI_Processes::
-operator()(const bool integrated, const bool isTriggered) {
+operator()(const bool integrated) {
   m_pt2 = m_integrator.PT2();
-  list<MI_Process *>  triggers;
-  if(isTriggered) triggers = m_triggerprocs;
-  else triggers = {};
-  // std::cout<<"m_pt2 in operator: "<<m_pt2<<'\n';
   ///////////////////////////////////////////////////////////////////////////
   // Return the total parton-level scattering cross section, summed over all
   // contributing processes.
   // Note: This implicitly assumes that the PDFs have already been set.
   ///////////////////////////////////////////////////////////////////////////
   m_lastxs   = 0.;
-  // std::cout<<"PT2 at the second step: "<<m_pt2<<"\n";
-  // std::cout<<"X1: "<<x1<<" X2: "<<x2<<"\n";
   CalcScales(m_pt2);
-  // double pt2 = (that*uhat/shat);
   m_integrator.GetKinematicsCache().clear();
-  // std::cout<<"GOT HERE TO MI_PROCESS OPERATOR\n";
-  // std::cout<<"POINTS: "<<m_integrator.GetPoints()[0]<<"\n";
-  // if(IsMassiveKinematics()){
-  // if (!m_integrator.MakeKinematics(m_pt2, m_S, 0., m_integrator.GetPoints())) {
-  //   return 0.;
-  // }
-  double x1 = m_integrator.X(0);
-  double x2 = m_integrator.X(1);
   if(!IsMassiveKinematics()) {
+    m_integrator.MakeKinematics(m_pt2, m_S, 0., m_integrator.GetPoints());
+    double x1 = m_integrator.X(0);
+    double x2 = m_integrator.X(1);
     if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
       x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]) return 0.;
     CalcPDFs(x1,x2);
@@ -195,12 +167,8 @@ operator()(const bool integrated, const bool isTriggered) {
   for (auto mig : m_groups) {
     mig->SetScale(m_muR2);
     if(IsMassiveKinematics()) mig->SetPDFScale(m_muF2, m_Q2min);
-    m_lastxs += (*mig)(m_pt2, m_S, m_integrator, m_integrator.GetPoints(), IsMassiveKinematics(), integrated, triggers);
-    // std::cout<<"Total cross section for the group: "<<m_lastxs<<'\n';
+    m_lastxs += (*mig)(m_pt2, m_S, m_integrator, m_integrator.GetPoints(), IsMassiveKinematics(), integrated);
   }
-  //  THROW(fatal_error,"Stopping here");
-  // std::cout<<"Second time X1: "<<x1<<" X2: "<<x2<<"\n";
-  // std::cout<<"FROM NORMAL: "<<m_lastxs<<'\n';
   return m_lastxs;
 }
 
@@ -314,37 +282,28 @@ double MI_Processes::MakeTriggerBlob(ATOOLS::Blob *& blob) {
   ///////////////////////////////////////////////////////////////////////////
   MI_Process * proc;
   size_t trials = 0;
-  double maxmass;
+  double maxmass, wt;
   do {
-    if(trials>(TrigSize())) return 0.;
-    trials++;
+    if(trials++>TrigSize()) return 0.;
     proc = SelectTrigger();
-    if(proc != nullptr){
-      maxmass = 0.;
+    maxmass = 0.;
+    if(blob != nullptr){
       for(int i = 2; i < proc->m_masses.size(); i++)
-      {if(proc->Flav(i).Mass()>maxmass) maxmass = proc->Flav(i).Mass();}
-    }
+      if(proc->Flav(i).Mass()>maxmass) maxmass = proc->Flav(i).Mass();
+      }
     } while (proc==nullptr ||
      !m_integrator.MakeKinematics(m_pt2, m_S, 0., m_integrator.GetPoints()) ||
      !m_integrator.MakeKinematics(m_pt2, m_S, maxmass, m_integrator.GetPoints()) ||
 	   !proc->MakeKinematics(&m_integrator,p_remnants) || 
 	   !proc->SetColours());
-  // std::cout<<"exited the loop\n";
+  array<int,2> inflavs;
+  double fullxs = (*this)();
+  if(abs(fullxs)<1.e-12) return 0.;
+  else wt = m_triggerxs/fullxs;
   blob = new Blob();
   blob->SetType(btp::Hard_Collision);
   blob->SetStatus(blob_status::needs_showers);
   blob->SetId();
-  // std::cout<<"BlobID: "<<blob->Id()<<'\n';
-  array<int,2> inflavs;
-  // std::cout<<"FilledScatterBlob\n";
-  double fullUExs = (*this)();
-  double wt;
-  if(fullUExs==0) {
-    std::cout<<"division by zero\n"; proc = nullptr; wt = 0.;}
-  else wt = m_triggerxs/fullUExs;
-  if(wt>0.01) std::cout<<"wt: "<<wt<<" fullUE: "<<fullUExs<<" trigger: "<<m_triggerxs<<" pt: "<<sqrt(m_pt2)<<'\n';
-  if(wt==0)std::cout<<"m_triggerxs: "<<m_triggerxs<<" proc: "<<proc->Name()<<'\n';
-  // std::cout<<"WEIGHT: "<<wt<<'\n';
   FillScatterBlob(blob,proc,true);
   return wt;
 }
@@ -481,8 +440,6 @@ MI_Process * MI_Processes::SelectProcess() {
     if(enhanced){
       for(auto process : group->Processes()){
         totalweighted_xs += process->LastXS()*params.EFac(process->Name());
-        // msg_Out()<<"Enhanced "<<process->Name()<<" by a factor of "<<params.EFac(process->Name())<<'\n';
-        // std::cout<<"LastXS: "<<process->LastXS()<<'\n';
       }
     }
     else{

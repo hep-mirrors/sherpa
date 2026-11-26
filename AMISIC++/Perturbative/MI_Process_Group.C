@@ -32,30 +32,6 @@ MI_Process_Group::~MI_Process_Group() {
   }
 }
 
-// void MI_Process_Group::
-// FilterTriggerProcesses(const vector<vector<int>> & triggers,list<MI_Process *> * triggerprocs) {
-//   ///////////////////////////////////////////////////////////////////////////
-//   // Making a list of "trigger" processes, extracted from the available
-//   // inclusive 2->2 scatters, relevant for the biased min-bias.
-//   // "Triggers" not contained in the MPI list would lead to a regular
-//   // Underlying Event/MPI generation.
-//   ///////////////////////////////////////////////////////////////////////////
-//   for (list<MI_Process *>::iterator pit=m_processes.begin();
-//        pit!=m_processes.end();pit++) {
-//     bool add = true;
-//     for (size_t i=0;i<triggers.size();i++) {
-//       Flavour test = Flavour((kf_code)(abs(triggers[i])));
-//       if (triggers[i]<0) test = test.Bar();
-//       bool found = false;
-//       for (size_t j=2;j<4;j++) {
-// 	if (test==(*pit)->Flav(j)) { found = true; break; }
-//       }
-//       if (!found) { add = false; break; }
-//     }
-//     if (add) {std::cout<<"Found a triggerprocs\n"; triggerprocs->push_back((*pit));}
-//   }
-// }
-
 void MI_Process_Group::
 FilterTriggerProcesses(const vector<vector<int>> & triggers,
                        list<MI_Process *> * triggerprocs) {
@@ -85,7 +61,7 @@ FilterTriggerProcesses(const vector<vector<int>> & triggers,
 
 double MI_Process_Group::
 operator()(const double & pt2, const double & s, MI_Integrator & integrator, 
-  const std::array<double,2> & integrationPoints, const bool massiveKinematics, bool const integrated, const std::list<MI_Process * > & triggers) {
+  const std::array<double,2> & integrationPoints, const bool massiveKinematics, bool const integrated) {
   ///////////////////////////////////////////////////////////////////////////
   // This calculates dsigma/dpt^2 in units of 1/GeV^4
   // It is given by
@@ -93,13 +69,11 @@ operator()(const double & pt2, const double & s, MI_Integrator & integrator,
   //             |ME|^2 * [pt^2/(pt^2+pt0^2)]^2
   // where the last term regularises the t/u-channel singluarities
   ///////////////////////////////////////////////////////////////////////////;
-  //  if(integrationPoints[0] < -1.) integrationPoints = integrator.GenerateRandomNumbers();
-  const bool isTrigger = !triggers.empty();
   bool same = false;
   double tot = 0.;
   double xs = 0.;
   double yvol = integrator.Yvol();
-  double Ehat;
+  double Ehat, maxmass;
   double pref;
   bool first = true;
   if(massiveKinematics){
@@ -107,10 +81,13 @@ operator()(const double & pt2, const double & s, MI_Integrator & integrator,
         mit!=m_processes.end();mit++) {
         same = false;
         xs =0.;
-        (*mit)->SetLast(xs);
+        (*mit)->SetLast(0.);
+        ///////////////////////////////////////////////////////////////////////////
+        // We reset all of the processes to 0, and then check if the massless kinematics
+        // are valid. If not, the whole cross section stays 0.
+        ///////////////////////////////////////////////////////////////////////////
         if(!integrator.MakeKinematics(pt2, s, 0., integrationPoints)) continue;
-        if (isTrigger && std::find(triggers.begin(), triggers.end(), *mit) == triggers.end()) continue;
-        double maxmass = 0.;
+        maxmass = 0.;
         for(int i = 2; i < 4; i++) {
             if((*mit)->Flav(i).Mass() > 0.) maxmass = ATOOLS::Max(maxmass,(*mit)->Flav(i).Mass()); //For the moment we only consider only one massive outgoing particle, if there are two, we take the more massive one.
           }
@@ -138,13 +115,14 @@ operator()(const double & pt2, const double & s, MI_Integrator & integrator,
       }     
   }
   else{
-    // !!!!!! add stuff
+    // Note: this assumes that we have already made the kinematics
     m_shat = integrator.SHat(); m_that = integrator.THat(); m_uhat = integrator.UHat();
     PreCalculate();
     pref = ( m_pref/sqr(m_shat) * Coupling() * SoftCorrection(m_that*m_uhat/m_shat) );
     Ehat = sqrt(m_shat);
     for (list<MI_Process * >::iterator mit=m_processes.begin();
        mit!=m_processes.end();mit++) {
+      (*mit)->SetLast(0.);
       if (!(*mit)->AllowedKinematics(Ehat)) continue;
       xs = ( ATOOLS::Max(0.,p_pdf[0]->GetXPDF((*mit)->Flav(0))) *
 		  ATOOLS::Max(0.,p_pdf[1]->GetXPDF((*mit)->Flav(1))) *
