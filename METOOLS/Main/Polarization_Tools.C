@@ -79,8 +79,8 @@ void Polarization_Spinor::FillComponents()
   const double m = sqrt(std::max(m_M2, 0.0));
 
   //particles: h=-1 antiparticles: h=+1
-  const int hel = m_anti ? m_hel : -m_hel;
-  //const int hel = -m_hel;
+  //const int hel = m_anti ? m_hel : -m_hel;
+  const int hel = -m_hel;
 
   // construct column spinor, r=+1 particle (u), r=-1 antiparticle (v)
   const int r = m_anti ? -1 : +1;

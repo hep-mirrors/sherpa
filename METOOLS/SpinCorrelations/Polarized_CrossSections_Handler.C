@@ -350,7 +350,7 @@ if (!tensor_dumped && prod_amps != nullptr) {
         default_spinors.erase(number);
         default_spinors.emplace(number,
         METOOLS::Polarization_Spinor_Basis::FromComix(mom, ATOOLS::sqr(fl.Mass()), fl.MassSign(), anti, out));
-        bool m_debug_spinors = true;
+        bool m_debug_spinors = false;
         if (m_debug_spinors) {
         const auto& basis = default_spinors.at(number);
         std::cout << "default spinors: particle " << number << " p=" << mom

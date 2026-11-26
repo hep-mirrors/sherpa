@@ -140,14 +140,14 @@ void CF<SType>::ConstructJ(const ATOOLS::Vec4D &p,const int ch,
 			      p,cr,ca,0,0,sqr(this->m_mass),
 			      this->m_fl.MassSign()));
     j.SetH(anti^(this->m_dir>0)?1:0);
-    std::cout << METHOD << "(): "
+    /*std::cout << METHOD << "(): "
               << (this->m_dir > 0 ? 'I' : 'O') << "- "
               << this->m_id << " "
               << j << " "
               << (this->m_dir > 0 ? this->m_fl.Bar() : this->m_fl)
               << ", m = " << m_cmass
               << " (" << p.Mass() << ")"
-              << std::endl;
+              << std::endl;*/
 
     //if (this->CLabel()) std::cout << j << std::endl;
 #ifdef DEBUG__BG
@@ -173,14 +173,14 @@ void CF<SType>::ConstructJ(const ATOOLS::Vec4D &p,const int ch,
     j.SetH(anti^(this->m_dir>0)?0:1);
     //std::cout << j << std::endl;
     
-    std::cout << METHOD << "(): "
+    /*std::cout << METHOD << "(): "
               << (this->m_dir > 0 ? 'I' : 'O') << "- "
               << this->m_id << " "
               << j << " "
               << (this->m_dir > 0 ? this->m_fl.Bar() : this->m_fl)
               << ", m = " << m_cmass
               << " (" << p.Mass() << ")"
-              << std::endl;
+              << std::endl;*/
 #ifdef DEBUG__BG
     msg_Debugging()<<METHOD<<"(): "<<(this->m_dir>0?'I':'O')<<"- "<<this->m_id
 		   <<" "<<j<<" "<<(this->m_dir>0?this->m_fl.Bar():this->m_fl)
