@@ -572,13 +572,15 @@ double XS_instanton::operator()(const Vec4D_Vector& momenta) {
 
 /*!
   Scale choice: 1/rho, sqrt(s') or sqrt(s')/sqrt(<n_g>), times the scale
-  factor.  The internal scale is this value, bounded from below by
-  INSTANTON_MIN_SCALE.
+  factor.  For the last, <n_g> is the mean actually generated, i.e. including
+  INSTANTON_NGLUONS_MODIFIER.  The internal scale is this value, bounded from
+  below by INSTANTON_MIN_SCALE.
 */
 double XS_instanton::FixScale() const {
   return m_scale_factor *
     (m_scalechoice==instantonScale::Ehat?m_Ehat:
-     (m_scalechoice==instantonScale::Ehat_by_sqrtN)?m_Ehat/sqrt(p_table->Ngluons()):
+     (m_scalechoice==instantonScale::Ehat_by_sqrtN)?
+     m_Ehat/sqrt(m_Ngluons_factor*p_table->Ngluons()):
      p_table->InvRho());
 }
 
