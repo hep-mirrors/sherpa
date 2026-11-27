@@ -152,10 +152,15 @@ void Sudakov::InitSplittingFunctions(MODEL::Model_Base *md,const int kfmode)
     break;
   case 3:
     AddGluonThresholds(md);
+    AddQuarkoniaSplittingFunctions(md, kfmode);
+    msg_Debugging() << METHOD << " Gluon thresholds and Quarkonia splitting functions initialised.\n";
+    break;
+  case 4:
+    AddGluonThresholds(md);
     AddOctetMesonSplittingFunctions(md, kfmode);
     msg_Debugging() << METHOD << " Gluon thresholds and Octet meson splitting functions initialised.\n";
     break;
-  case 4:
+  case 5:
     AddQuarkoniaSplittingFunctions(md, kfmode);
     AddOctetMesonSplittingFunctions(md, kfmode);
     msg_Debugging() << METHOD << " Quarkonia and   Octet meson splitting functions initialised.\n";

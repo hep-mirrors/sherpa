@@ -213,6 +213,34 @@ For CS shower debugging, :option:`SHOWER:DISABLE_PDF_RESCALING` (default
 shower splitting. Overestimates, beam momentum limits and
 hard-process PDFs are unchanged. 
 
+``SHOWER: ENABLE_QUARKONIA`` controls the registration branches below.
+Its default is ``99``, which skips the switch-controlled registrations.
+Production denotes the quarkonium-emission kernels; transitions denote
+one-gluon-to-octet threshold conversions; octet radiation denotes gluon
+emission from an existing octet.
+
+.. list-table:: Quarkonium registration modes
+   :header-rows: 1
+   :widths: 12 88
+
+   * - Value
+     - Registrations requested by the mode
+   * - ``0``
+     - Production, transitions and octet radiation
+   * - ``1``
+     - Transitions
+   * - ``2``
+     - Production
+   * - ``3``
+     - Production and transitions
+   * - ``4``
+     - Transitions and octet radiation
+   * - ``5``
+     - Production and octet radiation
+   * - Other values (including ``99``)
+     - No switch-controlled registrations
+
+
 For octet-transition validation, the following opt-in settings are available:
 
 * ``SHOWER: OCTET_TRANSITION_TOPOLOGY`` selects ``ALL`` (default), ``FF``
@@ -227,6 +255,15 @@ For octet-transition validation, the following opt-in settings are available:
   transition-window and eligibility diagnostics without additional random
   draws or PDF evaluations.
 
+For gluon-to-octet transitions, ``SHOWER: OCTET_TRANSITION_V2_CORRECTION``
+(default ``false``) applies the relative-v-squared factor to the physical transition exponent.
+
+
+Transition PDFs normally use the converting gluon's beam transverse
+momentum squared. ``SHOWER: FIXED_PDF_SCALE2`` overrides that scale as
+well as the scales used by ordinary splittings. The PDF-disabling debug
+option above applies to ordinary splittings, not discrete transitions.
+
 Use ``SHOWER: QUARKONIA_PRODUCTION_TOPOLOGY`` to restrict quarkonium
 production splittings by emitter and spectator type. The values
 ``FF``, ``FI``, ``IF`` and ``II`` select individual topologies.
@@ -237,12 +274,11 @@ registers all available production topologies.
 For fixed PDF-scale tests, set ``SHOWER: FIXED_PDF_SCALE2`` to a finite
 positive scale squared in GeV squared. The default ``-1`` retains the
 normal evolution-scale prescription. This shared setting controls PDF
-evaluation in all CSS splitting kernels and octet transitions.  The shower factorization-scale multiplier still applies;
+evaluation in all CSS splitting kernels, octet transitions and PDF-aware
+proposals. The shower factorization-scale multiplier still applies;
 shower factorization-scale variations multiply the fixed scale as well.
 Couplings, evolution variables, cutoffs and hard-process PDFs are unchanged.
-This replaces the kernel-specific ``VV1S0_FI_PDF_SCALE2``,
-``VV1S0_IF_PDF_SCALE2`` and ``VV1S0_II_PDF_SCALE2`` settings; migrate test
-cards to the common setting (legacy names raise an error). PDF support and denominator checks still apply.
+
 
 For VV1S0 and VV3P0/1/2 II splittings with massless incoming legs, PDF rescaling uses
 the mapped incoming fraction ``(1-M^2/Q^2)*eta/z``. The x-weighted PDF
@@ -260,7 +296,8 @@ physical kernels and normalization are unchanged within the retained support.
 
 These are experimental fixed-scale proposals, not a running-PDF-scale mode.
 Each calculator caches a 256-bin table per beam, using 17 PDF evaluations
-per bin at initialization. Tables are rebuilt if the PDF pointer or beam
+per bin when first needed by ``OverIntegrated``. Tables are rebuilt if the
+PDF pointer or beam
 rescaling factor changes. The numerical envelope includes a safety margin;
 an evaluated PDF ratio above the envelope raises an error. A finite grid
 does not establish a rigorous bound for arbitrary PDFs. Validate the PDF
@@ -293,4 +330,4 @@ Trial acceptance uses b/B times the usual kernel-to-overestimate ratio.
 Accepted trials carry 1/b and rejected trials carry the corresponding
 physical-to-biased survival correction. Both corrections enter the shower
 weights, including spectator competition. Beware that a sharply localized enhancement may therefore generate many
-rejected trials. 
+rejected trials.
