@@ -183,9 +183,21 @@ namespace EXTRAXS {
 
 
   /*!
-    Interpolates all quantities to the energy E: the cross section
-    logarithmically (linearly if one of the neighbouring values vanishes), all
-    other quantities linearly.  Returns false outside the tabulated range.
+    Interpolation between a and b at the fraction x of the interval in
+    log(E): log-log if both are positive, otherwise linear in log(E).
+  */
+  double LogLog(const double & a, const double & b, const double & x) {
+    if (a>0. && b>0.) return a*pow(b/a,x);
+    return (1.-x)*a + x*b;
+  }
+
+
+  /*!
+    Interpolates all quantities to the energy E, linearly in log(E): the
+    cross section, 1/rho and <n_g> log-log, alpha_s and the heavy-flavour
+    probabilities (which vanish at low E) linearly.  The cross section falls
+    steeply and convexly, so linear interpolation in E overestimates it
+    between the nodes.  Returns false outside the tabulated range.
   */
   bool Data_Table::Interpolate(const double & E) {
     m_current = xsec_data{ E, 0., 0., 0., 0., 0., 0. };
@@ -199,15 +211,12 @@ namespace EXTRAXS {
     lower--;
     const xsec_data & lo = lower->second;
     const xsec_data & up = upper->second;
-    const double x  = (E-lo.m_Ehat)/(up.m_Ehat-lo.m_Ehat);
+    const double x  = log(E/lo.m_Ehat)/log(up.m_Ehat/lo.m_Ehat);
     const double xb = 1.-x;
-    if (lo.m_sigmahat>0. && up.m_sigmahat>0.)
-      m_current.m_sigmahat = lo.m_sigmahat*pow(up.m_sigmahat/lo.m_sigmahat,x);
-    else
-      m_current.m_sigmahat = xb*lo.m_sigmahat + x*up.m_sigmahat;
-    m_current.m_invrho  = xb*lo.m_invrho  + x*up.m_invrho;
+    m_current.m_sigmahat = LogLog(lo.m_sigmahat, up.m_sigmahat, x);
+    m_current.m_invrho   = LogLog(lo.m_invrho,   up.m_invrho,   x);
+    m_current.m_Ngluons  = LogLog(lo.m_Ngluons,  up.m_Ngluons,  x);
     m_current.m_alphaS  = xb*lo.m_alphaS  + x*up.m_alphaS;
-    m_current.m_Ngluons = xb*lo.m_Ngluons + x*up.m_Ngluons;
     m_current.m_Pcc     = xb*lo.m_Pcc     + x*up.m_Pcc;
     m_current.m_Pbb     = xb*lo.m_Pbb     + x*up.m_Pbb;
     return true;
