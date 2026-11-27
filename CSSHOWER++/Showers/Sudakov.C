@@ -709,7 +709,7 @@ int Sudakov::Generate(Parton *split,Parton *spect,
 
           const int beamIdx = p_spect->Beam();
           const double num = transit->GetXPDF(sqr(tr_mass),
-                                            eta * (1 - sqr(tr_mass) / tr_Q2),
+                                            (1 + sqr(tr_mass) / tr_Q2) * eta,
                                             spec_fl,
                                             beamIdx,
                                             0);
@@ -722,9 +722,12 @@ int Sudakov::Generate(Parton *split,Parton *spect,
             msg_Error() << METHOD << ": bad GetXPDF num="<<num<<" den="<<den<<", skipping transition\n";
             continue;
           }
-          tr_phw = num / den;
+          // GetXPDF returns x*f(x); divide by the incoming-fraction rescaling.
+          tr_phw = num / den / (1 + sqr(tr_mass) / tr_Q2);
         }
-        if (!(tr_Q2 > tr_thr)) continue;
+        // FF needs timelike pair-production phase space. FI keeps a
+        // spacelike momentum transfer; its mass limit is PDF support in r*eta.
+        if (p_spect->GetType()==pst::FS && !(tr_Q2>tr_thr)) continue;
         const double physical_arg = tr_phw * transit->SudArg();
         if (IsBad(physical_arg))
           THROW(fatal_error, "Invalid gluon-to-octet transition probability");
