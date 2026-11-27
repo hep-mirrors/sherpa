@@ -8,6 +8,7 @@
 #include "PDF/Main/PDF_Base.H"
 #include "ATOOLS/Math/Random.H"
 #include "ATOOLS/Org/Shell_Tools.H"
+#include "ATOOLS/Org/Scoped_Settings.H"
 #include "CSSHOWER++/Showers/Shower.H"
 #include "CSSHOWER++/Showers/Shower_Enhancement.H"
 
@@ -17,9 +18,24 @@ using namespace CSSHOWER;
 using namespace MODEL;
 using namespace ATOOLS;
 
+double Splitting_Function_Base::FixedPDFScale2()
+{
+  for (const char *legacy : {"VV1S0_FI_PDF_SCALE2", "VV1S0_IF_PDF_SCALE2",
+                             "VV1S0_II_PDF_SCALE2"})
+    if (Settings::GetMainSettings()["SHOWER"][legacy].IsSetExplicitly())
+      THROW(fatal_error, std::string("Replace SHOWER: ")+legacy+
+            " with the shared SHOWER: FIXED_PDF_SCALE2 setting");
+  const double scale = Settings::GetMainSettings()["SHOWER"]
+    ["FIXED_PDF_SCALE2"].SetDefault(-1.).Get<double>();
+  if (IsBad(scale) || (scale != -1. && scale <= 0.))
+    THROW(fatal_error, "SHOWER: FIXED_PDF_SCALE2 must be -1 or finite and positive");
+  return scale;
+}
+
 Splitting_Function_Base::Splitting_Function_Base():
   p_lf(NULL), p_cf(NULL), m_type(cstp::none), m_efac(1.0), m_mth(0.0),
-  m_on(1), m_qcd(-1), m_facscalefactor(1.0)
+  m_on(1), m_qcd(-1), m_facscalefactor(1.0),
+  m_fixedpdfscale(FixedPDFScale2()), m_pdfscalevariation(1.0)
 {
 }
 
@@ -103,7 +119,8 @@ SF_Lorentz* Splitting_Function_Base::InitLorentzCalc(const MODEL::Single_Vertex&
 Splitting_Function_Base::Splitting_Function_Base(const SF_Key &key):
   p_lf(NULL), p_cf(NULL), m_type(key.m_type),
   m_symf(1.0), m_polfac(1.0), m_lpdf(1.0), m_efac(1.0), m_mth(0.0),
-  m_on(1), m_qcd(-1), m_facscalefactor(1.0)
+  m_on(1), m_qcd(-1), m_facscalefactor(1.0),
+  m_fixedpdfscale(FixedPDFScale2()), m_pdfscalevariation(1.0)
 {
   SF_Key ckey(key);
   ckey.p_cf = p_cf = SFC_Getter::GetObject(ckey.ID(0),ckey);
@@ -290,7 +307,7 @@ double Splitting_Function_Base::GetXPDF
   }
   if (mode==1) return m_lpdf==-1.0?0.0:p_pdf[beam]->GetXPDF(a);
   if (IsNan(scale) || IsNan(x)) return 0.0;
-  double Q2(scale*m_facscalefactor);
+  double Q2(PDFScale2(scale));
   if (Q2<p_lf->MS()->Mass2(a) || x<p_pdf[beam]->XMin() ||
       x>p_pdf[beam]->XMax()*p_pdf[beam]->RescaleFactor() ||
       Q2<p_pdf[beam]->Q2Min() || Q2>p_pdf[beam]->Q2Max())
@@ -369,7 +386,7 @@ double One2One_Transition_Base::GetXPDF(const double &scale,const double &x,
                     return 1.0;
                   }
                   if (mode==1) return m_lpdf==-1.0?0.0:p_pdf[beam]->GetXPDF(a);
-                  double Q2 = scale*m_facscalefactor;
+                  double Q2 = PDFScale2(scale);
                   if (Q2<p_pdf[beam]->Q2Min() || Q2>p_pdf[beam]->Q2Max() ||
                       x < p_pdf[beam]->XMin() || x > p_pdf[beam]->XMax()*p_pdf[beam]->RescaleFactor())
                     return m_lpdf=-1.0;

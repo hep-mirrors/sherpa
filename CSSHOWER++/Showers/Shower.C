@@ -797,6 +797,8 @@ double Shower::Reweight(QCD_Variation_Params* varparams,
       double muF2fac {1.0};
       if (varparams->m_showermuF2enabled)
 	muF2fac = varparams->m_muF2fac;
+      const double pdfscalevariation = info.sf->PDFScaleVariation();
+      info.sf->SetPDFScaleVariation(muF2fac);
       switch (type) {
       case cstp::II:
         newJ = info.sf->Lorentz()->JII(
@@ -815,6 +817,7 @@ double Shower::Reweight(QCD_Variation_Params* varparams,
         THROW(fatal_error, "Unexpected splitting configuration");
       }
       // clean up
+      info.sf->SetPDFScaleVariation(pdfscalevariation);
       info.sf->SetPDF(swappedpdf);
       info.sf->Lorentz()->SetLastJ(lastJ);
       info.sf->Lorentz()->SetFlSpec(swappedflspec);

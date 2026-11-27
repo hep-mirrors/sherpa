@@ -234,10 +234,15 @@ production splittings by emitter and spectator type. The values
 selects initial-state emitters (IF and II). The default ``ALL``
 registers all available production topologies.
 
-For fixed-scale VV1S0 tests, set ``SHOWER: VV1S0_FI_PDF_SCALE2``,
-``VV1S0_IF_PDF_SCALE2`` or ``VV1S0_II_PDF_SCALE2`` to a positive
-PDF scale squared in GeV squared. The default ``-1`` uses the splitting
-scale. This controls the PDF ratio in the selected kernel.
+For fixed PDF-scale tests, set ``SHOWER: FIXED_PDF_SCALE2`` to a finite
+positive scale squared in GeV squared. The default ``-1`` retains the
+normal evolution-scale prescription. This shared setting controls PDF
+evaluation in all CSS splitting kernels and octet transitions.  The shower factorization-scale multiplier still applies;
+shower factorization-scale variations multiply the fixed scale as well.
+Couplings, evolution variables, cutoffs and hard-process PDFs are unchanged.
+This replaces the kernel-specific ``VV1S0_FI_PDF_SCALE2``,
+``VV1S0_IF_PDF_SCALE2`` and ``VV1S0_II_PDF_SCALE2`` settings; migrate test
+cards to the common setting (legacy names raise an error). PDF support and denominator checks still apply.
 
 Likewise, the splitting kinematic can be biased using:
  - ``SHOWER: ENHANCE``, for flat enhancement

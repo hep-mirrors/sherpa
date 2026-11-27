@@ -34,6 +34,7 @@ namespace CSSHOWER {
     double m_lastlocalefac = 1.;
     mutable double m_lpdf;
     double m_facscalefactor;
+    double m_fixedpdfscale, m_pdfscalevariation;
     int m_on, m_qcd, m_scs;
     std::vector<Parton*> m_specs;
     Parton *p_spec;
@@ -70,6 +71,14 @@ namespace CSSHOWER {
     virtual void ClearSpecs();
 
     virtual void SetMS(const ATOOLS::Mass_Selector *const ms);
+
+    static double FixedPDFScale2();
+    double PDFScale2(const double scale) const {
+      return (m_fixedpdfscale > 0. ? m_fixedpdfscale*m_pdfscalevariation : scale)
+        * m_facscalefactor;
+    }
+    double PDFScaleVariation() const { return m_pdfscalevariation; }
+    void SetPDFScaleVariation(const double factor) { m_pdfscalevariation=factor; }
 
     double GetXPDF(const double &scale,const double &x,
 		   const ATOOLS::Flavour &a,const int beam,
