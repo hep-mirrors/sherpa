@@ -266,7 +266,7 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
   bool require_trafo = false;
 
   // DEBUG: print original COMIX spin-density tensor
-  static bool tensor_dumped = false;
+  static bool tensor_dumped = true;
 
   if (!tensor_dumped && prod_amps != nullptr) {
 
@@ -352,7 +352,7 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         METOOLS::Polarization_Spinor_Basis::FromComix(mom, ATOOLS::sqr(fl.Mass()), fl.MassSign(), anti, out));
 
         //debug -----------------------
-        bool m_debug_spinors = true;
+        bool m_debug_spinors = false;
         if (m_debug_spinors) {
         const auto& basis = default_spinors.at(number);
         std::cout << "default spinors: particle " << number << " p=" << mom
@@ -380,11 +380,11 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
       if (beta != ATOOLS::Vec4D(0.0, 0.0, 0.0, 0.0)) {
         momboost.Boost(mom);
         //Debug print
-        static int nprint3 = 0;
+        //static int nprint3 = 0;
         //if (m_pol_checks && nprint3++ < 20)
-        if (nprint3++ < 20)
-        std::cout << "COMCHECK nr=" << tmp_amps->CurrentParticle().Number()
-            << " beta=" << beta << " mom_ref=" << mom << std::endl;
+        //if (nprint3++ < 20)
+        //std::cout << "COMCHECK nr=" << tmp_amps->CurrentParticle().Number()
+          //  << " beta=" << beta << " mom_ref=" << mom << std::endl;
 
       }
 

@@ -449,7 +449,7 @@ if (old_basis[0].IsAnti()) {
 
     // Dirac metric: gamma^0 = diag(1,1,-1,-1)
     const double metric[4] = {1.0, 1.0, 1.0, 1.0};
-    std::cout << "\n===== OLD BASIS =====\n";
+   /* std::cout << "\n===== OLD BASIS =====\n";
 
 for (size_t i = 0; i < 2; ++i) {
     std::cout << "old[" << i << "]"
@@ -477,7 +477,7 @@ for (size_t i = 0; i < 2; ++i) {
         std::cout << "  [" << mu << "] = "
                   << (*this)[i][mu] << '\n';
     }
-}
+}*/
     // --------------------------------------------------
     // 1. Gram matrix of the old basis
     // --------------------------------------------------
@@ -547,19 +547,19 @@ for (size_t i = 0; i < 2; ++i) {
         }
     }
 
-    std::cout << "new spinor " << i
-              << " norm = " << b << '\n';
+    //std::cout << "new spinor " << i
+      //        << " norm = " << b << '\n';
 }
     // Print transformation matrix
 //std::cout << "\n===== BasisTrafo matrix =====" << std::endl;
 
-for (size_t i = 0; i < n; ++i) {
+/*for (size_t i = 0; i < n; ++i) {
     for (size_t j = 0; j < n; ++j) {
         std::cout << "coeff[" << i << "][" << j << "] = "
                   << coeff[i][j] << std::endl;
     }
-  }
-  pol_checks=true;
+  }*/
+  pol_checks=false;
    // 6. Reconstruction test
     // --------------------------------------------------
     if (pol_checks) {
