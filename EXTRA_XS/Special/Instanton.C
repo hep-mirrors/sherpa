@@ -255,8 +255,10 @@ namespace EXTRAXS {
     Built-in tables of the two models for the gg, qg and qq channels (Tables
     tab:xsec and tab:props of the PRL), rows (sqrt(s') [GeV], sigma [pb],
     1/rho [GeV], alpha_s, <n_g>, P(c cbar), P(b bbar)).  The qq table is also
-    used for qqbar.  Quark cross sections are per fixed initial flavour(s).
-    For qg and qq, alpha_s is evaluated at the channel's own 1/rho from the gg
+    used for qqbar.  The cross sections are averaged over the colours and
+    helicities of the incoming partons, i.e. they multiply the parton
+    distributions directly; quark cross sections are per fixed initial
+    flavour(s).  User tables must follow the same convention.  For qg and qq, alpha_s is evaluated at the channel's own 1/rho from the gg
     relation between 1/rho and alpha_s, with 1/alpha_s interpolated linearly in
     log(1/rho), and extrapolated from the two largest gg values above them.
   */
@@ -433,7 +435,7 @@ namespace EXTRAXS {
     Data_Table   m_tables[4];
     Data_Table * p_table;
     int          m_model;
-    double       m_Ehatmin, m_Ehatmax, m_norm, m_Ehat;
+    double       m_Ehatmin, m_Ehatmax, m_Ehat;
     double       m_Ngluons_factor, m_sigmahat_factor, m_alphaS_factor, m_scale_factor;
     double       m_minscale;
     instantonScale::code m_scalechoice;
@@ -484,7 +486,6 @@ XS_instanton::XS_instanton(const External_ME_Args& args) : ME2_Base(args)
   if (m_model!=1 && m_model!=2)
     THROW(fatal_error,"INSTANTON_MODEL must be 1 or 2.");
   p_table           = NULL;
-  m_norm            = 1./36.;
   m_Ehat            = 0.;
   m_mean_Ngluons    = 0.;
   m_nquarks         = 0;
@@ -574,7 +575,8 @@ bool XS_instanton::SelectTable() {
 
 /*!
   Partonic cross section for the incoming channel, multiplied with the
-  normalisation and the inverse flux.
+  inverse flux.  The tables are already averaged over the initial state, so
+  no further colour or helicity factor enters.
 */
 double XS_instanton::operator()(const Vec4D_Vector& momenta) {
   if (!SelectTable()) return 0.;
@@ -583,7 +585,7 @@ double XS_instanton::operator()(const Vec4D_Vector& momenta) {
   if (m_Ehat<m_Ehatmin || m_Ehat>m_Ehatmax ||
       !p_table->Interpolate(m_Ehat)) return 0.;
   m_internalscale = Max(FixScale(), m_minscale);
-  const double xsec = m_sigmahat_factor * p_table->Sigmahat() * (2.*shat) * m_norm;
+  const double xsec = m_sigmahat_factor * p_table->Sigmahat() * (2.*shat);
   return AlphaSModification() * xsec;
 }
 
