@@ -427,7 +427,6 @@ namespace EXTRAXS {
     double       m_Ehatmin, m_Ehatmax, m_norm, m_Ehat;
     double       m_Ngluons_factor, m_sigmahat_factor, m_alphaS_factor, m_scale_factor;
     double       m_minscale;
-    bool         m_modelvariation;
     instantonScale::code m_scalechoice;
     double       m_mean_Ngluons;
     size_t       m_nquarks, m_ngluons, m_includeQ;
@@ -438,8 +437,6 @@ namespace EXTRAXS {
     bool   AddParton(const Flavour & flav, double & totmass);
     bool   DefineFlavours();
     double FixScale() const;
-    double ModelAlphaS(const double & mu2) const;
-    double ModelBeta0(const double & mu2) const;
     double AlphaSModification();
     size_t NumberOfGluons();
     bool   DistributeMomenta();
@@ -517,10 +514,6 @@ XS_instanton::XS_instanton(const External_ME_Args& args) : ME2_Base(args)
   else if (choice=="shat/N") m_scalechoice = instantonScale::Ehat_by_sqrtN;
   m_scale_factor    = s["INSTANTON_SCALE_FACTOR"].SetDefault(1.).Get<double>();
   m_minscale        = s["INSTANTON_MIN_SCALE"].SetDefault(1.).Get<double>();
-  const string variation = s["INSTANTON_VARIATION_ALPHAS"].SetDefault("Sherpa").Get<string>();
-  if (variation!="Sherpa" && variation!="Model")
-    THROW(fatal_error,"INSTANTON_VARIATION_ALPHAS must be Sherpa or Model.");
-  m_modelvariation  = (variation=="Model");
 
   p_alphaS = dynamic_cast<Running_AlphaS *>(s_model->GetScalarFunction("alpha_S"));
   m_hasinternalscale = true;
@@ -629,54 +622,15 @@ bool XS_instanton::FillFinalState(const std::vector<Vec4D> & mom) {
 /*!
   Relative weight for a renormalisation-scale variation, based on the
   dominant scale dependence of the instanton cross section, cf. Eq. (2.30) of
-  1911.09726.  The coupling and b_0 are Sherpa's running alpha_s, or, with
-  INSTANTON_VARIATION_ALPHAS = Model, those of the selected coupling model.
+  1911.09726, with Sherpa's running alpha_s and b_0.  It is not a variation
+  of the instanton calculation, which fixes mu_R = 1/<rho>; that coupling's
+  uncertainty is the spread between INSTANTON_MODEL = 1 and 2.
 */
 double XS_instanton::CustomRelativeVariationWeightForRenormalizationScaleFactor(double fac) const {
   if (dabs(fac-1.)<1.e-3) return 1.;
   const double scale2 = sqr(FixScale());
-  if (m_modelvariation)
-    return ( exp(-4.*M_PI * (1./ModelAlphaS(fac*scale2)-1./ModelAlphaS(scale2))) *
-	     pow(sqrt(fac)/m_alphaS_factor,2.*ModelBeta0(fac*scale2)) );
   return ( exp(-4.*M_PI * (1./(*p_alphaS)(fac*scale2)-1./(*p_alphaS)(scale2))) *
 	   pow(sqrt(fac)/m_alphaS_factor,2.*4.*p_alphaS->Beta0(fac*scale2)) );
-}
-
-
-/*!
-  Coupling of the selected model at the scale mu2.  Model 1: one-loop running
-  normalised to alpha_s(m_tau) = 0.32, with b_0 for N_f = 4 up to m_b and
-  N_f = 5 above, frozen at 0.35 below 1.45 GeV.  Model 2: the same above
-  1.5 GeV, and 4 pi/alpha_s = 2 b_0 log(sqrt(mu^2+mu_0^2)/Lambda) with b_0 = 9,
-  Lambda = 0.201 GeV and mu_0 = Lambda exp(2/b_0) below.
-*/
-double XS_instanton::ModelAlphaS(const double & mu2) const {
-  const double mu      = sqrt(mu2);
-  const double mtau    = 1.777, mb = 4.2;
-  const double b0_4    = 25./3., b0_5 = 23./3., b0_3 = 9.;
-  const double Lambda  = 0.201;
-  const double mu0     = Lambda*exp(2./b0_3);
-  if (m_model==2 && mu<1.5)
-    return 4.*M_PI/(2.*b0_3*log(sqrt(mu2+sqr(mu0))/Lambda));
-  if (m_model==1 && mu<1.45) return 0.35;
-  double inv = 4.*M_PI/0.32 + 2.*b0_4*log(Min(mu,mb)/mtau);
-  if (mu>mb) inv += 2.*b0_5*log(mu/mb);
-  return 4.*M_PI/inv;
-}
-
-
-/*!
-  One-loop coefficient b_0 = 11 - 2 N_f/3 of the selected model at the scale
-  mu2: N_f = 5 above m_b, N_f = 4 down to the end of the perturbative running
-  (1.45 GeV in model 1, 1.5 GeV in model 2), N_f = 3 below.
-*/
-double XS_instanton::ModelBeta0(const double & mu2) const {
-  const double mu    = sqrt(mu2);
-  const double mb    = 4.2;
-  const double mstop = (m_model==2) ? 1.5 : 1.45;
-  if (mu>mb)    return 23./3.;
-  if (mu>=mstop) return 25./3.;
-  return 9.;
 }
 
 
