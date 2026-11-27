@@ -42,8 +42,10 @@ Remnant_Handler::Remnant_Handler(PDF::ISR_Handler* isr, YFS::YFS_Handler *yfs,
       else if (flav.Kfcode() == kf_reggeon)
         p_remnants[i] = std::make_shared<Reggeon_Remnant>(isr->PDF(i), i);
     }
-    if(yfs->Mode()!=YFS::yfsmode::off){
-      // Should always be a lepton
+    // the YFS beams are leptons. Electron-ion running has no YFS_Initial
+    // blob: the hadron keeps its PDF remnant and the lepton beam gets what
+    // DIS without YFS gives it.
+    if(yfs->Mode()!=YFS::yfsmode::off && !yfs->LeptonHadron()){
       p_remnants[i] = std::make_shared<Electron_Remnant>(yfs,i,m_tags[i]);
     }
     if (p_remnants[i] == nullptr)

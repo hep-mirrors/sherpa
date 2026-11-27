@@ -247,7 +247,6 @@ double Real_Correction::Calc_R(const ATOOLS::Vec4D_Vector& p)
       m_ps_out<<"    ]"<<std::endl;
       m_fill++;
     } 
-    // double ratio = iR.Nominal()/(m_factor*R);
     if(p_ampl) p_ampl->Delete();
     if (m_check && external_real!=0.0) {
       std::cerr<<"@@@ "<<p_cfg->m_tag<<" ratio="<<iR.Nominal()/external_real
@@ -358,7 +357,6 @@ double Real_Correction::Calc_External(const ATOOLS::Vec4D_Vector &p){
     m_me_out<<std::setprecision(20)<<"  value: "<< (R)<<std::endl;
     m_fill++;
   }
-  // if(m_writemom && m_fill < m_nmom) m_me_out<<std::setprecision(15)<<R/m_sym<<std::endl;
   return R*m_factor;
 }
 
@@ -375,6 +373,25 @@ Real_Correction::ComixAmplitudes(const ATOOLS::Vec4D_Vector &p,
   Weights_Map w(p_proc->DifferentialWithPropScale(
                   *ampl, Variations_Mode::nominal_only, rmode,
                   propscale, decscale, ToProcessMask(deccid)));
+  m_lastcomix = w.Nominal();
+  m_spinamps.clear();
+  std::vector<std::vector<Complex> > cols;
+  p_proc->FillAmplitudes(m_spinamps, cols);
+  ToYFSOrder(m_spinamps);
+  ampl->Delete();
+  if (m_spinamps.empty()) return NULL;
+  return &m_spinamps;
+}
+
+const std::vector<METOOLS::Spin_Amplitudes> *
+Real_Correction::ComixAmplitudesProjected(const ATOOLS::Vec4D_Vector &p)
+{
+  if (p_proc == NULL) return NULL;
+  if (p.size() != p_proc->Flavours().size()) return NULL;
+  m_keepamps = true;
+  Cluster_Amplitude *ampl(CreateAmplitude(p));
+  const int rmode(128 + 2 + 1);
+  Weights_Map w(p_proc->Differential(*ampl, Variations_Mode::nominal_only, rmode));
   m_lastcomix = w.Nominal();
   m_spinamps.clear();
   std::vector<std::vector<Complex> > cols;

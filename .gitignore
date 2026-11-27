@@ -79,3 +79,5 @@ Tests/UFO/
 EXTERNALINSTALL/
 EXTERNALSRC/
 MODEL/Main/hadr5x*.f
+# the generated weak one-loop amplitude of SHERPA_ENABLE_YFS_WEAK: downloaded by YFS/NLO/CMakeLists.txt
+YFS/NLO/EqWeak.H

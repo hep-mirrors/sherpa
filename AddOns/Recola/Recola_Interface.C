@@ -561,15 +561,18 @@ bool Recola::Recola_Interface::Initialize(MODEL::Model_Base *const model,
   set_light_fermions_rcl(s_light_fermion_threshold);
   set_delta_ir_rcl(0.0,M_PI*M_PI/6.0); // adapts the conventions from COLLIER to Catani-Seymour
   
-  PDF::PDF_Base *pdf=isr->PDF(0);
   auto pdfnf = -1;
   auto cmass = 0.0;
   auto bmass = 0.0;
   auto tmass = 0.0;
-  bool hadronic_beam1 = beam->GetBeam(0)->Beam().IsHadron(); 
-  bool hadronic_beam2 = beam->GetBeam(1)->Beam().IsHadron(); 
-  if(hadronic_beam1!=hadronic_beam2) THROW(not_implemented,"Recola interface cannot handle DIS yet.");
-  bool hadronic_beam = hadronic_beam1;
+  bool hadronic_beam1 = beam->GetBeam(0)->Beam().IsHadron();
+  bool hadronic_beam2 = beam->GetBeam(1)->Beam().IsHadron();
+  // the strong-coupling and quark-mass inputs come from the PDF of a hadron
+  // beam; in lepton-hadron collisions (DIS) that is the one hadron beam
+  bool hadronic_beam = hadronic_beam1 || hadronic_beam2;
+  PDF::PDF_Base *pdf=isr->PDF(hadronic_beam1 || !hadronic_beam2 ? 0 : 1);
+  if (hadronic_beam && pdf==nullptr)
+    THROW(fatal_error,"Recola interface: the hadron beam has no PDF.");
 
   if (hadronic_beam) {
     pdfnf=pdf->ASInfo().m_flavs.size();

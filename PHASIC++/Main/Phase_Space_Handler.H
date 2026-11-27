@@ -163,6 +163,7 @@ namespace PHASIC {
 
     inline void SetBeamIntegrator(Multi_Channel * channels) { m_pspoint.SetBeamIntegrator(channels); }
     inline void SetISRIntegrator(Multi_Channel * channels)  { m_pspoint.SetISRIntegrator(channels); }
+    inline void SetYFSIntegrator(Multi_Channel * channels)  { m_pspoint.SetYFSIntegrator(channels); }
     inline void SetFSRIntegrator(Multi_Channel * channels)  { m_pspoint.SetFSRIntegrator(channels); }
 
     inline void SetPoint(ATOOLS::Cluster_Amplitude *const ampl) {
@@ -186,6 +187,7 @@ namespace PHASIC {
     inline const double &                 AbsError() const { return m_abserror; }
     inline Multi_Channel *          BeamIntegrator() const { return m_pspoint.BeamIntegrator(); }
     inline Multi_Channel *           ISRIntegrator() const { return m_pspoint.ISRIntegrator(); }
+    inline Multi_Channel *           YFSIntegrator() const { return m_pspoint.YFSIntegrator(); }
     inline Multi_Channel *           FSRIntegrator() const { return m_pspoint.FSRIntegrator(); }
     inline void AddStats(const std::vector<double> &stats) {
       std::vector<double> nstats(1,m_stats.size()+1);

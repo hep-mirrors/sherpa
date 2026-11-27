@@ -141,6 +141,11 @@ double Phase_Space_Integrator::Calculate(double _maxerror, double _maxabserror,
      msg_Tracking()<<"   Found "<<p_psh->ISRIntegrator()->NChannels()
                    <<" ISR Integrators."<<endl;
    }
+   if (p_psh->YFSIntegrator()) {
+     (p_psh->YFSIntegrator())->Reset();
+     msg_Tracking()<<"   Found "<<p_psh->YFSIntegrator()->NChannels()
+                   <<" YFS Integrators."<<endl;
+   }
 
   p_psh->FSRIntegrator()->Reset();
   msg_Tracking()<<"   Found "<<p_psh->FSRIntegrator()->NChannels()

@@ -22,6 +22,7 @@ namespace YFS {
     std::vector<Leg> legs;
     for (std::size_t i(first); i < last; ++i) {
       if (flavs[i].IntCharge() == 0) continue;
+      if (m_leptonlineonly && flavs[i].Strong()) continue;
       legs.push_back(Leg{flavs[i], momenta[i], born[i], i});
     }
     return legs;

@@ -21,6 +21,8 @@ namespace SHERPA {
     double m_overweight;
     int m_cmode;
     bool m_setcolors, m_adddocumentation;
+    //! MC@NLO S events whose YFS photons could not be put onto the emission
+    long m_yfsremapfail = 0;
 
     bool FillBlob(ATOOLS::Blob_List *const bl,ATOOLS::Blob *const b);
     void FillYFSBlobs(ATOOLS::Blob_List *const bl,ATOOLS::Blob *const b);

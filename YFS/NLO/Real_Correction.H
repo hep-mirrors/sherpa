@@ -117,6 +117,15 @@ public:
   ComixAmplitudes(const ATOOLS::Vec4D_Vector &p,
                   const double propscale = -1.0,
                   const double decscale = -1.0, const size_t deccid = 0);
+  /*!
+    As ComixAmplitudes, but WITH Comix's momentum projection, the route of
+    Calc_R: for momenta that conserve (the one-photon configurations of
+    lepton-hadron running), where the unprojected evaluation builds internal
+    propagators from sums of external momenta, and a propagator below their
+    rounding (a photon in a lepton's dead cone at large Q^2) is noise.
+  */
+  const std::vector<METOOLS::Spin_Amplitudes> *
+  ComixAmplitudesProjected(const ATOOLS::Vec4D_Vector &p);
   const std::vector<METOOLS::Spin_Amplitudes> *
   ComixAmplitudesShifts(const ATOOLS::Vec4D_Vector &p,
                         const PHASIC::Process_Base::Prop_Shifts &shifts);

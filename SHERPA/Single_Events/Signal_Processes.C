@@ -195,7 +195,26 @@ bool Signal_Processes::FillBlob(Blob_List *const bloblist,Blob *const blob)
       if (nlos) (*nlos) *= weightfactor;
     }
   }
-  if (p_yfshandler->Mode()!=YFS::yfsmode::off) FillYFSBlobs(bloblist,blob);
+  if (p_yfshandler->Mode()!=YFS::yfsmode::off) {
+    // MC@NLO S event after its first emission: the photons onto the 2 -> 3
+    if (p_yfshandler->LeptonHadron() &&
+        p_yfshandler->PreFSRMomenta().size()!=proc->NIn()+proc->NOut() &&
+        !p_yfshandler->RemapLeptonHadronRecord(proc->Flavours(),
+                                               proc->Integrator()->Momenta())) {
+      ++m_yfsremapfail;
+      long d(1);
+      while (d*10<=m_yfsremapfail) d*=10;
+      if (m_yfsremapfail==d)
+        msg_Error()<<METHOD<<"(): YFS photons not carried over onto the MC@NLO"
+                   <<" emission for "<<m_yfsremapfail<<" event(s) so far;"
+                   <<" those events are regenerated."<<std::endl;
+      // the event counts as a trial with weight zero (Event_Handler adds the
+      // signal blob's trials of an event it starts again)
+      blob->AddData("Trials",new Blob_Data<double>(winfo.m_ntrial));
+      return false;
+    }
+    FillYFSBlobs(bloblist,blob);
+  }
 
   blob->AddData("WeightsMap",new Blob_Data<Weights_Map>(winfo.m_weightsmap));
   blob->AddData("MEWeight",new Blob_Data<double>(winfo.m_dxs));
@@ -309,8 +328,24 @@ void Signal_Processes::FillYFSBlobs(Blob_List *const bloblist,Blob *const blob)
       post.push_back(it->second);
     }
   }
+  /*
+    Electron-ion running: the hard process starts from the on-shell beam
+    electron and the parton out of the PDF, so there is no YFS_Initial blob.
+    The photons of the spacelike dipole {e_in, e_out} leave the signal blob,
+    and the shower and the remnants see an ordinary DIS event.
+  */
+  if (isr && p_yfshandler->LeptonHadron()) {
+    for (size_t i(0);i<2;++i) blob->InParticle(i)->SetMomentum(legs[i]);
+    for (const Vec4D &k : p_yfshandler->GetISRPhotons()) {
+      Particle *photon(new Particle(-1,Flavour(kf_photon),k));
+      photon->SetNumber(0);
+      photon->SetStatus(part_status::active);
+      photon->SetInfo('S');
+      blob->AddToOutParticles(photon);
+    }
+  }
   // ISR: full-energy leptons -> reduced legs + photons
-  if (isr) {
+  else if (isr) {
     Blob *isrblob(bloblist->AddBlob(btp::YFS_Initial));
     isrblob->SetTypeSpec("YFS_ISR");
     isrblob->SetStatus(blob_status::inactive);
@@ -389,4 +424,8 @@ void Signal_Processes::CleanUp(const size_t& mode)
   if (m_overweight>0.0) return;
 }
 
-void Signal_Processes::Finish(const std::string&) {}
+void Signal_Processes::Finish(const std::string&)
+{
+  if (p_yfshandler && p_yfshandler->Mode()!=YFS::yfsmode::off)
+    p_yfshandler->ReleaseAcraicObjects();
+}

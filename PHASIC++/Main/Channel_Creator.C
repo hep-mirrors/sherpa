@@ -30,6 +30,8 @@ bool Channel_Creator::operator()()
     if(!p_psh->BeamIntegrator()->Initialize()) THROW(fatal_error,"Could not initialize beam channels");
   if(p_psh->ISRIntegrator())
     if(!p_psh->ISRIntegrator()->Initialize()) THROW(fatal_error,"Could not initialize ISR channels");
+  if(p_psh->YFSIntegrator())
+    if(!p_psh->YFSIntegrator()->Initialize()) THROW(fatal_error,"Could not initialize YFS channels");
   msg_Tracking()<<")\n";
   return true;
 }
@@ -48,16 +50,24 @@ bool Channel_Creator::CreateISRIntegrator() {
   if (p_psh->Process()->NIn()!=2) return true;
   PDF::ISR_Handler * isrhandler = p_psh->GetISRHandler();
   YFS::YFS_Handler * yfshandler = p_psh->GetYFSHandler();
+  const std::string name(p_psh->Process()->Process()->Name());
+  if (yfshandler->HasISR() && yfshandler->LeptonHadron()) {
+    // the PDF channels for the parton, the YFS channels for the lepton
+    p_psh->SetISRIntegrator(new ISR_Channels(p_psh, "isr_" + name,
+                                             ISR_Channels::role::pdf));
+    p_psh->SetYFSIntegrator(new ISR_Channels(p_psh, "yfs_" + name,
+                                             ISR_Channels::role::yfs));
+    return true;
+  }
   if(yfshandler->HasISR()){
     ISR_Channels * isrchannels =
-    new ISR_Channels(p_psh,"isr_"+p_psh->Process()->Process()->Name());
-  p_psh->SetISRIntegrator(isrchannels);
-  return isrchannels != NULL;
-
+      new ISR_Channels(p_psh, "isr_" + name, ISR_Channels::role::yfs);
+    p_psh->SetISRIntegrator(isrchannels);
+    return isrchannels != NULL;
   }
   if (!isrhandler || isrhandler->On()==0) return true;
   ISR_Channels * isrchannels =
-    new ISR_Channels(p_psh,"isr_"+p_psh->Process()->Process()->Name());
+    new ISR_Channels(p_psh, "isr_" + name, ISR_Channels::role::pdf);
   p_psh->SetISRIntegrator(isrchannels);
   return isrchannels != NULL;
 }

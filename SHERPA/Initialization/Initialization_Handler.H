@@ -98,6 +98,7 @@ namespace SHERPA {
     bool InitializeTheAnalyses();
     bool InitializeTheReweighting(ATOOLS::Variations_Mode);
     bool InitializeTheYFS();
+    int  YFSHadronBeam() const;
 
     void RegisterDefaults();
     bool CheckBeamISRConsistency();

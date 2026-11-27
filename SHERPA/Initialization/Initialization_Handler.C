@@ -740,16 +740,49 @@ bool Initialization_Handler::InitializeTheYFS(){
   p_yfshandler = new YFS::YFS_Handler();
   if(p_yfshandler->Mode()!=YFS::yfsmode::off) {
     msg_Info()<<"Initialized YFS for Soft Photon Resummation"<<std::endl;
-    for (const auto &pdf: m_pdflibs) {
-      if(pdf!="None")
-	THROW(fatal_error, "Cannot use PDFs with initial state YFS. Disable the PDF (PDF_LIBRARY: None) or YFS (YFS: MODE: OFF)");
-    }
+    const int hadronbeam(YFSHadronBeam());
     for (size_t beam=0;beam<2;++beam) {
       p_yfshandler->SetInFlav(m_bunch_particles[beam]);
       p_yfshandler->SetBeam(p_beamspectra);
     }
+    p_yfshandler->SetHadronBeam(hadronbeam);
   }
   return true;
+}
+
+namespace {
+  bool HasPDF(PDF::ISR_Handler *isr, const size_t beam)
+  {
+    return isr && isr->PDF(beam) && isr->PDF(beam)->Set() != "None";
+  }
+}
+
+int Initialization_Handler::YFSHadronBeam() const
+{
+  /*
+    YFS radiates from charged leptons only. A PDF is allowed on one hadron
+    bunch when the other bunch is a charged lepton without a PDF, the
+    electron-ion case. The quark line then carries no QED. Every other PDF
+    (pp, a PDF on the YFS lepton) is refused.
+  */
+  int hadronbeam(-1);
+  for (const auto &it : m_isrhandlers) {
+    for (size_t beam(0); beam < 2; ++beam) {
+      if (!HasPDF(it.second, beam)) continue;
+      const Flavour &other(m_bunch_particles[1 - beam]);
+      const bool leptonpartner(other.IsLepton() && other.Charge() != 0.
+                               && !HasPDF(it.second, 1 - beam));
+      if (!m_bunch_particles[beam].IsHadron() || !leptonpartner)
+        THROW(fatal_error, "YFS takes a PDF only on the hadron of a charged "
+              "lepton - hadron collision, with PDF_SET None on the lepton. "
+              "Disable the PDF (PDF_LIBRARY: None) or YFS (YFS: MODE: OFF).");
+      if (hadronbeam >= 0 && hadronbeam != int(beam))
+        THROW(fatal_error, "YFS: the PDF must sit on the same beam in every "
+              "ISR handler.");
+      hadronbeam = int(beam);
+    }
+  }
+  return hadronbeam;
 }
 
 bool Initialization_Handler::InitializeThePDFs()

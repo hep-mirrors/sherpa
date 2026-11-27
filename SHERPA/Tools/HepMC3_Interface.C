@@ -25,6 +25,26 @@ using namespace SHERPA;
 using namespace ATOOLS;
 namespace HepMC = HepMC3;
 
+namespace {
+  bool LeptonHadronRunning()
+  {
+    return rpa->gen.Beam1().IsHadron()!=rpa->gen.Beam2().IsHadron();
+  }
+
+  // The PDG id written for a Sherpa flavour. In lepton-hadron running
+  // kf_ISR_photon (56) is the lepton-line photon of the electron-hadron QED
+  // (YFS/ACRAIC and the MC@NLO lepton-line real): a photon coupling to
+  // charged leptons only, which Sherpa needs internally but which is an
+  // ordinary photon outside it, so it is written as 22. Elsewhere, e.g. the
+  // low-energy e+e- model, 56 tags the photon's origin and is kept.
+  long int PDGId(const Flavour &flav)
+  {
+    if (flav.Kfcode()==kf_ISR_photon && LeptonHadronRunning())
+      return long(Flavour(kf_photon));
+    return long(flav);
+  }
+}
+
 EventInfo3::EventInfo3(ATOOLS::Blob * sp, const double &wgt,
                      bool namedweights,
                      bool extendedweights,
@@ -537,7 +557,7 @@ std::shared_ptr<HepMC::GenParticle> HepMC3_Interface::MakeGenParticle(
   int status = 1;
   if (incoming)
     status = (flav.StrongCharge() == 0) ? 4 : 11;
-  return std::make_shared<HepMC::GenParticle>(momentum, (long int)flav, status);
+  return std::make_shared<HepMC::GenParticle>(momentum, PDGId(flav), status);
 }
 
 // HS: Short-hand that takes a blob list, creates a new GenEvent and
@@ -807,7 +827,7 @@ bool HepMC3_Interface::Sherpa2HepMC(ATOOLS::Particle * parton,
     }
   }
   if (parton->Status()==part_status::documentation) status=20;
-  particle = std::make_shared<HepMC::GenParticle>(momentum,(long int)parton->Flav(),status);
+  particle = std::make_shared<HepMC::GenParticle>(momentum,PDGId(parton->Flav()),status);
   m_particle2genparticle.insert(std::make_pair(parton,particle));
   return true;
 }

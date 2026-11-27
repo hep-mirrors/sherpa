@@ -117,6 +117,11 @@ namespace YFS {
 
     // At most one initial-initial dipole; II() throws if absent.
     bool HasII() const { return !m_idxII.empty(); }
+
+    // Electron-ion running: QED on the lepton line only, so strongly
+    // interacting legs never enter a dipole.
+    void SetLeptonLineOnly(bool on) { m_leptonlineonly = on; }
+    bool LeptonLineOnly() const { return m_leptonlineonly; }
     Dipole       &II();
     const Dipole &II() const;
 
@@ -128,7 +133,11 @@ namespace YFS {
       std::size_t     idx;
     };
 
-    static std::vector<Leg> ChargedLegs(const ATOOLS::Flavour_Vector &flavs,
+    bool m_leptonlineonly = false;
+
+    // The charged legs that radiate. With LeptonLineOnly, quarks and other
+    // strongly interacting legs are left out.
+    std::vector<Leg> ChargedLegs(const ATOOLS::Flavour_Vector &flavs,
                                         const ATOOLS::Vec4D_Vector &momenta,
                                         const ATOOLS::Vec4D_Vector &born,
                                         std::size_t first, std::size_t last);
