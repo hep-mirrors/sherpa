@@ -95,12 +95,10 @@ FSR::FSR()
   m_shelljacobian = s["FSR_SHELL_JACOBIAN"].Get<bool>();
   m_eikonal_mode = s["FSR_EIK"].Get<bool>();
   m_fixed_ngamma = s["FSR_NGAMMA"].Get<int>();
-  p_fsrFormFact = new YFS::YFS_Form_Factor();
+  p_fsrFormFact = std::make_unique<YFS::YFS_Form_Factor>();
 }
 
-FSR::~FSR() {
-  if(p_fsrFormFact) delete p_fsrFormFact;
-}
+FSR::~FSR() = default;
 
 void FSR::SetS(const double s) {
   YFS_Base::SetS(s);
