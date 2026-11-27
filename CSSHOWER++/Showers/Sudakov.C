@@ -365,6 +365,8 @@ void Sudakov::AddOctetMesonSplittingFunctions(Model_Base *md,
 }
 
 void Sudakov::AddGluonThresholds(Model_Base *md) {
+  const bool v2_correction = Settings::GetMainSettings()["SHOWER"]
+    ["OCTET_TRANSITION_V2_CORRECTION"].SetDefault(false).Get<bool>();
   list<kf_code> c_octetvectors = {kf_3S1_c};
   ST_Set *stset;
   m_stmap[Flavour(kf_gluon)] = stset = new ST_Set;
@@ -377,6 +379,7 @@ void Sudakov::AddGluonThresholds(Model_Base *md) {
     else if (Flavour(*octit).IsC_Hadron()) m = ATOOLS::Flavour(kf_c).Mass(true);
     // alpha_s is suplied at evaluation time.
     arg = 0.5 * M_PI / (24 * pow(m, 3)) * GetLDME(*octit);
+    if (v2_correction) arg *= 1. - (11. / 6.) * v8_2;
     if (IsBad(arg) || arg < 0.)
       THROW(fatal_error, "Invalid physical gluon-to-octet transition exponent");
     One2One_Transition_Base t(Flavour(kf_gluon), Flavour(*octit), arg, 1);
