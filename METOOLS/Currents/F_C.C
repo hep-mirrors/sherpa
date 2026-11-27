@@ -181,11 +181,11 @@ void CF<SType>::ConstructJ(const ATOOLS::Vec4D &p,const int ch,
               << ", m = " << m_cmass
               << " (" << p.Mass() << ")"
               << std::endl;*/
-#ifdef DEBUG__BG
+    #ifdef DEBUG__BG
     msg_Debugging()<<METHOD<<"(): "<<(this->m_dir>0?'I':'O')<<"- "<<this->m_id
 		   <<" "<<j<<" "<<(this->m_dir>0?this->m_fl.Bar():this->m_fl)
 		   <<", m = "<<m_cmass<<" ("<<p.Mass()<<")\n";
-#endif
+    #endif
     CSpinorType *c(CSpinorType::New(j));
     AddJ(c);
     if (p_sub) static_cast<Dipole_Color*>

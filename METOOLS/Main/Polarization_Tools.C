@@ -80,13 +80,21 @@ void Polarization_Spinor::FillComponents()
 
   //particles: h=-1 antiparticles: h=+1
   //const int hel = m_anti ? m_hel : -m_hel;
-  const int hel = -m_hel;
+  const int hel = m_hel;
 
   // construct column spinor, r=+1 particle (u), r=-1 antiparticle (v)
-  const int r = m_anti ? -1 : +1;
-  const int b = +1;
+  //const int r = m_anti ? -1 : +1;
+  //const int b = +1;
+  const int m_out_sign = m_out ? -1 : +1;
 
-  METOOLS::CSpinor<double> spinor(r, b, hel, m_k);
+const bool first_branch = m_anti ^ (m_out_sign > 0);
+
+const int r = first_branch ? -1 : +1;
+const int b = +1;  // Wichtig: eigene Spinorkonstruktion!
+
+//const int hel = m_hel; // zunächst unverändert testen
+
+METOOLS::CSpinor<double> spinor(r, b, hel, m_k);
   
   // reference momentum normalization
   const double pk = m_p * m_k;            // Minkowski-Produkt
