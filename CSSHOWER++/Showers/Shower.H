@@ -62,6 +62,7 @@ namespace CSSHOWER {
     int MakeKinematics(Parton *const split,const ATOOLS::Flavour &fla,
 		       const ATOOLS::Flavour &flb,const ATOOLS::Flavour &flc,
 		       double &jcv,int mode);
+    void CollectSurvivalWeights(const double scale, Parton *const winner);
     void MakeTransition(Parton *const split, const ATOOLS::Flavour &fla,
 		       const ATOOLS::Flavour &flb);
 
@@ -74,7 +75,8 @@ namespace CSSHOWER {
     bool   EvolveShower(Singlet *,const size_t &,size_t &);
     int    ReconstructDaughters(Singlet *const split,double &jcv,
 				Parton *const pi,Parton *const pj);
-    double Reweight(ATOOLS::QCD_Variation_Params*, Parton& splitter);
+    double Reweight(ATOOLS::QCD_Variation_Params*, Parton& splitter,
+                    const double scale = -1.);
     void SetMS(const ATOOLS::Mass_Selector *const ms);
     double EFac(const std::string &sfk) const;
     bool HasEFac(const std::string &sfk) const;

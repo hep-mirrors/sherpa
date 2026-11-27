@@ -117,6 +117,8 @@ void Sudakov::InitSplittingFunctions(MODEL::Model_Base *md,const int kfmode)
   v8_2 = onia["v8_2"].Get<double>();
   onia["Enhance"].SetDefault(1.0);
   tr_efac = onia["Enhance"].Get<double>();
+  if (IsBad(tr_efac) || tr_efac <= 0.)
+    THROW(fatal_error, "QUARKONIA: Enhance must be finite and positive");
 
 
   AddDiQuarkSplittingFunctions(md, kfmode);
@@ -366,7 +368,9 @@ void Sudakov::AddGluonThresholds(Model_Base *md) {
     if (Flavour(*octit).IsB_Hadron()) m = ATOOLS::Flavour(kf_b).Mass(true);
     else if (Flavour(*octit).IsC_Hadron()) m = ATOOLS::Flavour(kf_c).Mass(true);
         arg = 0.5 * (M_PI * as(sqr(2 * m)) / (24 * pow(m, 3))) *
-          GetLDME(*octit) * (1. - (11. / 6. * v8_2)) * tr_efac;
+          GetLDME(*octit) * (1. - (11. / 6. * v8_2));
+    if (IsBad(arg) || arg < 0.)
+      THROW(fatal_error, "Invalid physical gluon-to-octet transition exponent");
     One2One_Transition_Base t(Flavour(kf_gluon), Flavour(*octit), arg, 1);
     t.SetPDF(p_pdf);
     stset->insert(t);
@@ -548,19 +552,18 @@ bool Sudakov::Generate(Parton* split, double kt2win)
       m_st     = t0 = t;
       spect    = slist[i];
       selected = p_selected;
-      if (selected->GetFlavourC() != Flavour(kf_none))
-        acceptance_weight = success < 0 ? 1. : 1./selected->LastEFac();
+      acceptance_weight = selected->GetFlavourC() == Flavour(kf_none)
+        ? m_weight : (success < 0 ? 1. : 1./selected->LastEFac());
     }
   }
-  // Only the winning ordinary splitting carries an acceptance correction.
-  // Mustretain every rejection above the final competition boundary, including from losing spectators.
-  if (!selected || selected->GetFlavourC() != Flavour(kf_none)) {
-    m_weight = acceptance_weight;
-    const double stopping_scale = Max(t0, kt2win);
-    for (size_t i = weights_begin; i < split->Weights().size(); ++i)
-      if (split->Weights()[i].first > stopping_scale)
-        m_weight *= split->Weights()[i].second;
-  }
+  // Only the winning candidate carries an acceptance correction. Retain
+  // survival corrections from every spectator above the competition boundary.
+  m_weight = acceptance_weight;
+  const double stopping_scale = Max(t0, kt2win);
+  for (size_t i = weights_begin; i < split->Weights().size(); ++i)
+    if (split->Weights()[i].first > stopping_scale)
+      m_weight *= split->Weights()[i].second;
+  split->SetTransition(selected && selected->GetFlavourC() == Flavour(kf_none));
   p_spect = NULL;
   p_selected = NULL;
   if (spect) {
@@ -634,15 +637,15 @@ int Sudakov::Generate(Parton *split,Parton *spect,
     return false;
     Abort();
   }
-  if (m_lastint <= 0.0 || IsBad(m_lastint))
+  if (m_lastint < 0.0 || IsBad(m_lastint))
     return false;
   double last = 0.0;
   for (size_t i(0); i < m_splittings.size(); ++i)
     m_partint[i] = last += m_splittings[i]->Last();
-  if (!IsEqual(m_partint.back(), m_lastint))
+  if (!m_partint.empty() && !IsEqual(m_partint.back(), m_lastint))
     msg_Error() << METHOD << "(): Error, last = " << m_lastint << " vs. "
                 << m_partint.back() << "." << std::endl;
-  m_lastint = m_partint.back();
+  m_lastint = m_partint.empty() ? 0. : m_partint.back();
 
   t = split->KtStart();
   msg_IODebugging()<<"starting scale "<<t<<", cutoff scale "<<t0<<"\n";
@@ -656,7 +659,8 @@ int Sudakov::Generate(Parton *split,Parton *spect,
   }
   double x = 0.0;
   while (t >= Max(t0, kt2win)) {
-    t = ProduceT(t);
+    const double previous_t = t;
+    t = m_lastint > 0. ? ProduceT(t) : 0.;
     p_split->SetForcedSplitting(false);
     if (m_forced_splittings && p_split->GetType() == pst::IS &&
         t < sqr(p_split->GetFlavour().HadMass()) && t > Max(t0, kt2win)) {
@@ -680,11 +684,14 @@ int Sudakov::Generate(Parton *split,Parton *spect,
     }
     if (m_stmap.find(split->GetFlavour()) != m_stmap.end() && split->GetType() != pst::IS) {
       ST_Set *transitions = m_stmap[split->GetFlavour()];
-      const double random = ran->Get();
-      double tra_P = 0.;
-      double sur_P = 1.;
+
       double tr_Q2 = p_spect->GetType() == pst::FS ? (p_split->Momentum() + p_spect->Momentum()).Abs2() : -(p_split->Momentum() - p_spect->Momentum()).Abs2();
       for (ST_Set::iterator transit = transitions->begin(); transit != transitions->end(); ++transit) {
+        const double threshold = transit->OutMass2();
+        // Process each crossed threshold once, in descending ST_Set order.
+        // The first spectator wins exact ties; lower/equal candidates are not sampled.
+        if (!(threshold < previous_t && threshold >= t &&
+              threshold > Max(t0, kt2win))) continue;
         double tr_mass = transit->OutMass();
         double tr_spmass = sqrt(Max(0., p_spect->Momentum().Abs2()));
         double tr_thr = sqr(tr_mass + tr_spmass);
@@ -717,44 +724,47 @@ int Sudakov::Generate(Parton *split,Parton *spect,
           }
           tr_phw = num / den;
         }
-        msg_IODebugging() << METHOD << ", checking transition for "
-                          << transit->GetFlavourB().IDName() << ",  tr_th: " << tr_thr << "\n tr_Q2: "<< tr_Q2 << " t: "<< t << " Kt: " << split->KtStart() << " outmass2: " << transit->OutMass2() << "\n";
-        if (!((tr_Q2 > tr_thr) && split->KtStart() > transit->OutMass2() && t < transit->OutMass2())) {
-          msg_IODebugging() << "transition to " << transit->GetFlavourB().IDName() << " is not possible\n"
-                            << "tr_Q2: " << tr_Q2 << " tr_thr: " << tr_thr << " split->KtStart(): " << split->KtStart() 
-                            << " transit->OutMass2(): " << transit->OutMass2() << "\n";
-          continue;
-        }
-        tra_P += sur_P * (1. - exp(-tr_phw * transit->SudArg()));
-        sur_P *= exp(-tr_phw * transit->SudArg());
-        msg_IODebugging() << "Evaluating transition to " << transit->GetFlavourB().IDName()  << " P decay: " << 1 - exp(-tr_phw * transit->SudArg()) << "\n";
-        if (random > tra_P) {
-          msg_IODebugging() << "Rejected transition to " << transit->GetFlavourB().IDName() << " with  " << random << " > " << tra_P << " sur_P: " << sur_P << "\n";
-        } else {
-          msg_IODebugging() << "Found " << split->GetFlavour()
-                          << " (" << split->GetFlow(1) << ", " << split->GetFlow(2) << ") "
-                          << "between t = " << split->KtStart() << " and t = " << t << "\n"
-                          << "spectator is: " << spect->GetFlavour() << "  " << spect->Momentum() << endl
-                          << "Will want to transit to " << transit->GetFlavourB() << " (" << transit->OutMass2() << ") "
-                          << "with P = " << (1 - exp(-transit->SudArg())) << ".\n"
-                          << "Invariant mass = " << (p_split->Momentum() + p_spect->Momentum()).Abs2() 
-                          << " > " << sqr(transit->OutMass() + sqrt(Max(0., p_spect->Momentum().Abs2())))
-                          << ".\n";
+        if (!(tr_Q2 > tr_thr)) continue;
+        const double physical_arg = tr_phw * transit->SudArg();
+        if (IsBad(physical_arg))
+          THROW(fatal_error, "Invalid gluon-to-octet transition probability");
+        if (physical_arg <=  0.) continue;
+        const double enhanced_arg = tr_efac * physical_arg;
+        if (IsBad(enhanced_arg))
+          THROW(fatal_error, "Gluon-to-octet enhancement exponent overflow");
+        const double physical_probability = -std::expm1(-physical_arg);
+        const double enhanced_probability = -std::expm1(-enhanced_arg);
+        if (enhanced_probability == 0.)
+          THROW(fatal_error, "Gluon-to-octet enhancement probability underflow");
+        if (enhanced_probability == 1. && physical_probability < 1.)
+          THROW(fatal_error, "QUARKONIA: Enhance saturates the transition probability; reduce it");
+        if (ran->Get() < enhanced_probability) {
+          t = threshold;
+          y = 0.;
           z = 1;
           phi = 0.;
           split->SetSpect(p_spect);
           p_selected = (Splitting_Function_Base *)(&*transit);
           split->SetTransition(true); // make this a transition tag.
-          m_weight = 1./tr_efac;
-          // tr_efac = 1.;
+          m_weight = physical_probability / enhanced_probability;
           return true;
+        }
+        if (tr_efac != 1.) {
+          const double survival_weight = exp(enhanced_arg - physical_arg);
+          if (IsBad(survival_weight))
+            THROW(fatal_error, "Gluon-to-octet survival weight overflow");
+          // A declined channel precedes an accepted channel at the same mass.
+          // Store just above the atom so strict scale cuts retain that decision.
+          split->Weights().push_back(std::make_pair(
+            std::nextafter(threshold, std::numeric_limits<double>::infinity()),
+            survival_weight));
         }
       }
     } // closes transition handling
     // return false; //HACK Force exit 
 
     // ProduceT can cross the boundary in its final step.
-    if (t < Max(t0, kt2win)) return 0;
+    if (t < Max(t0, kt2win) || m_lastint == 0.) return 0;
     SelectOne();
     split->SetSpect(p_spect=p_selected->SelectSpec());
     z = Z();

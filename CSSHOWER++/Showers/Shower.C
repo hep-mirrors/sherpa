@@ -533,6 +533,7 @@ bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
                       << "Resetting transition tag from " << split->Transition()
                       << " to false.\n";
       m_weightsmap["Sudakov"] *= tr_weight;
+      CollectSurvivalWeights(kt2win, split);
       MakeTransition(split, m_flavA, m_flavB);
       msg_IODebugging() << "after transition\n" << *split << "\n" << *split->GetSpect() << "\n"
                       << " Shower weight: " << m_weightsmap["PS"] << endl;
@@ -663,28 +664,8 @@ bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
 	sing=sing->GetLeft()->GetSing();
 	sing->SetJF(NULL);
       }
-      if (m_last[0]) {
-        for (Singlet::const_iterator it=p_actual->begin();
-             it!=p_actual->end();++it) {
-          if ((*it)->Weight()!=1.0) {
-            const double singlet_weight {(*it)->Weight(m_last[0]->KtStart())};
-            msg_Debugging()
-                << "Add wt for " << (**it) << ": " << singlet_weight << "\n";
-            m_weightsmap["Sudakov"] *= singlet_weight;
-            (*it)->Weights().clear();
-          }
-          if (m_reweight) {
-            // FS is the on-the-fly reweighting facility
-            ATOOLS::Reweight(
-                m_weightsmap["Sudakov"],
-                [this, it](double varweight,
-                           QCD_Variation_Params& varparams) -> double {
-                  return varweight * Reweight(&varparams, **it);
-                });
-            (*it)->SudakovReweightingInfos().clear();
-          }
-        }
-      }
+      if (m_last[0])
+        CollectSurvivalWeights(m_last[0]->KtStart(), NULL);
       ++nem;
       if (p_actual->NME()+nem>m_maxpart || nem >= maxem) {
 	return true;
@@ -721,7 +702,9 @@ bool Shower::TrialEmission(double & kt2win,Parton * split)
                       << ", B = " << m_sudakov.GetFlavourB().IDName()
                       << ", C = " << m_sudakov.GetFlavourC().IDName() << "\n";
       if (split->Transition() && m_sudakov.GetFlavourC() == (ATOOLS::Flavour)(kf_none)) {
-          kt2win = sqr(m_sudakov.GetFlavourB().Mass(1))*0.99999; // ensures that if the transition actually occurs, the next evolution window won´t trigger it again.
+          // Thresholds are processed only when crossed from above. Keep the
+          // exact winning scale for competition with other shower partons.
+          kt2win = kt2;
           split->SetTest(kt2, z, y, phi);
           split->SetCol(m_sudakov.GetCol());
           m_flavA = m_sudakov.GetFlavourA();
@@ -752,10 +735,32 @@ bool Shower::TrialEmission(double & kt2win,Parton * split)
   return false;
 }
 
-double Shower::Reweight(QCD_Variation_Params* varparams,
-                        Parton& splitter)
+void Shower::CollectSurvivalWeights(const double scale, Parton *const winner)
 {
-  const double kt2win {(m_last[0] == NULL) ? 0.0 : m_last[0]->KtStart()};
+  for (Singlet::const_iterator it = p_actual->begin(); it != p_actual->end(); ++it) {
+    // The winner's acceptance and survival corrections are already in Weight().
+    // Ordinary winners have been replaced by their daughters at this point;
+    // a transition winner remains in the singlet and must be excluded explicitly.
+    if (*it != winner) {
+      const double survival_weight = (*it)->Weight(scale);
+      m_weightsmap["Sudakov"] *= survival_weight;
+    }
+    (*it)->Weights().clear();
+    if (m_reweight) {
+      ATOOLS::Reweight(
+          m_weightsmap["Sudakov"],
+          [this, it, scale](double varweight, QCD_Variation_Params& varparams)
+              -> double { return varweight * Reweight(&varparams, **it, scale); });
+      (*it)->SudakovReweightingInfos().clear();
+    }
+  }
+}
+
+double Shower::Reweight(QCD_Variation_Params* varparams,
+                        Parton& splitter, const double scale)
+{
+  const double kt2win {scale >= 0. ? scale :
+                      ((m_last[0] == NULL) ? 0.0 : m_last[0]->KtStart())};
   Sudakov_Reweighting_Infos& infos = splitter.SudakovReweightingInfos();
   double overallrewfactor {1.0};
 
