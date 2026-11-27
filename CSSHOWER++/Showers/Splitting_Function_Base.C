@@ -64,7 +64,8 @@ SF_Lorentz* Splitting_Function_Base::InitLorentzCalc(const MODEL::Single_Vertex&
       lf = SFL_Getter::GetObject("VV3P2_Quarkonia",sf_key);
   }
   else if(spins[0]==0 && spins[1]==2 && spins[2]==2)  {
-    if (vertex.in[1].Kfcode() == kf_eta_c_1S || vertex.in[2].Kfcode() == kf_eta_c_1S) {
+    if (vertex.in[1].Kfcode() == kf_eta_c_1S || vertex.in[2].Kfcode() == kf_eta_c_1S ||
+        vertex.in[1].Kfcode() == kf_1S0_c || vertex.in[2].Kfcode() == kf_1S0_c) {
       lf = SFL_Getter::GetObject("VV1S0_Quarkonia",sf_key);
     }
     else if (vertex.in[1].Kfcode() == kf_chi_c0_1P || vertex.in[2].Kfcode() == kf_chi_c0_1P)

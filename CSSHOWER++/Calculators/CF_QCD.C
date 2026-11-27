@@ -266,7 +266,7 @@ operator()(const SFC_Filler_Key &key) const
       key.p_gets->push_back(new CF_QCD_Getter(charm_tag + charm_tag + meson_tag));
     }
   }
-  const kf_code quarkonia_VV[] = {kf_eta_c_1S, kf_chi_c0_1P, kf_chi_c1_1P, kf_chi_c2_1P};
+  const kf_code quarkonia_VV[] = {kf_1S0_c, kf_eta_c_1S, kf_chi_c0_1P, kf_chi_c1_1P, kf_chi_c2_1P};
   const std::string gluon_tag= "{" + Flavour(kf_gluon).IDName() + "}";
   for (const kf_code state : quarkonia_VV) {
     const std::string meson_tag = "{" + Flavour(state).IDName() + "}";

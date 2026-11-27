@@ -96,6 +96,22 @@ public:
 using namespace CSSHOWER;
 using namespace ATOOLS;
 
+namespace {
+
+// LO g -> g + 1S0 normalization (see VV1S0_Quarkonia.md).
+// Fixed factors live in OverIntegrated, as in LF_FF1S0_Quarkonia.C;
+// operator()/OverEstimated() is the reduced, colour-independent veto ratio.
+double VV1S0Prefactor(const Flavour &onium)
+{
+  // Standard NRQCD SDC ratio C8/C1 = 15/8. Here L1 = 3*<O1>,
+  // while L8 = <O8>, giving 45/8 per stored LDME. CF_QCD supplies
+  // alpha_s/4 (singlet) or 3*alpha_s/2 (octet), so divide by 6^2.
+  const double colour = onium.StrongCharge() == 0 ? 1. : 5./32.;
+  return 64.*M_PI/27 * GetLDME(onium.Kfcode())/onium.Mass(true) * colour;
+}
+
+} // namespace
+
 double LF_VV1S0_Quarkonia_FF::operator()(
     const double z, const double y, const double eta, const double scale,
     const double Q2) { 
@@ -119,12 +135,11 @@ double LF_VV1S0_Quarkonia_FF::OverIntegrated(const double zmin, const double zma
   m_zmin = std::max(zmin,ZMIN);
   m_zmax = std::min(zmax,1.);
   if (m_zmax <= m_zmin) return 0.;
-  const double M = m_flavs[2].Mass(true);
   // Braaten-Yuan, PRL 71 (1993) 1673, Eq. (8), with
   // LDME = 9 |R(0)|^2/(2 pi). Includes compensation for CF_QCD's
   // colour factor, polarization averaging and the dt/(2 pi t) measure;
   // the inclusive parent-gluon rate sums both colour neighbours.
-  const double prefactor = 64.*M_PI/27*GetLDME(m_flavs[2].Kfcode())/M;
+  const double prefactor = VV1S0Prefactor(m_flavs[2]);
   return prefactor * OverEstimated(0.5, 0.) * (m_zmax - m_zmin);
 }
 
@@ -159,11 +174,10 @@ double LF_VV1S0_Quarkonia_FI::OverIntegrated(const double zmin, const double zma
   m_zmax = std::min(zmax,ZMAX);
   m_Jmax = 5.;
   if (m_zmax <= m_zmin) return 0.;
-  const double M = m_flavs[2].Mass(true);
   // Same Braaten-Yuan normalization as FF: includes compensation for
   // Coupling=alpha_s/4, polarization averaging and dt/(2 pi t).
   // The inclusive parent-gluon rate sums both colour neighbours.
-  const double prefactor = 64.*M_PI/27*GetLDME(m_flavs[2].Kfcode())/M;
+  const double prefactor = VV1S0Prefactor(m_flavs[2]);
   return prefactor * OverEstimated(0.5, 0.) * (m_zmax - m_zmin);
 }
 
@@ -197,9 +211,8 @@ double LF_VV1S0_Quarkonia_IF::OverIntegrated(
   m_zmin = std::max(zmin,ZMIN);
   m_zmax = std::min(zmax,1.);
   m_Jmax = m_disablepdfrescaling ? 1. : 5.;
-  const double M = m_flavs[2].Mass(true);
   // Same colour, polarization and dt/(2*pi*t) convention as FF/FI 1S0;
-  const double prefactor = 64.*M_PI/27*GetLDME(m_flavs[2].Kfcode())/M;
+  const double prefactor = VV1S0Prefactor(m_flavs[2]);
   return prefactor * 0.25 * OverEstimated(0.5, 0.) * (m_zmax-m_zmin)/(m_zmin*m_zmax);
 }
 
@@ -236,10 +249,9 @@ double LF_VV1S0_Quarkonia_II::OverIntegrated(
   m_zmin = std::max(zmin,ZMIN);
   m_zmax = std::min(zmax,1.);
   m_Jmax = m_disablepdfrescaling ? 1. : 5.;
-  const double M = m_flavs[2].Mass(true);
   // Same per-colour-connection normalization as IF; do not count the
   // second incoming leg here. L, spin and evolution constants enter once.
-  const double prefactor = 64.*M_PI/27*GetLDME(m_flavs[2].Kfcode())/M;
+  const double prefactor = VV1S0Prefactor(m_flavs[2]);
   return prefactor * 0.25 * OverEstimated(0.5, 0.)
     * (m_zmax-m_zmin)/(m_zmin*m_zmax);
 }

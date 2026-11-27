@@ -279,10 +279,10 @@ void Sudakov::AddQuarkoniaSplittingFunctions(Model_Base *md, const int kfmode) {
       // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
       msg_Out() << METHOD << ": added splitting functions for " << octetflav.IDName() << "\n";
         }
-  // This if g -> g Quarkonia
-  singlets  = {kf_eta_c_1S, kf_chi_c0_1P, kf_chi_c1_1P, kf_chi_c2_1P};
+  // g -> g + singlet/octet quarkonium.
+  singlets  = {kf_1S0_c, kf_eta_c_1S, kf_chi_c0_1P, kf_chi_c1_1P, kf_chi_c2_1P};
 //               kf_eta_b, kf_chi_b0_1P, kf_chi_b1_1P, kf_chi_b2_1P};
-  splitypes = {"VV1S0_Quarkonia", "VV3P0_Quarkonia", "VV3P1_Quarkonia", "VV3P2_Quarkonia"};
+  splitypes = {"VV1S0_Quarkonia", "VV1S0_Quarkonia", "VV3P0_Quarkonia", "VV3P1_Quarkonia", "VV3P2_Quarkonia"};
               //  "VV1S0_Quarkonia", "VV3P0_Quarkonia", "VV3P1_Quarkonia", "VV3P2_Quarkonia"};
   for (list<kf_code>::iterator kfit = singlets.begin();
        kfit != singlets.end(); kfit++) 
@@ -292,7 +292,12 @@ void Sudakov::AddQuarkoniaSplittingFunctions(Model_Base *md, const int kfmode) {
     v.AddParticle(Gluon_flav);
     v.AddParticle(Gluon_flav);
     v.AddParticle(singletflav);
-    v.Color.push_back(Color_Function(cf::G, 1, 3));
+    if (singletflav.StrongCharge() == 0)
+      v.Color.push_back(Color_Function(cf::G, 1, 3));
+    else
+      // Adjoint shower connectivity only; the symmetric d^{abc} rate
+      // is supplied by VV1S0Prefactor, not this vertex placeholder.
+      v.Color.push_back(Color_Function(cf::F, 1, 2, 3));
     v.Lorentz.push_back(splitypes.front());
     splitypes.pop_front();
     v.cpl.push_back(cpl0); // Check later
