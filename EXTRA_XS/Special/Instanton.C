@@ -478,6 +478,7 @@ namespace EXTRAXS {
 XS_instanton::XS_instanton(const External_ME_Args& args) : ME2_Base(args)
 {
   DEBUG_INFO("now entered EXTRAXS::XS_instanton ...");
+  m_sintt           = 0;
   Settings& s       = Settings::GetMainSettings();
   m_model           = s["INSTANTON_MODEL"].SetDefault(1).Get<int>();
   if (m_model!=1 && m_model!=2)
@@ -813,6 +814,7 @@ DECLARE_TREEME2_GETTER(EXTRAXS::XS_instanton,"XS_instanton")
 Tree_ME2_Base *ATOOLS::Getter<PHASIC::Tree_ME2_Base,PHASIC::External_ME_Args,EXTRAXS::XS_instanton>::
 operator()(const External_ME_Args& args) const
 {
+  if (!args.m_source.empty() && args.m_source!="Internal") return NULL;
   if (MODEL::s_model->Name()!="SM") return NULL;
   const Flavour_Vector fl=args.Flavours();
   if (fl.size()!=3) return NULL;
