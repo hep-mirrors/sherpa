@@ -237,6 +237,10 @@ double LF_VV1S0_Quarkonia_II::operator()(
   // Reconstruct the invariant without selecting an evolution scheme.
   const double V = (Q2-M2-mb2)*y/z-M2;
   if (IsBad(V) || !(V >= z*M2/(1-z))) return 0.;
+  // For massless incoming legs, ConstructIIDipole uses zt=z+y.
+  // Exclude impossible recoil before the enhanced accept/reject step.
+  if (mb2 == 0. && p_ms->Mass2(m_flavs[0]) == 0. &&
+      p_ms->Mass2(m_flavs[1]) == 0. && (V+M2)*(1-z-y) < M2) return 0.;
   const double r = (1-z)-z*M2/V;
   // Same collinear -z crossing as IF. Convert dV to dt/t and call JII
   // once, following FFV_II's sampled-z flux/PDF convention.
