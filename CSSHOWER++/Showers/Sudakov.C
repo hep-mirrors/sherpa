@@ -365,8 +365,7 @@ void Sudakov::AddOctetMesonSplittingFunctions(Model_Base *md,
 }
 
 void Sudakov::AddGluonThresholds(Model_Base *md) {
-  Running_AlphaS as = md->ScalarConstant("alpha_S");
-  list<kf_code> c_octetvectors = {kf_3S1_c, kf_1S0_c}; 
+  list<kf_code> c_octetvectors = {kf_3S1_c};
   ST_Set *stset;
   m_stmap[Flavour(kf_gluon)] = stset = new ST_Set;
   double arg;
@@ -376,8 +375,8 @@ void Sudakov::AddGluonThresholds(Model_Base *md) {
     double m = 0.0;
     if (Flavour(*octit).IsB_Hadron()) m = ATOOLS::Flavour(kf_b).Mass(true);
     else if (Flavour(*octit).IsC_Hadron()) m = ATOOLS::Flavour(kf_c).Mass(true);
-        arg = 0.5 * (M_PI * as(sqr(2 * m)) / (24 * pow(m, 3))) *
-          GetLDME(*octit) * (1. - (11. / 6. * v8_2));
+    // alpha_s is suplied at evaluation time.
+    arg = 0.5 * M_PI / (24 * pow(m, 3)) * GetLDME(*octit);
     if (IsBad(arg) || arg < 0.)
       THROW(fatal_error, "Invalid physical gluon-to-octet transition exponent");
     One2One_Transition_Base t(Flavour(kf_gluon), Flavour(*octit), arg, 1);
@@ -796,7 +795,13 @@ int Sudakov::Generate(Parton *split,Parton *spect,
         // FF needs timelike pair-production phase space. FI keeps a
         // spacelike momentum transfer; its mass limit is PDF support in r*eta.
         if (p_spect->GetType()==pst::FS && !(tr_Q2>tr_thr)) continue;
-        const double physical_arg = tr_phw * transit->SudArg();
+        // Temporary hard/shower comparison: use the converting gluon's beam
+        // pT, not the mass threshold that orders the transition. With Born
+        // dijets and METS{H_T2/4}, this equals the hard-event mu_R^2.
+        const double coupling_scale = p_split->Momentum().PPerp2();
+        if (IsBad(coupling_scale) || coupling_scale <= 0.) continue;
+        const double alpha_s = (*MODEL::as)(coupling_scale);
+        const double physical_arg = tr_phw * transit->SudArg() * alpha_s;
         if (IsBad(physical_arg))
           THROW(fatal_error, "Invalid gluon-to-octet transition probability");
         if (physical_arg <=  0.) continue;
