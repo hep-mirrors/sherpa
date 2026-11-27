@@ -60,6 +60,10 @@ TEST_CASE("YFS options: every value survives print and parse", "[YFS][Options]")
   // a table with a gap: 0, 1, 4
   CheckRoundTrip<sub8fsrsub::code>({sub8fsrsub::generation, sub8fsrsub::point,
                                     sub8fsrsub::blend});
+  CheckRoundTrip<beta1belowxcut::code>({beta1belowxcut::flux,
+                                        beta1belowxcut::next_to_soft});
+  CheckRoundTrip<beta2belowxcut::code>({beta2belowxcut::none,
+                                        beta2belowxcut::next_to_soft});
 }
 
 TEST_CASE("YFS options: names are case-insensitive", "[YFS][Options]") {
@@ -110,4 +114,24 @@ TEST_CASE("YFS: MODE leaves YFS off for the values Photons++ reads", "[YFS][Opti
     CHECK_NOTHROW(m = ParseTag<yfsmode::code>(tag));
     CHECK(m == yfsmode::off);
   }
+}
+
+TEST_CASE("YFS options: IF_VIRTUAL and RV_MODE, removed values are fatal", "[YFS][Options]") {
+  using namespace YFS;
+  CheckRoundTrip<ifvirtual::code>({ifvirtual::tchannel_exact, ifvirtual::tbvirt_exact_ir,
+                                   ifvirtual::tbvirt});
+  CheckRoundTrip<rvmode::code>({rvmode::remainder_own_legs, rvmode::legacy});
+  // removed: the wrong one-in-one-out B, the s-channel IF subtraction and the
+  // regulator-dependent real-virtual remainder
+  CHECK_THROWS(ParseTag<ifvirtual::code>("exact"));
+  CHECK_THROWS(ParseTag<ifvirtual::code>("s_channel"));
+  CHECK_THROWS(ParseTag<rvmode::code>("remainder"));
+  CHECK_THROWS(ParseTag<rvmode::code>("1"));
+}
+
+TEST_CASE("YFS: GENERATION_PROBE round trip", "[YFS][Options]") {
+  using namespace YFS;
+  CheckRoundTrip<genprobe::code>({genprobe::none, genprobe::collinear_isr});
+  CHECK_THROWS(ParseTag<genprobe::code>("stages"));
+  CheckRoundTrip<beta02on::code>({beta02on::born, beta02on::beta1, beta02on::beta1_rv_squared});
 }

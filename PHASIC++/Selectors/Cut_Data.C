@@ -57,7 +57,11 @@ void Cut_Data::Init(int _nin,const Flavour_Vector &_fl) {
     scut_save[i]   = new double[ncut];
     energymin[i]   = Max(0.,fl[i].SelMass());
     if (fl[i].IsKK()) energymin[i] = 0.;
-    smin += energymin_save[i] = energymin[i];
+    energymin_save[i] = energymin[i];
+    // s' is bounded by the final-state masses only: adding the incoming
+    // masses as well put the floor at (2(m_mu + m_e))^2 for mu e -> mu e
+    // with massive beams and cut away the hard collinear ISR region
+    if (i >= nin) smin += energymin[i];
     etmin[i]       = 0.;
   }
   smin = sqr(smin);

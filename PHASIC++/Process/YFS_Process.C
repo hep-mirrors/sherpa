@@ -19,6 +19,7 @@
 #include "ATOOLS/Org/Exception.H"
 #include "ATOOLS/Org/MyStrStream.H"
 #include "ATOOLS/Org/Scoped_Settings.H"
+#include <set>
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Phys/Hard_Process_Variation_Generator.H"
 #include "ATOOLS/Phys/Weight_Info.H"
@@ -46,7 +47,6 @@ YFS_Process::YFS_Process
   m_lastxs= 0.0;
   RegisterDefaults();
   static bool ref(false);
-  // m_gens.LoadGenerator(m_name);
   p_apmap = pmap;
 }
 
@@ -73,8 +73,58 @@ YFS_Process::~YFS_Process() {
   // Initialization_Handler, so deleting it here was a double free as soon as
   // there was more than one process.
   if (p_apmap) delete p_apmap;
-  // if (p_rampl) delete p_rampl;
   if (p_gen) delete p_gen;
+}
+
+namespace {
+
+  std::string FlavourKey(const ATOOLS::Flavour_Vector &fl)
+  {
+    std::string key;
+    for (const ATOOLS::Flavour &f : fl) key += ATOOLS::ToString((long)f) + ",";
+    return key;
+  }
+
+  //! every YFS process of the run by its flavours, for UnderlyingBorn()
+  std::map<std::string, PHASIC::YFS_Process*> &YFSProcesses()
+  {
+    static std::map<std::string, PHASIC::YFS_Process*> procs;
+    return procs;
+  }
+
+  /*
+    The flavours of the 2 -> 2 Born under a final state with QCD partons: the
+    beams and the one quark pair, with the gluons dropped. Empty when there is
+    nothing to drop. More than one quark pair has no unique underlying Born
+    without a clustering history: refused.
+  */
+  ATOOLS::Flavour_Vector UnderlyingBornFlavours(const ATOOLS::Flavour_Vector &fl)
+  {
+    ATOOLS::Flavour_Vector born(fl.begin(), fl.begin() + 2);
+    // a container multiplicity (e.g. 93 93 93): the container 2 -> 2, the
+    // channel's quark pair is picked per event (Underlying_Born::ChannelFlavours)
+    bool allcontainer(fl.size() > 4);
+    for (size_t i(2); i < fl.size(); ++i)
+      if (fl[i].Size() < 2 || !fl[i].Includes(ATOOLS::Flavour(kf_gluon))) allcontainer = false;
+    if (allcontainer) {
+      born.push_back(fl[2]);
+      born.push_back(fl[3]);
+      return born;
+    }
+    size_t ngluons(0);
+    for (size_t i(2); i < fl.size(); ++i) {
+      if (fl[i].IsGluon()) ++ngluons;
+      else born.push_back(fl[i]);
+    }
+    if (ngluons == 0) return ATOOLS::Flavour_Vector();
+    size_t nquarks(0);
+    for (size_t i(2); i < born.size(); ++i) if (born[i].Strong()) ++nquarks;
+    if (born.size() != 4 || nquarks != 2 || born[2] != born[3].Bar())
+      THROW(not_implemented, "YFS ISR on an underlying Born needs a final state of"
+            " one quark pair and gluons.");
+    return born;
+  }
+
 }
 
 void YFS_Process::Init(const Process_Info &pi,
@@ -84,7 +134,6 @@ void YFS_Process::Init(const Process_Info &pi,
 {
   for (size_t beam=0;beam<2;++beam) {
       yfs->SetInFlav(pi.ExtractFlavours()[beam]);
-      // yfs->SetBeam(p_beamspectra);
   }
   Process_Info mpi(pi);
   mpi.m_special+=" YFS";
@@ -116,21 +165,21 @@ void YFS_Process::Init(const Process_Info &pi,
     {
       rpi.m_maxcpl[i] += rpi.m_fi.m_nlocpl[i];
     }
-    rpi.m_fi.m_ps.push_back(Subprocess_Info(kf_photon, "", ""));
+    // electron-ion running: the real photon couples to the lepton line only
+    // (QED on the lepton line, no quark-line or interference pieces)
+    rpi.m_fi.m_ps.push_back(Subprocess_Info(p_yfs->LeptonHadron() ? kf_ISR_photon
+                                                                : kf_photon, "", ""));
     p_realproc = InitProcess(rpi, nlo_type::real, false);
     // The real correction evaluates one partonic subprocess, which
     // YFS_Handler::SetChannelFlavours picks per channel, but only with ISR
     // (see there); the final-state masses enter the photon phase space
     // otherwise.
     if (p_realproc->IsGroup() && p_realproc->Size() > 1 &&
-        p_yfs->Mode() != YFS::yfsmode::isr)
+        p_yfs->Mode() != YFS::yfsmode::isr && !p_yfs->LeptonHadron())
       THROW(not_implemented, "YFS real corrections with a container final "
             "state (e.g. 93) need YFS: MODE: ISR; otherwise list the "
             "processes one by one (e.g. 11 -11 -> 1 -1, 11 -11 -> 2 -2, ...).");
-    // p_realproc->SetLookUp(false);
     p_realproc->SetParent(this);
-    // p_realproc->FillProcessMap(p_apmap);
-    // p_realproc->SetLookUp(true);
     if (p_yfs->EnsureNLO()->NeedsRealProvider()) {
       p_yfsreal = new YFS::Real(rpi);
       p_yfsreal->SetProc(p_realproc);
@@ -165,8 +214,11 @@ void YFS_Process::Init(const Process_Info &pi,
     bool chargedin(false), chargedout(false);
     for (size_t i(0); i < vfl.size(); ++i)
       if (vfl[i].Charge() != 0.) (i < vnin ? chargedin : chargedout) = true;
-    if (extloop && ((p_yfs->Mode() == YFS::yfsmode::isr && chargedout) ||
-                    (p_yfs->Mode() == YFS::yfsmode::fsr && chargedin)))
+    // Loop_Generator ISR (EXTRA_XS/NLO/ISRVirtual.C) is the initial-state vertex
+    // only, which is what MODE ISR subtracts
+    const bool fullloop(extloop && vpi.m_loopgenerator != "ISR");
+    if (fullloop && ((p_yfs->Mode() == YFS::yfsmode::isr && chargedout) ||
+                     (p_yfs->Mode() == YFS::yfsmode::fsr && chargedin)))
       THROW(fatal_error, std::string("YFS: MODE ") +
             (p_yfs->Mode() == YFS::yfsmode::isr ? "ISR" : "FSR") +
             " with Loop_Generator " + vpi.m_loopgenerator + ": the loop "
@@ -307,11 +359,16 @@ void YFS_Process::Init(const Process_Info &pi,
     p_yfsvv->SetProc(p_bornproc);
   }
   p_bornproc->SetLookUp(false);
-  // p_bornproc->SetParent(p_bornproc);
   p_bornproc->SetSelected(this);
+  YFSProcesses()[FlavourKey(Flavours())] = this;
+  if (p_yfs->UseACRAIC() && p_yfs->Mode() == YFS::yfsmode::isr)
+    m_underlyingflavs = UnderlyingBornFlavours(Flavours());
   // The handler is shared with every other process, so hand it this process's
   // providers now and again whenever this process becomes the selected one.
-  MakeActive();
+  // The underlying Born may not be set up yet: it is looked up on first use.
+  ActivateProviders();
+  p_yfs->resetparticles();
+  p_yfs->SetFlavours(Flavours());
   FindResonances();
 }
 
@@ -321,20 +378,83 @@ void YFS_Process::MakeActive()
   // (re)pointed here: the flavours/particles and the NLO ME providers. Keep
   // these two in step -- a handler carrying one process's flavours and
   // another's loop ME is how the multi-process breakage showed up.
+  // The providers and groups go first: setting the flavours points ACRAIC and
+  // the real providers at this process's channel inside them, and with
+  // several process blocks the handler still holds the previous block's.
+  p_yfs->SetUnderlyingBorn(UnderlyingBorn());
+  ActivateProviders();
   p_yfs->resetparticles();
   p_yfs->SetFlavours(Flavours());
+}
+
+void YFS_Process::ActivateProviders()
+{
   p_yfs->EnsureNLO()->SetProviders(p_yfsvirt, p_yfsreal, p_yfsrealvirt,
                              p_yfsrealreal, p_yfsvv);
-  // Processes whose Comix amplitudes ACRAIC can use instead of hand-coding the
-  // spin structure (see Acraic_Base::ComixBornAmplitude).
-  p_yfs->SetAcraicProcs(p_bornproc, p_realproc);
   for (size_t n(3); n < m_yfsrealn.size(); ++n)
     p_yfs->EnsureNLO()->SetRealProvider(n, m_yfsrealn[n]);
   for (size_t n(2); n < m_yfsrealvirtn.size(); ++n)
     p_yfs->EnsureNLO()->SetRealVirtualProvider(n, m_yfsrealvirtn[n]);
+  // Processes whose Comix amplitudes ACRAIC can use instead of hand-coding the
+  // spin structure (see Acraic_Base::ComixBornAmplitude).
+  p_yfs->SetAcraicProcs(p_bornproc, p_realproc);
   p_yfs->SetNoBorn(m_noborn);
 }
 
+double YFS_Process::BornXS(const Vec4D_Vector &p, const Flavour_Vector &fl)
+{
+  // As the underlying Born of another process this one never sees its own
+  // events, so its selectors are run here: Comix evaluates nothing (and
+  // ACRAIC's Born spin amplitudes would be stale) while their result is false.
+  Process_Base *born(BornChannel(p_bornproc, fl));
+  if (!born->Trigger(p)) return 0.;
+  return born->Get<Single_Process>()->Partonic(p, Variations_Mode::nominal_only);
+}
+
+/*
+  The member of the Born group proc with the flavours fl (the final state as
+  a set): a container process (e.g. 93 93) is a group of partonic channels.
+  A single process is returned as it is.
+*/
+Process_Base *YFS_Process::BornChannel(Process_Base *proc, const Flavour_Vector &fl)
+{
+  if (!proc->IsGroup()) return proc;
+  std::multiset<long> want;
+  for (size_t i(2); i < fl.size(); ++i) want.insert((long)fl[i]);
+  for (size_t i(0); i < proc->Size(); ++i) {
+    Process_Base *c(BornChannel((*proc)[i], fl));
+    if (c == nullptr || c->IsGroup()) continue;
+    const Flavour_Vector &cf(c->Flavours());
+    if (cf.size() != fl.size() || cf[0] != fl[0] || cf[1] != fl[1]) continue;
+    std::multiset<long> have;
+    for (size_t j(2); j < cf.size(); ++j) have.insert((long)cf[j]);
+    if (have == want) return c;
+  }
+  if (proc == p_bornproc)
+    THROW(fatal_error, "YFS: " + proc->Name() + " has no channel with the "
+          "underlying Born's flavours.");
+  return nullptr;
+}
+
+const YFS::YFS_Handler::Underlying_Born *YFS_Process::UnderlyingBorn()
+{
+  if (m_underlyingflavs.empty()) return nullptr;
+  if (!m_underlying) {
+    auto donor(YFSProcesses().find(FlavourKey(m_underlyingflavs)));
+    if (donor == YFSProcesses().end())
+      THROW(fatal_error, "YFS: " + Name() + " takes its QED weight from the"
+            " underlying Born, which is not a process of this run. Add it (with"
+            " multi-jet merging, the lowest multiplicity).");
+    YFS_Process *born(donor->second);
+    m_underlying.reset(new YFS::YFS_Handler::Underlying_Born);
+    m_underlying->m_flavs = m_underlyingflavs;
+    m_underlying->m_activate = [born]() { born->ActivateProviders(); };
+    m_underlying->m_restore = [this]() { ActivateProviders(); };
+    m_underlying->m_born = [born](const Vec4D_Vector &p, const Flavour_Vector &fl)
+      { return born->BornXS(p, fl); };
+  }
+  return m_underlying.get();
+}
 
 Process_Base* YFS_Process::InitProcess
 (const Process_Info &pi, nlo_type::code nlotype, const bool real)
@@ -375,7 +495,6 @@ bool YFS_Process::CalculateTotalXSec(const std::string &resultpath,
   exh->AddTerminatorObject(p_int);
   double var(p_int->TotalVar());
   msg_Info() << METHOD << "(): Calculate xs for '"
-             // << m_name << "' (" << (p_gen ? p_gen->Name() : "") << ")" << std::endl;
              << m_name <<  std::endl;
   double totalxsborn(psh->Integrate() / rpa->Picobarn());
   // With YFS: Integrate_NLO false (default) CalculateBeta() returns at once
@@ -449,6 +568,23 @@ Cluster_Amplitude *YFS_Process::CreateAmplitude(const NLO_subevt *sub) const
 
 
 
+/*
+  The share of the group's event weight that the selected channel carries:
+  its part of the nominal, Last(channel)/Last(group). An event the nominal
+  vetoes (MEPS: a jet resolved between Q_cut x 0.5 and Q_cut) has a zero
+  nominal but non-zero variation columns (QCUT0.5). Its nominal share is
+  undefined, and setting it to zero erased those columns; the channel's
+  selection probability is used instead. Any share that sums to one over
+  the channels keeps every column unbiased, as the Matrix_Element_Handler
+  divides by the selection probability.
+*/
+double YFS_Process::ChannelShare(Process_Base *group, Process_Base *channel,
+                                 const double selprob) const
+{
+  if (group->Last() != 0.0) return channel->Last() / group->Last();
+  return selprob;
+}
+
 void YFS_Process::SelectBornChannel(Weight_Info *winfo, const int wmode)
 {
   /*
@@ -461,9 +597,50 @@ void YFS_Process::SelectBornChannel(Weight_Info *winfo, const int wmode)
     share of the group weight, Last(child)/Last(group), and the
     Matrix_Element_Handler divides by the child's selection weight as for any
     group, which together reproduces the group sum on average.
+
+    YFS: CHANNEL_SELECTION picks the child:
+      point_weight (default): with probability |Last(child)| / sum |Last| at
+        this phase-space point, the event carrying Last(child)/Last(group) / p
+        and SelectionWeight(leaf)/SelectionWeight(this process), which undoes
+        the Matrix_Element_Handler's division by the leaf's selection weight.
+        All children are evaluated at the point anyway, so the choice adds no
+        variance. A child whose integrated cross section is near zero or
+        negative (fitted charm at a frozen low PDF scale in e p) is otherwise
+        starved of events while being sizeable where the analysis looks.
+      selection_weight: as Process_Group::OneEvent, with probability
+        SelectionWeight(child) / sum of them.
   */
+  enum class channel_selection { point_weight, selection_weight };
+  static const channel_selection chsel(
+    Settings::GetMainSettings()["YFS"]["CHANNEL_SELECTION"]
+    .SetDefault("point_weight").Get<std::string>() == "selection_weight"
+    ? channel_selection::selection_weight : channel_selection::point_weight);
   Process_Base *sel(p_bornproc);
   double share(1.0);
+  bool pointsel(chsel == channel_selection::point_weight);
+  while (sel->IsGroup() && pointsel) {
+    double asum(0.0);
+    for (size_t i(0); i<sel->Size(); ++i)
+      if ((*sel)[i]->Integrator()->SelectionWeight(wmode) > 0.0)
+        asum+=std::abs((*sel)[i]->Last());
+    if (!(asum>0.0) || sel->Last()==0.0) break;
+    Process_Base *next(NULL);
+    double disc(asum*ran->Get()), pnext(0.0);
+    for (size_t i(0); i<sel->Size(); ++i) {
+      if (!((*sel)[i]->Integrator()->SelectionWeight(wmode) > 0.0)) continue;
+      const double a(std::abs((*sel)[i]->Last()));
+      if (!(a>0.0)) continue;
+      next=(*sel)[i];
+      pnext=a/asum;
+      disc-=a;
+      if (disc<=0.0) break;
+    }
+    share*=next->Last()/sel->Last()/pnext;
+    sel=next;
+  }
+  if (pointsel && !sel->IsGroup() && sel!=p_bornproc)
+    share*=sel->Integrator()->SelectionWeight(wmode)
+      /Integrator()->SelectionWeight(wmode);
   while (sel->IsGroup()) {
     double sum(0.0);
     for (size_t i(0); i<sel->Size(); ++i)
@@ -471,15 +648,17 @@ void YFS_Process::SelectBornChannel(Weight_Info *winfo, const int wmode)
     if (!(sum>0.0))
       THROW(fatal_error,"No channel of "+sel->Name()+" has a selection weight.");
     Process_Base *next(NULL);
+    double nextsw(0.0);
     double disc(sum*ran->Get());
     for (size_t i(0); i<sel->Size(); ++i) {
       const double sw((*sel)[i]->Integrator()->SelectionWeight(wmode));
       if (!(sw>0.0)) continue;
       next=(*sel)[i];
+      nextsw=sw;
       disc-=sw;
       if (disc<=0.0) break;
     }
-    share*=sel->Last()!=0.0 ? next->Last()/sel->Last() : 0.0;
+    share*=ChannelShare(sel,next,nextsw/sum);
     sel=next;
   }
   p_bornproc->SetSelected(sel);
@@ -513,8 +692,6 @@ Weight_Info *YFS_Process::OneEvent(const int wmode,ATOOLS::Variations_Mode varmo
   Weight_Info *winfo(NULL);
   winfo = p_int->PSHandler()->OneEvent(this, varmode, mode);
   if (winfo) SelectBornChannel(winfo, wmode);
-  // PRINT_VAR(METHOD);
-  // if(p_realproc) OneRealEvent();
   return winfo;
 }
 
@@ -532,9 +709,6 @@ void YFS_Process::FindResonances() {
 }
 
 void YFS_Process::OneRealEvent(){
-  // Vec4D_Vector &p(p_yfs);
-  // Cluster_Amplitude *rampl;
-  // Cluster_Amplitude(rampl);
   Weight_Info *winfo(NULL);
 }
 

@@ -34,11 +34,19 @@ namespace YFS {
       //! the EEX correction of the event (N1_PROBE)
       double corr_eex = 0.;
       double corr_acraic_nob02 = 0., corr_acraic_novp = 0.;
+      //! ACRAIC: BETA2_VIRTUAL factorised: v on the beta_2 terms, |A_2 + (v/2) A_2|^2 - |A_2 + (v/2) A_1|^2
+      double b2v_acraic = 0.;
+      //! the ACRAIC column without it (ACRAIC_NO_B2V)
+      double corr_acraic_nob2v = 0.;
       //! ACRAIC_RVNLL shift
       double rvnll_shift = 0.;
       //! ACRAIC_NO_LOOP2 shift: minus the two-photon one-loop residual (LOOP_BETA_MAX 2)
       double loop2_shift = 0.;
+      //! ACRAIC_NO_RV2 shift: minus the photons' dv^2 terms (BETA0_2_ON beta1_rv_squared)
+      double rv2_shift = 0.;
       double tnp_vhalf = 0., vext_fo = 0., dyif_fo = 0., dv2_acraic = 0.;
+      //! exponent shift of the final-final pairs that do not radiate (ApplyIFFormFactorCut)
+      double dycross_fo = 0.;
       //! TNP_IFI: the charge-odd part of v; FIXED_ORDER_STREAM ORDER 2:
       //! delta^(2) of BETA0_2 and the real-virtual remainder beyond (1 + v/2)
       double tnp_vif = 0., d2_fo = 0., rvrem_fo = 0.;
@@ -80,6 +88,10 @@ namespace YFS {
     double AcraicRealVirtualHelicityRemainder();
     //! the two-photon one-loop residual of the last AcraicRealVirtualHelicityRemainder
     double m_rloop = 0.;
+    //! the per-photon dv of the last averaged or hybrid real-virtual remainder
+    std::vector<double> m_lastdv;
+    //! ACRAIC: BETA0_2_ON beta1_rv_squared: sum_j ((v+dv_j)^2 - v^2)/8 on M_1j
+    double AcraicRealVirtualSquaredRho(double v) const;
     //! ACRAIC's photon index -> YFS.NLO's real-virtual dv (and its m_rvdv entry);
     //! photons before first keep their dv
     int MatchRealVirtualDV(std::vector<double> &dv, size_t first = 0,

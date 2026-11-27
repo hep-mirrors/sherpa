@@ -196,21 +196,21 @@ double Define_Dipoles::CalculateVirtualSub() {
   double sub(0);
   if(m_dim_reg==1) return CalculateVirtualSubEps();
   for (auto &D : m_set.ByType(dipoletype::initial)) {
-    sub += D.ChargeNorm()*p_yfsFormFact->BVirtGeneral(D, sqrt(m_s) / 2.);
+    sub += D.ChargeNorm()*p_yfsFormFact->BVirt(D);
   }
   for (auto &D : m_set.FF()) {
     if(m_mode==yfsmode::fsr) sub += -D.m_QiQj*p_yfsFormFact->BVV_full(D, m_photonMass, sqrt(m_s) / 2., 3);
-    else sub += D.ChargeNorm()*p_yfsFormFact->BVirtGeneral(D, sqrt(m_s) / 2.);
+    else sub += D.ChargeNorm()*p_yfsFormFact->BVirt(D);
   }
 
   for (auto &D : m_set.IF()){
-    sub += D.ChargeNorm()*p_yfsFormFact->BVirtGeneral(D, sqrt(m_s) / 2.);
+    sub += D.ChargeNorm()*p_yfsFormFact->BVirt(D);
   }
   // Pole-scheme decay stage: its exponent is in the YFS weight, so its virtual B
   // is subtracted like every other dipole's.
   if (DecayVirtualSubtraction())
     for (auto &D : m_set.Decay())
-      sub += D.ChargeNorm()*p_yfsFormFact->BVirtGeneral(D, sqrt(m_s) / 2.);
+      sub += D.ChargeNorm()*p_yfsFormFact->BVirt(D);
   return sub;
 }
 
@@ -219,20 +219,18 @@ double Define_Dipoles::CalculateVirtualSub() {
   same B the exponent carries (YFS_Form_Factor::IFForFac).
     tbvirt_exact_ir: BVirtT_eps with the exact massive IR coefficient: exact poles for
                      any masses, TBvirt's finite part (a small remainder v').
-    exact:           BVirtGeneralEps, the massive one-in-one-out B (any masses); its
-                     finite part leaves a large remainder for a light leg.
+    tchannel_exact:  BVirtTExact_eps, the one-in-one-out B in closed form, exact for
+                     any masses (default).
     tbvirt:          BVirtT_eps (KKMC's TBvirt): its IR coefficient needs one leg with
                      m^2 << |t|, so it is wrong for a heavy line (the muon of mu e -> mu e).
-    s_channel:       BVV_full_eps, whose finite part differs from the exponent's TBvirt.
 */
 DivArrD Define_Dipoles::IFVirtualBEps(YFS::Dipole &D) {
   switch (m_ifvirtual) {
   case ifvirtual::tbvirt_exact_ir: return p_yfsFormFact->BVirtT_eps(D, true);
-  case ifvirtual::exact:           return p_yfsFormFact->BVirtGeneralEps(D, sqrt(m_s) / 2.);
+  case ifvirtual::tchannel_exact:  return p_yfsFormFact->BVirtTExact_eps(D);
   case ifvirtual::tbvirt:          return p_yfsFormFact->BVirtT_eps(D, false);
-  case ifvirtual::s_channel:       return p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3);
   }
-  return p_yfsFormFact->BVirtT_eps(D, true);
+  return p_yfsFormFact->BVirtTExact_eps(D);
 }
 
 void Define_Dipoles::VirtualSubParts(double &ii, double &ff, double &ifi) {
@@ -249,11 +247,11 @@ void Define_Dipoles::VirtualSubParts(double &ii, double &ff, double &ifi) {
     return;
   }
   for (auto &D : m_set.ByType(dipoletype::initial))
-    ii += D.ChargeNorm()*p_yfsFormFact->BVirtGeneral(D, sqrt(m_s) / 2.);
+    ii += D.ChargeNorm()*p_yfsFormFact->BVirt(D);
   for (auto &D : m_set.FF())
-    ff += D.ChargeNorm()*p_yfsFormFact->BVirtGeneral(D, sqrt(m_s) / 2.);
+    ff += D.ChargeNorm()*p_yfsFormFact->BVirt(D);
   for (auto &D : m_set.IF())
-    ifi += D.ChargeNorm()*p_yfsFormFact->BVirtGeneral(D, sqrt(m_s) / 2.);
+    ifi += D.ChargeNorm()*p_yfsFormFact->BVirt(D);
 }
 
 /*
@@ -270,7 +268,7 @@ bool Define_Dipoles::DecayVirtualSubtraction() const {
 }
 
 /*
-  YFS: RV_MODE 1 with RR_MODE 1 (NLO_Base::CalculateRealVirtualRemainder):
+  YFS: RV_MODE remainder_own_legs with RR_MODE 1 (NLO_Base::CalculateRealVirtualRemainder):
   sum over the same dipoles and charge factors as CalculateVirtualSub of the
   real-soft integral B-tilde(K) (YFS_Form_Factor::BVR_full, mode 0), with the
   photon mass of the subtraction's regularisation: m_photonMass, or with
@@ -322,7 +320,6 @@ double Define_Dipoles::CalculateVirtualSubEps() {
     sub += D.ChargeNorm()*IFVirtualBEps(D);
     if(IsBad(sub.Finite())) {
       msg_Error()<<"YFS subtraction is Nan For dipole:"<<D<<std::endl;
-      // THROW(fatal_error, "YFS Subtraction fails");
     }
   }
   /*
@@ -383,12 +380,10 @@ double Define_Dipoles::FormFactorSum(){
   for(auto &D: m_set.ByType(dipoletype::initial)){
     form+= D.ChargeNorm()*p_yfsFormFact->BVR_full(D, sqrt(m_s)/2);
   }
-  // if(!m_hidephotons){
       for(auto &D: m_set.FF()){
         form+= D.ChargeNorm()*p_yfsFormFact->BVR_full(D, sqrt(D.Sprime())/2); 
         form-= CoulombSubtraction(D);
       }
-    // }
   form += FormFactorSumIF();
   form += FormFactorSumDecay();
   return form;
@@ -608,6 +603,53 @@ double Define_Dipoles::FormFactorShiftToRegionFinal(double emin){
 }
 
 
+double Define_Dipoles::FormFactorShiftNonRadiating(double emin){
+  if (!m_ifi) return 0.;   // no interference between emitters: nothing explicit to match
+  if (m_nonradff == nonradiatingff::inclusive) return 0.;
+  const SoftRegion gen(SoftRegion::Lab(emin, "P-gen"));
+  double shift(0.);
+  for (auto &D : m_set.FF()) {
+    if (Radiates(D)) continue;
+    Vec4D p1, p2;
+    D.LegsBeforeRadiation(p1, p2);
+    const double mp1(p1.Mass()), mp2(p2.Mass());
+    shift += D.ChargeNorm()
+             *(p_yfsFormFact->BVR_full(gen, p1, p2, mp1, mp2, m_photonMass, 0)
+               - p_yfsFormFact->BVR_full(p_yfsFormFact->ExponentRegion(D, sqrt(D.Sprime())/2),
+                                         p1, p2, mp1, mp2, m_photonMass, 0));
+  }
+  return shift;
+}
+
+
+double Define_Dipoles::CalculateRealSubNonRadiating(const Vec4D &k) {
+  double sub(0);
+  if (!m_ifi || m_nonradff == nonradiatingff::inclusive) return sub;
+  for (auto &D : m_set.FF()) {
+    if (Radiates(D)) continue;
+    sub += D.Eikonal(k, D.GetBornMomenta(0), D.GetBornMomenta(1));
+  }
+  return sub;
+}
+
+
+double Define_Dipoles::FormFactorSumCrossLine(double omega){
+  auto cross = [](const YFS::Dipole &D) {
+    return D.GetFlav(0).Kfcode() != D.GetFlav(1).Kfcode();
+  };
+  double form = 0;
+  for (auto &D: m_set.ByType(dipoletype::initial))
+    if (cross(D)) form += D.ChargeNorm()*p_yfsFormFact->BVR_full(D, sqrt(m_s)/2);
+  for (auto &D: m_set.FF())
+    if (cross(D)) form += D.ChargeNorm()*p_yfsFormFact->BVR_full(D, sqrt(D.Sprime())/2)
+                          - CoulombSubtraction(D);
+  if (m_ifisub)
+    for (auto &D: m_set.IF())
+      if (cross(D)) form += D.ChargeNorm()*p_yfsFormFact->IFForFac(D, omega);
+  return form;
+}
+
+
 double Define_Dipoles::FormFactorSumIF(double omega){
   if (!m_ifisub) return 0.;
   double form = 0;
@@ -696,15 +738,11 @@ double Define_Dipoles::CalculateRealSubEEX(const Vec4D &k) {
   for (auto &D : m_set.ByType(dipoletype::initial)) {
     sub += D.Eikonal(k, D.GetBornMomenta(0), D.GetBornMomenta(1));
   }
-  static const bool rad(ATOOLS::Settings::GetMainSettings()["YFS"]
-                        ["REAL_CRUDE_RADIATING"].SetDefault(false).Get<bool>());
+  // the generation density: only the pairs the photons were generated from
   for (auto &D : m_set.FF()) {
-    if (rad && !D.IsResonance()) continue;
+    if (!Radiates(D)) continue;
     sub += D.Eikonal(k, D.GetBornMomenta(0), D.GetBornMomenta(1));
   }
-  // for (auto &D : m_set.IF()) {
-  //   sub += D.Eikonal(k, D.GetBornMomenta(0), D.GetBornMomenta(1));
-  // }
 
   return sub;
 }
@@ -760,7 +798,6 @@ double Define_Dipoles::CalculateFlux(const Vec4D &k){
       sq = (Q).Abs2();
       sx = (Q+k).Abs2();
       flux += (sq/sx);
-      // flux = Propagator(sx)/Propagator(sq);
     }
     return flux/m_set.FF().size();
   }
@@ -791,7 +828,6 @@ double Define_Dipoles::CalculateFlux(const Vec4D &k, dipoletype::code &fluxtype)
       sq = (Q).Abs2();
       sx = (Q+k).Abs2();
       flux += (sq/sx);
-      // flux = Propagator(sx)/Propagator(sq);
     }
     return flux/m_set.FF().size();
   }

@@ -15,6 +15,8 @@ namespace PHASIC {
   protected:
 
     double m_lastxs, m_lastbxs, m_dsweight, m_lastflux;
+    //! YFS weight of the nominal call, reused by the scale/PDF variations
+    double m_lastyfsweight;
     ATOOLS::Weights_Map m_dadswgtmap;
     bool   m_zero, m_pdfcts, m_dads;
     size_t m_nfconvscheme;

@@ -97,6 +97,23 @@ namespace PHASIC {
     void     BuildCuts(Cut_Data *);
   };
 
+  /*!
+    sqrt(s') of the hard process: the invariant mass of every outgoing
+    particle but the photons, whatever the multiplicity (a Mass selector on a
+    container, e.g. [Mass, 93, 93], cuts every pair of jets instead). With
+    initial-state QED (a lepton PDF, YFS) it bounds the s' the hard process
+    is generated at: BuildCuts hands the lower edge to the s' channels.
+    Syntax: [SPrime, min, max] in GeV.
+  */
+  class SPrime_Selector : public Selector_Base {
+    double m_massmin, m_massmax;
+  public:
+    SPrime_Selector(Process_Base *const);
+    void     SetRange(double,double);
+    bool     Trigger(ATOOLS::Selector_List &);
+    void     BuildCuts(Cut_Data *);
+  };
+
   class IQ2_Selector : public Selector_Base {
     double m_q2min, m_q2max;
     ATOOLS::Flavour m_flav1,m_flav2;
@@ -978,6 +995,63 @@ PrintInfo(std::ostream &str,const size_t width) const
 }
 
 
+
+/*--------------------------------------------------------------------
+
+  sqrt(s') Selector
+
+ --------------------------------------------------------------------*/
+
+SPrime_Selector::SPrime_Selector(Process_Base *const proc):
+  Selector_Base("SPrime_Selector",proc), m_massmin(0.), m_massmax(0.)
+{
+}
+
+bool SPrime_Selector::Trigger(Selector_List &sl)
+{
+  if (!m_on) return true;
+  Vec4D P;
+  for (size_t i=m_nin;i<sl.size();i++)
+    if (!sl[i].Flavour().IsPhoton()) P+=sl[i].Momentum();
+  const double mass(sqrt(Max(0.,P.Abs2())));
+  // the safety net of the Mass selector: an upper limit at E_CMS
+  return m_sel_log->CountingIdentity(mass-m_massmin>=-Accu() &&
+                                     mass-m_massmax<=Accu());
+}
+
+void SPrime_Selector::BuildCuts(Cut_Data *cuts)
+{
+  cuts->smin=ATOOLS::Max(cuts->smin,sqr(m_massmin));
+}
+
+void SPrime_Selector::SetRange(double min,double max)
+{
+  m_massmin=min;
+  m_massmax=Min(max,1.00000001*rpa->gen.Ecms());
+  m_smin=sqr(m_massmin);
+  m_on=true;
+}
+
+DECLARE_GETTER(SPrime_Selector,"SPrime",Selector_Base,Selector_Key);
+
+Selector_Base *ATOOLS::Getter<Selector_Base,Selector_Key,SPrime_Selector>::
+operator()(const Selector_Key &key) const
+{
+  Scoped_Settings s{ key.m_settings };
+  const auto parameters = s.SetDefault<std::string>({}).GetVector<std::string>();
+  if (parameters.size() != 3)
+    THROW(critical_error, "Invalid syntax, use [SPrime, min, max]");
+  SPrime_Selector *sel = new SPrime_Selector(key.p_proc);
+  sel->SetRange(s.Interprete<double>(parameters[1]),
+                s.Interprete<double>(parameters[2]));
+  return sel;
+}
+
+void ATOOLS::Getter<Selector_Base,Selector_Key,SPrime_Selector>::
+PrintInfo(std::ostream &str,const size_t width) const
+{
+  str<<"sqrt(s') selector: invariant mass of the final state without photons";
+}
 
 /*--------------------------------------------------------------------
 

@@ -51,6 +51,27 @@ namespace {
   }
 }
 
+/*
+  YFS: Dim_Reg false subtracts the photon-mass B (YFS_Form_Factor::BVirt), but the
+  loop provider's finite part is the dim.-reg. one. The dim.-reg. subtraction
+  (YFS_Form_Factor::BVV_full_eps, BVirtTExact_eps) is the photon-mass one with
+  ln(lambda^2) -> massph + ln(4 pi mu_IR^2/eps_scheme), so per dipole
+    B(lambda) - B_eps,finite = c (ln(lambda^2) - ln(4 pi mu_IR^2/eps_scheme)),
+  with c the coefficient of massph. The poles cancel when the loop's E1 m_factor
+  equals minus the subtraction's IR slot (the pole check in NLO_Virtual), i.e. the
+  sum of the c. So the loop in the photon-mass scheme is
+    V_fin + E1 m_factor (ln(lambda^2) - ln(4 pi mu_IR^2/eps_scheme)),
+  and V - B is the same in both schemes.
+*/
+double NLO_Base::PhotonMassLoopShift(PHASIC::Virtual_ME2_Base *lme, double e1,
+                                     const ATOOLS::Vec4D_Vector &p) const
+{
+  if (m_dim_reg || lme == nullptr || e1 == 0.) return 0.;
+  return e1*(log(sqr(m_photonMass))
+             - log(4.*M_PI*sqr(lme->IRscale())/lme->Eps_Scheme_Factor(p)));
+}
+
+
 double NLO_Base::KinematicsHash(const ATOOLS::Vec4D_Vector &p)
 {
   uint64_t h(0x9e3779b97f4a7c15ULL);
@@ -135,7 +156,10 @@ double NLO_Base::CalculateVirtual() {
   // is left as the call below leaves it (MirroredOneLoop)
   static const bool tnpifi(m_useacraic &&
     ATOOLS::Settings::GetMainSettings()["ACRAIC"]["TNP_STREAMS"].SetDefault(false).Get<bool>() &&
-    ATOOLS::Settings::GetMainSettings()["ACRAIC"]["TNP_IFI"].SetDefault(true).Get<bool>());
+    ATOOLS::Settings::GetMainSettings()["ACRAIC"]["TNP_IFI"].SetDefault(true).Get<bool>() &&
+    // TNP_IFI_SPLIT line takes the virtual as even: no mirrored loop
+    ATOOLS::Settings::GetMainSettings()["ACRAIC"]["TNP_IFI_SPLIT"]
+      .SetDefault(tnpifisplit::stage).Get<tnpifisplit::code>() != tnpifisplit::line);
   double vifmirror(0.);
   bool vifmirrorok(false);
   // YFS: VIRTUAL_FRACTION (see VirtualFraction above): no loop on this event,
@@ -200,6 +224,8 @@ double NLO_Base::CalculateVirtual() {
   // the poles are those of B(own legs), vb_ev = v + m_virt_subval/B stays V/B
   if (iflegshift && m_virt_sub && p_virt->p_loop_me->Mode() != 1)
     sub -= IFExponentLegShift()*m_rescale_alpha;
+  if (m_virt_sub && p_virt->p_loop_me->Mode() != 1)
+    virt += PhotonMassLoopShift(p_virt->p_loop_me.get(), p_virt->E1()*p_virt->m_factor*m_born, m_plab);
   m_virt_raw = virt; m_virt_subval = sub * m_born / m_rescale_alpha;
   if (m_acraic_compare && m_virt_sub && p_virt->p_loop_me->Mode() != 1) {
     double ii, ff, ifi;
@@ -282,7 +308,7 @@ double NLO_Base::CalculateVirtual() {
     }
     if (m_vifok) ++m_vifn; else ++m_viffail;
   }
-  // v of this event for the RV_MODE 1 remainder v_{n+1} - v
+  // v of this event for the RV_MODE remainder_own_legs remainder v_{n+1} - v
   if (m_born != 0. && !IsBad(m_oneloop)) {
     m_vborn = m_oneloop/m_born;
     m_vborn_ok = true;
@@ -314,8 +340,10 @@ bool NLO_Base::MirroredOneLoop(bool vcanon, Define_Dipoles *vsub, bool ownlegs,
     vsub->MakeDipoles(m_flavs, m_plab, m_plab);
     vsub->MakeDipolesIF(m_flavs, m_plab, m_plab);
   }
-  const double virtm(vcanon ? p_virt->CalcInFrame(pm, CanonicalBeamFrame(pm), m_born)
-                            : p_virt->Calc(pm, m_born));
+  double virtm(vcanon ? p_virt->CalcInFrame(pm, CanonicalBeamFrame(pm), m_born)
+                      : p_virt->Calc(pm, m_born));
+  if (m_virt_sub && p_virt->p_loop_me->Mode() != 1)
+    virtm += PhotonMassLoopShift(p_virt->p_loop_me.get(), p_virt->E1()*p_virt->m_factor*m_born, pm);
   onem = virtm - subm*m_born/m_rescale_alpha;
   if (p_virt->p_loop_me->Mode() == 1) onem /= m_rescale_alpha;
   return !IsZero(virtm) && !IsBad(onem);
@@ -414,7 +442,7 @@ void NLO_Base::AddEWHigherOrder() {
 }
 
 /*
-  RV_MODE 1: the Born's v with the subtraction on the Born point's OWN legs,
+  RV_MODE remainder_own_legs: the Born's v with the subtraction on the Born point's OWN legs,
   v_B = V_fin(m_plab)/B - B~(m_plab legs)/kappa, from the loop CalculateVirtual
   already evaluated..
 */

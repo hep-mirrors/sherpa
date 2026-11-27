@@ -253,8 +253,11 @@ void Acraic_Base::InfraredSubtractedME_0_0() {
   const bool stagelegs(cbl == crudebornlegs::stage && m_flavs.size() > 4);
   const bool genlegs(!stagelegs && (cbl == crudebornlegs::generator || m_flavs.size() > 4)
                      && m_prefsr.size() == m_flavs.size());
+  // ACRAIC: MULTIPHOTON_SCHEME balanced beyond 2 -> 2: the Born sits at the
+  // reduced point, the crude stays at the generator's
+  const bool generatorcrude(BalancedMultiphoton() && m_flavs.size() > 4);
   bool usered(crudeborn && m_flavs.size() >= 4
-              && m_cxbalignok && !realpoint
+              && m_cxbalignok && (!realpoint || generatorcrude)
               && (m_flavs.size() == 4 || genlegs || stagelegs));
   Amplitude Cred;
   double fluxred(1.);

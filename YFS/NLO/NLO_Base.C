@@ -133,9 +133,9 @@ NLO_Base::~NLO_Base() {
       m_rvNoVirt = rb[1];
     }
 #endif
-    msg_Debugging()<<"RV_MODE 1: pole mismatches > 1e-6: "<<m_rvPoleFail
+    msg_Debugging()<<"RV_MODE remainder_own_legs: pole mismatches > 1e-6: "<<m_rvPoleFail
              <<", photons without a Born virtual: "<<m_rvNoVirt<<std::endl;
-    msg_Debugging()<<"RV_MODE 1 (this rank): loop frame "<<RVLoopFrame()
+    msg_Debugging()<<"RV_MODE remainder_own_legs (this rank): loop frame "<<RVLoopFrame()
              <<", two-frame checks "<<m_rvLoopChecked<<", dropped as unstable "
              <<m_rvLoopUnstable<<", skipped in the beam cone (RV_BEAM_CONE) "
              <<m_rvBeamCone<<", initial-state photons skipped (REAL_VIRTUAL hybrid) "
@@ -190,6 +190,9 @@ void NLO_Base::SetProviders(YFS::Virtual *virt, YFS::Real *real,
                             YFS::RealVirtual *realvirt, YFS::RealReal *realreal,
                             YFS::VirtualVirtual *vv) {
   p_virt     = virt;
+  if (p_virt)
+    p_virt->SetAlignmentSource([this](const Vec4D_Vector &p, double &x) {
+      return CurrentAlignment(p, x); });
   p_real     = real;
   p_realvirt = realvirt;
   p_realreal = realreal;

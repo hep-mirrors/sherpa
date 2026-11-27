@@ -180,6 +180,26 @@ bool Acraic_Base::ComixRealAt(const Vec4D_Vector &pp, int hel, Amplitude &M1,
   return true;
 }
 
+bool Acraic_Base::ComixRealProjected(const Vec4D_Vector &pp, Amplitude M[2])
+{
+  YFS::Real_Correction *prov(RealProvider(1));
+  if (prov == NULL) return false;
+  const int nlg(Amplitude::s_nlegs);
+  if (pp.size() != m_flavs.size() + 1) return false;
+  const std::vector<METOOLS::Spin_Amplitudes> *amps(prov->ComixAmplitudesProjected(pp));
+  if (amps == NULL || amps->empty()) return false;
+  const METOOLS::Spin_Amplitudes &sa((*amps)[0]);
+  if ((int)sa.size() != NumLegSubsets<int>(nlg + 1)) return false;
+  const int nh(Amplitude::NHel());
+  for (int ih(0); ih < 2; ++ih) {
+    const int hgi(FlipLegs(HelicityBit<int>(ih == 0 ? 1 : -1), ComixPhotonFlip(nlg)));
+    for (int f = 0; f < nh; ++f)
+      M[ih].m_A[f] = RealNorm() * ComixPhotonCoupling()
+        * sa[FlatIndex((size_t)FlipLegs(f, ComixLegFlips(nlg)), hgi, nlg)];
+  }
+  return true;
+}
+
 bool Acraic_Base::ComixRealShifted(const Vec4D_Vector &pp, int hel,
                                  Amplitude &M1, const PropShifts &shifts)
 {
@@ -570,6 +590,14 @@ bool Acraic_Base::OnePhotonScaledLegs(int iphot, Vec4D_Vector &legs,
   beta_0), c_j = <a|a + v_j>/<a|a>, r_j = v_j - (c_j - 1) a,
   T = a prod_j c_j + sum_j r_j prod_{l != j} c_l. T - a - sum_j v_j is added.
 */
+void Acraic_Base::ResetFactorisedTerms()
+{
+  m_b1terms.clear();
+  m_b1termphoton.clear();
+  m_factorc.assign(m_allphotons.size(), Complex(1., 0.));
+  m_factorised = false;
+}
+
 void Acraic_Base::AddFactorisedRemainder()
 {
   const size_t nt(m_b1terms.size());
@@ -593,6 +621,12 @@ void Acraic_Base::AddFactorisedRemainder()
     for (size_t l(0); l < nt; ++l) if (l != skip) p *= c[l];
     return p; };
   const Complex call(product_without(nt));
+  if (IsBad(std::abs(call))) return;
+  // per photon, for the pair terms of ORDER 2 (FactorisedPairTerm)
+  for (size_t j(0); j < nt && j < m_b1termphoton.size(); ++j)
+    if (m_b1termphoton[j] >= 0 && m_b1termphoton[j] < (int)m_factorc.size())
+      m_factorc[m_b1termphoton[j]] = c[j];
+  m_factorised = true;
   for (int f(0); f < nh; ++f) {
     Complex additive(a[f]), factorised(a[f] * call);
     for (size_t j(0); j < nt; ++j) {
@@ -604,6 +638,8 @@ void Acraic_Base::AddFactorisedRemainder()
     if (IsBad(std::abs(d))) continue;
     m_AmpExpo1.m_A[f]    += d;
     m_AmpBornReal.m_A[f] += d;
+    // ACRAIC: TREE_BETA_PROBE: the m = 1 rung is the factorised sum
+    if (m_treeprobe && m_treeorder.size() > 1) m_treeorder[1].m_A[f] += d;
     TnpAdd(tnp_multi, f, d);
     // ACRAIC: TNP_IFI: the factorised remainder taken as charge even
     TnpIfiAdd(f, Complex(0., 0.), m_tnppartflip*d);
@@ -687,7 +723,8 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
   // Softness y = 2k.S/S^2 against the radiating system S (beams less the
   // other initial-state photons); independent of this photon's placement, so
   // both partitions of one beta_1 term are cut together. Below ACRAIC:
-  // BETA1_XCUT beta_1 = 0: no M_1, no subtraction.
+  // BETA1_XCUT beta_1 = 0 (no M_1, no subtraction), or with
+  // BETA1_BELOW_XCUT next_to_soft M_1 from its soft expansion.
   Vec4D S(rebuild ? pb[0] + pb[1] : m_pacraic[0] + m_pacraic[1] - dI);
   // A photon on a W decay stage: softness against P_W as produced
   // (daughters + the stage's photons).
@@ -698,11 +735,17 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
       if (IsResonanceLeg(m_stagelegs[g][l].leg))
         S = StageSystemMomentum(g) + StagePhotonSum(g, -1);
   }
-  const double S2(S.Abs2());
-  const double y(S2 > 0. ? 2.*(k*S)/S2 : 0.);
+  const double y(Beta1Softness(k, S));
   static const double xcut(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
                            ["BETA1_XCUT"].Get<double>());
-  if (!(y > xcut)) return true;     // m_b2on[iphot] stays 0: beta_1 = 0 here
+  bool nexttosoft(!(y > xcut));
+  // m_b2on[iphot] stays 0: beta_1 = 0 here
+  if (nexttosoft && !NextToSoftBelowCut()) return true;
+  // below the cut but not soft against some small Born invariant: the exact M_1
+  if (nexttosoft && !SoftForEveryBornInvariant(k, S)) {
+    nexttosoft = false;
+    ++m_ntsexact;
+  }
   /*
       Subtraction: m_partborn0 times the other photons' eikonals and this
       photon's stage eikonal. TCHANNEL_MULTIPHOTON >= 1: M_1 at
@@ -710,7 +753,7 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
     */
   Vec4D km(k);
   bool onept(false);
-  if (addm1 && rebuild && TchannelMultiphotonActive()
+  if (addm1 && rebuild && !nexttosoft && TchannelMultiphotonActive()
       && m_sactu.size() == m_allphotons.size()) {
     Vec4D_Vector po;
     Vec4D ko;
@@ -738,7 +781,7 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
   bool dressed(false);
   Amplitude M1fix;     // - s_I(pd) B^I(pd) - s_F(pd) B^F(pd) + s_F B_0^F (+ s_I B_0^I below)
   int gF(-1);
-  if (addm1 && !rebuild && !fixed && m_ifi && Beta1DressedFsr() && !WStagesActive()
+  if (addm1 && !rebuild && !fixed && !nexttosoft && m_ifi && Beta1DressedFsr() && !WStagesActive()
       && m_nstages == 2 && m_stage[iphot] == m_initstage
       && m_sactu.size() == m_allphotons.size()) {
     gF = 1 - m_initstage;
@@ -809,15 +852,26 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
   // with greco, M_1 and M_1^I of the flipped weight at a_g -> -a_g
   Amplitude M1b, M1Ib;
   bool tnpsplit(false);
-  if (addm1) {
+  if (addm1 && nexttosoft) {
+    if (!NextToSoftReal(pb, rebuild ? NULL : &shifts, km, hel, M1)) return false;
+  }
+  else if (addm1) {
     Vec4D_Vector pp(pb);
     pp.push_back(km);
     const bool ok(rebuild ? ComixRealAt(pp, hel, M1, -1.)
                           : ComixRealShifted(pp, hel, M1, shifts));
     if (!ok) return false;
+    if (!dressed && !onept) ProbeNextToSoft(pb, rebuild ? NULL : &shifts, km, hel, M1);
     if (m_tnpifi) {
+      const bool line(m_tnpifisplit == tnpifisplit::line);
       // the physical-leg, enumerated case only; elsewhere M_1 counts as even
-      if (!rebuild && !fixed && !dressed && !onept && m_stage[iphot] == m_initstage) {
+      if (line && !rebuild && !fixed && !dressed && !onept) {
+        // M_1^I here is M_1 on the kept line: the flipped M_1 is 2 M_1^I - M_1 again
+        tnpsplit = TnpIfiLineM1(iphot, pp, hel, shifts, M1, M1I);
+        M1b = M1; M1Ib = M1I;
+      }
+      else if (!line && !rebuild && !fixed && !dressed && !onept
+               && m_stage[iphot] == m_initstage) {
         tnpsplit = TnpIfiInitialM1(iphot, pp, hel, shifts, M1, M1I);
         M1b = M1; M1Ib = M1I;
         if (tnpsplit && !m_resexp.empty()) {
@@ -859,8 +913,11 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
           + (dressed ? M1fix.m_A[f] + sj*m_partborn0.m_A[f] : Complex(0., 0.));
   }
   // TCHANNEL_MULTIPHOTON 2: this photon's term, for AddFactorisedRemainder
-  const bool keepterm(onept && TchannelMultiphotonMode() == tchmultiphoton::factorised);
-  if (keepterm) m_b1terms.push_back(Amplitude());
+  // MULTIPHOTON_SCHEME balanced_factorised: every beta_1 term, also the bare
+  // subtraction of a partition that carries no M_1 for this photon
+  const bool keepterm((onept && TchannelMultiphotonMode() == tchmultiphoton::factorised)
+                      || (rebuild && FactorisedMultiphoton()));
+  if (keepterm) { m_b1terms.push_back(Amplitude()); m_b1termphoton.push_back(iphot); }
   const int tnpclass(m_tnp ? TnpPhotonClass(iphot, fixed) : tnp_isr);
   for (int f(0); f < nh; ++f) {
     const Complex sub(w * sj * m_partborn0.m_A[f]);
@@ -870,7 +927,8 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
       const Complex m1(rescale * w * m_cxbalign.m_A[f] * M1.m_A[f]/rn
                        + (dressed ? w*(M1fix.m_A[f] + sj*m_partborn0.m_A[f]) : Complex(0., 0.)));
       v += m1;
-      if (iphot < (int)m_realphotM1.size()) m_realphotM1[iphot].m_A[f] += m1;
+      // the real-virtual schemes see only photons with a Comix M_1, as before
+      if (!nexttosoft && iphot < (int)m_realphotM1.size()) m_realphotM1[iphot].m_A[f] += m1;
     }
     m_AmpExpo1.m_A[f]    += v;
     TnpAdd(tnpclass, f, v);
@@ -883,12 +941,20 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
                                    : rescale * w * m_cxbalign.m_A[f] * M1.m_A[f]/rn
                                      + (dressed ? w*(M1fix.m_A[f] + sj*m_partborn0.m_A[f])
                                                 : Complex(0., 0.)));
-        vb += m_tnppartflip/tnpfj*m1b;
+        if (m_tnpifisplit == tnpifisplit::line) {
+          // the other photons' flips: this photon's flip is in m1b, and its own
+          // factor may vanish where the two lines' eikonals cancel
+          Complex others(1., 0.);
+          for (size_t i(0); i < m_tnpflipph.size(); ++i)
+            if ((int)i != iphot) others *= m_tnpflipph[i];
+          vb += others*m1b;
+        }
+        else vb += m_tnppartflip/tnpfj*m1b;
       }
       TnpIfiAdd(f, Complex(0., 0.), vb);
     }
     m_AmpBornReal.m_A[f] += v;
-    if (iphot < (int)m_realphot.size()) m_realphot[iphot].m_A[f] += v;
+    if (!nexttosoft && iphot < (int)m_realphot.size()) m_realphot[iphot].m_A[f] += v;
     m_snapReal.m_A[f]    += v;
     if (keepterm) m_b1terms.back().m_A[f] = v;
   }

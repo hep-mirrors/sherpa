@@ -1,4 +1,5 @@
 #include "PHASIC++/Process/Single_Process.H"
+#include "YFS/Main/YFS_Generation_Probe.H"
 
 #include "PHASIC++/Process/ME_Generator_Base.H"
 #include "PHASIC++/Process/MCatNLO_Process.H"
@@ -32,7 +33,7 @@ using namespace MODEL;
 using namespace ATOOLS;
 
 Single_Process::Single_Process():
-  m_lastxs(0.0), m_lastbxs(0.0), m_dsweight(1.0), m_lastflux(0.0),
+  m_lastxs(0.0), m_lastbxs(0.0), m_dsweight(1.0), m_lastflux(0.0), m_lastyfsweight(1.0),
   m_zero(false), m_dads(true), m_pdfcts(true), m_nfconvscheme(0)
 {
   p_sub = NULL;
@@ -302,16 +303,29 @@ void Single_Process::AddISR(ATOOLS::Cluster_Sequence_Info &csi,
 {
   DEBUG_FUNC(Name());
   if(p_int->YFS()->Mode()!=YFS::yfsmode::off){
-    //need to set born for YFS subtraction
-    double yfsborn(m_lastxs);
-    p_int->YFS()->SetBorn(yfsborn);
-    p_int->YFS()->SetChannelFlavours(m_flavs);
-    p_int->YFS()->GenerateWeight();
-    double yfsW = p_int->YFS()->GetWeight();
-    if(IsBad(yfsW)){
-      msg_Error()<<"YFS Weight is "<<yfsW<<std::endl;
+    // The QED weight is generated once per event, on the nominal call. A scale
+    // or PDF variation (nominalcsi set) reuses it: generating it again would
+    // draw new photons and leave the YFS handler with the last variation's
+    // event instead of the nominal one, and QED does not depend on mu_R, mu_F.
+    if (nominalcsi == NULL) {
+      //need to set born for YFS subtraction
+      double yfsborn(m_lastxs);
+      p_int->YFS()->SetBorn(yfsborn);
+      p_int->YFS()->SetChannelFlavours(m_flavs);
+      // ACRAIC evaluates this process again at its partition points, which
+      // overwrites the event's Born in m_mewgtinfo; the scale variations are
+      // rebuilt from it, so it is restored afterwards
+      const ATOOLS::ME_Weight_Info eventmewgtinfo(m_mewgtinfo);
+      p_int->YFS()->GenerateWeight();
+      m_mewgtinfo = eventmewgtinfo;
+      double yfsW = p_int->YFS()->GetWeight();
+      if(IsBad(yfsW)){
+        msg_Error()<<"YFS Weight is "<<yfsW<<std::endl;
+      }
+      m_lastyfsweight = yfsW;
+      YFS::Generation_Probe::Get().RecordYFSWeight(yfsW, m_lastxs);
     }
-    csi.AddWeight(yfsW);
+    csi.AddWeight(m_lastyfsweight);
   }
   if (p_int->ISR()) {
     // add external PDF weight (before clustering)
@@ -731,8 +745,6 @@ Weights_Map Single_Process::Differential(const Vec4D_Vector& p,
 
   // perform on-the-fly QCD reweighting of BVI or RS events
   m_last *= nominal;
-  if (p_int->YFS()->Mode() != YFS::yfsmode::off)
-    m_last *= p_int->YFS()->GetNLOWeightsMap();
   if (varmode != Variations_Mode::nominal_only && s_variations->Size() > 0) {
     if (m_mewgtinfo.m_oqcd == NonfactorizingCoupling::WithoutCustomVariationWeight) {
       THROW(not_implemented,
@@ -751,6 +763,20 @@ Weights_Map Single_Process::Differential(const Vec4D_Vector& p,
     } else {
       ReweightRS(scales->Amplitudes());
     }
+  }
+
+  /*
+    YFS weight columns after the QCD reweighting: ReweightBVI/RS write each
+    scale variation as an absolute value over m_last's base weight, from
+    the QCD matrix element and PDFs alone; with the YFS columns already in
+    m_last those variations and the YFS columns came out wrong (NaN streams).
+    Multiplied in here, every variation carries the YFS nominal as well.
+  */
+  if (p_int->YFS()->Mode() != YFS::yfsmode::off) {
+    // columns that only events need, not the integration (e.g. YFS.WEAK)
+    if (varmode != Variations_Mode::nominal_only)
+      p_int->YFS()->AddEventOnlyWeights();
+    m_last *= p_int->YFS()->GetNLOWeightsMap();
   }
 
   if (m_dads) {

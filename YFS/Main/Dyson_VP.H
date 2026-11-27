@@ -44,13 +44,18 @@ namespace YFS {
     //! (1 - Delta r)/(1 - Pi) - 1 is added rather than its part beyond O(alpha)
     explicit Dyson_VP(bool complete = false);
     //! Delta alpha of one lepton at two loops, (alpha0/pi)^2 [ln(|x|/m^2)/4 + zeta3
-    //! - 5/24 + 3 (m^2/x) ln(|x|/m^2)] for |x| > 100 m^2, else 0 (YFS: DYSON_VP_LEPTONS)
+    //! - 5/24 + 3 (m^2/x) ln(|x|/m^2)] for |x| > 100 m^2; below, the exact function
+    //! for spacelike x and 0 for timelike x (YFS: DYSON_VP_LEPTONS)
     double TwoLoopLepton(double x, double m) const;
+    //! the exact two-loop Delta alpha of one lepton loop at spacelike x, in units of
+    //! (alpha/pi)^2, T = |x|/m^2 (dispersion integral over the two-loop spectral function)
+    static double TwoLoopLeptonSpacelike(double T);
     //! complex Delta alpha(x) = Pi(x), on shell, alpha(0); x the signed invariant
     Complex DeltaAlpha(double x) const;
     //! D(x) = (1 - Delta r)/(1 - Pi(x)) - 1 - (Pi(x) - Delta r)
     Complex DysonFactor(double x) const;
-    //! the helicity factors at the 2 -> 2 Born point p (e-, e+, f, fbar)
+    //! the helicity factors at the 2 -> 2 Born point p (e-, e+, f, fbar); for
+    //! a b -> a b gamma (different charged leptons) one common factor
     VP_Factors Factors(const ATOOLS::Flavour_Vector &fl,
                        const ATOOLS::Vec4D_Vector &p) const;
     inline double DeltaR() const { return m_deltar; }
@@ -65,6 +70,10 @@ namespace YFS {
     Complex FermionLoop(double x, double m, double nc, double q) const;
     //! Delta alpha of the five light quarks
     Complex Hadronic(double x) const;
+    //! a b -> a b gamma, two different charged leptons: the factor of the exchanged
+    //! photon at the virtuality left by emission off either line, eikonal shares
+    VP_Factors RadiativeLeptonScattering(const ATOOLS::Flavour_Vector &fl,
+                                         const ATOOLS::Vec4D_Vector &p) const;
     //! the Z coupling of a fermion of physical helicity l (e^2 units)
     Complex ZCoupling(const ATOOLS::Flavour &f, int l) const;
   };

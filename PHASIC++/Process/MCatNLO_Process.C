@@ -1,4 +1,5 @@
 #include "PHASIC++/Process/MCatNLO_Process.H"
+#include "PHASIC++/Process/YFS_Process.H"
 
 #include "ATOOLS/Phys/Cluster_Amplitude.H"
 #include "PHASIC++/Selectors/Jet_Finder.H"
@@ -25,6 +26,9 @@
 #include "ATOOLS/Org/Scoped_Settings.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Phys/Weight_Info.H"
+#include "PHASIC++/Main/Color_Integrator.H"
+#include "YFS/Main/YFS_Handler.H"
+#include "YFS/NLO/Real_Correction.H"
 
 #include <cassert>
 
@@ -51,11 +55,28 @@ MCatNLO_Process::MCatNLO_Process
 MCatNLO_Process::~MCatNLO_Process()
 {
   if (p_ampl) p_ampl->Delete();
+  // the YFS handler only borrows these
+  for (LeptonLineQED &set : m_leplineqed) {
+    if (set.realprov) delete set.realprov;
+    if (set.real) delete set.real;
+    if (set.born) delete set.born;
+  }
   if (p_rproc) delete p_rproc;
   if (p_bproc) delete p_bproc;
   if (p_ddproc) delete p_ddproc;
   if (p_rsproc) delete p_rsproc;
   if (p_bviproc) delete p_bviproc;
+  /*
+    The YFS Born donor and its process map are not deleted: its processes
+    were also handed to the ME generators, and deleting it here segfaults at
+    shutdown (the generators tear them down after this). They live until the
+    program ends; the shared YFS handler is detached from them first.
+  */
+  if (p_yfsborn && p_int && p_int->YFS()) {
+    p_int->YFS()->SetUnderlyingBorn(nullptr);
+    p_int->YFS()->EnsureNLO()->SetProviders(nullptr, nullptr, nullptr, nullptr, nullptr);
+    p_int->YFS()->SetAcraicProcs(nullptr, nullptr);
+  }
 }
 
 void MCatNLO_Process::Init(const Process_Info &pi,
@@ -175,6 +196,158 @@ void MCatNLO_Process::Init(const Process_Info &pi,
 
   for (size_t i(0);i<p_rsproc->Size();++i)
     (*p_rsproc)[i]->GetMEwgtinfo()->m_type=mewgttype::H;
+  if (yfs && yfs->Mode() == YFS::yfsmode::isr && yfs->UseACRAIC()
+      && !yfs->LeptonHadron())
+    InitYFSBorn(pi, beam, isr, yfs);
+  if (NeedsLeptonLineQED()) InitLeptonLineQED(pi);
+}
+
+void MCatNLO_Process::InitYFSBorn(const Process_Info &pi,
+                                  BEAM::Beam_Spectra_Handler *const beam,
+                                  PDF::ISR_Handler *const isr,
+                                  YFS::YFS_Handler *const yfs)
+{
+  Scoped_Settings ys{ Settings::GetMainSettings()["YFS"] };
+  Process_Info ypi(pi);
+  ypi.m_nlomode = nlo_mode::yfs;
+  ypi.m_fi.m_nlocpl = std::vector<double>{0., 1.};
+  ypi.m_fi.SetNLOType(ToType<nlo_type::code>
+                      (ys["UNDERLYING_NLO_PART"].SetDefault("BVRW").Get<std::string>()));
+  ypi.m_loopgenerator = ys["UNDERLYING_LOOP_GENERATOR"].SetDefault("ISR").Get<std::string>();
+  ypi.m_megenerator = ypi.m_rsmegenerator = "Comix";
+  p_yfsbornmap = new NLOTypeStringProcessMap_Map();
+  p_yfsborn = new YFS_Process(m_gens, p_yfsbornmap);
+  p_yfsborn->Init(ypi, beam, isr, yfs, 1);
+  m_yfsunderlying.reset(new YFS::Underlying_Born);
+  m_yfsunderlying->m_flavs = p_yfsborn->Flavours();
+  YFS_Process *born(p_yfsborn);
+  m_yfsunderlying->m_activate = [born]() { born->ActivateProviders(); };
+  m_yfsunderlying->m_restore = []() {};
+  m_yfsunderlying->m_born = [born](const Vec4D_Vector &p, const Flavour_Vector &fl)
+    { return born->BornXS(p, fl); };
+  ActivateYFSBorn();
+}
+
+/*
+  An event whose weight nearly cancels (an RS point with R ~ DS) can come
+  back without the named groups, though the YFS weight of its point, which
+  the nominal carries, was computed. The YFS group is attached from the
+  handler then (its nominal factor is one), so that every event carries the
+  same YFS.* columns, which HepMC binds from the first event.
+*/
+void MCatNLO_Process::AttachYFSWeights(Weights_Map &wgts) const
+{
+  if (p_int->YFS()->Mode() == YFS::yfsmode::off) return;
+  if (wgts.find("YFS") != wgts.end()) return;
+  const Weights_Map &yfs(p_int->YFS()->GetNLOWeightsMap());
+  if (yfs.find("YFS") != yfs.end()) wgts *= yfs;
+}
+
+void MCatNLO_Process::ActivateYFSBorn()
+{
+  if (p_yfsborn) p_int->YFS()->SetUnderlyingBorn(m_yfsunderlying.get());
+}
+
+/*
+  Electron-ion running with YFS and ACRAIC: QED on the lepton line, as for
+  NLO_Mode YFS (YFS_Handler_LeptonHadron.C), on both MC@NLO event types.
+  ACRAIC is built from the lepton-line real, which a YFS process sets up
+  for itself; here it is set up for the Born of S events (e q -> e q) and of
+  H events (e q -> e q g).
+*/
+bool MCatNLO_Process::NeedsLeptonLineQED() const
+{
+  YFS::YFS_Handler *yfs(p_int->YFS());
+  return yfs && yfs->Mode() != YFS::yfsmode::off && yfs->LeptonHadron()
+         && yfs->UseACRAIC();
+}
+
+void MCatNLO_Process::InitLeptonLineQED(const Process_Info &pi)
+{
+  if (m_pinfo.m_fi.m_nlocpl[0] != 1.)
+    THROW(not_implemented, "YFS lepton-line QED with MC@NLO: QCD MC@NLO only.");
+  // S: the Born as the card gives it
+  Process_Info spi(pi);
+  AddLeptonLineSet(spi);
+  // H: one more parton, one more power of alpha_s
+  Process_Info hpi(pi);
+  hpi.m_fi.m_ps.push_back(Subprocess_Info(kf_jet, "", ""));
+  ++hpi.m_fi.m_nmax;
+  hpi.m_maxcpl[0] += 1;
+  hpi.m_mincpl[0] += 1;
+  AddLeptonLineSet(hpi);
+  msg_Info()<<METHOD<<"(): YFS lepton-line Born and real for S and H events "
+            <<"of "<<m_name<<" in place."<<std::endl;
+}
+
+/*
+  The sets are held per number of legs. In MEPS@NLO the H events of one
+  multiplicity and the S events of the next have the same Born (e q -> e q g
+  for 0 and 1 jets); the set is built once, by the first MC@NLO process that
+  needs it, and owned by that process. Its providers run at a fixed scale
+  without alpha_s ratios, so it serves both.
+*/
+void MCatNLO_Process::AddLeptonLineSet(const Process_Info &bpi)
+{
+  const size_t nlegs(bpi.m_ii.NExternal() + bpi.m_fi.NExternal());
+  if (p_int->YFS()->HasLeptonHadronProviderSet(nlegs)) return;
+  m_leplineqed.push_back(InitLeptonLineSet(bpi));
+  const LeptonLineQED &set(m_leplineqed.back());
+  if (set.born->Flavours().size() != nlegs)
+    THROW(fatal_error, "YFS lepton-line QED with MC@NLO: the Born of "
+          + set.born->Name() + " does not have " + ToString(nlegs) + " legs.");
+  p_int->YFS()->AddLeptonHadronProviderSet(set.born, set.real, set.realprov);
+}
+
+MCatNLO_Process::LeptonLineQED
+MCatNLO_Process::InitLeptonLineSet(const Process_Info &bpi)
+{
+  LeptonLineQED set;
+  set.born = InitLeptonLineProcess(bpi);
+  // the real: one lepton-line photon at one more power of alpha
+  Process_Info rpi(bpi);
+  rpi.m_maxcpl[1] += 1;
+  rpi.m_mincpl[1] += 1;
+  rpi.m_fi.m_ps.push_back(Subprocess_Info(kf_ISR_photon, "", ""));
+  set.real = InitLeptonLineProcess(rpi);
+  if (p_int->YFS()->EnsureNLO()->NeedsRealProvider()) {
+    set.realprov = new YFS::Real(rpi);
+    set.realprov->SetProc(set.real);
+  }
+  return set;
+}
+
+Process_Base *MCatNLO_Process::InitLeptonLineProcess(const Process_Info &pi)
+{
+  Process_Info cpi(pi);
+  cpi.m_fi.SetNLOType(nlo_type::lo);
+  cpi.m_megenerator = "Comix";
+  cpi.m_special += " YFS";
+  cpi.m_cls = cls::sum;
+  /*
+    A name of their own: without it the H-set Born (e q -> e q g) has the
+    name of this process's R, and Comix maps processes through name-keyed
+    map files, so its channels would map onto R's colour-sampled amplitudes
+    with R's scale.
+  */
+  cpi.m_addname += "__LeptonLineQED";
+  Process_Base *proc(m_gens.InitializeProcess(cpi, false));
+  if (proc == NULL)
+    THROW(fatal_error, "YFS lepton-line QED with MC@NLO: Comix cannot build "
+          + GenerateName(cpi.m_ii, cpi.m_fi) + ". Comix must be in ME_GENERATORS.");
+  proc->SetParent(this);
+  proc->SetLookUp(false);
+  return proc;
+}
+
+std::vector<Process_Base*> MCatNLO_Process::LeptonLineProcesses() const
+{
+  std::vector<Process_Base*> procs;
+  for (const LeptonLineQED &set : m_leplineqed) {
+    procs.push_back(set.born);
+    procs.push_back(set.real);
+  }
+  return procs;
 }
 
 void MCatNLO_Process::RegisterDefaults() const
@@ -304,6 +477,16 @@ Weights_Map MCatNLO_Process::LocalKFactor(Cluster_Amplitude& ampl)
       r = rsproc->GetSubevtList()->back()->m_results;
     }
   }
+  /*
+    YFS: Single_Process::Differential puts the YFS weight columns (the same
+    for every evaluation at this phase-space point) into rs, bvi and b, but
+    the real subevent's results carry the YFS nominal only. Without them in
+    r as well, rs/r below would hold each column's factor once more, and the
+    K factor of every YFS column (YFS.ACRAIC_FixedOrder, YFS.LO, ...) would
+    differ from the nominal's.
+  */
+  if (p_int->YFS() && p_int->YFS()->Mode() != YFS::yfsmode::off)
+    r *= p_int->YFS()->GetNLOWeightsMap();
   crampl->Delete();
   msg_Debugging() << "H = " << rs.Nominal() << ", R = " << r.Nominal() << " -> "
                   << rs.Nominal() / r.Nominal() << "\n";
@@ -657,6 +840,7 @@ Weight_Info *MCatNLO_Process::OneEvent(const int wmode,
                                        const int mode)
 {
   DEBUG_FUNC(m_name<<" "<<p_read);
+  ActivateYFSBorn();
   double S(0), H(0);
   Weight_Info *winfo(NULL);
   if (p_read==NULL) {
@@ -726,6 +910,7 @@ Weight_Info *MCatNLO_Process::OneEvent(const int wmode,
     ampl->SetNLO(1|ampl->NLO());
     ampl->SetMS(ms);
   }
+  if (winfo) AttachYFSWeights(winfo->m_weightsmap);
   if (winfo && winfo->m_weightsmap.IsZero()) {
     delete winfo;
     winfo=NULL;
@@ -762,6 +947,7 @@ void MCatNLO_Process::InitPSHandler
 bool MCatNLO_Process::CalculateTotalXSec(const std::string &resultpath,
                                          const bool         create)
 {
+  ActivateYFSBorn();
   Vec4D_Vector p(p_rsproc->NIn()+p_rsproc->NOut());
   Cluster_Amplitude *ampl(Cluster_Amplitude::New());
   for (int i(0);i<p.size();++i) {
@@ -818,16 +1004,20 @@ void MCatNLO_Process::SetLookUp(const bool lookup)
 bool MCatNLO_Process::InitScale()
 {
   bool res(true);
+  if (p_yfsborn && !p_yfsborn->InitScale()) res=false;
   if (!p_bviproc->InitScale()) res=false;
   if (!p_ddproc->InitScale()) res=false;
   if (!p_rsproc->InitScale()) res=false;
   if (!p_rproc->InitScale()) res=false;
   if (!p_bproc->InitScale()) res=false;
+  for (Process_Base *proc : LeptonLineProcesses())
+    if (!proc->InitScale()) res=false;
   return res;
 }
 
 void MCatNLO_Process::SetScale(const Scale_Setter_Arguments &scale)
 {
+  if (p_yfsborn) p_yfsborn->SetScale(scale);
   p_bviproc->SetScale(scale);
   p_ddproc->SetScale(scale);
   if (m_rsscale!="") {
@@ -841,15 +1031,25 @@ void MCatNLO_Process::SetScale(const Scale_Setter_Arguments &scale)
     p_rproc->SetScale(scale);
   }
   p_bproc->SetScale(scale);
+  /*
+    The lepton-line Born and real at one fixed scale, the one the YFS real
+    provider fixes for the real (Real_Correction::CreateAmplitude): alpha_s
+    then cancels in R/B on H events.
+  */
+  Scale_Setter_Arguments fixed(scale);
+  fixed.m_scale = "VAR{100.0}{100.0}";
+  for (Process_Base *proc : LeptonLineProcesses()) proc->SetScale(fixed);
 }
 
 void MCatNLO_Process::SetKFactor(const KFactor_Setter_Arguments &args)
 {
+  if (p_yfsborn) p_yfsborn->SetKFactor(args);
   p_bviproc->SetKFactor(args);
   p_ddproc->SetKFactor(args);
   p_rsproc->SetKFactor(args);
   p_rproc->SetKFactor(args);
   p_bproc->SetKFactor(args);
+  for (Process_Base *proc : LeptonLineProcesses()) proc->SetKFactor(args);
 }
 
 void MCatNLO_Process::InitializeTheReweighting(ATOOLS::Variations_Mode mode)
@@ -888,25 +1088,35 @@ Process_Base *MCatNLO_Process::operator[](const size_t &i)
 
 void MCatNLO_Process::SetSelector(const Selector_Key &key)
 {
+  if (p_yfsborn) p_yfsborn->SetSelector(key);
   p_bviproc->SetSelector(key);
   p_ddproc->SetSelector(key);
   p_rsproc->SetSelector(key);
   p_rproc->SetSelector(key);
   p_bproc->SetSelector(key);
+  // the lepton-line Born and real are evaluated at points PHASIC accepted
+  for (Process_Base *proc : LeptonLineProcesses()) {
+    proc->SetSelector(key);
+    proc->SetSelectorOn(false);
+  }
 }
 
 void MCatNLO_Process::SetShower(PDF::Shower_Base *const ps)
 {
+  if (p_yfsborn) p_yfsborn->SetShower(ps);
   p_shower=ps;
   p_bviproc->SetShower(ps);
   p_ddproc->SetShower(ps);
   p_rsproc->SetShower(ps);
   p_rproc->SetShower(ps);
   p_bproc->SetShower(ps);
+  // MEPS@NLO: their selector (switched off) holds a jet finder, whose jet criterion needs the shower
+  for (Process_Base *proc : LeptonLineProcesses()) proc->SetShower(ps);
 }
 
 void MCatNLO_Process::SetNLOMC(PDF::NLOMC_Base *const mc)
 {
+  if (p_yfsborn) p_yfsborn->SetNLOMC(mc);
   p_nlomc=mc;
   p_bviproc->SetNLOMC(mc);
   p_ddproc->SetNLOMC(mc);

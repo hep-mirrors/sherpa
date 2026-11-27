@@ -33,7 +33,6 @@ using namespace MODEL;
 using namespace ATOOLS;
 using namespace std;
 
-double massmin = 2220;
 double rcount = 1;
 double sumw = 0;
 
@@ -92,7 +91,7 @@ double NLO_Base::CalculateReal() {
   m_prodfac.assign(m_photons.size(), 1.);
   for (YFS::Photon &g : m_photons) {
     const Vec4D k(g.K());
-    // RV_MODE 1: one entry per photon, filled below if the real is evaluated
+    // RV_MODE remainder_own_legs: one entry per photon, filled below if the real is evaluated
     if (RVIsRemainder()) m_rvinfo.push_back(RVPointInfo());
     m_lastrvinfo = RVPointInfo();
     if (RRFromSingles()) m_rrphot.push_back(RRPhotonInfo());   // factor 1 if skipped
@@ -153,7 +152,7 @@ double NLO_Base::CalculateReal() {
   const bool useprod(RealCombineMode() == realcombine::product
                      || (RealCombineMode() == realcombine::automatic
                          && BornHasExchangeLine(p_bornproc, m_plab)));
-  // RV_MODE 1's real-virtual is a remainder on top of this product (it
+  // RV_MODE remainder_own_legs's real-virtual is a remainder on top of this product (it
   // supplies neither beta_2 nor v x real), so the product stays on with it
   if (useprod && m_born != 0. && !IsBad(prodw)
       && (!m_rrtool || RRFromSingles()) && (!m_realvirt || RVIsRemainder()))
@@ -198,6 +197,7 @@ static bool GeneratorFSRDensity(const Vec4D &k, YFS::Define_Dipoles &dips,
   if (dips.PoleActive()) return false;
   double s(0.);
   for (auto &D : dips.GetDipoleFF()) {
+    if (!dips.Radiates(D)) continue;
     const int l(D.Left()), r(D.Right());
     if (l < 2 || r < 2 || l >= (int)postlab.size() || r >= (int)postlab.size())
       return false;
@@ -222,6 +222,7 @@ static bool PointFSRDensity(const Vec4D &kpt, YFS::Define_Dipoles &dips,
   if (dips.PoleActive()) return false;
   double s(0.);
   for (auto &D : dips.GetDipoleFF()) {
+    if (!dips.Radiates(D)) continue;
     const int l(D.Left()), r(D.Right());
     if (l < 2 || r < 2 || l >= (int)pt.size() || r >= (int)pt.size()) return false;
     // (q + k)^2/q^2: for the radiating pair q = Q_D - k_j, the point's own
@@ -245,27 +246,40 @@ static double GenerationEikonalII(YFS::Define_Dipoles &dips, const Vec4D &k)
   return D.Eikonal(k, D.GetBornMomenta(0), D.GetBornMomenta(1));
 }
 
-// sum of S~_FF of photon k on the generation legs
+// sum of S~_FF of photon k on the generation legs, over the final-final
+// dipoles the photons are generated from (Define_Dipoles::Radiates)
 static double GenerationEikonalFF(YFS::Define_Dipoles &dips, const Vec4D &k)
 {
   double s(0.);
   for (auto &D : dips.GetDipoleFF())
-    s += D.Eikonal(k, D.GetBornMomenta(0), D.GetBornMomenta(1));
+    if (dips.Radiates(D)) s += D.Eikonal(k, D.GetBornMomenta(0), D.GetBornMomenta(1));
   return s;
+}
+
+// the interference the generation density lacks, on the generation legs:
+// initial-final pairs and the final-final pairs that do not radiate
+static double InterferenceEikonal(YFS::Define_Dipoles &dips, const Vec4D &k)
+{
+  return dips.CalculateRealSubIF(k) + dips.CalculateRealSubNonRadiating(k);
 }
 
 // sum of S~_FF of photon k on the legs the dipoles were last built on (for
 // the NLO dipoles: the (n+1)-body point's)
-static double PointEikonalFF(YFS::Define_Dipoles &dips, const Vec4D &k)
+// (event: the event's dipoles; under their pole scheme the flat pairs of the
+// point all count, as the W pair is the emitter there)
+static double PointEikonalFF(YFS::Define_Dipoles &dips, const Vec4D &k,
+                             const YFS::Define_Dipoles &event)
 {
   double s(0.);
   for (auto &D : dips.GetDipoleFF())
-    s += D.Eikonal(k, D.GetMomenta(0), D.GetMomenta(1));
+    if (event.PoleActive() || dips.Radiates(D))
+      s += D.Eikonal(k, D.GetMomenta(0), D.GetMomenta(1));
   return s;
 }
 
 // the incoherent crude S~_II + sum S~_FF on the same legs
-static double PointCrude(YFS::Define_Dipoles &dips, const Vec4D &k)
+static double PointCrude(YFS::Define_Dipoles &dips, const Vec4D &k,
+                         const YFS::Define_Dipoles &event)
 {
   double s(0.);
   if (dips.HasDipoleII()) {
@@ -273,7 +287,8 @@ static double PointCrude(YFS::Define_Dipoles &dips, const Vec4D &k)
     s += D.Eikonal(k, D.GetMomenta(0), D.GetMomenta(1));
   }
   for (auto &D : dips.GetDipoleFF())
-    s += D.Eikonal(k, D.GetMomenta(0), D.GetMomenta(1));
+    if (event.PoleActive() || dips.Radiates(D))
+      s += D.Eikonal(k, D.GetMomenta(0), D.GetMomenta(1));
   return s;
 }
 
@@ -304,13 +319,11 @@ double NLO_Base::CalculateReal(Vec4D k, bool raw) {
 
   if (!CheckMomentumConservation(rt.p)) {
     msg_Debugging() << METHOD << " momentum conservation failed"
-                    << " k.E=" << rt.k.E() << " dip_mass=" << (rt.p[2]+rt.p[3]).Mass() << "\n";
+                    << " k.E=" << rt.k.E() << "\n";
     msg_Error() << "Momentum Conservation fails in " << METHOD << "\n";
     m_real_exit = real_exit::momentum_conservation;
     return 0;
   }
-  if ((rt.p[2] + rt.p[3]).Mass() < massmin)
-    massmin = (rt.p[2] + rt.p[3]).Mass();
   if (!RealMEUsable(rt)) {
     m_real_exit = real_exit::unusable_me;
     return 0;
@@ -554,6 +567,7 @@ void NLO_Base::SubEikPostEmissionFSR(RealTerms &rt)
   const Vec4D &kk(rt.kk);
   double s(GenerationEikonalII(*p_dipoles, kk));
   for (auto &D : p_dipoles->GetDipoleFF()) {
+    if (!p_dipoles->Radiates(D)) continue;
     const int l(D.Left()), r(D.Right());
     if (l >= 2 && r >= 2 && l < (int)m_postlab.size() && r < (int)m_postlab.size())
       s += D.Eikonal(kk, m_postlab[l], m_postlab[r]); }
@@ -572,7 +586,7 @@ void NLO_Base::SubEikCoherentBornFSR(RealTerms &rt)
   // The pieces m_ifi_prod is built from (IFIRealRatio): crude plus IF
   // interference on the generation legs. Not CalculateRealSub(kk), which
   // sits on the post-emission dipole momenta.
-  const double ifg(p_dipoles->CalculateRealSubIF(rt.kk));
+  const double ifg(InterferenceEikonal(*p_dipoles, rt.kk));
   if (!IsBad(ifg) && !IsZero(rt.subb)) rt.subloc = rt.subb + ifg;
 }
 
@@ -611,7 +625,7 @@ void NLO_Base::SubEikMultichannelFSR(RealTerms &rt)
   const double sII(GenerationEikonalII(*p_dipoles, kk));
   const double sFF(GenerationEikonalFF(*p_dipoles, kk));
   double bI(1.), s2(1.);
-  const double ifg(p_dipoles->CalculateRealSubIF(kk));
+  const double ifg(InterferenceEikonal(*p_dipoles, kk));
   if (sFF > 0. && ReducedBornAlt(kk, -1, bI, s2) && s2 > 0.) {
     const double s7(sFF + sII*bI/s2);
     if (s7 > 0. && !IsBad(s7)) { subb = s7; subloc = s7 + (IsBad(ifg) ? 0. : ifg); }
@@ -660,7 +674,7 @@ void NLO_Base::SubEikPreFSRMultichannelFSR(RealTerms &rt)
   const bool densityscale(fsrlegs == sub8fsrlegs::event_density
                           || fsrlegs == sub8fsrlegs::point_density);
   const double sFF(Sub8FSRChannelDensity(rt, fsrlegs, sFFgen));
-  const double ifg(p_dipoles->CalculateRealSubIF(kk));
+  const double ifg(InterferenceEikonal(*p_dipoles, kk));
   const Vec4D Q(PreFSRSystem()), R(Q - kk);
   const double s2(Q.Abs2() > 0. ? R.Abs2()/Q.Abs2() : 0.);
   double bI(0.);
@@ -681,6 +695,7 @@ void NLO_Base::SubEikPreFSRMultichannelFSR(RealTerms &rt)
   if (softflux && densityscale && rt.pp.size() == m_flavs.size()) {
     double sgf(0.);
     for (auto &D : p_dipoles->GetDipoleFF()) {
+      if (!p_dipoles->Radiates(D)) continue;
       const int l(D.Left()), r(D.Right());
       double F(1.);
       if (l >= 2 && r >= 2 && l < (int)rt.pp.size() && r < (int)rt.pp.size()) {
@@ -739,6 +754,7 @@ double NLO_Base::Sub8FSRChannelDensity(const RealTerms &rt,
   }
   else if (fsrlegs == sub8fsrlegs::post_emission && m_postlab.size() == m_plab.size()) {
     for (auto &D : p_dipoles->GetDipoleFF()) {
+      if (!p_dipoles->Radiates(D)) continue;
       const int l(D.Left()), r(D.Right());
       if (l >= 2 && r >= 2 && l < (int)m_postlab.size() && r < (int)m_postlab.size()) {
         const Vec4D qd(m_postlab[l] + m_postlab[r]);
@@ -807,7 +823,7 @@ void NLO_Base::PointDenominator(RealTerms &rt)
 {
   rt.subb_loc = rt.subb;
   if (m_map_reduced) {
-    rt.subb_loc = PointCrude(*p_nlodipoles, rt.k);
+    rt.subb_loc = PointCrude(*p_nlodipoles, rt.k, *p_dipoles);
     if (IsZero(rt.subb_loc) || IsBad(rt.subb_loc)) rt.subb_loc = rt.subb;
   }
   // the denominator as it would be without REAL_SUB_EIK's changes to it
@@ -829,7 +845,7 @@ void NLO_Base::MultichannelISRPhoton(RealTerms &rt)
   double bF(1.), s2(1.);
   if (ReducedBornAlt(kk, +1, bF, s2)) {
     const double f(flux*bF);
-    const double sFFpt(m_map_reduced ? PointEikonalFF(*p_nlodipoles, k)
+    const double sFFpt(m_map_reduced ? PointEikonalFF(*p_nlodipoles, k, *p_dipoles)
                                      : GenerationEikonalFF(*p_dipoles, kk));
     if (!IsBad(f) && !IsBad(sFFpt)) {
       subb_loc += (f - 1.)*sFFpt;
@@ -876,7 +892,7 @@ void NLO_Base::PreFSRMultichannelISRPhoton(RealTerms &rt)
   static const bool fsrchflux(ATOOLS::Settings::GetMainSettings()["YFS"]
                               ["SUB8_ISR_FSR_CHANNEL_FLUX"].SetDefault(true).Get<bool>());
   if (fsrchflux && Q.Abs2() > 0. && R.Abs2() > 0.) f *= R.Abs2()/Q.Abs2();
-  const double sFFpt(m_map_reduced ? PointEikonalFF(*p_nlodipoles, k)
+  const double sFFpt(m_map_reduced ? PointEikonalFF(*p_nlodipoles, k, *p_dipoles)
                                    : GenerationEikonalFF(*p_dipoles, kk));
   // YFS: SUB8_ISR_REDUCED (default true): also rescale when the point is
   // the reduced one (m_map_reduced)
@@ -933,7 +949,7 @@ void NLO_Base::IFIRealRatio(const RealTerms &rt)
   if (m_ifireal && ifi_above && m_submode == submode::global &&
       !IsZero(subb) && !IsBad(subloc) && !IsBad(subb)) {
     const double cru_gen = p_dipoles->CalculateRealSubEEX(kk);
-    const double if_gen  = p_dipoles->CalculateRealSubIF(kk);
+    const double if_gen  = InterferenceEikonal(*p_dipoles, kk);
     const double ratio = (IsZero(cru_gen) || IsBad(cru_gen) || IsBad(if_gen))
                        ? 1. : 1. + if_gen/cru_gen;
     if (!IsBad(ratio)) {
@@ -996,7 +1012,7 @@ void NLO_Base::TrackRealAverage(double tot)
 }
 
 /*
-  RV_MODE 1 and RR_MODE 1: the point and the photon's exact-over-crude
+  RV_MODE remainder_own_legs and RR_MODE 1: the point and the photon's exact-over-crude
   ratio, in the same units and coupling as tot (REAL_ALPHA0's kappa
   included), for the real-virtual remainder and the double real.
 */
@@ -1024,7 +1040,7 @@ double NLO_Base::CrudeOnLegs(const Vec4D_Vector &pt, const Vec4D &k)
   Vec4D_Vector legs(pt.begin(), pt.begin() + m_flavs.size());
   p_nlodipoles->MakeDipolesII(m_flavs, legs, legs);
   p_nlodipoles->MakeDipoles(m_flavs, legs, legs);
-  return PointCrude(*p_nlodipoles, k);
+  return PointCrude(*p_nlodipoles, k, *p_dipoles);
 }
 
 bool NLO_Base::RealMEForSubset(unsigned mask, double &me,

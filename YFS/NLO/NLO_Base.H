@@ -16,6 +16,7 @@
 #include "YFS/Main/Dyson_VP.H"
 #include "ATOOLS/Math/Histogram_2D.H"
 #include <fstream>
+#include <map>
 #include <functional>
 #include <sstream>
 #include <unordered_map>
@@ -161,6 +162,12 @@ public:
   void SetProviders(YFS::Virtual *virt, YFS::Real *real,
                     YFS::RealVirtual *realvirt, YFS::RealReal *realreal,
                     YFS::VirtualVirtual *vv);
+  //! x = |n.J|^2/|J|^2 of the Born current at Born momenta p (rest frame of p0 + p1,
+  //! n along the beams), from probe Born evaluations (NLO_CurrentAlignment.C); the
+  //! first points of each process also test that the Born factorises that way
+  bool CurrentAlignment(const ATOOLS::Vec4D_Vector &p, double &x);
+  //! Born points of each process tested so far by CurrentAlignment
+  std::map<const PHASIC::Process_Base *, long> m_alignment_checks;
   /*!
     Whether a loop-ME provider has to be built. The O(alpha) virtual can come
     from an external provider (Loop_Generator), the EEX collinear virtual
@@ -238,14 +245,6 @@ public:
   double m_lhel_ir_max = 0.;
   long   m_lhel_reshist[20] = {0};
   void BuildLoopHelicityFactors(double virt, double sub);
-  /*!
-    The helicity-independent IR coefficient of the one-loop amplitude,
-      K = (alpha/2pi) sum_{i<j} (-Z_i Z_j) [CnuA(s_ij, m_i, m_j) - 1],
-    Z = theta Q (theta = +1 incoming, -1 outgoing), s_ij = (p_i +- p_j)^2, so
-    d(A1^h/A0^h)/d ln mu_IR^2 = K. imsh is the lambda-free imaginary part
-      imsh = sum_{i<j} Im K_ij ln(mu_IR^2 e^c / |s_ij|),
-    c = ACRAIC: VIRT_HEL_IM_C. False if a charged leg is massless.
-  */
   bool LoopHelicityIR(const ATOOLS::Vec4D_Vector &p, double alpha, double mu2,
                       Complex &K, double &imsh) const;
   //! the same over the legs flavs (the (n+1)-point: its photon is neutral
@@ -255,6 +254,8 @@ public:
                       Complex &K, double &imsh) const;
   //! photon-mass YFS virtual subtraction (all dipoles), for the IR diagnostic
   double VirtualSubPhotonMass();
+  double PhotonMassLoopShift(PHASIC::Virtual_ME2_Base *lme, double e1,
+                             const ATOOLS::Vec4D_Vector &p) const;
   void ReportLoopHelicity();
   /// whether a real-ME provider should be built at all (collinear approx replaces it)
   inline bool NeedsRealProvider() const { return !m_coll_real; }
@@ -303,12 +304,7 @@ public:
   //! TREE_BETA_MAX at ORDER 2. YFS.NLO's R_n still stops at RequestedMaxRealPhotons().
   static size_t RequestedMaxProviderPhotons();
 
-  /*!
-    Matrix element times flux for the photons selected by `mask`, evaluated in
-    the mapping that multiplicity induces, together with the LOCAL eikonals
-    Stilde in that same frame (written into `subloc`, indexed as `photons`).
-    Returns false if the point is unusable.
-  */
+  
   bool RealMEForSubset(unsigned mask, double &me, std::vector<double> &subloc);
 
   /*!
@@ -336,7 +332,7 @@ public:
   double CalculateRealVirtual();
   double CalculateRealVirtual(Vec4D k);
   /*
-    YFS: RV_MODE 1 (CalculateRealVirtualRemainder): the real-virtual as the
+    YFS: RV_MODE remainder_own_legs (CalculateRealVirtualRemainder): the real-virtual as the
     non-factorisable remainder on the real's own (n+1)-body point, density, flux
     and coupling. CalculateReal(k) leaves the point and the photon's exact-over-
     crude ratio in m_lastrvinfo; CalculateReal() stores one per photon in m_rvinfo.
@@ -402,7 +398,7 @@ public:
   //! ACRAIC: RV_FRACTION in (0, 1], default 1
   static double RealVirtualFraction();
   inline bool RealVirtualSkipped() const { return m_rvSkipped; }
-  //! v with the subtraction on the Born point's own legs (RV_MODE 1), and
+  //! v with the subtraction on the Born point's own legs (RV_MODE remainder_own_legs), and
   //! that subtraction itself (loop coupling units)
   bool m_vborn_own_ok = false;
   double m_vborn_own = 0., m_vborn_own_sub = 0.;
@@ -419,9 +415,9 @@ public:
   //! amplitude-level imaginary part (2 Im c_amp/2), used only per helicity
   double AnalyticPhotonCounterterm(double &cim) const;
   double m_rvct_im = 0.;
-  //! RV_MODE 1 with a real-virtual provider (YFS_Handler keeps v x real)
+  //! RV_MODE remainder_own_legs with a real-virtual provider (YFS_Handler keeps v x real)
   bool RVRemainder() const;
-  //! RV_MODE 1: (lab photon, v_{n+1} - v_B) for every photon whose RV was
+  //! RV_MODE remainder_own_legs: (lab photon, v_{n+1} - v_B) for every photon whose RV was
   //! evaluated this event - read by ACRAIC: REAL_VIRTUAL 2
   std::vector<std::pair<ATOOLS::Vec4D, double> > m_rvdv;
   //! the beams' invariant mass squared at each m_rvdv entry's (n+1)-point: below s
@@ -487,6 +483,43 @@ public:
   //! v_{n+1} = V_fin/T - B~(point legs) at the (n+1)-body point p (photon
   //! last): the IR-subtracted one-loop over the tree, loop coupling units.
   bool RealVirtualFactor(const ATOOLS::Vec4D_Vector &p, double &v1);
+  //! photons whose v_{n+1} came from NextToSoftRealVirtualFactor
+  long m_rvNextToSoft = 0;
+  //! wall time of the last v_{n+1} evaluation (RV_NEXT_TO_SOFT_PROBE)
+  double m_rvLastCallTime = 0.;
+  //! pieces of the last NextToSoftRealVirtualFactor (RV_NEXT_TO_SOFT_PROBE)
+  double m_ntsLastLtB = 0., m_ntsLastSub = 0., m_ntsLastSubShifted = 0.;
+  ATOOLS::Vec4D_Vector m_ntsLastShifted;
+  /*!
+    YFS: RV_NEXT_TO_SOFT (NLO_NextToSoftRV.C). v_{n+1} of RealVirtualFactor from
+    the soft expansion through O(x): the Born one-loop over the tree at the
+    legs of p shifted by the helicity-summed subleading soft operator,
+    lt_B(p~), less B~ on the legs of p.
+  */
+  bool NextToSoftRealVirtualFactor(const ATOOLS::Vec4D_Vector &p, double &v1);
+  /*!
+    The legs of the (n+1)-body point p (photon last) moved by the
+    helicity-summed subleading soft operator,
+      p~_l = p_l - Q_l/J^2 (J - k (p_l.J)/(p_l.k)),  J = sum_l theta_l Q_l p_l/(p_l.k),
+    which conserves momentum without the photon, then put on their mass shells
+    (O(k^2)). False for a neutral event or a failed projection.
+  */
+  bool NextToSoftShiftedLegs(const ATOOLS::Vec4D_Vector &p,
+                             ATOOLS::Vec4D_Vector &pt) const;
+  /*!
+    The finite part of the one-loop soft function over the eikonal factor,
+    Delta_S = lt_{n+1} - lt_B(p~) through O(x), for the (n+1)-body point p
+    (photon last), in the loop provider's convention (alpha_over_pi, scale mu2):
+      Delta_S = (alpha/pi) sum_l G_l [ln(mu^2/m_l^2) + g(rho_l, theta_l)],
+    rho_l = 2 p_l.k/m_l^2 (NLO_NextToSoftRV.C). False near a zero of the
+    eikonal factor (max_l |G_l|/x > 3) or with a massless charged leg.
+  */
+  bool NextToSoftSoftFunction(const ATOOLS::Vec4D_Vector &p, double alpha_over_pi,
+                              double mu2, double &deltas) const;
+  //! the last Delta_S of NextToSoftRealVirtualFactor (RV_NEXT_TO_SOFT_PROBE)
+  double m_ntsLastDeltaS = 0.;
+  //! YFS: RV_NEXT_TO_SOFT_PROBE: the exact v_{n+1} against its soft expansion
+  void ProbeNextToSoftRealVirtual(const ATOOLS::Vec4D_Vector &p, double v1exact);
   void ProbeRealVirtual(const Vec4D &kk, const ATOOLS::Vec4D_Vector &p,
                         double r, double rtree, double subloc, double eikloc,
                         double flux, double subb, double tot);

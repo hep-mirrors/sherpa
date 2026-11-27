@@ -122,6 +122,8 @@ public:
   coulombho::code m_coulombho;
   double m_photonMass, m_oneloop, m_born, m_isrWeight, m_fsrWeight, m_rescale_alpha;
   double m_deltacut, m_betatWW, m_eps, m_fixed_weight, m_resonace_max;
+  //! YFS: NO_PHOTON_REGION (YFS_Options.H)
+  nophotonregion::code m_nophoton = nophotonregion::smeared;
   double m_rv_test_x, m_rv_test_theta, m_rv_test_phi;
   double m_rv_soft_cut; // soft-photon energy fraction below which RV is skipped
   //! YFS: RV_COLLINEAR_CUT, min_i (p_i.k)/s below which RV is skipped
@@ -146,12 +148,16 @@ public:
   bool   m_ifireal;
   double m_ifiomega;
   //! YFS: IF_VIRTUAL - the initial-final dipoles' virtual B
-  ifvirtual::code m_ifvirtual = ifvirtual::tbvirt_exact_ir;
+  ifvirtual::code m_ifvirtual = ifvirtual::tchannel_exact;
+  //! YFS: ISR_SPRIME_CHANNELS - the s' channels of the ISR multichannel
+  isrsprimechannels::code m_isrsprimechannels = isrsprimechannels::all;
   //! IFI_Omega at its default, FSR's m_Emin = sqrt(s)/2 * m_isrcut (follows s via SetS)
   bool   m_ifiomega_is_emin = false;
   // Per-photon IF reweight factors outside [m_ifi_rclip, 1/m_ifi_rclip] are
   // dropped and counted in m_ifi_clipped.
   double m_ifi_rclip;
+  //! YFS: NONRADIATING_FF
+  nonradiatingff::code m_nonradff = nonradiatingff::explicit_photons;
   long   m_ifi_clipped;
   // One-shot beta_0/beta_1 dump at a fixed point (NLO_Base::ACRAICComparePoint()).
   int  m_acraic_compare;
@@ -194,6 +200,8 @@ public:
   //! which is captured before Dipole::Boost() and keeps hidden photons.
   bool m_nlo_fsr_from_event = false;
   bool m_isrinital, m_realtool, m_useacraic, m_coll_real, m_dim_reg;
+  //! YFS: WEIGHT_PER_POINT, one QED weight per phase-space point (YFS_Handler::GenerateWeight)
+  bool m_weightperpoint;
   /*
     Which NNLO tools exist. Only NLO_Base assigns these; other YFS_Base objects
     should ask p_nlo (NLO_Base::HasVV and friends).
@@ -220,6 +228,7 @@ public:
   double EikonalMassless(const Vec4D &k, const Vec4D &p1, const Vec4D &p2);
   inline bool  HasISR()   const {return (m_mode != yfsmode::off && m_mode != yfsmode::fsr); }
   inline bool  HasFSR()   const {return (m_mode != yfsmode::off && m_mode != yfsmode::isr); }
+  inline isrsprimechannels::code ISRSprimeChannels() const { return m_isrsprimechannels; }
 
 };
 }

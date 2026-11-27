@@ -10,8 +10,6 @@
 
 
 // namespace PHASIC{
-//   class Color_Correlated_ME2;
-// }
 
 namespace YFS{
 
@@ -30,7 +28,7 @@ namespace YFS{
                     const double B,
                     const double mur);
         /*!
-          YFS: RV_MODE 1. The provider's IR-finite one-loop over its own tree,
+          YFS: RV_MODE remainder_own_legs. The provider's IR-finite one-loop over its own tree,
           lt = (alpha/2pi) V_fin/T, at the (n+1)-body point with renormalisation
           scale mur2. False when the point fails the NLO cuts, the tree
           vanishes, or the provider's finite part is not tree-normalised.

@@ -26,7 +26,7 @@ namespace {
   double SignedCharge(const Flavour &fl, size_t i, size_t nin)
   { return (i < nin ? 1. : -1.)*fl.Charge(); }
 
-  bool s_cite_vertex(false), s_cite_vpinsertion(false);
+  bool s_cite_vertex(false), s_cite_vpinsertion(false), s_cite_vphadrons(false);
 
   //! adds a citation the first time a source is used (done is that source's flag)
   void CiteOnce(bool &done, const char *text)
@@ -34,6 +34,15 @@ namespace {
     if (done) return;
     done = true;
     rpa->gen.AddCitation(1, text);
+  }
+
+  void CiteHadronicInsertions()
+  {
+    CiteOnce(s_cite_vphadrons, "The hadronic vacuum-polarisation insertions in the one-loop"
+             " vertices and boxes (YFS: BETA0_2_VP_HADRONS) use the dispersive method of"
+             " \\cite{Barbieri:1974nc,Fael:2019nsf}, with an R(s) of a finite-width rho pion form"
+             " factor \\cite{Gounaris:1968mw}, narrow resonances and perturbative QCD, fitted to"
+             " the hadronic Delta alpha(t) of hadr5x \\cite{Jegerlehner:2017zsb}.");
   }
 
   //! a crossed vertex gets C L + K only above this -t/m^2: the constant is
@@ -272,6 +281,14 @@ Photonic_Factors YFS::PhotonicFactors(const Flavour_Vector &fl,
                    " \\cite{Barbieri:1974nc,Fael:2019nsf}.");
         }
       }
+      // the hadronic loop inside the line's vertex photon (dispersive, fitted R(s))
+      if (crossedline && sij < 0. && cfg.vphadrons != beta02vphad::none) {
+        size_t k(0), l(0);
+        if (OtherLine(n, nin, i, j, k, l)) {
+          cij += api*api*Qi*Qi*VPHadronVertex(p[i], p[j], mi, p[k], p[l], fl[k].Mass());
+          CiteHadronicInsertions();
+        }
+      }
       out.f.push_back(fij);
       out.n.push_back(nll);
       out.c.push_back(cij);
@@ -287,6 +304,12 @@ Photonic_Factors YFS::PhotonicFactors(const Flavour_Vector &fl,
   if (any && cfg.vpinsertions == beta02vp::vertex_box && n == 4 && nin == 2 && fl[2] == fl[0] && fl[3] == fl[1]
       && fl[0].Kfcode() != fl[1].Kfcode())
     out.cst += 0.5*api*api*VPInsertionBox(fl, (p[0] + p[1]).Abs2(), (p[0] - p[2]).Abs2());
+  // the hadronic loop inside the mu e box photons, net of the Dyson factor's Delta alpha_had(t)
+  if (any && cfg.vphadrons == beta02vphad::vertex_box && n == 4 && nin == 2 && fl[2] == fl[0] && fl[3] == fl[1]
+      && fl[0].Kfcode() != fl[1].Kfcode()) {
+    out.cst += 0.5*api*api*VPHadronBox(fl, (p[0] + p[1]).Abs2(), (p[0] - p[2]).Abs2());
+    CiteHadronicInsertions();
+  }
   out.ok = any;
   return out;
 }
@@ -334,6 +357,7 @@ std::string YFS::Beta02Describe(const Beta02_Config &cfg)
   o<<"mode "<<cfg.mode<<", pairs "<<cfg.pairs
    <<", crossed-line vertex "<<cfg.crossedvertex
    <<", VP insertions "<<cfg.vpinsertions
+   <<", hadronic VP insertions "<<cfg.vphadrons
    <<", cross products "<<(cfg.cross ? "on" : "off")
    <<", delta_f w "<<(cfg.weak ? "on" : "off")
    <<", w^2/2 "<<(cfg.weak && cfg.wsquare ? "on" : "off")

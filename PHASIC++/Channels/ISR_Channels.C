@@ -13,13 +13,15 @@ using namespace PHASIC;
 using namespace ATOOLS;
 
 ISR_Channels::ISR_Channels(Phase_Space_Handler *const psh,
-                            const std::string &name) :
+                            const std::string &name, const role r) :
   Multi_Channel(name), p_psh(psh), m_keyid("ISR"),
   p_isrhandler(p_psh->GetISRHandler()),
   p_yfshandler(p_psh->GetYFSHandler()),
+  m_role(r),
   m_isrmode(p_isrhandler->Mode())
 {
-  if(p_yfshandler->HasISR()){
+  if (m_role == role::yfs && p_yfshandler->LeptonHadron()) m_keyid = "YFS";
+  if(m_role == role::yfs){
     m_isrmode = PDF::isrmode::lepton_lepton;
     for (size_t i=0;i<2;i++) m_isrtype[i] = PDF::isrtype::yfs;
     for (double spexp=0.5;spexp<=1.5;spexp+=0.5) m_spexponents.insert(spexp);
@@ -67,6 +69,11 @@ bool ISR_Channels::MakeChannels()
   return CreateChannels();
 }
 
+bool ISR_Channels::YFSSingleResonance() const {
+  if (!p_yfshandler->HasISR() || p_psh->Process()->NOut()!=1) return false;
+  return p_psh->Flavs()[2].Width()>0.;
+}
+
 void ISR_Channels::CheckForStructuresFromME() {
   if (!p_psh->Process()) {
     msg_Error()<<"Warning in "<<METHOD<<":\n"
@@ -74,6 +81,17 @@ void ISR_Channels::CheckForStructuresFromME() {
               <<"   This looks like a potential bug, will exit.\n";
     THROW(fatal_error,"No process information in phase space handler.")
   }
+  if (YFSSingleResonance()) {
+    // YFS with a 2 -> 1 Born: s' follows the Breit-Wigner of the produced
+    // particle, see Phase_Space_Point::YFSResonanceWeight
+    const Flavour &res(p_psh->Flavs()[2]);
+    m_isrparams.push_back(Channel_Info(channel_type::resonance,
+                                       res.Mass(),res.Width()));
+    return;
+  }
+  // YFS: ISR_SPRIME_CHANNELS leading_log - the photon spectrum alone
+  if (p_yfshandler->HasISR() &&
+      p_yfshandler->ISRSprimeChannels() == YFS::isrsprimechannels::leading_log) return;
   std::set<double>    thresholds;
   if (p_psh->Flavs()[0].Strong() && p_psh->Flavs()[1].Strong()) {
     if (p_psh->Cuts()!=NULL) thresholds.insert(sqrt(p_psh->Cuts()->Smin()));
@@ -96,7 +114,7 @@ void ISR_Channels::CheckForStructuresFromME() {
           yit!=m_yexponents.end();yit++) {
           m_isrparams.push_back(Channel_Info(type,masses[i],2.,(*yit)));
       }
-      if(p_yfshandler->HasISR()){
+      if(m_role == role::yfs){
         m_isrparams.push_back(Channel_Info(type,masses[i],2.));
       }
       break;
@@ -112,12 +130,12 @@ void ISR_Channels::CheckForStructuresFromME() {
           yit!=m_yexponents.end();yit++) {
           m_isrparams.push_back(Channel_Info(type,masses[i],widths[i],(*yit)));
       }
-      if(p_yfshandler->HasISR()){
+      if(m_role == role::yfs){
           m_isrparams.push_back(Channel_Info(type,masses[i],widths[i]));
       }
       break;
     case channel_type::simple:
-      if(p_yfshandler->HasISR()){
+      if(m_role == role::yfs){
           m_isrparams.push_back(Channel_Info(type,1.,1));
       }
       break;
@@ -153,7 +171,7 @@ bool ISR_Channels::CreateChannels()
     2*size_t(m_isrtype[1]!=PDF::isrtype::intact &&
        m_isrtype[1]!=PDF::isrtype::unknown);
   if(m_isrtype[0]==PDF::isrtype::yfs) collmode = 4;
-  if(p_yfshandler->HasISR()) collmode = 4;
+  if(m_role == role::yfs) collmode = 4;
   if (m_isrparams.size() < 1 || collmode==0) return 0;
   for (size_t i=0;i<m_isrparams.size();i++) {
     switch (m_isrparams[i].type) {

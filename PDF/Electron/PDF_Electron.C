@@ -84,15 +84,8 @@ void PDF_Electron::CalculateSpec(const double& x, const double& Q2)
       ((1.+3.*x*x)/(1.-x)*log(x)+4.*(1.+x)*log(1.-x)+5.+x); 
   }
   if (m_order==3) {
-    int i = 1;
-    double Li = 0.;
-    double del= 1.;
-    double del2=1.;
-    for (i=1;del2>rpa->gen.Accu();++i) {  
-      del *=x;
-      del2 = del/double(i*i);
-      Li  += del2;
-    }
+    const double Li = DiLog(x);
+
     h2 = -1./384.*betaH*betaH*betaH*
       ((1.+x)*(6.*Li+12.*sqr(log(1.-x))-3.*M_PI*M_PI)+
        1./(1.-x)*(1.5*(1.+8.*x+3.*x*x)*log(x)+6.*(x+5.)*(1.-x)*log(1.-x)+

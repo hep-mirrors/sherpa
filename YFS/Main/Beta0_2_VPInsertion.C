@@ -8,6 +8,8 @@
 #include "YFS/Main/Beta0_2_Vertex.H"
 #include "YFS/Main/Beta0_2_VP_Table.H"
 #include "YFS/Main/Beta0_2_VPBox_Table.H"
+#include "YFS/Main/Beta0_2_VPHad_Table.H"
+#include "YFS/Main/Beta0_2_VPHadBox_Table.H"
 #include "ATOOLS/Math/MathTools.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Phys/Flavour.H"
@@ -101,6 +103,57 @@ double YFS::VPInsertionBox(const Flavour_Vector &fl, double s, double t)
       told = true;
       msg_Error()<<"YFS: BETA0_2_VP_INSERTIONS vertex_box: ln|t| = "<<l<<" outside the box table ["
                  <<s_l0[ib]<<", "<<lmax<<"] at s = "<<s<<": no box insertion there (reported once).\n";
+    }
+    return 0.;
+  }
+  return fl[0].Charge()*fl[1].Charge()*Interpolate(s_N[ib], s_n, s_l0[ib], s_dl[ib], Min(l, lmax));
+}
+
+
+double YFS::VPHadronVertex(const Vec4D &p, const Vec4D &pp, double M,
+                           const Vec4D &k, const Vec4D &kp, double m)
+{
+  using namespace B02VPHadTable;
+  if (!VPInsertionMassesMatch()) return 0.;
+  const double q2(-(p - pp).Abs2());
+  if (!(q2 > 0.)) return 0.;
+  const bool eline(SameMass(M, s_M_e)), muline(SameMass(M, s_M_mu));
+  if (!eline && !muline) return 0.;
+  const int n(eline ? s_n_e : s_n_mu);
+  const double l0(eline ? s_l0_e : s_l0_mu), dl(eline ? s_dl_e : s_dl_mu);
+  const double l(log(q2/(M*M)));
+  if (l < l0 || l > l0 + (n - 1)*dl) {
+    static bool told(false);
+    if (!told) {
+      told = true;
+      msg_Error()<<"YFS: BETA0_2_VP_HADRONS: ln(q2/M^2) = "<<l<<" outside the table ["
+                 <<l0<<", "<<l0 + (n - 1)*dl<<"]: no hadronic vertex insertion there (reported once).\n";
+    }
+    return 0.;
+  }
+  const double f1(Interpolate(eline ? s_F1_e : s_F1_mu, n, l0, dl, l));
+  const double f2(Interpolate(eline ? s_F2_e : s_F2_mu, n, l0, dl, l));
+  return f1 + f2*PauliFactors(p, pp, k, kp, M, m).R1;
+}
+
+
+double YFS::VPHadronBox(const Flavour_Vector &fl, double s, double t)
+{
+  using namespace B02VPHadBoxTable;
+  if (!VPInsertionMassesMatch() || fl.size() != 4) return 0.;
+  const kf_code a(fl[0].Kfcode()), b(fl[1].Kfcode());
+  if (!((a == kf_mu && b == kf_e) || (a == kf_e && b == kf_mu))) return 0.;
+  if (!(t < 0.)) return 0.;
+  int ib(0);
+  for (int i(1); i < s_nbeam; ++i)
+    if (std::abs(s - s_s[i]) < std::abs(s - s_s[ib])) ib = i;
+  const double l(log(-t)), lmax(s_l0[ib] + (s_n - 1)*s_dl[ib]);
+  if (l < s_l0[ib] || l > lmax + 1e-6) {
+    static bool told(false);
+    if (!told) {
+      told = true;
+      msg_Error()<<"YFS: BETA0_2_VP_HADRONS: ln|t| = "<<l<<" outside the box table ["
+                 <<s_l0[ib]<<", "<<lmax<<"] at s = "<<s<<": no hadronic box insertion there (reported once).\n";
     }
     return 0.;
   }

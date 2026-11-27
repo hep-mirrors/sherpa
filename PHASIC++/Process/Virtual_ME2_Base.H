@@ -42,6 +42,15 @@ namespace PHASIC {
 		      const double& born2) { return Calc(momenta); }
     virtual void SetPoleCheck(const int check=0);
 
+    /*!
+      For providers that need the orientation of the Born hadronic current
+      relative to the beams: x = |n.J|^2/|J|^2, summed over the final-state
+      spins, in the rest frame of p1 + p2 with n along the beams. The caller
+      sets it before every Calc.
+    */
+    virtual bool NeedsCurrentAlignment() const { return false; }
+    virtual void SetCurrentAlignment(const double x) {}
+
     virtual void Calc(const ATOOLS::Vec4D_Vector& momenta)=0;
     
     inline const METOOLS::DivArrD& Result() { return m_res; }

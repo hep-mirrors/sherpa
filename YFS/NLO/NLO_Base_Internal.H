@@ -29,11 +29,11 @@ using namespace std;
   legacy (0): CalculateRealVirtual(Vec4D), with its own point, crude, flux and
     coupling; switches REAL_COMBINE's product off. IR unsafe (the loop's mu
     differs from the Born's).
-  remainder (1): v_{n+1} - v = lt - V/B, YFS subtraction on the generation legs.
-  remainder_own_legs (2): v_{n+1} = lt - B(point legs), plus the exponent's leg
-    difference Y_FF+IF(point legs) - Y_FF+IF(generation legs). Differs from
-    mode 1 only for final-state photons. ACRAIC's averaged real-virtual uses
-    this convention (NLO_Base::m_rvdv).
+  remainder_own_legs (2, default): v_{n+1} = lt - B(point legs), plus the
+    exponent's leg difference Y_FF+IF(point legs) - Y_FF+IF(generation legs).
+    Each loop is subtracted with the B of its own legs, so v_{n+1} - v is free of
+    the IR regulator (mu_IR in dim. reg., the photon mass otherwise). ACRAIC's
+    averaged real-virtual uses the same convention (NLO_Base::m_rvdv).
 */
 /*
   YFS: RR_MODE - how the squared-level double real (NLO_Part with W) is built.
@@ -71,14 +71,14 @@ inline realcombine::code RealCombineMode() {
 
 inline rvmode::code RVMode() {
   static const rvmode::code m(ATOOLS::Settings::GetMainSettings()["YFS"]["RV_MODE"]
-                              .SetDefault(rvmode::remainder).Get<rvmode::code>());
+                              .SetDefault(rvmode::remainder_own_legs).Get<rvmode::code>());
   return m;
 }
 
-//! RV_MODE remainder and remainder_own_legs: the real-virtual as the
-//! remainder beyond (1 + v) x real, on the real's own point
+//! RV_MODE remainder_own_legs: the real-virtual as the remainder beyond
+//! (1 + v) x real, on the real's own point
 inline bool RVIsRemainder() {
-  return RVMode() == rvmode::remainder || RVMode() == rvmode::remainder_own_legs;
+  return RVMode() == rvmode::remainder_own_legs;
 }
 
 // YFS: RV_LOOP_FRAME, documented at RVLoopPoint
@@ -128,7 +128,7 @@ inline bool RealAlpha0() {
 }
 
 /*
-  The frame the one-loop provider is called in (RV_MODE 1 always, the Born's
+  The frame the one-loop provider is called in (RV_MODE remainder_own_legs always, the Born's
   virtual with YFS: VIRTUAL_CANONICAL_FRAME). Loop amplitudes are not Lorentz
   invariant at the percent level for a leg near a coordinate axis, so: boost to
   the beams' rest frame, put the beams back to back on z, then apply a fixed

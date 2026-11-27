@@ -21,11 +21,11 @@ namespace YFS {
   class Define_Dipoles : YFS_Base {
     public:
     void SetS(const double s) override;
+    void SetLeptonLineOnly(bool on) { m_set.SetLeptonLineOnly(on); }
       int m_N;
       std::map<ATOOLS::Flavour, int> m_flav_label;
       //! Flavours m_flav_label was last built from (rebuilt only on change).
       ATOOLS::Flavour_Vector m_flav_label_fl;
-      // std::map<ATOOLS::Vec4D, int> m_mom_label;
       ATOOLS::Vec4D_Vector m_softphotons, m_bornmomenta;
       YFS::DipoleSet m_set;
       std::map<std::string,MODEL::Vertex_List> m_proc_restab_map;
@@ -84,12 +84,29 @@ namespace YFS {
       double FormFactorSumIF();
       //! The same sum with the soft cutoff at omega instead of IFIOmega().
       double FormFactorSumIF(double omega);
+      //! FormFactorSum() over the dipoles whose two legs are of different
+      //! flavour (the cross-line pairs of mu e -> mu e), with the IF pairs at
+      //! omega (ACRAIC: TNP_IFI_SPLIT line: the exponent odd in one line's charge)
+      double FormFactorSumCrossLine(double omega);
       //! The initial and final real B-tilde terms of FormFactorSum() moved
       //! from their exponent regions to the common generation region (photon
       //! energy below emin in the beams' rest frame). ACRAIC: FIXED_ORDER_STREAM
       double FormFactorShiftToRegion(double emin);
       //! the final-state dipoles' part of FormFactorShiftToRegion (ACRAIC: FIXED_ORDER_EVENT_EXPONENT)
       double FormFactorShiftToRegionFinal(double emin);
+      /*
+        A final-final pair that generated no photons (DipoleSet::SelectRadiating
+        leaves the pairs across two radiating dipoles without emission) is still
+        in the exponent up to sqrt(s')/2. Where explicit photons carry its
+        interference, its real part has to stop at the generation cutoff as the
+        initial-final one does: this is the shift of FormFactorSum() that does it.
+      */
+      double FormFactorShiftNonRadiating(double emin);
+      //! whether this final-final dipole is one the photons were generated from
+      inline bool Radiates(const YFS::Dipole &D) const
+      { return m_pole_active || D.IsResonance(); }
+      //! the eikonals of the final-final pairs that do not radiate, on the generation legs
+      double CalculateRealSubNonRadiating(const Vec4D &k);
       //! The decay-stage term of the WW pole expansion (zero in the flat scheme)
       double FormFactorSumDecay();
       //! Coulomb singularity removed from a massive-vector-pair dipole's form

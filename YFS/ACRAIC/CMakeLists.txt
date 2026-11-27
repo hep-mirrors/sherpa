@@ -5,13 +5,15 @@ set(ACRAIC_SOURCES Acraic_Amplitude.C
                  Acraic_Virtual.C
                  Acraic_Partitions.C
                  Acraic_Comix.C
+                 Acraic_NextToSoft.C
                  Acraic_Checks.C
                  Acraic_Beta2.C
                  Acraic_LoopHelicity.C
                  Acraic_RealVirtualHelicity.C
                  Acraic_LoopN.C
                  Acraic_Tnp.C
-                 Acraic_Resonance.C)
+                 Acraic_Resonance.C
+                 Acraic_LeptonLine.C)
 
 set(ACRAIC_HEADERS Acraic_Amplitude.H
                    Acraic_Base.H)

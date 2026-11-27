@@ -4,7 +4,11 @@
 #include <algorithm>
 #include <map>
 #include "YFS/Main/YFS_Handler.H"
+#include "ATOOLS/Org/My_MPI.H"
+#include "ATOOLS/Org/MyStrStream.H"
+#include <set>
 #include "YFS/Main/YFS_Weight_Builder.H"
+#include "YFS/Main/YFS_Generation_Probe.H"
 #include "BEAM/Main/Beam_Base.H"
 #include "YFS/Main/ISR.H"
 
@@ -53,6 +57,13 @@ void YFS_Handler::RefuseUnweightedWithoutIntegratedNLO() const
 YFS_Handler::~YFS_Handler()
 {
   if(Mode()!=YFS::yfsmode::off){
+    if (m_lh_acraic_unstable > 0)
+      msg_Out()<<"ACRAIC lepton line (this rank): "<<m_lh_acraic_unstable<<" of "
+               <<m_lh_acraic_photons<<" photons from the stable squared real (Comix "
+               <<"amplitudes unstable, ACRAIC: LEPTON_LINE_STABILITY)"<<std::endl;
+    if (m_lh_tnp_worst > 0. && LeptonHadron())
+      msg_Out()<<"ACRAIC: TNP_STREAMS on the lepton line: closure |sum_c T_c/nominal - 2| worst "
+               <<m_lh_tnp_worst<<" (this rank)"<<std::endl;
     if (m_acrv_n > 0)
       msg_Out()<<"ACRAIC: REAL_VIRTUAL 2 on "<<m_acrv_n<<" events (this rank): NLO RV photons "
                <<"without a ACRAIC match "<<m_acrv_nomatch<<", matched but without M_1 "
@@ -128,6 +139,54 @@ YFS_Handler::~YFS_Handler()
                <<", ratio refused "<<p_nlo->m_ifi_skip_other<<std::endl;
     }
   }
+  // normally released in Signal_Processes::Finish already; without it (e.g.
+  // after an exception) each rank releases what it holds
+  ReleaseAcraicObjects(false);
+}
+
+namespace {
+  // the flavours an ACRAIC store key ("11,2,11,2,") was made from
+  Flavour_Vector FlavoursOfAcraicKey(const std::string &key)
+  {
+    Flavour_Vector fl;
+    std::stringstream ss(key);
+    std::string code;
+    while (std::getline(ss, code, ','))
+      if (!code.empty()) {
+        const long kf(ATOOLS::ToType<long>(code));
+        fl.push_back(Flavour((kf_code)std::labs(kf), kf < 0));
+      }
+    return fl;
+  }
+}
+
+/*
+  The ACRAIC objects report their run statistics in their destructors with
+  collective MPI calls (ReportTnp, ReportLoopN, ...). A rank holds one per
+  channel it met, so with several ranks every rank first takes the union of
+  the channels (building the ones it never met, with empty statistics), and
+  all of them are destroyed in key order.
+*/
+void YFS_Handler::ReleaseAcraicObjects(const bool collective)
+{
+  if (p_acraic) m_acraicstore[m_acraickey] = std::move(p_acraic);
+#ifdef USING__MPI
+  if (collective && mpi->Size() > 1) {
+    std::vector<std::string> keys;
+    for (const auto &kv : m_acraicstore) keys.push_back(kv.first);
+    const int nmax(mpi->Allmax(static_cast<int>(keys.size())));
+    std::set<std::string> all;
+    for (int i(0); i < nmax; ++i)
+      for (const std::string &k : mpi->AllgatherStrings(i < (int)keys.size() ? keys[i] : ""))
+        if (!k.empty()) all.insert(k);
+    for (const std::string &k : all)
+      if (m_acraicstore.find(k) == m_acraicstore.end())
+        m_acraicstore[k] = std::make_unique<Acraic_Base>(FlavoursOfAcraicKey(k));
+  }
+#endif
+  for (auto &kv : m_acraicstore) kv.second.reset();
+  m_acraicstore.clear();
+  m_acraickey.clear();
 }
 
 NLO_Base *YFS_Handler::EnsureNLO()
@@ -137,6 +196,22 @@ NLO_Base *YFS_Handler::EnsureNLO()
   return p_nlo.get();
 }
 
+
+void YFS_Handler::SetHadronBeam(int beam) {
+  m_hadronbeam = beam;
+  p_dipoles->SetLeptonLineOnly(LeptonHadron());
+  if (!LeptonHadron()) return;
+  m_lh.emin = 0.5 * m_isrcut * sqrt(m_s);
+  msg_Info() << "YFS: electron-ion mode, PDF on beam " << beam
+             << ", QED on the lepton line only." << std::endl;
+  if (Settings::GetMainSettings()["YFS"]["WEAK_WEIGHT"].Get<bool>()) {
+    const std::string scheme(rpa->gen.Variable("EW_SCHEME"));
+    if (scheme != "Gmu")
+      THROW(not_implemented, "YFS: WEAK_WEIGHT is the G_mu-scheme correction, "
+            "but EW_SCHEME is " + scheme + ".");
+    p_ncweak = std::make_unique<YFS::NC_Weak>();
+  }
+}
 
 void YFS_Handler::SetBeam(BEAM::Beam_Spectra_Handler *beam)
 {
@@ -161,15 +236,35 @@ void YFS_Handler::SetLimits(const double &smin, const double &s) {
 
 void YFS_Handler::SetChannelFlavours(const ATOOLS::Flavour_Vector &flavs) {
   if (m_flavs == flavs) return;
+  // MC@NLO: a piece of the other multiplicity evaluated at this phase-space
+  // point (the DADS terms of an S event, the shower's local K-factor) keeps
+  // the point's flavours and weight
+  if (LeptonHadronSetsActive() && flavs.size() != m_flavs.size()) return;
+  if (p_underlying) {
+    // MC@NLO's Born and real-emission subprocesses differ in legs; their QED
+    // weight is the underlying Born's (GenerateWeight), so only the event's
+    // flavours are needed here, for the projection onto it
+    m_flavs = flavs;
+    m_mass.clear();
+    for (const Flavour &f : flavs) m_mass.push_back(f.Mass());
+    return;
+  }
   if (flavs.size() != m_flavs.size())
     THROW(fatal_error, "YFS: a channel must have the same legs as its group.");
-  if (m_mode != yfsmode::isr)
+  if (m_mode != yfsmode::isr && !LeptonHadron())
     THROW(not_implemented, "YFS: a container final state (e.g. 93 93) only "
           "works with MODE: ISR, the final-state masses enter the photon "
           "kinematics otherwise. List the processes one by one.");
-  for (size_t i(0); i < 2; ++i)
+  for (size_t i(0); i < 2; ++i) {
+    // electron-ion running: the parton out of the PDF may change per channel
+    if (LeptonHadron() && int(i) == m_hadronbeam) {
+      m_flavs[i] = flavs[i];
+      m_mass[i] = flavs[i].Mass();
+      continue;
+    }
     if (flavs[i] != m_flavs[i])
       THROW(fatal_error, "YFS: a channel cannot change the initial state.");
+  }
   for (size_t i(2); i < flavs.size(); ++i) {
     m_flavs[i] = flavs[i];
     m_mass[i] = flavs[i].Mass();
@@ -181,6 +276,8 @@ void YFS_Handler::SetChannelFlavours(const ATOOLS::Flavour_Vector &flavs) {
 }
 
 void YFS_Handler::SetFlavours(const ATOOLS::Flavour_Vector &flavs) {
+  // MC@NLO: the lepton-line providers of this multiplicity (S or H events)
+  if (LeptonHadronSetsActive()) SelectLeptonHadronSet(flavs.size());
   if(m_setparticles && m_flavs == flavs) return;
   if (m_mode_from_acraic) {
     bool charged(false);
@@ -194,7 +291,8 @@ void YFS_Handler::SetFlavours(const ATOOLS::Flavour_Vector &flavs) {
   bool qed(false);
   for(size_t i = 0; i < flavs.size(); ++i) {
     m_flavs.push_back(flavs[i]);
-    if (i < 2) {
+    // the parton out of the PDF does not radiate, so it may be massless
+    if (i < 2 && int(i) != m_hadronbeam) {
       if (m_flavs[i].Mass() == 0 && m_mode!=yfsmode::fsr) {
         THROW(fatal_error, "Inital states must be massive for YFS");
       }
@@ -217,7 +315,8 @@ void YFS_Handler::SetFlavours(const ATOOLS::Flavour_Vector &flavs) {
   bool container(false);
   for (size_t i(2); i < m_flavs.size(); ++i)
     if (m_flavs[i].Kfcode() >= 90 && m_flavs[i].Kfcode() <= 99) container = true;
-  if (m_useacraic && !container) InitializeACRAIC(m_flavs);
+  // with an underlying Born ACRAIC runs on that process (GenerateWeight)
+  if (m_useacraic && !container && !p_underlying) InitializeACRAIC(m_flavs);
 }
 
 void YFS_Handler::SetBornMomenta(const ATOOLS::Vec4D_Vector &p) {
@@ -271,6 +370,7 @@ void YFS_Handler::InitializeACRAIC(const ATOOLS::Flavour_Vector &fl) {
   auto it(m_acraicstore.find(key));
   if (it != m_acraicstore.end()) { p_acraic = std::move(it->second); m_acraicstore.erase(it); }
   else p_acraic = std::make_unique<Acraic_Base>(fl);
+  p_acraic->ActivateHelicityLegs();
   m_acraickey = key;
   p_acraic->SetBornMomenta(m_ev.m_bornMomenta);
   SetAcraicChannelProcs(fl);
@@ -284,11 +384,13 @@ namespace {
   */
   PHASIC::Process_Base *ChannelOf(PHASIC::Process_Base *group,
                                   const ATOOLS::Flavour_Vector &fl,
-                                  const size_t nextra)
+                                  const size_t nextra,
+                                  const ATOOLS::Flavour &photon
+                                  = ATOOLS::Flavour(kf_photon))
   {
     if (group == nullptr || !group->IsGroup() || group->Size() < 2) return group;
     for (size_t i(0); i < group->Size(); ++i) {
-      PHASIC::Process_Base *c(ChannelOf((*group)[i], fl, nextra));
+      PHASIC::Process_Base *c(ChannelOf((*group)[i], fl, nextra, photon));
       if (c->IsGroup()) continue;
       const ATOOLS::Flavour_Vector &cf(c->Flavours());
       if (cf.size() != fl.size() + nextra) continue;
@@ -298,7 +400,7 @@ namespace {
         if (j < 2 && cf[j] != fl[j]) same = false;
         if (j >= 2) { a.insert((long)fl[j]); b.insert((long)cf[j]); }
       }
-      for (size_t j(0); j < nextra; ++j) a.insert((long)ATOOLS::Flavour(kf_photon));
+      for (size_t j(0); j < nextra; ++j) a.insert((long)photon);
       for (size_t j(0); j < nextra; ++j) b.insert((long)cf[fl.size() + j]);
       if (same && a == b) return c;
     }
@@ -312,13 +414,21 @@ namespace {
 
 void YFS_Handler::SetAcraicChannelProcs(const ATOOLS::Flavour_Vector &fl) {
   m_acraicborn = ChannelOf(m_borngroup, fl, 0);
-  m_acraicreal = ChannelOf(m_realgroup, fl, 1);
+  m_acraicreal = ChannelOf(m_realgroup, fl, 1, RealPhotonFlavour());
   if (p_acraic) {
     p_acraic->SetBornProc(m_acraicborn);
     p_acraic->SetRealProc(m_acraicreal);
   }
   if (p_nlo && m_acraicborn) p_nlo->SetBornProc(m_acraicborn);
-  if (!p_nlo) return;
+  // the virtual providers read the Born's scale setter and cuts, which a
+  // group (e.g. 93 93) does not have: they follow the channel as well
+  if (p_nlo && m_acraicborn && !m_acraicborn->IsGroup()) {
+    if (p_nlo->p_virt) p_nlo->p_virt->SetProc(m_acraicborn);
+    if (p_nlo->p_vv) p_nlo->p_vv->SetProc(m_acraicborn);
+  }
+  // no active process (ReleaseActiveProcess): the providers still held are
+  // the previous block's, re-pointed when their own block is made active
+  if (!p_nlo || m_borngroup == nullptr) return;
   // every n-photon real provider (the real, the double real, ACRAIC's tree
   // residuals) on its channel; the group it was built with is remembered the
   // first time it is seen, before it is re-pointed
@@ -332,8 +442,8 @@ void YFS_Handler::SetAcraicChannelProcs(const ATOOLS::Flavour_Vector &fl) {
     if (group == nullptr || !group->IsGroup() || group->Size() < 2) continue;
     // the order YFS hands the real its momenta in: the channel, then the photons
     ATOOLS::Flavour_Vector rfl(fl);
-    for (size_t j(0); j < n; ++j) rfl.push_back(ATOOLS::Flavour(kf_photon));
-    prov->SetChannelProc(ChannelOf(group, fl, n), rfl);
+    for (size_t j(0); j < n; ++j) rfl.push_back(RealPhotonFlavour());
+    prov->SetChannelProc(ChannelOf(group, fl, n, RealPhotonFlavour()), rfl);
   }
 }
 
@@ -346,6 +456,11 @@ void YFS_Handler::SetAcraicProcs(PHASIC::Process_Base *born,
   m_acraicreal = real;
   if (p_acraic) { p_acraic->SetBornProc(born); p_acraic->SetRealProc(real); }
   if (p_nlo)  p_nlo->SetBornProc(born);
+}
+
+void YFS_Handler::ReleaseActiveProcess() {
+  SetAcraicProcs(nullptr, nullptr);
+  m_lhactivelegs = 0;
 }
 
 bool YFS_Handler::MakeYFS(){
@@ -375,6 +490,12 @@ bool YFS_Handler::IIDipoleIsCurrent() {
 bool YFS_Handler::MakeYFS(ATOOLS::Vec4D_Vector &p)
 {
   Reset();
+  Generation_Probe &probe(Generation_Probe::Get());
+  const Vec4D beam_a(p[0]), beam_b(p[1]);
+  if (probe.On()) {
+    probe.SetKinematics(1. - m_sp/(p[0] + p[1]).Abs2(), beam_a, beam_b, Vec4D());
+    probe.Record(Generation_Probe::Stage::make_yfs);
+  }
   if (!ExchangeLinesPassTMin(m_ev.m_bornMomenta)) {
     CountFSRFailure("MakeYFS: reduced Born |t| < EXCHANGE_T_MIN");
     m_ev.m_yfsweight = 0.0;
@@ -390,18 +511,32 @@ bool YFS_Handler::MakeYFS(ATOOLS::Vec4D_Vector &p)
   CreatMomentumMap();
   if (m_mode == yfsmode::fsr) m_sp = m_s;
   m_v = 1. - m_sp / m_s;
+  // NO_PHOTON_REGION point: the s' channels only reach v >= eps, so v < eps is the
+  // v = 0 point (s' = s up to rounding)
+  if (m_nophoton == nophotonregion::point && m_mode != yfsmode::fsr && m_v < m_isrcut) {
+    m_v = 0.;
+    m_sp = m_s;
+  }
   if ( m_v > m_vmax ) {
     CountFSRFailure("MakeYFS: v > vmax");
     m_ev.m_yfsweight = 0.0;
     return false;
   }
   p_isr->SetV(m_v);
-  if (m_v <= m_deltacut && m_mode!=yfsmode::fsr) { // correction weight included in Generate photon
+  // NO_PHOTON_REGION point: v = 0 exactly is the no-photon point, not a rejection
+  if (m_v <= m_deltacut && m_mode!=yfsmode::fsr &&
+      !(m_nophoton == nophotonregion::point && m_v == 0.)) { // correction weight included in Generate photon
     CountFSRFailure("MakeYFS: v <= deltacut");
     Reset();
     return false;
   }
   if (!CalculateISR()) { CountFSRFailure("CalculateISR false"); return 0; }
+  if (probe.On()) {
+    // total photon momentum from the lab beams before and after the emissions
+    const Vec4D ksum(beam_a + beam_b - m_ev.m_plab[0] - m_ev.m_plab[1]);
+    probe.SetKinematics(m_v, beam_a, beam_b, ksum);
+    probe.Record(Generation_Probe::Stage::isr_done);
+  }
   m_ev.m_FSRPhotons.clear();
   CalculateWWForm();
   CalculateCoulomb();
@@ -756,6 +891,7 @@ bool YFS_Handler::CalculateFSR(Vec4D_Vector & p) {
     return false;
   }
   CountFSRFailure("CalculateFSR completed");
+  Generation_Probe::Get().Record(Generation_Probe::Stage::fsr_done);
   return true;
 }
 
@@ -872,7 +1008,6 @@ void YFS_Handler::CalculateCoulomb() {
   p_coulomb->Calculate(m_ev.m_Wp, m_ev.m_Wm);
   if (m_formWW) {
     // need to Subtract the Coulomb loop from virtual form factor
-    // double s  = (m_ev.m_Wp + m_ev.m_Wm).Abs2();
     double am1 = m_ev.m_Wp.Abs2();
     double am2 = m_ev.m_Wm.Abs2();
     double beta = sqrt(1. - 2.*(am1 + am2) / m_s + sqr((am1 - am2) / m_s));
@@ -883,8 +1018,88 @@ void YFS_Handler::CalculateCoulomb() {
   }
 }
 
+namespace {
+
+  /*
+    The momenta of the underlying 2 -> 2 Born from those of the event: the
+    beams as they are, and the quark pair of `born` back to back in the rest
+    frame of the event's final state Q along the direction of p_q - p_qbar,
+    on shell. Written covariantly (n is the unit space-like vector orthogonal
+    to Q), so it commutes with every Lorentz transform and can be applied in
+    each frame the event is held in.
+  */
+  Vec4D_Vector ProjectToUnderlyingBorn(const Vec4D_Vector &p, const Flavour_Vector &fl,
+                                       const Flavour_Vector &born)
+  {
+    Vec4D Q, quark, antiquark;
+    bool hasquark(false), hasantiquark(false);
+    for (size_t i(2); i < p.size(); ++i) {
+      Q += p[i];
+      if (!hasquark && fl[i] == born[2]) { quark = p[i]; hasquark = true; }
+      else if (!hasantiquark && fl[i] == born[3]) { antiquark = p[i]; hasantiquark = true; }
+    }
+    if (!hasquark || !hasantiquark)
+      THROW(fatal_error, "YFS: the event has no " + born[2].IDName() + " "
+            + born[3].IDName() + " pair for its underlying Born.");
+    const double Q2(Q.Abs2());
+    const Vec4D d(quark - antiquark);
+    const Vec4D dperp(d - (d*Q)/Q2*Q);
+    const Vec4D n(dperp/sqrt(-dperp.Abs2()));
+    const double m2(sqr(born[2].Mass()));
+    const double k(sqrt(Q2/4. - m2));
+    return Vec4D_Vector{p[0], p[1], 0.5*Q + k*n, 0.5*Q - k*n};
+  }
+
+}
+
 void YFS_Handler::GenerateWeight() {
+  if (LeptonHadron()) { GenerateLeptonHadronWeight(); return; }
+  // YFS: WEIGHT_PER_POINT: once per phase-space point (m_ev is renewed in SetBornMomenta)
+  if (m_weightperpoint && m_ev.m_weightmade) return;
+  if (p_underlying) GenerateWeightOnUnderlyingBorn();
+  else p_weights->GenerateWeight();
+  m_ev.m_weightmade = true;
+}
+
+/*
+  The weight as if the event were the underlying Born (see Underlying_Born):
+  its flavours, providers, ACRAIC instance and Born, the event's photons and
+  v, and its momenta projected. The event's own state is restored after, but
+  the weight, the ACRAIC columns and the named weights are those of the
+  underlying Born, which is what multiplies the event's matrix element.
+*/
+void YFS_Handler::GenerateWeightOnUnderlyingBorn() {
+  const Underlying_Born &ub(*p_underlying);
+  const Flavour_Vector flavs(m_flavs);
+  const Flavour_Vector ubflavs(ub.ChannelFlavours(flavs));
+  if (ubflavs.size() != 4 || ubflavs[2] != ubflavs[3].Bar())
+    THROW(fatal_error, "YFS: the underlying Born of an event needs one quark pair "
+          "and gluons in its final state.");
+  const Vec4D_Vector born(m_ev.m_bornMomenta), plab(m_ev.m_plab),
+                     reallab(m_ev.m_reallab), acraiclegs(m_ev.m_acraiclegs);
+  const double bornxs(m_born);
+  // a 2 -> 2 event (an MC@NLO Born) already is its underlying Born
+  const bool needsprojection(flavs.size() != ubflavs.size());
+  auto project = [&](Vec4D_Vector &p) {
+    if (needsprojection && p.size() == flavs.size())
+      p = ProjectToUnderlyingBorn(p, flavs, ubflavs);
+  };
+  project(m_ev.m_bornMomenta);
+  project(m_ev.m_plab);
+  project(m_ev.m_reallab);
+  project(m_ev.m_acraiclegs);
+  m_flavs = ubflavs;
+  ub.m_activate();
+  if (m_useacraic) InitializeACRAIC(m_flavs);
+  m_born = ub.m_born(m_ev.m_bornMomenta, ubflavs);
   p_weights->GenerateWeight();
+  m_flavs = flavs;
+  m_ev.m_bornMomenta = born;
+  m_ev.m_plab = plab;
+  m_ev.m_reallab = reallab;
+  m_ev.m_acraiclegs = acraiclegs;
+  m_born = bornxs;
+  ub.m_restore();
 }
 
 void YFS_Handler::YFSDebug(double W){
@@ -900,7 +1115,6 @@ void YFS_Handler::Reset() {
   m_ev.m_photonSumFSR *= 0;
   m_ev.m_real = 1;
   m_ev.m_eex = 0.;
-  // m_s = sqr(rpa->gen.Ecms());
 }
 
 Vec4D_Vector YFS_Handler::GetPhotons(){

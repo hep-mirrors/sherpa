@@ -19,7 +19,6 @@ using namespace YFS;
 
 YFS_Base::YFS_Base()
 {
-  // p_yfsFormFact = new YFS::YFS_Form_Factor();
   RegisterDefaults();
   RegisterSettings();
 }
@@ -93,6 +92,10 @@ void YFS_Base::RegisterDefaults(){
   // diagnostic: per-event ingredients of ACRAIC and YFS.NLO_EW as named
   // columns YFS.DB_* (YFS_Handler::BuildNamedWeights); off = bit-identical
   s["DIFF_BUDGET_STREAMS"].SetDefault(false);
+  // electron-ion running: the weak one-loop correction (no photon in the
+  // loop) of l q -> l q as the extra column YFS.WEAK = 1 + delta_weak,
+  // G_mu scheme (YFS::NC_Weak); the nominal weight is unchanged
+  s["WEAK_WEIGHT"].SetDefault(false);
   s["VV_Approx_Uncertainty"].SetDefault(1.0);
   s["RV_TEST_PHOTON_X"].SetDefault(0.3);
   s["RV_TEST_PHOTON_THETA"].SetDefault(M_PI / 2.);
@@ -101,6 +104,23 @@ void YFS_Base::RegisterDefaults(){
   // skip the real-virtual of a photon collinear to a charged leg i,
   // min_i (p_i.k)/s below this (0: off); see NLO_Base::CalculateRealVirtual
   s["RV_COLLINEAR_CUT"].SetDefault(0.);
+  /*
+    RV_NEXT_TO_SOFT_XCUT: photons with x = 2E/sqrt(s) below it take v_{n+1} from
+    the soft expansion (NLO_NextToSoftRV.C: the Born loop at the shifted legs,
+    no one-loop soft function yet) instead of the (n+1)-point loop. 0: off.
+    RV_NEXT_TO_SOFT_PROBE N: the exact v_{n+1} of the first N photons against it.
+  */
+  s["RV_NEXT_TO_SOFT_XCUT"].SetDefault(0.);
+  s["RV_NEXT_TO_SOFT_PROBE"].SetDefault(0);
+  /* RV_NEXT_TO_SOFT_I2: the I_2 term of the soft function (heavy pairs near
+     threshold). RV_NEXT_TO_SOFT_VMIN: pairs slower than it (velocity v_ij) use
+     the exact loop, since the I_2 term grows as 1/v^3 there. */
+  s["RV_NEXT_TO_SOFT_I2"].SetDefault(true);
+  s["RV_NEXT_TO_SOFT_VMIN"].SetDefault(0.05);
+  /* RV_NEXT_TO_SOFT_WIDE_ANGLE: the empirical wide-angle pair term of the soft
+     function (half the collinear correction for an emitter on the jet side
+     with a partner in its soft regime), not derived. Off by default. */
+  s["RV_NEXT_TO_SOFT_WIDE_ANGLE"].SetDefault(false);
   s["RR_SOFT_CUT"].SetDefault(1e-5);
   s["RV_CANCEL_EPS"].SetDefault(0.);
   s["RV_CANCEL_HIST"].SetDefault(0);
@@ -114,6 +134,16 @@ void YFS_Base::RegisterDefaults(){
   s["KKMC_ANG"].SetDefault(0);
   s["WEIGHT_MODE"].SetDefault(wgt::full);
   s["PHOTON_MASS"].SetDefault(0.1);
+  /*
+    One QED weight per phase-space point: the first GenerateWeight after
+    SetBornMomenta makes it, later calls at the same point (the subevents of
+    an MC@NLO real, the DADS terms, the local K factor) reuse it. ACRAIC
+    samples the photon helicities, so a weight made again per subevent gives
+    the real and its subtraction terms different weights and R - D no longer
+    cancels (heavy weights with hard radiative-return photons). false makes
+    a new weight on every call, the old behaviour.
+  */
+  s["WEIGHT_PER_POINT"].SetDefault(true);
   // ACRAIC is the nominal weight wherever YFS is on. The default
   // does NOT switch YFS on: only an explicit ACRAIC: true implies MODE (below).
   s["ACRAIC"].SetDefault(true);
@@ -174,6 +204,9 @@ void YFS_Base::RegisterDefaults(){
   //! YFS: BETA0_2_HIGHER none|exponentiated (none): two_loop plus the higher orders
   //! of exp(delta_f)(1 + NLL), the LL delta_f^3/6 and beyond
   s["BETA0_2_HIGHER"].SetDefault(beta02higher::none);
+  //! YFS: NO_PHOTON_REGION smeared|point (smeared): the ISR v < eps region as a
+  //! rescaled continuum or as KKMC's point v = 0 (YFS_Options.H)
+  s["NO_PHOTON_REGION"].SetDefault(nophotonregion::smeared);
   s["BETA0_2_DIPHOTON"].SetDefault(true);
   Settings::GetMainSettings()["ACRAIC"]["BETA0_2"].SetDefault(beta02::none);
   /*
@@ -187,6 +220,8 @@ void YFS_Base::RegisterDefaults(){
   s["DYSON_VP_LEPTONS"].SetDefault(dysonvpleptons::one_loop);
   //! YFS: BETA0_2_VP_INSERTIONS none|vertex|vertex_box (none): lepton loops in the one-loop vertices, boxes
   s["BETA0_2_VP_INSERTIONS"].SetDefault(beta02vp::none);
+  //! YFS: BETA0_2_VP_HADRONS none|vertex_box (none): the hadronic loop in the same one-loop corrections
+  s["BETA0_2_VP_HADRONS"].SetDefault(beta02vphad::none);
   /*
     YFS: M1_SQUARE averaged|helicity - the |m_1|^2 of YFS.NLO's beta_0^(2);
     ACRAIC: EW_HIGHER_ORDER_HELICITY none|averaged|helicity - EW_HIGHER_ORDER
@@ -240,15 +275,32 @@ void YFS_Base::RegisterDefaults(){
   s["IFI"].SetDefault(true);
   s["IFI_Sub"].SetDefault(true);
   s["IFI_Real"].SetDefault(true);
+  /*
+    Final-final pairs that generate no photons (four or more charged final
+    legs: the pairs across two radiating dipoles).
+      explicit (default): the generated photons carry their interference
+        (ACRAIC's coherent partition sum, IFI_Real's eikonal ratio), and their
+        real exponent stops at the generation cutoff, as for the
+        initial-final pairs.
+      inclusive: their exponent runs to sqrt(s')/2 and the photons carry
+        none of it in YFS.NLO. Not consistent with ACRAIC's coherent sum,
+        which carries it anyway: for comparison only.
+  */
+  s["NONRADIATING_FF"].SetDefault(nonradiatingff::explicit_photons);
   s["IFI_Omega"].SetDefault(0.);
   /*
-    YFS: IF_VIRTUAL tbvirt_exact_ir|exact|tbvirt|s_channel (tbvirt_exact_ir): the
+    YFS: IF_VIRTUAL tchannel_exact|tbvirt_exact_ir|tbvirt (tchannel_exact): the
     virtual B of an initial-final dipole, the same in the exponent and the
     subtraction (YFS_Options.H). The old switch IF_VIRTUAL_TCHANNEL, if set
-    explicitly, still selects tbvirt (true) or s_channel (false).
+    explicitly, still selects tbvirt (true); its s-channel choice (false) is gone.
   */
-  s["IF_VIRTUAL"].SetDefault(ifvirtual::tbvirt_exact_ir);
+  s["IF_VIRTUAL"].SetDefault(ifvirtual::tchannel_exact);
   s["IF_VIRTUAL_TCHANNEL"].SetDefault(true);
+  /*
+    YFS: ISR_SPRIME_CHANNELS all|leading_log (all): the s' channels of the ISR
+    multichannel, see YFS_Options.H.
+  */
+  s["ISR_SPRIME_CHANNELS"].SetDefault(isrsprimechannels::all);
 
   s["IFI_RClip"].SetDefault(0.);
   s["Massless_Sub"].SetDefault(false);
@@ -312,6 +364,7 @@ void YFS_Base::RegisterSettings(){
   m_fsr_debug = s["FSR_DEBUG"].Get<bool>();
   m_isr_debug = s["ISR_DEBUG"].Get<bool>();
   m_deltacut = s["DELTA"].Get<double>()*m_isrcut;
+  m_nophoton = s["NO_PHOTON_REGION"].Get<nophotonregion::code>();
   m_coulomb = s["COULOMB"].Get<bool>();
   m_coulombho = s["COULOMB_HIGHER_ORDER"].Get<coulombho::code>();
   if (m_coulomb && m_coulombho != coulombho::none)
@@ -354,6 +407,7 @@ void YFS_Base::RegisterSettings(){
   m_kkmcAngles =  s["KKMC_ANG"].Get<int>();
   m_fixed_weight = s["WEIGHT_MODE"].Get<wgt::code>();
   m_photonMass = s["PHOTON_MASS"].Get<double>();
+  m_weightperpoint = s["WEIGHT_PER_POINT"].Get<bool>();
   m_useacraic = m_mode != yfsmode::off && s["ACRAIC"].Get<bool>();
   const tristate::code acraicweight(s["ACRAIC_WEIGHT"].Get<tristate::code>());
   m_acraic_weight = (acraicweight == tristate::automatic ? m_useacraic
@@ -376,13 +430,19 @@ void YFS_Base::RegisterSettings(){
   m_ifireal = m_ifi && s["IFI_Real"].Get<bool>();
   m_ifiomega = s["IFI_Omega"].Get<double>();
   m_ifvirtual = s["IF_VIRTUAL"].Get<ifvirtual::code>();
-  if (s["IF_VIRTUAL_TCHANNEL"].IsSetExplicitly())
-    m_ifvirtual = s["IF_VIRTUAL_TCHANNEL"].Get<bool>() ? ifvirtual::tbvirt : ifvirtual::s_channel;
+  m_isrsprimechannels = s["ISR_SPRIME_CHANNELS"].Get<isrsprimechannels::code>();
+  if (s["IF_VIRTUAL_TCHANNEL"].IsSetExplicitly()) {
+    if (!s["IF_VIRTUAL_TCHANNEL"].Get<bool>())
+      THROW(fatal_error, "YFS: IF_VIRTUAL_TCHANNEL: false (the s-channel B in the"
+            " initial-final subtraction) is no longer available. Use YFS: IF_VIRTUAL.");
+    m_ifvirtual = ifvirtual::tbvirt;
+  }
   // Defaults to FSR::Initialize()'s m_Emin (same expression) when IFI_Real is
   // on; an explicit IFI_Omega is honoured either way.
   m_ifiomega_is_emin = (m_ifireal && m_ifiomega <= 0.);
   if (m_ifiomega_is_emin) m_ifiomega = 0.5*sqrt(m_s)*m_isrcut;
   m_ifi_rclip = s["IFI_RClip"].Get<double>();
+  m_nonradff = s["NONRADIATING_FF"].Get<nonradiatingff::code>();
   m_ifi_clipped = 0;
   m_massless_sub = s["Massless_Sub"].Get<bool>();
   // 0 = off, 1 = one-shot energy-scan sub check (CheckReal[Real]Sub, exits),
@@ -394,6 +454,12 @@ void YFS_Base::RegisterSettings(){
   m_eex_virt = s["Collinear_Virtual"].Get<bool>();
   m_virt_sub = s["Virtual_Sub"].Get<bool>();
   m_dim_reg = s["Dim_Reg"].Get<bool>();
+  // the pole checks compare 1/eps_IR coefficients, which only the dim.-reg.
+  // subtraction has; with the photon mass they would zero every event they fail on
+  if (!m_dim_reg && m_check_poles) {
+    msg_Error()<<METHOD<<"(): YFS: CHECK_POLES needs YFS: Dim_Reg true, switched off."<<std::endl;
+    m_check_poles = 0;
+  }
   m_irscale = s["IR_SCALE"].Get<double>();
   m_nlocuts = s["NLO_CUTS"].Get<bool>();
   // Fixed_Order is removed: use ACRAIC: FIXED_ORDER_STREAM
@@ -516,7 +582,6 @@ std::istream &YFS::operator>>(std::istream &str, wgt::code &mode)
 {
   std::string tag;
   str>>tag;
-  // mode=wgt::off;
   if      (tag.find("Off")!=std::string::npos)    mode=wgt::off;
   else if (tag.find("Full")!=std::string::npos)   mode=wgt::full;
   else if (tag.find("Mass")!=std::string::npos)   mode=wgt::mass;

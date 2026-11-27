@@ -302,7 +302,7 @@ double NLO_Base::CalculateRealReal() {
         THROW(fatal_error, "YFS: RR_MODE exact needs RR_SOFT_CUT > 0 (the lower edge of "
               "the soft x hard form-factor difference in the real-virtual).");
       if (!m_realvirt || !RVIsRemainder())
-        msg_Error()<<"YFS: RR_MODE exact without RV_MODE remainder: the double real's soft x "
+        msg_Error()<<"YFS: RR_MODE exact without RV_MODE remainder_own_legs: the double real's soft x "
                    <<"hard log is not cancelled; the result depends on RR_SOFT_CUT."
                    <<std::endl;
     }
@@ -355,8 +355,6 @@ double NLO_Base::CalculateRealReal() {
         RecordSubScatter(kk, contrib, "rr", m_rr_eik);
       }
       if (m_check_rr_sub == 1) {
-        // k*=2;
-        // kk*=2;
         if (k.E() < 0.2 * sqrt(m_s))
           continue;
         if (kk.E() < 0.2 * sqrt(m_s))

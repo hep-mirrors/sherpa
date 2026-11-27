@@ -20,6 +20,7 @@
 */
 
 #include "YFS/ACRAIC/Acraic_Base.H"
+#include <map>
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/Exception.H"
 #ifdef USING__MPI
@@ -122,8 +123,94 @@ bool Acraic_Base::TnpTemplates(int order, double vhalf, std::vector<double> &t) 
   return true;
 }
 
+void Acraic_Base::TnpIfiLineSetup()
+{
+  if (m_tnplinekf != 0) return;
+  std::string why;
+  std::map<long int, int> legs;
+  for (size_t i(0); i < m_flavs.size(); ++i)
+    if (m_flavs[i].Charge() != 0.) ++legs[m_flavs[i].Kfcode()];
+  if (legs.size() != 2 || legs.begin()->second != 2 || legs.rbegin()->second != 2)
+    why = "it needs a Born with two charged lines of distinct flavour (mu e -> mu e)";
+  else if (!m_resonances.empty()) why = "the Born has a resonance";
+  else if (WStagesActive()) why = "W stages are active";
+  else if (!m_flavs.empty() && m_flavs[0].Charge() == 0.) why = "leg 0 is neutral";
+  if (!why.empty())
+    THROW(fatal_error, "ACRAIC: TNP_IFI_SPLIT line is not available: " + why
+          + ". Set ACRAIC: {TNP_IFI_SPLIT: stage} or {TNP_IFI: false}.");
+  m_tnplinekf = m_flavs[0].Kfcode();
+  msg_Info()<<"ACRAIC: TNP_IFI_SPLIT line: the flipped weight reverses the charge of the "
+            <<m_flavs[0].IDName()<<" line; the template is the cross term between the "
+            <<"two lines, real emission and exponent (the one-loop virtual taken as even)."
+            <<std::endl;
+}
+
+double Acraic_Base::TnpIfiLineSign(int leg) const
+{
+  return leg >= 0 && leg < (int)m_flavs.size() && m_flavs[leg].Kfcode() == m_tnplinekf
+         ? -1. : 1.;
+}
+
+bool Acraic_Base::TnpIfiLineM1(int iphot, const Vec4D_Vector &pp, int hel,
+                               const PropShifts &shifts, const Amplitude &M1,
+                               Amplitude &M1keep)
+{
+  // the photon's Comix leg follows the Born legs
+  const size_t photon(LegBit(m_flavs.size()));
+  auto lineveto = [&](double sign, PropShifts &sh) {
+    sh = shifts;
+    for (size_t i(0); i < m_flavs.size(); ++i)
+      if (m_flavs[i].Charge() != 0. && TnpIfiLineSign((int)i) == sign)
+        sh.push_back(PHASIC::Process_Base::VetoEntry(LegUnion(LegBit(i), photon)));
+  };
+  PropShifts shkeep;
+  lineveto(-1., shkeep);
+  if (!ComixRealShifted(pp, hel, M1keep, shkeep)) return false;
+  if (m_tnpifichk > 0) {
+    // M_1 on the reversed line: the kept line vetoed instead
+    PropShifts shrev;
+    lineveto(1., shrev);
+    Amplitude M1rev;
+    if (ComixRealShifted(pp, hel, M1rev, shrev)) {
+      double d(0.), nm(0.);
+      for (int f(0); f < Amplitude::NHel(); ++f) {
+        d  += std::norm(M1keep.m_A[f] + M1rev.m_A[f] - M1.m_A[f]);
+        nm += std::norm(M1.m_A[f]);
+      }
+      if (nm > 0.) m_tnpifichkworst = Max(m_tnpifichkworst, sqrt(d/nm));
+      ++m_tnpifichkn;
+    }
+    --m_tnpifichk;
+  }
+  (void)iphot;
+  return true;
+}
+
 void Acraic_Base::TnpIfiPartitionFlip()
 {
+  if (m_tnpifisplit == tnpifisplit::line) {
+    // per photon: its stage's current with the reversed line at -w over the
+    // current itself; a collapsed photon carries the total current
+    const size_t n(m_allphotons.size());
+    m_tnpflipph.assign(n, Complex(1., 0.));
+    Complex prod(1., 0.);
+    const bool havestage(m_stage.size() == n);
+    for (size_t j(0); j < n; ++j) {
+      Complex s(0., 0.), sb(0., 0.);
+      const bool total(!havestage || (m_fixedstage.size() == n && m_fixedstage[j]));
+      for (int g(0); g < m_nstages && g < (int)m_Sfacflip.size(); ++g) {
+        if (!total && g != m_stage[j]) continue;
+        if (j >= m_Sfac[g].size() || j >= m_Sfacflip[g].size()) continue;
+        s  += m_Sfac[g][j];
+        sb += m_Sfacflip[g][j];
+      }
+      const Complex fj(std::abs(s) > 0. ? sb/s : Complex(1., 0.));
+      m_tnpflipph[j] = fj;
+      prod *= fj;
+    }
+    m_tnppartflip = prod;
+    return;
+  }
   static bool checked(false);
   if (!checked) {
     checked = true;

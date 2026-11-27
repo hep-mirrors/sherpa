@@ -43,8 +43,50 @@ namespace YFS {
     //! Sherpa processes supplying the Born and one-photon real spin amplitudes
     PHASIC::Process_Base *p_bornproc = nullptr;
     PHASIC::Process_Base *p_realproc = nullptr;
+    //! Make the static helicity bookkeeping (Amplitude::s_bit, s_nlegs) this
+    //! instance's: it is shared, and the last instance built sets it, so the
+    //! handler calls this whenever it switches to another process's instance.
+    void ActivateHelicityLegs() const { Amplitude::SetLegs(m_flavs); }
     inline void SetBornProc(PHASIC::Process_Base *p) { p_bornproc = p; }
     inline void SetRealProc(PHASIC::Process_Base *p) { p_realproc = p; }
+    /*!
+      Electron-ion running, QED on the lepton line only (YFS_Handler_LeptonHadron.C).
+      One spacelike stage {e_in, e_out}, so one partition, and the stage's soft
+      factors cancel between rho_1 and the crude. What is left is the coherent
+      sum over the photons of R_j = M_1(k_j)/s_j(k_j), each at the one-photon
+      configuration the generator built for photon j, against the Born B at the
+      reduced Born point. Photon helicities are summed exactly.
+    */
+    struct LeptonLineResult {
+      double born = 0.;    //!< sum_f |B_f|^2
+      double rho1 = 0.;    //!< sum over helicities of |B + sum_j (R_j - B)|^2
+      double rho01 = 0.;   //!< sum_f Re B_f^* (B + sum_j <R_j - B>)_f
+      //! per photon: sum |R_j|^2 / sum |B|^2, the one-photon ratio
+      std::vector<double> ratio;
+      /*! ACRAIC: TNP_STREAMS, the O(alpha) templates per class tnp_b0 .. tnp_multi,
+          T_c = sum over helicities of 2 Re B_c^* F, in the units of born, with
+          sum_c T_c = 2 (rho1 + delta_V rho01 + delta_V^2/4 born). Empty with TNP off. */
+      std::vector<double> tnp;
+      //! photons whose Comix amplitudes failed the stability check (see LeptonLine)
+      size_t nunstable = 0;
+    };
+    /*!
+      vhalf = delta_V/2, the vertex virtual on the Born amplitude (used by the TNP templates).
+      The one-photon configurations conserve momentum, so the Comix amplitudes are taken WITH
+      the momentum projection (ComixRealProjected), the route of Calc_R. Without it (the e+e-
+      ACRAIC route, where only the photon moves) a photon extremely collinear with a lepton
+      (p.k ~ 1e-12 GeV^2 inside the incoming electron's dead cone at large Q^2) had its internal
+      propagator below the momentum-conservation rounding: |M|^2 1e14 too large.
+      stable: a guard. Per configuration the one-photon ratio R/(S~ B) of YFS.NLO (c_i, from
+      Calc_R), <= 0 where there is none. A photon whose amplitude ratio differs from it by more
+      than ACRAIC: LEPTON_LINE_STABILITY times max(c_j, 1) (default 1e-2) enters with the stable
+      value and the Born's phase, R_j = sqrt(c_j) B; counted (nunstable).
+    */
+    bool LeptonLine(const ATOOLS::Vec4D_Vector &born,
+                    const std::vector<ATOOLS::Vec4D_Vector> &conf,
+                    const std::vector<double> &flux,
+                    size_t lep, size_t out, LeptonLineResult &res,
+                    double vhalf = 0., const std::vector<double> *stable = nullptr);
     //! Born spin amplitudes from Comix; false if unavailable.
     bool ComixBornAmplitude(const ATOOLS::Vec4D_Vector &p, Amplitude &A,
                             double *me2 = NULL,
@@ -68,6 +110,8 @@ namespace YFS {
     bool m_autoownvirtual = false;
     inline void SetAutoOwnVirtual(bool o) { m_autoownvirtual = o; }
     inline bool IsFFbar() const { return m_ffbar; }
+    //! whether the last event's partitions were summed coherently
+    inline bool CoherentPartitions() const { return m_ifi_coherent; }
     inline bool AcraicOwnVirtual() const
     { return m_hasvirtual && (m_acraicvirtsrc == acraicvirt::acraic ||
                               (m_acraicvirtsrc == acraicvirt::automatic &&
@@ -134,8 +178,20 @@ namespace YFS {
     { return std::pow(m_rescale_alpha, 0.5*(double)nphot); }
     bool ComixRealAt(const ATOOLS::Vec4D_Vector &pp, int hel, Amplitude &M1,
                      const double propscale = -1.0);
+    //! Comix's one-photon amplitude for both photon helicities (M[0]: +1,
+    //! M[1]: -1) from ONE evaluation with the momentum projection
+    //! (Real_Correction::ComixAmplitudesProjected), for momentum-conserving sets
+    bool ComixRealProjected(const ATOOLS::Vec4D_Vector &pp, Amplitude M[2]);
     //! ACRAIC: TCHANNEL_REDUCED_BORN: whether this event uses the reduced Born
     void ResolveReducedBorn();
+    //! ACRAIC: BETA1_SOFT_SCALE: sets m_b1softscale2 for this event
+    void ResolveBeta1SoftScale();
+    //! the smallest two-leg invariant of the Born on the legs p: |t| of a
+    //! charged line running from a beam to a final leg of its flavour, and the
+    //! mass^2 of a final particle-antiparticle pair; < 0 if there is none
+    double SmallestBornInvariant(const ATOOLS::Vec4D_Vector &p) const;
+    //! a photon's softness 2 k.S over the scale BETA1_SOFT_SCALE selects
+    double Beta1Softness(const ATOOLS::Vec4D &k, const ATOOLS::Vec4D &S) const;
     //! ACRAIC: KKMC_FLUX_EMULATION: KKMC flux streams (diagnostic)
     void EmulateKKMCFlux();
     //! the partition count against m_nstages^(enumerated photons)
@@ -209,6 +265,14 @@ namespace YFS {
     std::map<const PHASIC::Process_Base*, int> m_exchline;
     //! this event: reduced-point beta_0 and balanced-point M_1 (see above)
     bool m_redborn = false;
+    //! the invariant BETA1_XCUT is taken against, <= 0: the radiating system's S^2
+    double m_b1softscale2 = -1.;
+    //! the smallest two-leg invariant of the Born this event (SmallestBornInvariant,
+    //! < 0 if none), for the softness test of BETA1_BELOW_XCUT next_to_soft
+    double m_bornscale2 = -1.;
+    //! whether photon k is soft against every invariant of the Born, the
+    //! condition of the next-to-soft expansion (S as for Beta1Softness)
+    bool SoftForEveryBornInvariant(const ATOOLS::Vec4D &k, const ATOOLS::Vec4D &S) const;
     //! ACRAIC: RESONANCE_EXPONENTIATION and this event's state for it
     acraicresexp::code m_resexpmode = acraicresexp::none;
     struct ResonanceStage {
@@ -236,8 +300,35 @@ namespace YFS {
     //! photon iphot's one-photon point (TCHANNEL_MULTIPHOTON >= 1)
     bool OnePhotonScaledLegs(int iphot, ATOOLS::Vec4D_Vector &legs,
                              ATOOLS::Vec4D &kpt) const;
-    //! TCHANNEL_MULTIPHOTON 2: this partition's beta_1 terms v_j
+    //! ACRAIC: MULTIPHOTON_SCHEME (RegisterDefaults)
+    multiphotonscheme::code m_multiphoton = multiphotonscheme::partition_shifts;
+    //! every amplitude below the event's multiplicity on a real, balanced point
+    inline bool BalancedMultiphoton() const
+    { return m_multiphoton != multiphotonscheme::partition_shifts; }
+    //! and the beta_1 terms of a partition combined along its Born
+    inline bool FactorisedMultiphoton() const
+    { return m_multiphoton == multiphotonscheme::balanced_factorised; }
+    //! TCHANNEL_MULTIPHOTON 2 and MULTIPHOTON_SCHEME balanced_factorised: this
+    //! partition's beta_1 terms v_j and the photon each belongs to
     std::vector<Amplitude> m_b1terms;
+    std::vector<int>       m_b1termphoton;
+    //! this partition's factor c_j per photon (1 without a factorised term)
+    std::vector<Complex>   m_factorc;
+    //! AddFactorisedRemainder combined this partition's beta_1 terms
+    bool m_factorised = false;
+    //! forget the previous partition's beta_1 terms and factors
+    void ResetFactorisedTerms();
+    //! the helicity-independent factors of a pair's FactorisedPairTerm: the
+    //! other photons' c_m, 1 - c of each photon of the pair, and the soft
+    //! products W_j = prod_{i != j} s_i that turn beta_1(k_j) into its term v_j
+    struct PairFactors {
+      Complex others, oneminuscj, oneminuscl, softwithoutj, softwithoutl;
+    };
+    PairFactors FactorisedPairFactors(const std::vector<int> &S) const;
+    //! MULTIPHOTON_SCHEME balanced_factorised: the pair term of S = {j, l}
+    //! against the factorised beta_1 sum, `additive` its additive form W_S beta_S
+    Complex FactorisedPairTerm(const std::vector<int> &S, const PairFactors &p,
+                               int f, const Complex &additive) const;
     //! the factorised higher-order remainder of this partition's beta_1 sum
     void AddFactorisedRemainder();
     //! photons whose one-photon point could not be built (HEAD legs used)
@@ -338,6 +429,22 @@ namespace YFS {
     Complex    m_tnppartflip = Complex(1., 0.);
     //! flip_j per photon: +1 initial, -1 final, (s_I - s_F)/(s_I + s_F) collapsed
     std::vector<Complex> m_tnpflipph;
+    //! ACRAIC: TNP_IFI_SPLIT: final-stage legs or one charged line reversed
+    tnpifisplit::code m_tnpifisplit = tnpifisplit::stage;
+    //! TNP_IFI_SPLIT line: the flavour code of the reversed line (that of leg 0)
+    long int   m_tnplinekf = 0;
+    //! TNP_IFI_SPLIT line: s-factors with the reversed line's legs at -w,
+    //! m_Sfacflip[g][j] = sum_l (+-) w_l S_l(k_j), filled with m_Sfac
+    std::vector<std::vector<Complex> > m_Sfacflip;
+    //! TNP_IFI_SPLIT line: checks the Born (two lines of distinct flavour, no
+    //! resonance, no W stage) and sets m_tnplinekf; throws otherwise
+    void TnpIfiLineSetup();
+    //! TNP_IFI_SPLIT line: -1 on a leg of the reversed line, else +1
+    double TnpIfiLineSign(int leg) const;
+    //! TNP_IFI_SPLIT line: M_1 with photon iphot on the kept line only (its
+    //! couplings to the reversed line's legs vetoed); false if unavailable
+    bool TnpIfiLineM1(int iphot, const Vec4D_Vector &pp, int hel,
+                      const PropShifts &shifts, const Amplitude &M1, Amplitude &M1keep);
     //! ACRAIC: TNP_IFI_CHECK: photons left on which M_1^I + M_1^F = M_1 is checked
     int        m_tnpifichk = 0;
     mutable double m_tnpifichkworst = 0.;
@@ -479,6 +586,59 @@ namespace YFS {
     bool Beta1NeverEvaluated(size_t j) const;
     //! photon j's next-to-soft flux: its stage invariant with over without it
     double NextToSoftFlux(size_t j) const;
+    /*!
+      ACRAIC: BETA1_BELOW_XCUT next_to_soft (Acraic_NextToSoft.C). M_1 of a
+      photon below BETA1_XCUT from its soft expansion through O(x^0): the
+      total eikonal times the Comix Born on the same legs, plus the
+      subleading soft operator (orbital and spin) acting on that Born. M1
+      carries the normalisation of ComixRealShifted. shifts NULL: the Born
+      without propagator shifts (BETA1_LEGS balanced). eikonal, if given,
+      receives the eikonal part alone.
+    */
+    bool NextToSoftReal(const ATOOLS::Vec4D_Vector &pb, const PropShifts *shifts,
+                        const ATOOLS::Vec4D &k, int hel, Amplitude &M1,
+                        Amplitude *eikonal = NULL);
+    //! whether NextToSoftReal can be used for this Born (spin 0 and 1/2
+    //! charged legs, Comix Born aligned, no W stages)
+    bool NextToSoftAvailable() const;
+    //! BETA1_BELOW_XCUT is next_to_soft and the Born allows it
+    bool NextToSoftBelowCut() const;
+    //! the Comix Born on legs pb with the shifts (or none), Comix's index
+    bool ComixBornOnLegs(const ATOOLS::Vec4D_Vector &pb, const PropShifts *shifts,
+                         Amplitude &C);
+    /*!
+      The Comix Born with every radiating leg l Lorentz transformed by
+      exp(h Q_l G/(p_l.k)), G^{mu nu} = a^mu k^nu - k^mu a^nu, momentum and
+      spinor, the spinor change expressed in Comix's helicity basis at the
+      original momenta (Comix index).
+    */
+    bool LorentzTransformedBorn(const ATOOLS::Vec4D_Vector &pb,
+                                const PropShifts *shifts, const ATOOLS::Vec4D &k,
+                                const ATOOLS::Vec4D &a, double h, Amplitude &C);
+    //! whether leg l radiates in the eikonals (as TotalEikonal)
+    bool LegRadiates(size_t l) const;
+    //! legs whose transformed spinor failed to re-expand in Comix's basis
+    long m_ntsresidual = 0;
+    //! photons below BETA1_XCUT given the exact M_1 by SoftForEveryBornInvariant
+    long m_ntsexact = 0;
+    /*!
+      The same-leg two-photon correlation of photons (k_i, hel_i), (k_j,
+      hel_j) on legs p (Acraic_NextToSoft.C): the leading soft term of
+      beta_2 over the Born, c^2 sum_l theta_l Q_l^2 (-(F_i p_l).(F_j p_l))/
+      (p_l.k_i p_l.k_j p_l.(k_i + k_j)), F p = eps (p.k) - k (p.eps), c the
+      coupling factor of SfactorLeg.
+    */
+    Complex SoftPairCorrelation(const ATOOLS::Vec4D_Vector &p,
+                                const ATOOLS::Vec4D &ki, int heli,
+                                const ATOOLS::Vec4D &kj, int helj);
+    //! ACRAIC: BETA2_BELOW_XCUT next_to_soft: this partition's soft pair terms
+    void AddSoftPairCorrelations();
+    //! ACRAIC: NEXT_TO_SOFT_PROBE at ORDER 2: Comix M_2 of a pair against its
+    //! expansion through the next-to-soft order
+    void ProbeSoftPair(const std::vector<int> &S);
+    //! ACRAIC: NEXT_TO_SOFT_PROBE: exact M_1 against its soft expansion
+    void ProbeNextToSoft(const ATOOLS::Vec4D_Vector &pb, const PropShifts *shifts,
+                         const ATOOLS::Vec4D &k, int hel, const Amplitude &M1);
     std::vector<std::vector<int> > m_crudegroups;
     inline void SetCrudeStageGroups(const std::vector<std::vector<int> > &g)
     { m_crudegroups = g; }
@@ -605,6 +765,9 @@ namespace YFS {
     //! event has no coherent amplitude.
     bool TnpTemplates(int order, double vhalf, std::vector<double> &t) const;
     inline bool TnpIfiOn() const { return m_tnp && m_tnpifi; }
+    //! ACRAIC: TNP_IFI_SPLIT line: the flipped weight reverses one charged line
+    inline bool TnpIfiLine() const
+    { return TnpIfiOn() && m_tnpifisplit == tnpifisplit::line; }
     //! ACRAIC: TNP_IFI: T_IFI = Odd[w_k] - Odd[w_0]; odd gets Odd[w_k] (TNP_ODD_STREAM)
     bool TnpIfiTemplate(int order, double vhalf, double vif, double eflip,
                         double &t, double *odd = nullptr) const;
@@ -676,6 +839,10 @@ namespace YFS {
     //! 2 Re[delta_I(s1) - delta_I(s2)]: change of the IR-subtracted initial-state
     //! vertex factor when its scale moves from s2 to s1 (ACRAIC: ISR_VERTEX_AT_S)
     double InitialVertexShift(double s1, double s2) const;
+    //! whether the beams are a particle and its antiparticle, so that an
+    //! s-channel initial-state vertex exists
+    inline bool HasAnnihilationVertex() const
+    { return m_flavs.size() >= 2 && m_flavs[0] == m_flavs[1].Bar(); }
     Complex BoxGG();
     Complex BoxGZ();
     Complex BoxSubtract();

@@ -59,6 +59,8 @@ namespace YFS {
     bool   wsquare = true;
     //! lepton-loop insertions in the internal photons (BETA0_2_VP_INSERTIONS)
     beta02vp::code vpinsertions = beta02vp::none;
+    //! the hadronic loop in the same internal photons (BETA0_2_VP_HADRONS)
+    beta02vphad::code vphadrons = beta02vphad::none;
     //! two_loop beyond O(alpha^2): the higher orders of exp(delta_f)(1 + NLL)
     //! (BETA0_2_HIGHER)
     beta02higher::code higher = beta02higher::none;

@@ -41,6 +41,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE TRUE)
 ###########################Options#####################################
 option(SHERPA_ENABLE_ANALYSIS                "Enables building of Analyses." OFF)
 option(SHERPA_ENABLE_ALPHAQEDHAD             "Enables hadronic contribution to alphaqed." OFF)
+option(SHERPA_ENABLE_LOOPTOOLS               "Enables LOOPTOOLS." OFF)
 option(SHERPA_ENABLE_BINRELOC                "Enables binreloc." OFF)
 option(SHERPA_ENABLE_CATCH2                  "Enables Unit Tests with Catch2 (must be installed separately)" OFF)
 option(SHERPA_ENABLE_CLANG_TIDY              "Enables checks with clang-tidy." OFF)
@@ -74,6 +75,8 @@ option(SHERPA_ENABLE_THREADING               "Enables building with threading." 
 option(SHERPA_ENABLE_TESTING                 "Enables testing." OFF)
 option(SHERPA_ENABLE_INTEGRATION_TESTS       "Enables integration testing." ON)
 option(SHERPA_ENABLE_UFO                     "Enables installation of UFO interfaces." OFF)
+option(SHERPA_ENABLE_YFS_WEAK                "Enables the weak one-loop weight of YFS electron-ion running (needs LoopTools in YFS_WEAK_LOOPTOOLS_DIR)." OFF)
+set(YFS_WEAK_LOOPTOOLS_DIR "" CACHE PATH "LoopTools directory (lib/libooptools, include/clooptools.h) for SHERPA_ENABLE_YFS_WEAK")
 option(SHERPA_ENABLE_VERSIONING              "Enables versioned installation." OFF)
 option(SHERPA_ENABLE_COVERAGE                "Enable code coverage reporting" OFF)
 
@@ -129,6 +132,10 @@ if (SHERPA_ENABLE_INTERNAL_PDFS OR SHERPA_ENABLE_ALPHAQEDHAD)
  message(STATUS "SHERPA: SHERPA_ENABLE_FORTRAN=${SHERPA_ENABLE_FORTRAN}")
 else()
  message(STATUS "SHERPA: SHERPA_ENABLE_FORTRAN=${SHERPA_ENABLE_FORTRAN}")
+endif()
+if (SHERPA_ENABLE_LOOPTOOLS)
+  find_package(LoopTools REQUIRED)
+  message(STATUS "SHERPA: LOOPTOOLS_PREFIX=${LOOPTOOLS_PREFIX} LOOPTOOLS_INCLUDE_DIR=${LOOPTOOLS_INCLUDE_DIR} LOOPTOOLS_LIBRARY=${LOOPTOOLS_LIBRARY}")
 endif()
 if (SHERPA_ENABLE_ALPHAQEDHAD)
   set(SHERPA_ALPHAQEDHAD_VERSION "26" CACHE STRING
@@ -1063,6 +1070,8 @@ $<IF:$<BOOL:${SHERPA_ENABLE_MCFM}>,#define USING__MCFM \"1\",/* #undef USING__MC
 $<IF:$<BOOL:${SHERPA_ENABLE_MCFM}>,#define MCFM_PATH \"${MCFM_PATH}\",/* #undef MCFM_PATH */>\n\n\
 /* using EWSud */\n\
 $<IF:$<BOOL:${SHERPA_ENABLE_EWSUD}>,#define USING__EWSud \"1\",/* #undef USING__EWSud */>\n\n\
+/* using Looptools */\n\
+$<IF:$<BOOL:${SHERPA_ENABLE_LOOPTOOLS}>,#define USING__LOOPTOOLS \"1\",/* #undef USING__LOOPTOOLS */>\n\n\
 /* using  hadronic contribution to alphaqed */\n\
 $<IF:$<BOOL:${SHERPA_ENABLE_ALPHAQEDHAD}>,#define USING__HADALPHAQED \"1\",/* #undef USING__HADALPHAQED */>\n\n\
 #endif")

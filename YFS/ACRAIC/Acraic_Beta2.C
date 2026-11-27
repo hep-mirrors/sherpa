@@ -304,6 +304,45 @@ Complex Acraic_Base::RecordedBeta1(int j, int f) const
 }
 
 
+/*
+  ACRAIC: MULTIPHOTON_SCHEME balanced_factorised at ORDER 2. With a = W B the
+  partition's Born term, v_j = W_j beta_1(k_j) its beta_1 terms and c_j their
+  factors (AddFactorisedRemainder), two photons j, l give the factorised sum
+      T_jl = a c_j c_l + r_j c_l + r_l c_j,   r_j = v_j - (c_j - 1) a,
+  and the additive one a + v_j + v_l. The pair term is the additive residual
+  v_jl = W_jl beta_jl moved onto T_jl,
+      D_jl = v_jl + a (1 - c_j)(1 - c_l) + v_j (1 - c_l) + v_l (1 - c_j),
+  times the factors c_m of the other photons. With two photons T_jl + D_jl is
+  the additive A_2 = M_2; as a photon of the pair goes soft D_jl -> 0; a photon
+  without a factorised term (c = 1, v = 0) leaves v_jl.
+*/
+Acraic_Base::PairFactors
+Acraic_Base::FactorisedPairFactors(const std::vector<int> &S) const
+{
+  const int j(S[0]), l(S[1]);
+  const PhotonSet all(PhotonRange(m_allphotons.size()));
+  PairFactors p;
+  p.others = Complex(1., 0.);
+  for (size_t m(0); m < m_factorc.size(); ++m)
+    if ((int)m != j && (int)m != l) p.others *= m_factorc[m];
+  p.oneminuscj = Complex(1., 0.) - m_factorc[j];
+  p.oneminuscl = Complex(1., 0.) - m_factorc[l];
+  p.softwithoutj = SoftProduct(Without(all, PhotonSet{j}));
+  p.softwithoutl = SoftProduct(Without(all, PhotonSet{l}));
+  return p;
+}
+
+Complex Acraic_Base::FactorisedPairTerm(const std::vector<int> &S, const PairFactors &p,
+                                        int f, const Complex &additive) const
+{
+  const Complex a(m_Sprod*m_partborn0.m_A[f]);
+  const Complex vj(p.softwithoutj*RecordedBeta1(S[0], f));
+  const Complex vl(p.softwithoutl*RecordedBeta1(S[1], f));
+  return p.others*(additive + a*p.oneminuscj*p.oneminuscl
+                   + vj*p.oneminuscl + vl*p.oneminuscj);
+}
+
+
 // as a product, never sProd/prod, which has poles at the zeros of the s_i
 Complex Acraic_Base::SoftProduct(const PhotonSet &S) const
 {
@@ -323,6 +362,25 @@ bool Acraic_Base::ComixInfraredSubtracted_N_0(const PhotonSet &S)
   const size_t n(m_allphotons.size()), m(S.size());
   if (!m_cxbalignok || m < 2 || m_stage.size() != n
       || m_sactu.size() != n || m_b2on.size() != n) return false;
+  /*
+    MULTIPHOTON_SCHEME balanced: M_|S| sits on its own balanced point, where a
+    photon of S going soft leaves its eikonal on that point's legs. The lower
+    terms are subtracted with those eikonals (as beta_1 is, in
+    ComixInfraredSubtracted_1_0), not with the physical-leg ones, which differ
+    by the recoil of the hard photons outside S.
+  */
+  const bool pointeikonals(BalancedMultiphoton() && m_redborn);
+  Vec4D_Vector pointlegs;
+  if (pointeikonals && !SubsetPartitionLegs(S, pointlegs)) { ++m_b2fail; return false; }
+  auto eikonals_on_point = [&](const PhotonSet &R) {
+    Complex prod(1., 0.);
+    for (size_t q(0); q < R.size(); ++q) {
+      const int i(R[q]);
+      const bool fixed(m_fixedstage.size() == n && m_fixedstage[i]);
+      prod *= fixed ? TotalEikonal(pointlegs, m_allphotons[i], m_PhoHel[i])
+                    : StageEikonal(m_stage[i], pointlegs, m_allphotons[i], m_PhoHel[i], i);
+    }
+    return prod; };
   std::vector<const Amplitude*> lower;
   std::vector<Complex> coef;
   for (size_t t(m); t-- > 0; ) {
@@ -331,7 +389,8 @@ bool Acraic_Base::ComixInfraredSubtracted_N_0(const PhotonSet &S)
       std::map<PhotonSet, Amplitude>::const_iterator it(m_treebeta.find(sub[a]));
       if (it == m_treebeta.end()) { ++m_b2fail; return false; }
       lower.push_back(&it->second);
-      coef.push_back(SoftProduct(Without(S, sub[a])));
+      const PhotonSet rest(Without(S, sub[a]));
+      coef.push_back(pointeikonals ? eikonals_on_point(rest) : SoftProduct(rest));
     }
   }
   /*
@@ -380,6 +439,10 @@ bool Acraic_Base::ComixInfraredSubtracted_N_0(const PhotonSet &S)
   Amplitude &beta(m_treebeta[S]);
   const int nh(Amplitude::NHel());
   const int tnpclass(m_tnp ? TnpSetClass(S) : tnp_b2m);
+  // MULTIPHOTON_SCHEME balanced_factorised: the pair against the factorised sum
+  const bool factorised(FactorisedMultiphoton() && m_factorised && m == 2
+                        && m_factorc.size() == n);
+  const PairFactors pairfactors(factorised ? FactorisedPairFactors(S) : PairFactors());
   // ACRAIC: LOOP_BETA_MAX 2: the pair's partition sums for its one-loop
   // residual (Acraic_LoopN.C)
   const bool loopacc(m_loopbetamax >= 2 && m == 2);
@@ -396,7 +459,8 @@ bool Acraic_Base::ComixInfraredSubtracted_N_0(const PhotonSet &S)
     Complex v(addm ? M.m_A[f] : Complex(0., 0.));
     for (size_t a(0); a < lower.size(); ++a) v -= coef[a]*lower[a]->m_A[f];
     beta.m_A[f] = v;
-    const Complex add(w*v);
+    const Complex add(factorised ? FactorisedPairTerm(S, pairfactors, f, w*v) : w*v);
+    if (factorised && IsBad(std::abs(add))) continue;
     m_AmpBeta2.m_A[f] += add;
     TnpAdd(tnpclass, f, add);
     if (m_treeprobe && m < m_treeorder.size()) m_treeorder[m].m_A[f] += add;
@@ -442,7 +506,19 @@ void Acraic_Base::AddTreeBetas(bool dobetan)
     return;
   }
   const PhotonSet elig(TreeBetaPhotons());
-  for (int m(2); m <= m_treebetacap; ++m) {
+  // MULTIPHOTON_SCHEME balanced_factorised: pairs only
+  const int top(FactorisedMultiphoton() ? Min(m_treebetacap, 2) : m_treebetacap);
+  if (top < m_treebetacap) {
+    static bool shown(false);
+    if (!shown) { shown = true;
+      msg_Info()<<"ACRAIC: MULTIPHOTON_SCHEME balanced_factorised builds the "
+                <<"pair terms only; beta_m, m >= 3, are left out."<<std::endl; }
+  }
+  if (top >= 2) {
+    const std::vector<PhotonSet> pairs(SubsetsOfSize(elig, 2));
+    for (size_t a(0); a < pairs.size(); ++a) ProbeSoftPair(pairs[a]);
+  }
+  for (int m(2); m <= top; ++m) {
     const std::vector<PhotonSet> sets(SubsetsOfSize(elig, (size_t)m));
     for (size_t a(0); a < sets.size(); ++a) ComixInfraredSubtracted_N_0(sets[a]);
   }
@@ -672,6 +748,21 @@ void Acraic_Base::TreeBetaClosure()
     o<<" A"<<N<<"="<<nA<<":"<<(haveM ? worst : -1.);
   }
   o<<" A1chk="<<(nA1 > 0. ? sqrt(nd1/nA1) : -1.)<<"\n";
+  // per photon: x, emitter side and its partition-summed beta_1 term T_j
+  // against M_n, |T_j|^2/|M_n|^2 and Re<M_n|T_j>/|M_n|^2 (-> 0 as k_j -> 0)
+  if (haveM && nM > 0. && m_realphot.size() == n) {
+    o<<"@@@ BNTERM n="<<n<<std::setprecision(6);
+    for (size_t j(0); j < n; ++j) {
+      double nT(0.), ovl(0.);
+      for (int f = 0; f < nh; ++f) {
+        nT += std::norm(m_realphot[j].m_A[f]);
+        ovl += std::real(std::conj(Mex.m_A[f])*m_realphot[j].m_A[f]);
+      }
+      o<<" "<<(j < m_isrphotons.size() ? "I" : "F")<<":"<<2.*m_allphotons[j][0]/rs
+       <<":"<<nT/nM<<":"<<ovl/nM;
+    }
+    o<<"\n";
+  }
   std::cerr<<o.str();
 }
 

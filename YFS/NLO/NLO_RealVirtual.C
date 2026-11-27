@@ -49,7 +49,7 @@ static bool RVProbeOn() {
 bool NLO_Base::RVRemainder() const { return m_realvirt && RVIsRemainder(); }
 
 /*
-  RV_MODE 1: v_{n+1} at the (n+1)-body point p (photon last), in units of
+  RV_MODE remainder_own_legs: v_{n+1} at the (n+1)-body point p (photon last), in units of
   v = V_sub/B: the provider's loop over its tree minus the Born virtual's
   subtraction on the point's charged legs. The subtraction is built after
   the loop call so a dim-reg B~ reads this call's IR scale. The 1/eps
@@ -175,6 +175,7 @@ bool NLO_Base::RealVirtualFactor(const Vec4D_Vector &pin, double &v1) {
   p_nlodipoles->p_yfsFormFact->p_virt = p_realvirt->p_loop_me.get();
   const double sub(p_nlodipoles->CalculateVirtualSub());
   if (IsBad(sub)) return false;
+  lt += PhotonMassLoopShift(p_realvirt->p_loop_me.get(), p_realvirt->E1()*p_realvirt->m_factor, p);
   v1 = lt - sub/m_rescale_alpha;
   m_rvLastLt = lt;
   m_rvLastSub = sub/m_rescale_alpha;
@@ -373,7 +374,7 @@ void NLO_Base::CalibratePhotonCounterterm() {
 }
 
 /*
-  RV_MODE 1: photon i's non-factorisable real-virtual, B rho_i (v_{n+1} - v),
+  RV_MODE remainder_own_legs: photon i's non-factorisable real-virtual, B rho_i (v_{n+1} - v),
   on the point and with the ratio CalculateReal() left in m_rvinfo[i].
 */
 /*
@@ -390,13 +391,12 @@ void NLO_Base::SoftSumsOnBothLegs(const Vec4D_Vector &legs, const double K,
   p_nlodipoles->MakeDipolesIF(m_flavs, legs, legs);
   p_nlodipoles->p_yfsFormFact->p_virt = p_realvirt->p_loop_me.get();
   bt_pt = p_nlodipoles->RealSoftSum(K);
-  // remainder_own_legs and RV_PROBE: the final-state and initial-final form
-  // factor on the point's legs minus on the generation legs
-  const bool ownlegs(RVMode() == rvmode::remainder_own_legs);
-  if (ownlegs || RVProbeOn()) dY_pt = p_nlodipoles->FormFactorSumFinalLegs();
+  // the final-state and initial-final form factor on the point's legs minus on
+  // the generation legs
+  dY_pt = p_nlodipoles->FormFactorSumFinalLegs();
   p_dipoles->p_yfsFormFact->p_virt = p_virt->p_loop_me.get();
   bt_gen = p_dipoles->RealSoftSum(K);
-  if (ownlegs || RVProbeOn()) dY_gen = p_dipoles->FormFactorSumFinalLegs();
+  dY_gen = p_dipoles->FormFactorSumFinalLegs();
 }
 
 double NLO_Base::CalculateRealVirtualRemainder(size_t i, const Vec4D &k) {
@@ -439,7 +439,21 @@ double NLO_Base::CalculateRealVirtualRemainder(size_t i, const Vec4D &k) {
   }
   if (RVInBeamCone(info.p)) { ++m_rvBeamCone; return 0.; }
   double v1(0.);
-  if (!RealVirtualFactor(info.p, v1)) {
+  // YFS: RV_NEXT_TO_SOFT_XCUT: below it the soft expansion, no (n+1)-point loop
+  static const double ntsxcut(ATOOLS::Settings::GetMainSettings()["YFS"]
+                              ["RV_NEXT_TO_SOFT_XCUT"].Get<double>());
+  // the expansion refuses near a zero of the eikonal factor: the exact loop then
+  const bool nexttosoft(2.*k.E()/sqrt(m_s) < ntsxcut && NextToSoftRealVirtualFactor(info.p, v1));
+  const auto tcall(std::chrono::steady_clock::now());
+  const bool ok(nexttosoft || RealVirtualFactor(info.p, v1));
+  m_rvLastCallTime = std::chrono::duration<double>(std::chrono::steady_clock::now()
+                                                   - tcall).count();
+  if (ok && !nexttosoft) ProbeNextToSoftRealVirtual(info.p, v1);
+  if (nexttosoft) {
+    m_rvLastLt = v1 + p_nlodipoles->CalculateVirtualSub()/m_rescale_alpha;
+    ++m_rvNextToSoft;
+  }
+  if (!ok) {
     if (p_realvirt->FailCut()) m_failcut = true;
     m_zeroRV++;
     if (RVProbeOn()) std::cerr<<"@@@ RVREM failed x="<<2.*k.E()/sqrt(m_s)<<"\n";
@@ -458,6 +472,8 @@ double NLO_Base::CalculateRealVirtualRemainder(size_t i, const Vec4D &k) {
                      ? m_rr_soft_cut*sqrt(m_s) : 0.5*sqrt(m_s));
   SoftSumsOnBothLegs(Vec4D_Vector(info.p.begin(), info.p.end() - 1), Keps,
                      bt_pt, bt_gen, dY_pt, dY_gen);
+  // lt - V/B on the generation legs: depends on the IR regulator (the two loops'
+  // poles differ), kept for the RV_PROBE output only
   const double dv(m_rvLastLt + m_rvct - vb_ev);
   /*
     YFS: RV_PROBE_TERM (diagnostic, default none): the RealVirtual stream
@@ -471,7 +487,7 @@ double NLO_Base::CalculateRealVirtualRemainder(size_t i, const Vec4D &k) {
     NLO_Base_Internal.H).
   */
   const double dv_ownlegs(dv_own + (m_vborn_own - m_vborn) + (dY_pt - dY_gen));
-  double use(RVMode() == rvmode::remainder_own_legs ? dv_ownlegs : dv);
+  double use(dv_ownlegs);
   if (pterm == "vB_minus_v") use = m_vborn_own - m_vborn;
   else if (pterm == "form_factor") use = (bt_pt - bt_gen)/m_rescale_alpha;
   else if (pterm == "old") use = dv_own;
@@ -899,6 +915,7 @@ bool NLO_Base::BuildLoopNSetFactors(const std::vector<size_t> &S, LoopNHelicityF
   p_nlodipoles->p_yfsFormFact->p_virt = rv->p_loop_me.get();
   const double sub(p_nlodipoles->CalculateVirtualSub()/m_rescale_alpha);
   if (IsBad(sub)) return false;
+  lt += PhotonMassLoopShift(rv->p_loop_me.get(), rv->E1()*rv->m_factor, q);
   const double e1l(rv->E1()*rv->m_factor), e1s(p_nlodipoles->Get_E1()/m_rescale_alpha);
   const double poletol(rv->p_massif ? 1e-4 : 1e-6);
   if (m_dim_reg && std::abs(e1l + e1s) > poletol*std::max(std::abs(e1l), 1e-3))

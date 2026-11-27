@@ -257,8 +257,33 @@ bool Acraic_Base::SingleFinalSystem(int stage) const
   return true;
 }
 
+namespace {
+  // Every non-empty sub-system of the legs in `legs` (a leg set), as leg sets.
+  std::vector<size_t> NonEmptySubSystems(const size_t legs, const size_t nlegs)
+  {
+    std::vector<size_t> members;
+    for (size_t l(0); l < nlegs; ++l) if (HasLeg(legs, l)) members.push_back(l);
+    std::vector<size_t> subsystems;
+    for (size_t pick(1); pick < NumLegSubsets(members.size()); ++pick) {
+      size_t sub(0);
+      for (size_t j(0); j < members.size(); ++j)
+        if (HasLeg(pick, j)) sub = AddLeg(sub, members[j]);
+      subsystems.push_back(sub);
+    }
+    return subsystems;
+  }
+}
+
 // YFS: IFI false. Vetoes keeping only the Comix diagrams in which each
 // explicit photon is emitted from the stage this partition puts it on.
+// ISR only (m_isronly): a final state with more than one sub-system (W pairs
+// decaying in the process, single-W and t-channel diagrams) has emission inside
+// a sub-system that never passes through a current of the whole final stage:
+// in e+e- -> W+W- -> 4f the nu_e t-channel diagrams have no such current, so
+// the decay photon of W- -> mu nubar gamma would survive with its W back on
+// resonance. Every sub-system of the final stage plus the photons is vetoed
+// there. For a single pair the extra masks ({q,gamma}, {qbar,gamma}) only sit
+// inside diagrams the whole-stage veto removes already.
 void Acraic_Base::AddPlacementVetoes(const std::vector<int> &photons,
                                    PropShifts &sh) const
 {
@@ -281,12 +306,16 @@ void Acraic_Base::AddPlacementVetoes(const std::vector<int> &photons,
     std::vector<bool> actual(photons.size(), false);
     for (size_t q(0); q < photons.size(); ++q)
       actual[q] = (m_stage[photons[q]] == g);
+    const std::vector<size_t> systems(m_isronly ? NonEmptySubSystems(stagelegs, m_flavs.size())
+                                                : std::vector<size_t>(1, stagelegs));
     for (size_t a(0); a < placements.size(); ++a) {
       if (placements[a] == actual) continue;
-      size_t legs(stagelegs);
-      for (size_t q(0); q < photons.size(); ++q)
-        if (placements[a][q]) legs = AddLeg(legs, first + q);
-      sh.push_back(PHASIC::Process_Base::VetoEntry(legs));
+      for (const size_t system : systems) {
+        size_t legs(system);
+        for (size_t q(0); q < photons.size(); ++q)
+          if (placements[a][q]) legs = AddLeg(legs, first + q);
+        sh.push_back(PHASIC::Process_Base::VetoEntry(legs));
+      }
     }
   }
 }
@@ -421,15 +450,25 @@ void Acraic_Base::RecomputeResonanceSfactors()
 void Acraic_Base::CalculateSfactors() {
   if (!BuildStages()) { m_Sfac.clear(); return; }
   m_Sfac.assign(m_nstages, std::vector<Complex>());
+  // ACRAIC: TNP_IFI_SPLIT line: the same currents with the reversed line at -w
+  const bool line(m_tnpifi && m_tnpifisplit == tnpifisplit::line);
+  if (line) {
+    TnpIfiLineSetup();
+    m_Sfacflip.assign(m_nstages, std::vector<Complex>());
+  }
   for (size_t i(0); i < m_allphotons.size(); ++i)
     for (int g(0); g < m_nstages; ++g) {
       // the stage's eikonal current, sum_l w_l S(p_l, k), w = Q*theta
       const std::vector<StageLeg> &L(m_stagelegs[g]);
-      Complex sg(0., 0.);
-      for (size_t l(0); l < L.size(); ++l)
-        sg += L[l].w * SfactorLeg(m_stagemom[L[l].leg], m_allphotons[i],
-                                  m_PhoHel[i]);
+      Complex sg(0., 0.), sgflip(0., 0.);
+      for (size_t l(0); l < L.size(); ++l) {
+        const Complex sl(L[l].w * SfactorLeg(m_stagemom[L[l].leg], m_allphotons[i],
+                                             m_PhoHel[i]));
+        sg += sl;
+        if (line) sgflip += TnpIfiLineSign(L[l].leg)*sl;
+      }
       m_Sfac[g].push_back(sg);
+      if (line) m_Sfacflip[g].push_back(sgflip);
     }
   // a resonance leg sits at its daughters here; under W_EIKONAL 1 the
   // partition loop moves its pole per partition
@@ -621,9 +660,72 @@ bool Acraic_Base::Beta1NeverEvaluated(size_t j) const
   Vec4D S(m_pacraic[0] + m_pacraic[1]);
   for (size_t i(0); i < m_allphotons.size(); ++i)
     if (i != j) S -= m_allphotons[i];
+  if (!(S.Abs2() > 0.)) return false;
+  return !(Beta1Softness(m_allphotons[j], S) > xcut);
+}
+
+double Acraic_Base::Beta1Softness(const Vec4D &k, const Vec4D &S) const
+{
+  const double S2(S.Abs2());
+  if (!(S2 > 0.)) return 0.;
+  const double scale2(m_b1softscale2 > 0. && m_b1softscale2 < S2 ? m_b1softscale2 : S2);
+  return 2.*(k*S)/scale2;
+}
+
+/*
+  BETA1_BELOW_XCUT next_to_soft expands M_1 in the photon momentum against
+  every scale of the Born. With BETA1_SOFT_SCALE beams the cut measures
+  2 k.S against S^2 only, and a photon below it can still move a small
+  invariant of the Born by a factor (peripheral pairs, pairs near threshold:
+  in mu e -> mu e e+ e- the eikonal misses M_1 by factors 1 to 14 at
+  x = 1e-3). Such a photon gets the exact M_1 instead.
+*/
+bool Acraic_Base::SoftForEveryBornInvariant(const Vec4D &k, const Vec4D &S) const
+{
+  static const double xcut(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
+                           ["BETA1_XCUT"].Get<double>());
   const double S2(S.Abs2());
   if (!(S2 > 0.)) return false;
-  return !(2.*(m_allphotons[j]*S)/S2 > xcut);
+  const double scale2(m_bornscale2 > 0. && m_bornscale2 < S2 ? m_bornscale2 : S2);
+  return !(2.*(k*S)/scale2 > xcut);
+}
+
+double Acraic_Base::SmallestBornInvariant(const Vec4D_Vector &p) const
+{
+  double smallest(-1.);
+  auto take = [&smallest](double inv) {
+    if (inv > 0. && (smallest < 0. || inv < smallest)) smallest = inv; };
+  const size_t n(Min(p.size(), m_flavs.size()));
+  for (size_t i(0); i < n; ++i) {
+    if (m_flavs[i].Charge() == 0.) continue;
+    for (size_t j(Max(i + 1, (size_t)2)); j < n; ++j) {
+      const bool beam(i < 2);
+      if (beam && m_flavs[j] == m_flavs[i]) take(dabs((p[i] - p[j]).Abs2()));
+      if (!beam && m_flavs[j] == m_flavs[i].Bar()) take((p[i] + p[j]).Abs2());
+    }
+  }
+  return smallest;
+}
+
+void Acraic_Base::ResolveBeta1SoftScale()
+{
+  static const beta1softscale::code mode(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
+                                         ["BETA1_SOFT_SCALE"].Get<beta1softscale::code>());
+  m_b1softscale2 = -1.;
+  // the physical legs and the Born point the event was generated from
+  double inv(SmallestBornInvariant(m_pacraic));
+  if (m_bornmomenta.size() == m_flavs.size()) {
+    const double born(SmallestBornInvariant(m_bornmomenta));
+    if (born > 0. && (inv < 0. || born < inv)) inv = born;
+  }
+  m_bornscale2 = inv;
+  if (mode != beta1softscale::born_invariant) return;
+  m_b1softscale2 = inv;
+  static bool shown(false);
+  if (!shown) { shown = true;
+    msg_Info()<<"ACRAIC: BETA1_SOFT_SCALE born_invariant - BETA1_XCUT is taken "
+              <<"against the smallest two-leg invariant of the Born (|t| of the "
+              <<"charged lines, final pair masses) where that is below s."<<std::endl; }
 }
 
 /*
@@ -879,6 +981,7 @@ void Acraic_Base::Calculate() {
   BuildResonanceBornDelta();   // after the alignment: it uses m_comixflip
   // ACRAIC: TCHANNEL_REDUCED_BORN
   ResolveReducedBorn();
+  ResolveBeta1SoftScale();
 
   int last(0), nparts(0);
   PartitionStartCollapsed(last);
@@ -887,9 +990,12 @@ void Acraic_Base::Calculate() {
   const bool dobeta2(m_order == 2 && PrepareBeta2());
   if (dobeta2) ++m_b2events;
   Amplitude snap0, snap1, snap2, snapbv, snapbo;
-  // which photons carry their next-to-soft flux (no beta_1 in any partition)
+  // which photons carry their next-to-soft flux (no beta_1 in any partition);
+  // none with BETA1_BELOW_XCUT next_to_soft, where they get the soft beta_1
   std::vector<char> nextsoft(m_allphotons.size(), 0);
-  for (size_t j(0); j < m_allphotons.size(); ++j) nextsoft[j] = Beta1NeverEvaluated(j);
+  const bool softbeta1(NextToSoftBelowCut());
+  for (size_t j(0); j < m_allphotons.size(); ++j)
+    nextsoft[j] = !softbeta1 && Beta1NeverEvaluated(j);
   for (;;) {
     ++nparts;
     if (!m_ifi_coherent) {
@@ -989,7 +1095,7 @@ void Acraic_Base::Calculate() {
 
     if (dobeta2 || m_treeprobe) ResetBeta1Record();
     InfraredSubtractedME_0_0();
-    m_b1terms.clear();        // TCHANNEL_MULTIPHOTON 2: this partition's beta_1 terms
+    ResetFactorisedTerms();   // this partition's beta_1 terms (factorised schemes)
     if (AcraicOwnVirtual()) InfraredSubtractedME_0_1();
     for (size_t j(0); j < m_allphotons.size(); ++j) {
       if (m_checkxs && m_stagereduces[m_stage[j]]) {
@@ -1012,6 +1118,8 @@ void Acraic_Base::Calculate() {
     // ACRAIC: ORDER 2: tree residuals beta_m, 2 <= m <= TREE_BETA_MAX; after
     // this partition's beta_1 loop, whose M_1 and eikonals they subtract
     if (dobeta2 || m_treeprobe) AddTreeBetas(dobeta2);
+    // ACRAIC: BETA2_BELOW_XCUT next_to_soft: pairs below BETA2_XCUT
+    if (m_order == 2) AddSoftPairCorrelations();
     EmulateKKMCFlux();
 
     if (!m_ifi_coherent)   // this partition's own contribution, squared
@@ -1227,6 +1335,8 @@ void Acraic_Base::ResolveReducedBorn()
     if (!m_stagelegs[g].empty()) ++nrad;
   m_redborn = rb == tristate::on || (rb == tristate::automatic && m_comixborn && nrad == 1
                          && BornHasExchangeLine());
+  // ACRAIC: MULTIPHOTON_SCHEME balanced: the real reduced points for any process
+  if (BalancedMultiphoton() && m_comixborn) m_redborn = true;
   // the reduced point is a 2 -> 2 construction: not with W stages
   if (WStagesActive() && m_redborn) {
     static bool warned(false);

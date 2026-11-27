@@ -103,6 +103,13 @@ double Virtual::Calc_V(const ATOOLS::Vec4D_Vector& p,
     loop provider's virtual already contains the full photon vacuum polarisation.
   */
     const ATOOLS::Vec4D_Vector &pe(peval ? *peval : p);
+    if (p_loop_me->NeedsCurrentAlignment()) {
+      double x(0.);
+      if (!m_alignment || !m_alignment(pe, x))
+        THROW(fatal_error, "The loop provider needs the Born current's alignment with the "
+                           "beams, which YFS could not compute from the Born process.");
+      p_loop_me->SetCurrentAlignment(x);
+    }
     if (p_massif) {
       // the provider's V/B at the massless image, rebuilt into the massive
       // one: a ratio, so it multiplies Sherpa's massive B

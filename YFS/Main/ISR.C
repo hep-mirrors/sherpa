@@ -254,15 +254,21 @@ void ISR::Weight() {
     m_weight = m_gp * pow(m_v, m_gp - 1) * m_diljac0 * pow(m_isrcut, m_g - m_gp);
   }
   else {
-    // m_massW = 1.0;
-    // m_jacW = 1.0;
     //todo correction is constant for given m_isrcut & m_deltacut
     // only calculate once!
-    m_weight = m_g * pow(m_v, m_g - 1);
     double B = pow(m_isrcut, m_g) * (-m_g * m_isrcut + m_g + 1.) / (m_g + 1.);
-    double D = pow(m_deltacut, m_g) * (-m_g * m_deltacut + m_g + 1.) / (m_g + 1.);
-    corrW = 1.0 / (1. - D / B);
-    m_weight *= corrW;
+    if (m_nophoton == nophotonregion::point) {
+      // YFS: NO_PHOTON_REGION point: the event sits at v = 0 and carries the
+      // whole region, B = int_0^eps gamma v^(gamma-1)(1-v) dv (its 1/P0 is in
+      // Phase_Space_Point::CalculateWeight)
+      m_weight = B;
+    }
+    else {
+      m_weight = m_g * pow(m_v, m_g - 1);
+      double D = pow(m_deltacut, m_g) * (-m_g * m_deltacut + m_g + 1.) / (m_g + 1.);
+      corrW = 1.0 / (1. - D / B);
+      m_weight *= corrW;
+    }
   }
   m_weight *= m_cut * m_massW * m_jacW * m_angleWeight;
   if (m_cut == 0) m_nfail += 1;
@@ -334,6 +340,5 @@ double ISR::Eikonal(const Vec4D &k, const Vec4D &p1, const Vec4D &p2) {
 }
 
 double ISR::EikonalMassless(const Vec4D &k, const Vec4D &p1, const Vec4D &p2) {
-  // return -m_alpha / (4 * M_PI * M_PI) * (p1 / (p1 * k) - p2 / (p2 * k)).Abs2();
   return m_alpha/(4*M_PI*M_PI)*(2*p1*p2/((p1*k)*(p2*k)));
 }

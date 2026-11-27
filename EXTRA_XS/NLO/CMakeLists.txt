@@ -8,10 +8,16 @@ set(ExtraXSNLO_SOURCES Logarithms.C
                 ppll1jet_CSS_approx.C
                 epe2jet_CSS_approx.C)
 
-set(ExtraXSNLO_HEADERS Logarithms.H)
+set(ExtraXSNLO_HEADERS Logarithms.H PiPiVirtualPaper.H ISRDelta.H)
+
+list(APPEND ExtraXSNLO_SOURCES ISRVirtual.C)
 
 sherpa_create_git_info(ExtraXSNLO ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
- 
+
 add_library(ExtraXSNLO ${SHERPA_SUBLIB_TYPE} ${ExtraXSNLO_SOURCES} ${CMAKE_CURRENT_BINARY_DIR}/Git_Info.C )
+target_link_libraries(ExtraXSNLO PRIVATE SherpaSM)
+if (SHERPA_ENABLE_LOOPTOOLS)
+  target_link_libraries(ExtraXSNLO PRIVATE LoopTools::LoopTools)
+endif()
 sherpa_handle_shared_library(ExtraXSNLO ExtraXSNLO)
 add_dependencies(ExtraXSNLO ExtraXSNLO_Git_Info)

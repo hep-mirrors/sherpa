@@ -88,13 +88,12 @@ double NLO_Base::VirtualSubPhotonMass()
   // Dim_Reg says (ISR+FSR mode).
   double sub(0.);
   YFS_Form_Factor *ff(p_dipoles->p_yfsFormFact.get());
-  const double kmax(sqrt(m_s)/2.);
   for (auto &D : p_dipoles->m_set.ByType(dipoletype::initial))
-    sub += D.ChargeNorm()*ff->BVirtGeneral(D, kmax);
+    sub += D.ChargeNorm()*ff->BVirt(D);
   for (auto &D : p_dipoles->m_set.FF())
-    sub += D.ChargeNorm()*ff->BVirtGeneral(D, kmax);
+    sub += D.ChargeNorm()*ff->BVirt(D);
   for (auto &D : p_dipoles->m_set.IF())
-    sub += D.ChargeNorm()*ff->BVirtGeneral(D, kmax);
+    sub += D.ChargeNorm()*ff->BVirt(D);
   return sub;
 }
 

@@ -39,8 +39,6 @@ public:
     double BVR_cru(ATOOLS::Vec4D p1, ATOOLS::Vec4D p2, double E2);
     double A(double p1p2, double mass1, double mass2);
     double A(ATOOLS::Vec4D p1, ATOOLS::Vec4D p2);
-    double A1(const ATOOLS::Vec4D &p1, const ATOOLS::Vec4D &p2);
-    double A2(const ATOOLS::Vec4D &p1, const ATOOLS::Vec4D &p2);
     double A4(double p1p2, Leg l1, Leg l2);
     double A4_eq(double E, double mass);
     double YijEta(double eta, double y1, double y2, double y3, double y4);
@@ -65,14 +63,24 @@ public:
     //! BVirtT in dim. reg., with BVV_full_eps's map of ln(lambda^2): the virtual B of an
     //! initial-final (t-channel) dipole, the one the exponent's IFForFac carries
     DivArrD BVirtT_eps(YFS::Dipole &d, bool exactir=false);
+    //! the virtual B of one line, p1 in -> p2 out, exact for any masses and
+    //! t = (p1 - p2)^2 < (m1 - m2)^2 (YFS: IF_VIRTUAL tchannel_exact)
+    double BVirtTExact(const Vec4D &p1, const Vec4D &p2, double m1, double m2);
+    //! BVirtTExact in dim. reg., ln(lambda^2) mapped as in BVirtT_eps
+    DivArrD BVirtTExact_eps(YFS::Dipole &d);
+    //! the finite part of BVirtTExact, B/(alpha/pi) - (p1.p2 A - 1) ln(lambda^2/(m1 m2))
+    double BVirtTExactFinite(double t, double m1, double m2);
     // YFS exponent for an initial-final dipole: Btilda plus the t-channel
     // virtual (KKMC's TForFac).
     double IFForFac(YFS::Dipole &d, double omega);
     double IFForFac(YFS::Dipole &d, const SoftRegion &R);
-    double  BVirtGeneral(YFS::Dipole &d, double kmax=0);
-    DivArrD BVirtGeneralEps(YFS::Dipole &d, double kmax=0);
+    //! the virtual B of one dipole with the photon mass: BVV_full for two incoming
+    //! or two outgoing legs, BVirtTExact for one in and one out (ifi, decay stage)
+    double  BVirt(YFS::Dipole &d);
+    //! BVirt in dim. reg.: BVV_full_eps or BVirtTExact_eps
+    DivArrD BVirtEps(YFS::Dipole &d);
     // Virtual YFS B from the dim-reg master integrals (B0, C0) rather than the
-    // analytic A1/A2 forms; carries the 1/eps_IR pole (FULL_FORM==3).
+    // closed forms of BVirtEps; carries the 1/eps_IR pole (FULL_FORM==3).
     DivArrD BVirtMaster(YFS::Dipole &d, double kmax=0);
     double  m_ww_s, m_ww_u, m_ww_t;
     double m_t1, m_t2, m_u1, m_u2;
@@ -81,7 +89,6 @@ public:
     //! Not owned: the loop provider (set by NLO_Base), read for its IR scale
     //! and epsilon scheme. Null when unset.
     PHASIC::Virtual_ME2_Base *p_virt = nullptr;
-    double m_m1, m_m2;
     //! The couplings for a pair of charge product ch (FSR::Initialize, once
     //! per dipole and event), set relative to the unit-charge values.
     inline void SetCharge(double ch) {

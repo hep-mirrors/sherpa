@@ -81,6 +81,9 @@ namespace SHERPA {
     //! YFS: the amplitude takes the signal blob's momenta, and any FSR
     //! photons off coloured partons as colourless legs
     void DressAmplitudeForYFS();
+    void MatchMEToBlob(const ATOOLS::Vec4D_Vector &pme, const ATOOLS::Flavour_Vector &flme,
+                       const size_t nin, std::vector<ATOOLS::Vec4D> &from,
+                       std::vector<ATOOLS::Vec4D> &to, std::vector<ATOOLS::Particle*> &photons);
 
   public :
 

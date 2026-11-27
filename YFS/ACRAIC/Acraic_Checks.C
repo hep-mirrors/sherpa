@@ -188,3 +188,92 @@ void Acraic_Base::EmulateKKMCFlux()
     }
   }
 }
+
+/*
+  ACRAIC: NEXT_TO_SOFT_PROBE N: for the first N photons with a Comix M_1, the
+  exact M_1 against its eikonal part and against its next-to-soft expansion
+  (NextToSoftReal), summed over helicities. The expansion's residual over the
+  eikonal's, nts/eik, falls linearly with x = 2E/sqrt(s) if the subleading
+  soft operator is right. flipped is the same with its sign reversed.
+*/
+void Acraic_Base::ProbeNextToSoft(const Vec4D_Vector &pb, const PropShifts *shifts,
+                                  const Vec4D &k, int hel, const Amplitude &M1)
+{
+  static const int nmax(Settings::GetMainSettings()["ACRAIC"]
+                        ["NEXT_TO_SOFT_PROBE"].Get<int>());
+  static int nprinted(0);
+  if (nprinted >= nmax) return;
+  Amplitude nts, eik;
+  if (!NextToSoftReal(pb, shifts, k, hel, nts, &eik)) return;
+  ++nprinted;
+  double neik(0.), dnts(0.), dflip(0.), nborn(0.);
+  for (int f(0); f < Amplitude::NHel(); ++f) {
+    neik  += std::norm(M1.m_A[f] - eik.m_A[f]);
+    dnts  += std::norm(M1.m_A[f] - nts.m_A[f]);
+    dflip += std::norm(M1.m_A[f] - 2.*eik.m_A[f] + nts.m_A[f]);
+    nborn += std::norm(eik.m_A[f]);
+  }
+  std::cerr<<"@@@ NTSPROBE x= "<<2.*k[0]/sqrt(m_s)
+           <<" |M1-eik|/|eik|= "<<(nborn > 0. ? sqrt(neik/nborn) : -1.)
+           <<" nts/eik= "<<(neik > 0. ? sqrt(dnts/neik) : -1.)
+           <<" flipped/eik= "<<(neik > 0. ? sqrt(dflip/neik) : -1.)
+           <<" residual_legs= "<<m_ntsresidual<<std::endl;
+}
+
+/*
+  ACRAIC: NEXT_TO_SOFT_PROBE at ORDER 2: for a pair S = {i, j} with a Comix
+  M_2 (physical legs, this partition's shifts), M_2 against its soft
+  expansion through the next-to-soft order,
+    M_2 = s_i s_j B + s_i S1_j B + s_j S1_i B + C_ij B + O(x^0),
+  S1 the subleading soft operator (NextToSoftReal less its eikonal), C_ij
+  SoftPairCorrelation, everything on the same legs. Printed over the leading
+  residual |M_2 - s_i s_j B|: without C_ij (nopair), with it (pair), with
+  its sign reversed (flipped). pair falls linearly with x if C_ij is right.
+*/
+void Acraic_Base::ProbeSoftPair(const std::vector<int> &S)
+{
+  static const int nmax(Settings::GetMainSettings()["ACRAIC"]
+                        ["NEXT_TO_SOFT_PROBE"].Get<int>());
+  static const beta1legs::code legsmode(Settings::GetMainSettings()["ACRAIC"]
+                                        ["BETA1_LEGS"].Get<beta1legs::code>());
+  static int nprinted(0);
+  if (nprinted >= nmax || S.size() != 2 || legsmode == beta1legs::balanced || m_redborn
+      || m_pacraic.size() != m_flavs.size()) return;
+  const int i(S[0]), j(S[1]);
+  const Vec4D_Vector &pb(m_pacraic);
+  PropShifts shifts(SubsetStageShifts(S));
+  AddSubsetExchangeLineShifts(S, shifts);
+  if (!m_ifi || SingleSided()) AddPlacementVetoes(S, shifts);
+  Vec4D_Vector pp(pb);
+  pp.push_back(m_allphotons[i]);
+  pp.push_back(m_allphotons[j]);
+  Amplitude M2, C0, Mi, Ei, Mj, Ej;
+  if (!ComixRealNShifted(pp, S, M2, shifts, false) || !ComixBornOnLegs(pb, &shifts, C0)
+      || !NextToSoftReal(pb, &shifts, m_allphotons[i], m_PhoHel[i], Mi, &Ei)
+      || !NextToSoftReal(pb, &shifts, m_allphotons[j], m_PhoHel[j], Mj, &Ej)) return;
+  ++nprinted;
+  const double rn(RealNorm());
+  const Complex si(TotalEikonal(pb, m_allphotons[i], m_PhoHel[i]));
+  const Complex sj(TotalEikonal(pb, m_allphotons[j], m_PhoHel[j]));
+  const Complex cij(SoftPairCorrelation(pb, m_allphotons[i], m_PhoHel[i],
+                                        m_allphotons[j], m_PhoHel[j]));
+  const int flips(ComixLegFlips(Amplitude::s_nlegs));
+  double nlead(0.), nnopair(0.), npair(0.), nflip(0.), nborn(0.);
+  for (int f(0); f < Amplitude::NHel(); ++f) {
+    const Complex a(m_cxbalign.m_A[f]), b(C0.m_A[FlipLegs(f, flips)]);
+    const Complex lead(a*si*sj*b);
+    const Complex orbital(a*(si*(Mj.m_A[f] - Ej.m_A[f]) + sj*(Mi.m_A[f] - Ei.m_A[f]))/rn);
+    const Complex pair(a*cij*b);
+    nlead   += std::norm(M2.m_A[f] - lead);
+    nnopair += std::norm(M2.m_A[f] - lead - orbital);
+    npair   += std::norm(M2.m_A[f] - lead - orbital - pair);
+    nflip   += std::norm(M2.m_A[f] - lead - orbital + pair);
+    nborn   += std::norm(lead);
+  }
+  const double rs(sqrt(m_s));
+  std::cerr<<"@@@ NTSPAIR xi= "<<2.*m_allphotons[i][0]/rs<<" xj= "<<2.*m_allphotons[j][0]/rs
+           <<" |M2-lead|/|lead|= "<<(nborn > 0. ? sqrt(nlead/nborn) : -1.)
+           <<" nopair= "<<(nlead > 0. ? sqrt(nnopair/nlead) : -1.)
+           <<" pair= "<<(nlead > 0. ? sqrt(npair/nlead) : -1.)
+           <<" flipped= "<<(nlead > 0. ? sqrt(nflip/nlead) : -1.)<<std::endl;
+}

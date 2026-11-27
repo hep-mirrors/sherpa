@@ -430,6 +430,8 @@ double YFS_Weight_Builder::TnpVirtualIF() const
   static const tnpifivirtual::code mode(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
                                        ["TNP_IFI_VIRTUAL"].Get<tnpifivirtual::code>());
   if (mode == tnpifivirtual::none) return 0.;
+  // TNP_IFI_SPLIT line: the one-loop virtual is taken as even
+  if (m_h.p_acraic->TnpIfiLine()) return 0.;
   double vown(0.);
   const bool own(mode != tnpifivirtual::mirrored && m_h.p_acraic->OwnBoxVirtualIF(vown));
   if (mode == tnpifivirtual::own_boxes && !own)
@@ -477,6 +479,7 @@ double YFS_Weight_Builder::AcraicHybridRemainder()
   }
   // photons above r_c take the exact dv
   MatchRealVirtualDV(dv, rc < 0. ? nisr : 0);
+  m_lastdv = dv;
   ++m_h.m_acrv_n;
   const double r(m_h.p_acraic->RealVirtualRemainderRho(dv));
   // YFS: RV_PROBE 1: per event the addition over rho_crude and per photon
@@ -515,6 +518,7 @@ double YFS_Weight_Builder::AcraicRealVirtualRemainder()
   const std::vector<std::pair<Vec4D,double> > &nd(m_h.p_nlo->m_rvdv);
   std::vector<double> dv(cph.size(), 0.);
   const int nmatch(MatchRealVirtualDV(dv, 0));
+  m_lastdv = dv;
   ++m_h.m_acrv_n;
   const double r(m_h.p_acraic->RealVirtualRemainderRho(dv));
   static const bool probe(ATOOLS::Settings::GetMainSettings()["YFS"]["RV_PROBE"]
@@ -658,7 +662,7 @@ double YFS_Weight_Builder::CalculateNLO(){
     sum: 1 + v + sum_j delta_j. product (default): (1 + v)(1 + sum_j delta_j),
     the placement ACRAIC has (virtual inside sum_h |A_1 + (v/2) A_0|^2).
     Stands aside when a real-virtual is requested (legacy RV supplies v x real),
-    except the RV_MODE 1 remainder, which is defined beyond (1 + v) x real.
+    except the RV_MODE remainder_own_legs remainder, which is defined beyond (1 + v) x real.
     v x RR and v x R_n are O(alpha^3), left out with RR_MODE singles_product.
   */
   static const virtualcombine::code vcomb(ATOOLS::Settings::GetMainSettings()["YFS"]
@@ -712,11 +716,37 @@ static beta02on::code Beta02OnCode()
   static bool said(false);
   if (!said) {
     said = true;
-    if (c == beta02on::beta1)
-      msg_Info()<<"ACRAIC: BETA0_2_ON beta1: delta^(2) on A_1 (Born-level and beta_1"
+    if (c == beta02on::beta1 || c == beta02on::beta1_rv_squared)
+      msg_Info()<<"ACRAIC: BETA0_2_ON "<<c<<": delta^(2) on A_1 (Born-level and beta_1"
                 <<" terms) in the Born-weighted path."<<std::endl;
+    if (c == beta02on::beta1_rv_squared)
+      msg_Info()<<"ACRAIC: BETA0_2_ON beta1_rv_squared: each photon's real-virtual dv"
+                <<" also at second order, ((v+dv)^2 - v^2)/8 on its beta_1"
+                <<" (column ACRAIC_NO_RV2 without it)."<<std::endl;
   }
   return c;
+}
+
+// delta^(2) on A_1: BETA0_2_ON beta1 or beta1_rv_squared
+static bool Beta02OnBeta1()
+{
+  const beta02on::code c(Beta02OnCode());
+  return c == beta02on::beta1 || c == beta02on::beta1_rv_squared;
+}
+
+/*
+  ACRAIC: BETA0_2_ON beta1_rv_squared. Photon j's beta_1 carries the amplitude
+  factor 1 + (v + dv_j)/2 at one loop. Its leading-log square is
+  ((v + dv_j)/2)^2/2, of which delta^(2) on A_1 has the (v/2)^2/2. The rest,
+  e_j = ((v + dv_j)^2 - v^2)/8, multiplies M_1j, and its interference with the
+  amplitude is RealVirtualRemainderRho at 2 e_j.
+*/
+double YFS_Weight_Builder::AcraicRealVirtualSquaredRho(double v) const
+{
+  std::vector<double> de(m_lastdv.size(), 0.);
+  for (size_t j(0); j < m_lastdv.size(); ++j)
+    de[j] = 0.25*(2.*v*m_lastdv[j] + m_lastdv[j]*m_lastdv[j]);
+  return m_h.p_acraic->RealVirtualRemainderRho(de);
 }
 
 static double AcraicBeta02External(const YFS::NLO_Base &nlo, double dIB)
@@ -819,7 +849,18 @@ void YFS_Weight_Builder::GenerateWeight() {
     IFI_Real (wif) is EEX-only and must not reach the ACRAIC weight: ACRAIC's
     coherent partition sum already is the real IFI, so wif would double count.
   */
-  const double corr_eex (m_h.m_ev.m_real + (wif - 1.));
+  /*
+    Final-final pairs that do not radiate (four or more charged final legs): with
+    IFI_Real every photon above IFIOmega() carries their interference through
+    its eikonal ratio (NLO_Base::IFIRealRatio, Define_Dipoles::RealIFWeight), so
+    their real exponent stops at IFIOmega() as the initial-final one does.
+    Zero when every final-final dipole radiates.
+  */
+  double dycross_eex(0.);
+  if (m_h.m_ifireal && m_h.m_fullform >= 1 && m_h.p_dipoles && m_h.HasFSR())
+    dycross_eex = m_h.p_dipoles->FormFactorShiftNonRadiating(m_h.p_dipoles->IFIOmega());
+  if (IsBad(dycross_eex)) dycross_eex = 0.;
+  const double corr_eex ((m_h.m_ev.m_real + (wif - 1.))*exp(dycross_eex));
 
   AcraicColumns c;
   c.corr_acraic = m_h.m_ev.m_acraicfactor;            // 0 if ACRAIC produced nothing
@@ -905,6 +946,8 @@ void YFS_Weight_Builder::GenerateWeight() {
   m_h.m_ev.m_corr_acraic_novp = c.corr_acraic_novp;
   m_h.m_ev.m_corr_acraic_rvnll = c.corr_acraic != 0. ? c.corr_acraic + c.rvnll_shift : 0.;
   m_h.m_ev.m_corr_acraic_noloop2 = c.corr_acraic != 0. ? c.corr_acraic + c.loop2_shift : 0.;
+  m_h.m_ev.m_corr_acraic_norv2 = c.corr_acraic != 0. ? c.corr_acraic + c.rv2_shift : 0.;
+  m_h.m_ev.m_corr_acraic_nob2v = c.corr_acraic != 0. ? c.corr_acraic_nob2v : 0.;
   m_h.m_ev.m_tnp1.swap(c.tnp1);
   m_h.m_ev.m_tnp2.swap(c.tnp2);
   m_h.m_ev.m_tnpifi.swap(c.tnpifi);
@@ -983,7 +1026,7 @@ void YFS_Weight_Builder::ApplyExternalVirtual(AcraicColumns &c)
     // delta^(2) of v' (its delta_f w must not see the resonant log either)
     const double d2(AcraicBeta02External(*m_h.p_nlo, m_h.p_acraic->ResonanceBornDeltaV()));
     c.d2_fo = d2;
-    c.b02_acraic = (Beta02OnCode() == beta02on::beta1
+    c.b02_acraic = (Beta02OnBeta1()
                     ? AcraicBeta02RhoOnBeta1(d2, v)
                     : AcraicBeta02Rho(d2, v, m_h.p_acraic->GetResult0X(),
                                       m_h.p_acraic->GetResult0V()))/rcr;
@@ -1029,6 +1072,7 @@ void YFS_Weight_Builder::ApplyExternalVirtual(AcraicColumns &c)
     }
     else {
       m_rloop = 0.;
+      m_lastdv.clear();
       arv = (rvmode == acraicrv::helicity ? AcraicRealVirtualHelicityRemainder()
              : rvmode == acraicrv::hybrid ? AcraicHybridRemainder()
                                           : AcraicRealVirtualRemainder())/rcr;
@@ -1038,9 +1082,18 @@ void YFS_Weight_Builder::ApplyExternalVirtual(AcraicColumns &c)
       }
       // ACRAIC_NO_LOOP2 column: the same event without the two-photon residual
       c.loop2_shift = -m_rloop/rcr/(rvfrac < 1. ? rvfrac : 1.);
+      // BETA0_2_ON beta1_rv_squared: the photons' dv at second order, on the
+      // events with exact loops like the rest of the remainder
+      if (Beta02OnCode() == beta02on::beta1_rv_squared && c.acraicb02 && m_h.p_nlo->Beta02Ok()) {
+        if (rvmode == acraicrv::helicity)
+          THROW(not_implemented, "ACRAIC: BETA0_2_ON beta1_rv_squared needs REAL_VIRTUAL "
+                "averaged or hybrid.");
+        const double rv2(AcraicRealVirtualSquaredRho(v)/rcr/(rvfrac < 1. ? rvfrac : 1.));
+        if (!IsBad(rv2)) { arv += rv2; c.rv2_shift = -rv2; }
+      }
     }
     if (!IsBad(arv)) { c.corr_acraic += arv; c.rvrem_fo = arv*rcr; }
-    else c.loop2_shift = 0.;
+    else { c.loop2_shift = 0.; c.rv2_shift = 0.; }
     // ACRAIC_RVNLL column: the same event with the isr_nll remainder
     if (rvmode != acraicrv::helicity) {
       const double nll(AcraicIsrNllRemainder()/rcr);
@@ -1068,6 +1121,10 @@ void YFS_Weight_Builder::ApplyExternalVirtual(AcraicColumns &c)
                                 - v*m_h.p_acraic->GetResult01()
                                 - 0.25*v*v*m_h.p_acraic->GetResultVV())/rcr : 0.);
     if (!IsBad(d2)) c.dv2_acraic = d2;
+    // the factorised one-loop on the beta_2 terms: v on A_2 against v on A_1
+    const double b2v(rcr > 0. ? ((v + 0.25*v*v)*rho2 - v*m_h.p_acraic->GetResult12()
+                                 - 0.25*v*v*m_h.p_acraic->GetResult1())/rcr : 0.);
+    if (!IsBad(b2v)) c.b2v_acraic = b2v;
   }
 }
 
@@ -1111,7 +1168,7 @@ void YFS_Weight_Builder::ApplyHelicityVirtual(AcraicColumns &c)
   std::vector<Complex> db(d), dhb(dh);
   const bool hb02(c.acraicb02 && m_h.p_nlo->Beta02Ok() && rcr > 0.);
   static bool hb02on(false);
-  if (hb02 && ok && !hb02on && Beta02OnCode() == beta02on::beta1) {
+  if (hb02 && ok && !hb02on && Beta02OnBeta1()) {
     hb02on = true;
     msg_Error()<<"ACRAIC: BETA0_2_ON beta1 is not implemented in the per-helicity"
                <<" path: there delta^(2) stays on A_0."<<std::endl;
@@ -1219,7 +1276,17 @@ void YFS_Weight_Builder::ApplyHelicityVirtual(AcraicColumns &c)
     if (!IsBad(v0)) c.corr_acraic_v0 += v0;
     if (!IsBad(v1)) c.corr_acraic_v1 += v1;
     if (!IsBad(d2)) c.dv2_acraic = d2;
+    const double b2v((a.HelicityInsertionRho(d, 2, 2) - a.HelicityInsertionRho(d, 2, 1))/rcr);
+    if (!IsBad(b2v)) c.b2v_acraic = b2v;
   }
+}
+
+//! ACRAIC: BETA2_VIRTUAL (default none)
+static beta2virtual::code Beta2VirtualCode()
+{
+  static const beta2virtual::code c(ATOOLS::Settings::GetMainSettings()["ACRAIC"]["BETA2_VIRTUAL"]
+                                    .SetDefault(beta2virtual::none).Get<beta2virtual::code>());
+  return c;
 }
 
 void YFS_Weight_Builder::FinalizeAcraicBeta02VP(AcraicColumns &c)
@@ -1237,6 +1304,13 @@ void YFS_Weight_Builder::FinalizeAcraicBeta02VP(AcraicColumns &c)
     if (c.acraico2 && !IsBad(c.vp_v1)) c.corr_acraic_v1 += c.vp_v1;
   }
   c.corr_acraic_v2 = c.acraico2 && c.corr_acraic != 0. ? c.corr_acraic + c.dv2_acraic : 0.;
+  // ACRAIC: BETA2_VIRTUAL factorised: into the nominal and its companion columns
+  c.corr_acraic_nob2v = c.corr_acraic;
+  if (c.acraico2 && c.corr_acraic != 0. && Beta2VirtualCode() == beta2virtual::factorised) {
+    c.corr_acraic += c.b2v_acraic;
+    c.corr_acraic_nob02 += c.b2v_acraic;
+    c.corr_acraic_novp += c.b2v_acraic;
+  }
   // ACRAIC: TNP_STREAMS - templates, 0 on events without an ACRAIC weight
   if (m_h.p_acraic && m_h.p_acraic->TnpOn() && c.corr_acraic != 0. && m_h.p_acraic->GetRhoCrude() > 0.) {
     const double rcr(m_h.p_acraic->GetRhoCrude());
@@ -1249,9 +1323,15 @@ void YFS_Weight_Builder::FinalizeAcraicBeta02VP(AcraicColumns &c)
   if (m_h.p_acraic && m_h.p_acraic->TnpIfiOn() && c.corr_acraic != 0. && m_h.p_acraic->GetRhoCrude() > 0.) {
     const double rcr(m_h.p_acraic->GetRhoCrude());
     double yif(0.);
-    if (m_h.m_ifisub && m_h.m_fullform >= 1 && m_h.p_dipoles) {
-      static const bool ifcutyif(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                                 ["IF_FORMFACTOR_CUT"].SetDefault(true).Get<bool>());
+    static const bool ifcutyif(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
+                               ["IF_FORMFACTOR_CUT"].SetDefault(true).Get<bool>());
+    if (m_h.p_acraic->TnpIfiLine() && m_h.p_dipoles) {
+      // TNP_IFI_SPLIT line: every cross-line dipole, II and FF included
+      const double om(ifcutyif && m_h.m_ifisub && m_h.m_fullform >= 1
+                      ? 0.5*sqrt(m_h.m_s)*m_h.m_isrcut : m_h.p_dipoles->IFIOmega());
+      yif = m_h.p_dipoles->FormFactorSumCrossLine(om);
+    }
+    else if (m_h.m_ifisub && m_h.m_fullform >= 1 && m_h.p_dipoles) {
       yif = ifcutyif ? m_h.p_dipoles->FormFactorSumIF(0.5*sqrt(m_h.m_s)*m_h.m_isrcut)
                      : m_h.p_dipoles->FormFactorSumIF();
     }
@@ -1280,10 +1360,32 @@ void YFS_Weight_Builder::ApplyIFFormFactorCut(AcraicColumns &c)
                       c.corr_acraic_o0_ifcut *= exp(dy);
                       c.corr_acraic_v0 *= exp(dy); c.corr_acraic_v1 *= exp(dy); c.corr_acraic_v2 *= exp(dy);
                       c.corr_acraic_nob02 *= exp(dy); c.corr_acraic_novp *= exp(dy);
-                      c.rvnll_shift *= exp(dy); c.loop2_shift *= exp(dy);
+                      c.rvnll_shift *= exp(dy); c.loop2_shift *= exp(dy); c.rv2_shift *= exp(dy); c.corr_acraic_nob2v *= exp(dy);
                       for (double &x : c.tnp1) x *= exp(dy);
                       for (double &x : c.tnp2) x *= exp(dy);
                       for (double &x : c.tnpifi) x *= exp(dy); }
+  }
+  /*
+    The same for the final-final pairs that do not radiate: ACRAIC's coherent
+    partition sum carries the interference between two radiating stages on
+    every generated photon, so those pairs' real exponent stops at the
+    generation cutoff. Zero when every final-final dipole radiates; not with
+    incoherent partitions, which have no such interference.
+  */
+  if (c.corr_acraic != 0. && m_h.m_fullform >= 1 && m_h.p_dipoles && m_h.HasFSR()
+      && m_h.p_acraic && m_h.p_acraic->CoherentPartitions()) {
+    const double dy(m_h.p_dipoles->FormFactorShiftNonRadiating(0.5*sqrt(m_h.m_s)*m_h.m_isrcut));
+    if (!IsBad(dy) && dy != 0.) {
+      c.dycross_fo = dy;
+      for (double *x : {&c.corr_acraic_o1s, &c.corr_acraic, &c.corr_acraic_o1, &c.corr_acraic_o1v1,
+                        &c.corr_acraic_o0_ifcut, &c.corr_acraic_v0, &c.corr_acraic_v1,
+                        &c.corr_acraic_v2, &c.corr_acraic_nob02, &c.corr_acraic_novp,
+                        &c.rvnll_shift, &c.loop2_shift, &c.rv2_shift, &c.corr_acraic_nob2v})
+        *x *= exp(dy);
+      for (double &x : c.tnp1) x *= exp(dy);
+      for (double &x : c.tnp2) x *= exp(dy);
+      for (double &x : c.tnpifi) x *= exp(dy);
+    }
   }
 }
 
@@ -1319,12 +1421,13 @@ void YFS_Weight_Builder::ComputeFixedOrderColumn(AcraicColumns &c)
       rhofo = m_h.p_acraic->GetResult1() + (c.vext_fo + yfo)*m_h.p_acraic->GetResult0();
     else if (nphot == 1)
       rhofo = m_h.p_acraic->GetResult1();
-    c.corr_acraic_fo = exp(c.dyif_fo - yfo)*rhofo/m_h.p_acraic->GetRhoCrude();
+    // dycross_fo: the generator's Poisson mean holds the radiating dipoles only
+    c.corr_acraic_fo = exp(c.dyif_fo + c.dycross_fo - yfo)*rhofo/m_h.p_acraic->GetRhoCrude();
     if (IsBad(c.corr_acraic_fo)) c.corr_acraic_fo = 0.;
     ProbeN1(c, nphot, yfo);
     ProbeN0(c, nphot, yfo);
     if (c.acraico2) {
-      const double norm(exp(c.dyif_fo - yfo_born)/m_h.p_acraic->GetRhoCrude());
+      const double norm(exp(c.dyif_fo + c.dycross_fo - yfo_born)/m_h.p_acraic->GetRhoCrude());
       c.corr_acraic_fo2 = AcraicFixedOrder2(nphot, yfo_born, c.vext_fo, c.d2_fo, c.rvrem_fo)*norm;
       c.corr_acraic_fo3 = AcraicFixedOrder3(nphot, yfo_born, c.vext_fo, c.d2_fo, c.rvrem_fo)*norm;
     }
@@ -1350,7 +1453,7 @@ void YFS_Weight_Builder::ProbeN0(const AcraicColumns &c, size_t nphot, double yf
   for (const Vec4D &p : m_h.m_ev.m_plab)
     std::cerr << " p=" << p[0] << "," << p[1] << "," << p[2] << "," << p[3];
   std::cerr << " emin=" << emin << " yfo=" << yfo << " vext=" << c.vext_fo
-            << " dyif=" << c.dyif_fo << " ffsum=" << m_h.m_ev.m_formfactor_sum
+            << " dyif=" << c.dyif_fo << " dycross=" << c.dycross_fo << " ffsum=" << m_h.m_ev.m_formfactor_sum
             << " shift=" << m_h.p_dipoles->FormFactorShiftToRegion(emin)
             << " corrfo=" << c.corr_acraic_fo << std::endl;
   m_h.p_dipoles->ProbeDipoles(std::cerr, emin);
@@ -1495,6 +1598,14 @@ void YFS_Weight_Builder::RegisterColumnNames(std::vector<std::string> &names,
       YFS::Acraic_Base::RealVirtualMode() == acraicrv::helicity &&
       YFS::NLO_Base::RequestedMaxLoopPhotons() >= 2)
     names.push_back("ACRAIC_NO_LOOP2");
+  // ACRAIC: BETA0_2_ON beta1_rv_squared: the column without the photons' dv^2 terms
+  if (m_h.m_useacraic && m_h.m_acraicvirtsrc != acraicvirt::acraic &&
+      Beta02OnCode() == beta02on::beta1_rv_squared)
+    names.push_back("ACRAIC_NO_RV2");
+  // ACRAIC: BETA2_VIRTUAL factorised: the column without it
+  if (m_h.m_useacraic && m_h.p_acraic && m_h.p_acraic->Order() == 2 &&
+      Beta2VirtualCode() == beta2virtual::factorised)
+    names.push_back("ACRAIC_NO_B2V");
   if (m_h.m_coulombho != coulombho::none) names.push_back("NoCoulombHO");
   if (m_h.p_nlo && m_h.p_nlo->Beta02Nlo().On()) names.push_back("NLO_EW_NO_B02");
   if (m_h.p_nlo && m_h.p_nlo->DysonVPOn()) {
@@ -1738,6 +1849,16 @@ void YFS_Weight_Builder::FillWithoutColumns(ATOOLS::Weights &wyfs)
       !IsZero(m_h.m_ev.m_corr_nominal)) {
     const double r(m_h.m_ev.m_corr_acraic_noloop2/m_h.m_ev.m_corr_nominal);
     if (!IsBad(r)) wyfs["ACRAIC_NO_LOOP2"] = r;
+  }
+  if (m_h.m_wnames.count("ACRAIC_NO_RV2") && m_h.m_ev.m_corr_acraic != 0. &&
+      !IsZero(m_h.m_ev.m_corr_nominal)) {
+    const double r(m_h.m_ev.m_corr_acraic_norv2/m_h.m_ev.m_corr_nominal);
+    if (!IsBad(r)) wyfs["ACRAIC_NO_RV2"] = r;
+  }
+  if (m_h.m_wnames.count("ACRAIC_NO_B2V") && m_h.m_ev.m_corr_acraic != 0. &&
+      !IsZero(m_h.m_ev.m_corr_nominal)) {
+    const double r(m_h.m_ev.m_corr_acraic_nob2v/m_h.m_ev.m_corr_nominal);
+    if (!IsBad(r)) wyfs["ACRAIC_NO_B2V"] = r;
   }
   if (m_h.m_wnames.count("ACRAIC_NO_VP") && m_h.m_ev.m_corr_acraic != 0. &&
       !IsZero(m_h.m_ev.m_corr_nominal)) {

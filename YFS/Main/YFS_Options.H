@@ -87,7 +87,7 @@ namespace YFS {
   };
   //! YFS: RV_MODE - how the squared-level real-virtual is built (NLO_Base_Internal.H).
   struct rvmode {
-    enum code { legacy = 0, remainder = 1, remainder_own_legs = 2 };
+    enum code { legacy = 0, remainder_own_legs = 2 };
   };
   //! YFS: EW_HIGHER_ORDER - EW corrections beyond the provider's NLO, added to
   //! the Born-level virtual. none: nothing; griffin: GRIFFIN NNLO - NLO (2->2 s-channel).
@@ -121,15 +121,23 @@ namespace YFS {
   };
   //! YFS: IF_VIRTUAL - the virtual B of an initial-final (one in, one out) dipole, in
   //! the exponent (IFForFac) and in the virtual subtraction alike.
-  //! tbvirt_exact_ir (default): KKMC's TBvirt with the exact massive IR coefficient,
+  //! tbvirt_exact_ir: KKMC's TBvirt with the exact massive IR coefficient,
   //! exact poles for any masses and TBvirt's finite part (small remainder).
-  //! exact: the massive one-in-one-out B (BVirtGeneral / BVirtGeneralEps), any masses;
-  //! its finite part leaves a large remainder when a leg is light.
+  //! tchannel_exact (default): the one-in-one-out B in closed form, exact for any masses and t
+  //! (BVirtTExact / BVirtTExact_eps). TBvirt's finite part is off at O(m^2/|t|), which
+  //! matters for a heavy line at |t| <~ m^2 (the muon of mu e -> mu e).
   //! tbvirt: KKMC's TBvirt, whose IR coefficient assumes one leg with m^2 << |t|.
-  //! s_channel: the s-channel form in the subtraction, TBvirt in the exponent
-  //! (the old, inconsistent IF_VIRTUAL_TCHANNEL false).
   struct ifvirtual {
-    enum code { exact = 0, tbvirt = 1, s_channel = 2, tbvirt_exact_ir = 3 };
+    enum code { tbvirt = 1, tbvirt_exact_ir = 3, tchannel_exact = 4 };
+  };
+  //! YFS: ISR_SPRIME_CHANNELS - the s' channels of the ISR multichannel.
+  //! all (default): the YFS leading-log photon spectrum plus a flat channel and
+  //! channels at the thresholds and resonances the Born's FSR channels report.
+  //! leading_log: the photon spectrum only. For a Born without an s' structure
+  //! (t-channel scattering, pair production far above threshold) the others put
+  //! most points at hard v, where the Born and the Vegas grid get little weight.
+  struct isrsprimechannels {
+    enum code { all = 0, leading_log = 1 };
   };
   //! YFS: BETA0_2_MUE_BOXES - the photonic two-loop remainder of l e -> l e
   //! (l = mu, tau; e massless) beyond the vertex form factors, BETA0_2 two_loop
@@ -146,12 +154,33 @@ namespace YFS {
   struct beta02higher {
     enum code { none = 0, exponentiated = 1 };
   };
+  //! YFS: NO_PHOTON_REGION - the ISR region v < eps = IR_CUTOFF/sqrt(s), where no
+  //! photon is generated. smeared: v is sampled continuously by the s' channels,
+  //! the weight is gamma v^(gamma-1), events with v <= DELTA*eps are rejected and
+  //! the rest is rescaled (ISR::Weight). point: as KKMC (KKee2f MapPlus), the region
+  //! is one point v = 0 (s' = s) chosen with probability P0 = (eps/v_max)^gamma and
+  //! weight B/P0, B = int_0^eps gamma v^(gamma-1)(1-v) dv; the s' channels only
+  //! sample v >= eps, weight 1/(1-P0). No rejection, no singular weight.
+  struct nophotonregion {
+    enum code { smeared = 0, point = 1 };
+  };
   //! ACRAIC: BETA0_2_ON - which ACRAIC amplitude delta^(2) multiplies. born:
   //! A_0, the Born-level terms only. beta1: A_1, also the one-hard-photon beta_1
   //! terms, i.e. the factorised one-photon two-loop delta^(2) beta_1 (O(alpha^3),
   //! exact in the soft and collinear limits). Born-weighted path only.
+  //! beta1_rv_squared: as beta1, and each photon's own one-loop dv of the
+  //! real-virtual remainder enters at second order as well, the one-photon
+  //! amplitude factor 1 + (v+dv)/2 + ((v+dv)^2 - v^2)/8 + delta^(2), so the
+  //! one-photon two loops are exact at leading log (REAL_VIRTUAL averaged or hybrid).
   struct beta02on {
-    enum code { born = 0, beta1 = 1 };
+    enum code { born = 0, beta1 = 1, beta1_rv_squared = 2 };
+  };
+  //! ACRAIC: BETA2_VIRTUAL - the one-loop factor on the two-photon (beta_2) terms at ORDER 2.
+  //! none: beta_2 stays tree level. factorised: |A_2 + (v/2) A_2|^2 - |A_2 + (v/2) A_1|^2 is
+  //! added, the reduced Born's one-loop v on the beta_2 terms (O(alpha^3); the
+  //! non-factorisable rest needs the exact two-photon one-loop, LOOP_BETA_MAX 2).
+  struct beta2virtual {
+    enum code { none = 0, factorised = 1 };
   };
   //! YFS: BETA0_2_ALPHA - coupling of delta_f: alpha0 = alpha(0), loop = the provider's alpha.
   struct beta02alpha {
@@ -175,6 +204,13 @@ namespace YFS {
   //! Delta alpha_lep(t) times the photonic boxes).
   struct beta02vp {
     enum code { none = 0, vertex = 1, vertex_box = 2 };
+  };
+  //! YFS: BETA0_2_VP_HADRONS - the hadronic vacuum polarisation in the internal photons
+  //! of the one-loop vertices of space-like lines and of the mu e boxes (dispersive, R(s)
+  //! fitted to hadr5x's Delta alpha_had(t), Beta0_2_VPInsertion.H): none; vertex_box (the
+  //! boxes net of the Dyson factor's Delta alpha_had(t) times the photonic boxes).
+  struct beta02vphad {
+    enum code { none = 0, vertex_box = 1 };
   };
   //! YFS: M1_SQUARE - |m_1|^2 of YFS.NLO's beta_0^(2). averaged: (v/2)^2 from
   //! the helicity-summed v; helicity: Born-weighted sum_h |delta(h)|^2 (averaged
@@ -239,6 +275,11 @@ namespace YFS {
   };
   rrconventions ReadRRConventions(const std::vector<std::string> &tags);
 
+  //! YFS: GENERATION_PROBE - per-stage counters of the YFS generation chain
+  //! (YFS_Generation_Probe), a diagnostic of where hard photons are lost.
+  struct genprobe {
+    enum code { none = 0, collinear_isr = 1 };
+  };
   //! ACRAIC: CRUDE_FROM_GENERATOR - the crude on the generator's own stages.
   struct crudegen {
     enum code { automatic = -1, off = 0, on = 1, compare = 2 };
@@ -247,6 +288,11 @@ namespace YFS {
   //! t-channel Born.
   struct tchmultiphoton {
     enum code { partition_legs = 0, one_photon_point = 1, factorised = 2 };
+  };
+  //! ACRAIC: MULTIPHOTON_SCHEME - how the Born, beta_1 and beta_2 of an event
+  //! with further photons are built (Acraic_Base::RegisterDefaults).
+  struct multiphotonscheme {
+    enum code { partition_shifts = 0, balanced = 1, balanced_factorised = 2 };
   };
   //! ACRAIC: NO_PSEUDOFLUX - where the pseudo-flux svarY/svarQ on beta_0 sits.
   struct pseudoflux {
@@ -270,6 +316,32 @@ namespace YFS {
   struct beta1legs {
     enum code { physical = 0, balanced = 1 };
   };
+  //! ACRAIC: BETA1_BELOW_XCUT - what a photon below BETA1_XCUT carries in
+  //! place of beta_1: its next-to-soft flux on the eikonal (flux), or beta_1
+  //! from the soft expansion of M_1 through O(x^0), the subleading soft
+  //! operator on the Born (next_to_soft, Acraic_NextToSoft.C).
+  struct beta1belowxcut {
+    enum code { flux = 0, next_to_soft = 1 };
+  };
+  //! ACRAIC: BETA2_BELOW_XCUT - what a pair of photons both below BETA2_XCUT
+  //! carries in place of beta_2: nothing (none), or the leading soft term
+  //! of beta_2, the same-leg two-photon correlation times the Born
+  //! (next_to_soft, Acraic_NextToSoft.C).
+  struct beta2belowxcut {
+    enum code { none = 0, next_to_soft = 1 };
+  };
+  //! ACRAIC: BETA1_SOFT_SCALE - the scale a photon's 2 k.S is measured
+  //! against for BETA1_XCUT (Acraic_Base::ResolveBeta1SoftScale).
+  struct beta1softscale {
+    enum code { beams = 0, born_invariant = 1 };
+  };
+  //! YFS: NONRADIATING_FF - the final-final pairs no photons are generated
+  //! from (Define_Dipoles::Radiates): their interference is left in the
+  //! exponent up to sqrt(s')/2 (inclusive), or carried by the generated
+  //! photons with the exponent cut at the generation cutoff (explicit).
+  struct nonradiatingff {
+    enum code { inclusive = 0, explicit_photons = 1 };
+  };
   //! ACRAIC: W_EIKONAL - the W momentum a W-stage eikonal uses.
   struct weikonal {
     enum code { daughters = 0, partition = 1 };
@@ -287,6 +359,14 @@ namespace YFS {
   //! (auto), or none (virtual even, no boxes)
   struct tnpifivirtual {
     enum code { automatic = 0, own_boxes = 1, mirrored = 2, none = 3 };
+  };
+
+  //! ACRAIC: TNP_IFI_SPLIT - which charges the flipped weight of TNP_IFI reverses:
+  //! the final-stage legs (stage, e+e- -> f fbar), or one charged line of a
+  //! two-line t-channel Born such as mu e -> mu e (line). Each line is a conserved
+  //! current, so the cross term between the lines is gauge invariant.
+  struct tnpifisplit {
+    enum code { stage = 0, line = 1 };
   };
 
   std::istream &operator>>(std::istream &str, tristate::code &c);
@@ -321,12 +401,18 @@ namespace YFS {
   std::ostream &operator<<(std::ostream &str, const beta02pairs::code &c);
   std::istream &operator>>(std::istream &str, ifvirtual::code &c);
   std::ostream &operator<<(std::ostream &str, const ifvirtual::code &c);
+  std::istream &operator>>(std::istream &str, isrsprimechannels::code &c);
+  std::ostream &operator<<(std::ostream &str, const isrsprimechannels::code &c);
   std::istream &operator>>(std::istream &str, beta02vertex::code &c);
   std::ostream &operator<<(std::ostream &str, const beta02vertex::code &c);
   std::istream &operator>>(std::istream &str, beta02on::code &c);
   std::ostream &operator<<(std::ostream &str, const beta02on::code &c);
+  std::istream &operator>>(std::istream &str, beta2virtual::code &c);
+  std::ostream &operator<<(std::ostream &str, const beta2virtual::code &c);
   std::istream &operator>>(std::istream &str, beta02higher::code &c);
   std::ostream &operator<<(std::ostream &str, const beta02higher::code &c);
+  std::istream &operator>>(std::istream &str, nophotonregion::code &c);
+  std::ostream &operator<<(std::ostream &str, const nophotonregion::code &c);
   std::istream &operator>>(std::istream &str, beta02mueboxes::code &c);
   std::ostream &operator<<(std::ostream &str, const beta02mueboxes::code &c);
   std::istream &operator>>(std::istream &str, beta02alpha::code &c);
@@ -336,6 +422,8 @@ namespace YFS {
   std::istream &operator>>(std::istream &str, dysonvpleptons::code &c);
   std::istream &operator>>(std::istream &str, beta02vp::code &c);
   std::ostream &operator<<(std::ostream &str, const beta02vp::code &c);
+  std::istream &operator>>(std::istream &str, beta02vphad::code &c);
+  std::ostream &operator<<(std::ostream &str, const beta02vphad::code &c);
   std::ostream &operator<<(std::ostream &str, const dysonvpleptons::code &c);
   std::istream &operator>>(std::istream &str, m1square::code &c);
   std::ostream &operator<<(std::ostream &str, const m1square::code &c);
@@ -355,24 +443,38 @@ namespace YFS {
   std::ostream &operator<<(std::ostream &str, const rvphotonct::code &c);
   std::istream &operator>>(std::istream &str, fluxmode::code &c);
   std::ostream &operator<<(std::ostream &str, const fluxmode::code &c);
+  std::istream &operator>>(std::istream &str, genprobe::code &c);
+  std::ostream &operator<<(std::ostream &str, const genprobe::code &c);
   std::istream &operator>>(std::istream &str, crudegen::code &c);
   std::ostream &operator<<(std::ostream &str, const crudegen::code &c);
   std::istream &operator>>(std::istream &str, tchmultiphoton::code &c);
   std::ostream &operator<<(std::ostream &str, const tchmultiphoton::code &c);
+  std::istream &operator>>(std::istream &str, multiphotonscheme::code &c);
+  std::ostream &operator<<(std::ostream &str, const multiphotonscheme::code &c);
   std::istream &operator>>(std::istream &str, pseudoflux::code &c);
   std::ostream &operator<<(std::ostream &str, const pseudoflux::code &c);
   std::istream &operator>>(std::istream &str, acraicrv::code &c);
   std::ostream &operator<<(std::ostream &str, const acraicrv::code &c);
   std::istream &operator>>(std::istream &str, crudebornlegs::code &c);
   std::ostream &operator<<(std::ostream &str, const crudebornlegs::code &c);
+  std::istream &operator>>(std::istream &str, beta1belowxcut::code &c);
+  std::ostream &operator<<(std::ostream &str, const beta1belowxcut::code &c);
+  std::istream &operator>>(std::istream &str, beta2belowxcut::code &c);
+  std::ostream &operator<<(std::ostream &str, const beta2belowxcut::code &c);
   std::istream &operator>>(std::istream &str, beta1legs::code &c);
   std::ostream &operator<<(std::ostream &str, const beta1legs::code &c);
+  std::istream &operator>>(std::istream &str, beta1softscale::code &c);
+  std::ostream &operator<<(std::ostream &str, const beta1softscale::code &c);
+  std::istream &operator>>(std::istream &str, nonradiatingff::code &c);
+  std::ostream &operator<<(std::ostream &str, const nonradiatingff::code &c);
   std::istream &operator>>(std::istream &str, weikonal::code &c);
   std::ostream &operator<<(std::ostream &str, const weikonal::code &c);
   std::istream &operator>>(std::istream &str, acraicresexp::code &c);
   std::ostream &operator<<(std::ostream &str, const acraicresexp::code &c);
   std::istream &operator>>(std::istream &str, tnpifivirtual::code &c);
   std::ostream &operator<<(std::ostream &str, const tnpifivirtual::code &c);
+  std::istream &operator>>(std::istream &str, tnpifisplit::code &c);
+  std::ostream &operator<<(std::ostream &str, const tnpifisplit::code &c);
 
 }
 

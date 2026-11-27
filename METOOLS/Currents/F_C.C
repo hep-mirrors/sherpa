@@ -405,6 +405,8 @@ namespace METOOLS {
       SComplex prop(M_I/((sh?SComplex(SType(ps.Abs2())):SComplex(SType(p2)))
                          -this->m_cmass2));
       if (this->m_osd) prop=SComplex(M_I);
+      // a vetoed line (Process_Base::VetoEntry), as in the vector and scalar currents
+      if (m_propveto) prop=SComplex(SType(0.0));
       const DD hpp(sh?DD(ps[0]+ps[r3]):ph[0]+ph[r3]);
       const DD hpm(sh?DD(ps[0]-ps[r3]):ph[0]-ph[r3]);
       // braces, not parens: SComplex pp(SType(x)) parses as a function declaration

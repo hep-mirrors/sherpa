@@ -3,6 +3,8 @@
 #include "PHASIC++/Main/Phase_Space_Handler.H"
 #include "PHASIC++/Main/Phase_Space_Point.H"
 #include "PHASIC++/Main/Process_Integrator.H"
+#include "YFS/Main/YFS_Generation_Probe.H"
+#include "PHASIC++/Channels/Single_Channel.H"
 
 using namespace PHASIC;
 using namespace ATOOLS;
@@ -11,7 +13,9 @@ Phase_Space_Point::Phase_Space_Point(Phase_Space_Handler * psh)
     : p_pshandler(psh), p_beamhandler(NULL), p_isrhandler(NULL),
       p_moms(p_pshandler->Momenta()), p_cuts(NULL), p_point(NULL),
       p_beamchannels(NULL), p_isrchannels(NULL), p_fsrchannels(NULL),
+      p_yfschannels(NULL),
       m_Ecms(ATOOLS::rpa->gen.Ecms()), m_smin(0.),
+      m_yfsresonance(false), m_resmass(0.), m_reswidth(0.),
       m_weight(0.), m_ISsymmetryfactor(1.) {}
 
 Phase_Space_Point::~Phase_Space_Point() {
@@ -19,6 +23,8 @@ Phase_Space_Point::~Phase_Space_Point() {
     delete p_fsrchannels;
   if (p_isrchannels)
     delete p_isrchannels;
+  if (p_yfschannels)
+    delete p_yfschannels;
   if (p_beamchannels)
     delete p_beamchannels;
   if (p_cuts)
@@ -47,11 +53,13 @@ void Phase_Space_Point::Init() {
   }
   m_osmass =
       (m_nout == 1 && flavours[2].Kfcode() != kf_instanton ? m_masses[m_nin] : 0.0);
+  SetYFSResonance();
   m_beamspkey.Assign(std::string("BEAM::s'"), 5, 0, p_pshandler->GetInfo());
   m_beamykey.Assign(std::string("BEAM::y"), 3, 0, p_pshandler->GetInfo());
   p_beamhandler->AssignKeys(p_pshandler->GetInfo());
   m_isrspkey.Assign(std::string("ISR::s'"), 5, 0, p_pshandler->GetInfo());
   m_isrykey.Assign(std::string("ISR::y"), 3, 0, p_pshandler->GetInfo());
+  m_yfsspkey.Assign(std::string("YFS::s'"), 5, 0, p_pshandler->GetInfo());
   p_isrhandler->AssignKeys(p_pshandler->GetInfo());
   InitFixedIncomings();
   msg_Tracking() << "================================================\n"
@@ -69,6 +77,10 @@ void Phase_Space_Point::Init() {
   if (p_isrchannels) {
     p_isrchannels->Reset();
     p_isrchannels->Print();
+  }
+  if (p_yfschannels) {
+    p_yfschannels->Reset();
+    p_yfschannels->Print();
   }
   if (p_fsrchannels) {
     p_fsrchannels->Reset();
@@ -94,6 +106,16 @@ void Phase_Space_Point::InitFixedIncomings() {
   }
 }
 
+void Phase_Space_Point::SetYFSResonance() {
+  const Flavour_Vector &flavours(p_pshandler->Flavs());
+  YFS::YFS_Handler *yfs(p_pshandler->GetYFSHandler());
+  m_yfsresonance = (p_pshandler->Process()->NIn() == 2 &&
+                    p_pshandler->Process()->NOut() == 1 && yfs &&
+                    yfs->HasISR() && flavours[2].Width() > 0.0);
+  m_resmass  = m_yfsresonance ? flavours[2].Mass() : 0.0;
+  m_reswidth = m_yfsresonance ? flavours[2].Width() : 0.0;
+}
+
 void Phase_Space_Point::InitCuts(Process_Integrator *const process) {
   if (p_cuts == NULL) {
     p_cuts = new Cut_Data();
@@ -101,12 +123,19 @@ void Phase_Space_Point::InitCuts(Process_Integrator *const process) {
     process->Process()->FillOnshellConditions();
     process->Process()->BuildCuts(p_cuts);
   }
+  SetYFSResonance();
   if (process->NIn() > 1) {
     m_smin = ATOOLS::Max(sqr(process->ISRThreshold()), p_cuts->Smin());
     if (process->Process()->Flavours()[2].Kfcode() == kf_instanton) {
       Settings& s = Settings::GetMainSettings();
       m_smin = sqr(s["INSTANTON_MIN_MASS"].Get<double>());
       process->ISR()->SetFixedSprimeMax(sqr(s["INSTANTON_MAX_MASS"].Get<double>()));
+    }
+    if (m_yfsresonance) {
+      // the Breit-Wigner extends below the particle mass: s' down to the
+      // YFS minimum sqrt(s'), VMAX
+      Settings& s = Settings::GetMainSettings();
+      m_smin = sqr(s["YFS"]["VMAX"].Get<double>());
     }
     process->ISR()->SetFixedSprimeMin(m_smin);
     process->Beam()->SetSprimeMin(m_smin);
@@ -131,6 +160,8 @@ bool Phase_Space_Point::operator()(Process_Integrator *const process,
         p_beamchannels->NoGenerate();
       if (p_isrchannels)
         p_isrchannels->NoGenerate();
+      if (p_yfschannels)
+        p_yfschannels->NoGenerate();
       p_fsrchannels->NoGenerate();
       return false;
     }
@@ -202,6 +233,8 @@ bool Phase_Space_Point::DefineISRKinematics(Process_Integrator *const process) {
                                : 1.0;
     }
   }
+  if (p_yfshandler->HasISR() && p_yfshandler->LeptonHadron())
+    return DefineLeptonHadronYFSKinematics(process);
   if(p_yfshandler->HasISR()){
     // p_isrchannels reads its s'-bound keys (smin/smax/pole) from the shared
     // "ISR::s'" Info_Key, which ISR_Handler::SetLimits() populates from
@@ -215,19 +248,52 @@ bool Phase_Space_Point::DefineISRKinematics(Process_Integrator *const process) {
     // event. m_sprime here is already the correct per-event value from
     // DefineBeamKinematics(), so this mirrors the On() block using it rather
     // than a fixed nominal energy.
+    /*
+      YFS: NO_PHOTON_REGION point (KKMC KKee2f MapPlus): with probability
+      P0 = (eps/v_max)^gamma the event is the no-photon point v = 0, s' = s;
+      otherwise the s' channels sample v >= eps only. CalculateWeight puts
+      1/P0 or 1/(1 - P0) on the weight, ISR::Weight the region's integral B.
+      gamma is the last event's ISR dipole exponent (any P0 in (0,1) is
+      unbiased, as long as the weight uses the P0 of the choice).
+    */
+    m_yfspoint = false;
+    m_yfsp0 = 0.;
+    double yfseps(0.);
+    if (p_yfshandler->NoPhotonPoint() && !m_yfsresonance) {
+      yfseps = p_yfshandler->ISRCutV();
+      const double vmax(1. - m_smin/m_sprime), g(p_yfshandler->ISRGamma());
+      m_yfsp0 = (g > 0. && vmax > yfseps) ? std::pow(yfseps/vmax, g) : 0.5;
+      m_yfspoint = (ran->Get() < m_yfsp0);
+    }
     if (!(m_mode & psmode::no_lim_isr)) {
       p_isrhandler->SetSprimeMax(m_sprime * p_isrhandler->Upper1() *
-                                 p_isrhandler->Upper2());
+                                 p_isrhandler->Upper2() * (1. - yfseps));
       p_isrhandler->SetSprimeMin(m_smin);
     }
     p_isrhandler->SetPole(m_sprime);
     p_isrhandler->SetLimits(m_beamykey[2]);
-    p_isrchannels->GeneratePoint();
+    if (m_yfsresonance) m_isrspkey[4] = 0.0;
+    if (m_yfspoint) m_isrspkey[3] = m_sprime;
+    else p_isrchannels->GeneratePoint();
+    {
+      YFS::Generation_Probe &probe(YFS::Generation_Probe::Get());
+      if (probe.On()) {
+        Single_Channel *last(p_isrchannels->LastChannel());
+        probe.StartPoint(p_isrchannels->LastDice(), last ? last->Name() : std::string("?"),
+                         1. - m_isrspkey[3]/m_sprime);
+        static bool limits_said(false);
+        if (!limits_said) {
+          limits_said = true;
+          msg_Out()<<"@@@ GENPROBE s' keys: smin "<<m_isrspkey[0]<<" smax "<<m_isrspkey[1]
+                   <<" pole "<<m_isrspkey[2]<<" m_smin "<<m_smin<<" s "<<m_sprime<<std::endl;
+        }
+      }
+    }
     p_yfshandler->SetLimits(m_smin, m_sprime);
     DefineFSRKinematics();
     p_yfshandler->SetBornMomenta(p_moms);
     p_yfshandler->SetFlavours(p_pshandler->Active()->Process()->Flavours());
-    m_sprime = m_osmass ? m_isrspkey[4] : m_isrspkey[3];
+    m_sprime = (m_osmass && !m_yfsresonance) ? m_isrspkey[4] : m_isrspkey[3];
     p_yfshandler->SetMomenta(p_moms);
     p_yfshandler->SetSprime(m_sprime);
     if(!p_yfshandler->MakeYFS(p_moms)) return 0;
@@ -244,6 +310,36 @@ bool Phase_Space_Point::DefineISRKinematics(Process_Integrator *const process) {
   }
   return p_isrhandler->MakeISR(m_sprime, m_isrykey[2], p_moms,
                                process->Process()->Selected()->Flavours());
+}
+
+bool Phase_Space_Point::DefineLeptonHadronYFSKinematics(
+    Process_Integrator *const process) {
+  /*
+    Electron-ion running. The PDF block of DefineISRKinematics has sampled
+    the parton's x and left s'_pdf = (p_e + x P)^2 in m_sprime. MakeISR puts
+    the electron and the parton in the lab. The YFS channels then sample the
+    s' of the hard process, s'_hat = (1 - v_e) s'_pdf, between s_min and
+    s'_pdf. YFS takes (p_e, x P) as its beams.
+  */
+  if (!p_isrhandler->On() || p_yfschannels == NULL)
+    THROW(fatal_error, "YFS electron-ion running needs a PDF on the hadron "
+          "and its own s' channels.");
+  if (!p_isrhandler->MakeISR(m_sprime, m_isrykey[2], p_moms,
+                             process->Process()->Selected()->Flavours()))
+    return false;
+  const double spdf(m_sprime);
+  if (m_smin >= spdf) return false;
+  m_yfsspkey[0] = m_smin;
+  m_yfsspkey[1] = spdf;
+  m_yfsspkey[2] = spdf;
+  p_yfschannels->GeneratePoint();
+  const double sphat(m_yfsspkey[3]);
+  if (!p_yfshandler->MakeLeptonHadronISR(p_moms, sphat)) return false;
+  m_sprime = sphat;
+  // the Born at (p~, x P)
+  DefineFSRKinematics();
+  p_yfshandler->SetFlavours(p_pshandler->Active()->Process()->Flavours());
+  return p_yfshandler->MakeLeptonHadronPhotons(p_moms);
 }
 
 bool Phase_Space_Point::DefineFSRKinematics() {
@@ -311,8 +407,16 @@ double Phase_Space_Point::CalculateWeight() {
   if (Check4Momentum()) {
     m_weight = 1.0;
     if (p_isrchannels && !(m_mode & psmode::no_gen_isr)) {
-      p_isrchannels->GenerateWeight();
-      m_weight *= p_isrchannels->Weight();
+      if (m_yfspoint) m_weight /= m_yfsp0;   // YFS: NO_PHOTON_REGION point
+      else {
+        p_isrchannels->GenerateWeight();
+        m_weight *= p_isrchannels->Weight();
+        if (m_yfsp0 > 0.) m_weight /= (1. - m_yfsp0);
+      }
+    }
+    if (p_yfschannels) {
+      p_yfschannels->GenerateWeight();
+      m_weight *= p_yfschannels->Weight();
     }
     if (p_beamchannels) {
       p_beamchannels->GenerateWeight();
@@ -320,8 +424,20 @@ double Phase_Space_Point::CalculateWeight() {
     }
     p_fsrchannels->GenerateWeight(p_moms.data(), p_cuts);
     m_weight *= p_fsrchannels->Weight();
+    if (m_yfsresonance) m_weight *= YFSResonanceWeight();
+  }
+  if (p_yfshandler && p_yfshandler->HasISR()) {
+    YFS::Generation_Probe::Get().RecordPoint(p_moms.data(), m_nvec, m_weight);
+    YFS::Generation_Probe::Get().RecordPSWeight(m_weight);
   }
   return m_weight;
+}
+
+double Phase_Space_Point::YFSResonanceWeight() const {
+  // 2 pi delta(s' - M^2) -> 2 M Gamma / ((s' - M^2)^2 + M^2 Gamma^2),
+  // which integrates to 2 pi over s'
+  const double mg(m_resmass * m_reswidth);
+  return 2.0 * mg / (sqr(m_sprime - sqr(m_resmass)) + sqr(mg));
 }
 
 bool Phase_Space_Point::Check4Momentum() {

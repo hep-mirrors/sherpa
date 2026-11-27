@@ -13,6 +13,7 @@
 #include "ATOOLS/Org/Run_Parameter.H"
 #include "MODEL/Main/Model_Base.H"
 
+#include <algorithm>
 #include <cmath>
 #include <sstream>
 
@@ -36,6 +37,77 @@ namespace {
   //! the configurations of a massless neutral-current 2 -> 2 fermion Born
   enum class nc_config { s_same, s_flip, bhabha_same, bhabha_flip, t_only };
 
+  /*
+    The O(alpha) correction to R of a massive fermion pair, in units of alpha/pi
+    (the fourth-order vacuum polarisation \cite{Kallen:1955fb}; in the form of
+    \cite{Chetyrkin:1996cf} with C_F alpha_s -> alpha), v the fermion velocity:
+    rho -> 3/4 for v -> 1 and -> 3 pi^2/4 for v -> 0 (the Sommerfeld factor
+    pi^2/(2v) on R_0 = 3v/2).
+  */
+  double TwoLoopSpectralRho(double oneminusv)
+  {
+    // 1 - v is the argument: v itself rounds to 1 at the nodes nearest v = 1
+    const double u(oneminusv), v(1. - u);
+    const double p(u/(2. - u)), lp(log(p));
+    const double logs(2.*log(1. - p) + log(1. + p));
+    return (3. - v*v)*(1. + v*v)/2.*(2.*DiLog(p) + DiLog(p*p) + lp*logs)
+           - v*(3. - v*v)*logs
+           - u*(33. - 39.*v - 17.*v*v + 7.*v*v*v)/16.*lp
+           + 3.*v*(5. - 3.*v*v)/8.;
+  }
+
+  //! The nodes of the dispersion integral of the two-loop lepton loop in v.
+  struct Two_Loop_Nodes {
+    std::vector<double> omv2;   //!< 1 - v^2 = 4 m^2/s
+    std::vector<double> g;      //!< weight * 2 v rho(v)
+  };
+
+  //! Gauss-Legendre on (0, 1) mapped to v; the spectral function is evaluated once.
+  Two_Loop_Nodes BuildTwoLoopNodes(int n)
+  {
+    Two_Loop_Nodes nodes;
+    for (int i(0); i < n; ++i) {
+      // root i of P_n by Newton iteration from the Chebyshev guess
+      double z(cos(M_PI*(i + 0.75)/(n + 0.5))), dp(0.);
+      for (int it(0); it < 100; ++it) {
+        double p0(1.), p1(z);
+        for (int k(2); k <= n; ++k) {
+          const double pk(((2.*k - 1.)*z*p1 - (k - 1.)*p0)/k);
+          p0 = p1; p1 = pk;
+        }
+        dp = n*(z*p1 - p0)/(z*z - 1.);
+        const double dz(p1/dp);
+        z -= dz;
+        if (std::abs(dz) < 1.e-15) break;
+      }
+      // v = 1 - y^4 with y on (0, 1): resolves the region v -> 1 that dominates at
+      // large |x|/m^2
+      const double y(0.5*(1. + z)), wy(1./((1. - z*z)*dp*dp));
+      const double u(y*y*y*y), v(1. - u), w(wy*4.*y*y*y);
+      nodes.omv2.push_back(u*(2. - u));
+      nodes.g.push_back(w*2.*v*TwoLoopSpectralRho(u));
+    }
+    return nodes;
+  }
+
+}
+
+
+double Dyson_VP::TwoLoopLeptonSpacelike(double T)
+{
+  /*
+    Delta alpha^(2)(x) (alpha/pi)^-2 = (1/3) int_{4m^2}^inf ds/s |x|/(s + |x|) rho(s)
+    for x < 0, T = |x|/m^2. With s = 4 m^2/(1 - v^2):
+    (T/12) int_0^1 dv 2 v rho(v)/(1 + (T/4)(1 - v^2)).
+    Limits: (41/162) T for T -> 0, ln(T)/4 + zeta3 - 5/24 for T -> inf
+    (Eq. 6 of \cite{Steinhauser:1998rq}).
+  */
+  static const Two_Loop_Nodes nodes(BuildTwoLoopNodes(256));
+  if (!(T > 0.)) return 0.;
+  double sum(0.);
+  for (size_t i(0); i < nodes.g.size(); ++i)
+    sum += nodes.g[i]/(1. + 0.25*T*nodes.omv2[i]);
+  return T/12.*sum;
 }
 
 
@@ -58,7 +130,9 @@ Dyson_VP::Dyson_VP(bool complete) : m_complete(complete)
                        " Delta alpha from hadr5x \\cite{Jegerlehner:2017zsb}.");
   if (m_twoloop)
     rpa->gen.AddCitation(1, "The two-loop leptonic Delta alpha of YFS: DYSON_VP_LEPTONS two_loop is"
-                         " from \\cite{Steinhauser:1998rq}.");
+                         " from \\cite{Steinhauser:1998rq} for |q^2| > 100 m^2 and, below that for"
+                         " spacelike q^2, from the dispersion integral over the spectral function of"
+                         " \\cite{Kallen:1955fb} in the form of \\cite{Chetyrkin:1996cf}.");
 }
 
 
@@ -93,14 +167,18 @@ Complex Dyson_VP::FermionLoop(double x, double m, double nc, double q) const
 double Dyson_VP::TwoLoopLepton(double x, double m) const
 {
   /*
-    The two-loop lepton loop at |x| >> m^2: Delta alpha^(2) = -(alpha/4pi)(alpha/pi)
-    Re Pi^(1), Pi^(1) = 5/6 - 4 zeta3 - L - 12 (m^2/q^2) L, L = ln(-q^2/m^2) (eqs. 1, 6
-    of hep-ph/9803313; its Table 1 is reproduced). The real part for either sign of x.
-    Left out for |x| < 100 m^2, where this expansion fails; there the term is below
-    (alpha/pi)^2 (the muon loop at MUonE |t|).
+    The two-loop lepton loop. For |x| > 100 m^2 the expansion Delta alpha^(2) =
+    -(alpha/4pi)(alpha/pi) Re Pi^(1), Pi^(1) = 5/6 - 4 zeta3 - L - 12 (m^2/q^2) L,
+    L = ln(-q^2/m^2) (eqs. 1, 6 of hep-ph/9803313; its Table 1 is reproduced), the
+    real part for either sign of x. Below that, where the expansion fails (the
+    muon loop at MUonE |t|), the exact function for spacelike x from the
+    dispersion integral over the two-loop spectral function; the two agree to
+    0.4% at |x| = 100 m^2. Timelike |x| < 100 m^2 (near the pair threshold) is
+    left out.
   */
-  if (std::abs(x) < 100.*m*m) return 0.;
-  const double L(log(std::abs(x)/(m*m))), a(m_alpha0/M_PI);
+  const double a(m_alpha0/M_PI);
+  if (std::abs(x) < 100.*m*m) return x < 0. ? a*a*TwoLoopLeptonSpacelike(-x/(m*m)) : 0.;
+  const double L(log(std::abs(x)/(m*m)));
   return a*a*(0.25*L + 1.2020569031595942 - 5./24. + 3.*(m*m/x)*L);
 }
 
@@ -166,9 +244,82 @@ Complex VP_Factors::Share(int l1, int l2, int l3, int l4) const
 }
 
 
+namespace {
+
+  bool DifferentChargedLeptons(const Flavour &a, const Flavour &b)
+  {
+    return a.IsLepton() && b.IsLepton() && a.Charge() != 0. && b.Charge() != 0.
+           && a.Kfcode() != b.Kfcode();
+  }
+
+  //! The legs of a b -> a b gamma (outgoing legs in any order), -1 if it is not one.
+  struct Radiative_Legs {
+    int a = -1, b = -1, photon = -1;
+    bool Found() const { return a >= 0 && b >= 0 && photon >= 0; }
+  };
+
+  Radiative_Legs FindRadiativeLegs(const Flavour_Vector &fl)
+  {
+    Radiative_Legs legs;
+    if (fl.size() != 5 || !DifferentChargedLeptons(fl[0], fl[1])) return legs;
+    for (int i(2); i < 5; ++i) {
+      if (fl[i].IsPhoton() && legs.photon < 0) legs.photon = i;
+      else if (fl[i] == fl[0] && legs.a < 0) legs.a = i;
+      else if (fl[i] == fl[1] && legs.b < 0) legs.b = i;
+    }
+    return legs;
+  }
+
+  //! the eikonal current of one fermion line radiating the photon k
+  Vec4D LineCurrent(double charge, const Vec4D &in, const Vec4D &out, const Vec4D &k)
+  {
+    return charge*(out/(out*k) - in/(in*k));
+  }
+
+}
+
+
+VP_Factors Dyson_VP::RadiativeLeptonScattering(const Flavour_Vector &fl,
+                                               const Vec4D_Vector &p) const
+{
+  /*
+    a b -> a b gamma with two different charged leptons. A photon radiated off
+    line b leaves the exchanged photon at t_a = (p_a - p_a')^2, one radiated off
+    line a leaves it at t_b = (p_b - p_b')^2. The two amplitudes are not available
+    separately here, so their shares are taken from the eikonal form
+    M ~ J_b M_0(t_a) + J_a M_0(t_b), M_0(t) ~ 1/t, J the eikonal current of a line:
+    w_b = (c_b^2 + c_a c_b)/(c_a + c_b)^2 with c_b = J_b/t_a, c_a = J_a/t_b (the
+    interference shared equally, w_b limited to [0, 1]). The factor is
+    r = w_b D(t_a) + (1 - w_b) D(t_b). It is exact in the soft limit and in the
+    limits collinear to either line, and a model for hard wide-angle photons,
+    where the two virtualities differ most.
+  */
+  VP_Factors out;
+  const Radiative_Legs legs(FindRadiativeLegs(fl));
+  if (!legs.Found() || p.size() < 5) return out;
+  const Vec4D &k(p[legs.photon]);
+  const double ta((p[0] - p[legs.a]).Abs2()), tb((p[1] - p[legs.b]).Abs2());
+  if (!(ta < 0.) || !(tb < 0.)) return out;
+  const Vec4D ca(LineCurrent(fl[0].Charge(), p[0], p[legs.a], k)/tb);
+  const Vec4D cb(LineCurrent(fl[1].Charge(), p[1], p[legs.b], k)/ta);
+  const double total((ca + cb).Abs2());
+  double wb(total != 0. ? (cb.Abs2() + ca*cb)/total : 0.5);
+  if (IsBad(wb)) wb = 0.5;
+  wb = std::min(1., std::max(0., wb));
+  out.t = ta;
+  out.s = (p[0] + p[1]).Abs2();
+  out.Dt = wb*DysonFactor(ta) + (1. - wb)*DysonFactor(tb);
+  out.rbar = out.Dt;
+  out.v2 = std::norm(1. + out.Dt) - 1.;
+  out.ok = true;
+  return out;
+}
+
+
 VP_Factors Dyson_VP::Factors(const Flavour_Vector &fl, const Vec4D_Vector &p) const
 {
   VP_Factors out;
+  if (fl.size() == 5) return RadiativeLeptonScattering(fl, p);
   if (fl.size() != 4 || p.size() < 4) return out;
   /*
     Two different charged leptons in t-channel scattering, a b -> a b (mu e, tau e,
@@ -251,6 +402,12 @@ std::string Dyson_VP::Describe() const
   o<<(m_complete ? "complete (provider without the photon self-energy)"
                   : "resummed beyond the provider's first order")
    <<"; lepton loops "<<(m_twoloop ? "one + two loop" : "one loop")
+   <<"; exact two-loop lepton loop F(T), T = |x|/m^2: F(1e-4)/((41/162) 1e-4) = "
+   <<TwoLoopLeptonSpacelike(1.e-4)/(41./162.*1.e-4)<<", F(1e4)/(ln(1e4)/4 + zeta3 - 5/24) = "
+   <<TwoLoopLeptonSpacelike(1.e4)/(0.25*log(1.e4) + 1.2020569031595942 - 5./24.)
+   <<" (0.99916), F(1) = "<<TwoLoopLeptonSpacelike(1.)<<" (0.218067041), F(12.8) = "
+   <<TwoLoopLeptonSpacelike(12.8)<<" (1.154897440), F(100) = "
+   <<TwoLoopLeptonSpacelike(100.)<<" (2.013783842)"
    <<"; Pi(-0.001 GeV^2) = "<<DeltaAlpha(-0.001)<<", Pi(-0.1 GeV^2) = "<<DeltaAlpha(-0.1)
    <<"; Delta r = 1 - alpha(0)/alpha_model = "<<m_deltar
    <<"; Pi(M_Z^2) = "<<pz<<", Pi(250^2) = "<<p250<<", Pi(-10 GeV^2) = "<<pt

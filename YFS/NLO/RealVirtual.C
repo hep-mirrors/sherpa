@@ -40,7 +40,6 @@ RealVirtual::RealVirtual(const PHASIC::Process_Info &pi) {
   for (auto f: args.m_inflavs)  m_flavs.push_back(f);
   for (auto f: args.m_outflavs) m_flavs.push_back(f);
   m_factor =  p_loop_me->AlphaQED() / 2. / M_PI;
-  // p_loop_me->SwitchMode(1);
 }
 
 RealVirtual::~RealVirtual() {
@@ -58,11 +57,10 @@ double RealVirtual::Calc_V(const ATOOLS::Vec4D_Vector &p, const double B,
     m_failcut = true;
     return 0;
   }
-  // p_loop_me->SetRenScale(mur);
   // (the unused running-coupling term run_corr is removed: see Virtual.C)
   // absolute value: needs the provider's massive tree, which a massless
   // provider does not have
-  if (p_massif) THROW(not_implemented, "YFS: VIRTUAL_MASSIFICATION needs RV_MODE 1"
+  if (p_massif) THROW(not_implemented, "YFS: VIRTUAL_MASSIFICATION needs RV_MODE remainder_own_legs"
                       " (the real-virtual as a ratio V/T)");
   p_loop_me->Calc(p);
   const double gammaborn = p_loop_me->ME_Born();
@@ -76,7 +74,6 @@ double RealVirtual::Calc_V(const ATOOLS::Vec4D_Vector &p, const double B,
     break;
 
   case 1:
-    // V = m_factor * p_loop_me->ME_Finite();
     THROW(not_implemented, "No Real-Virtuals implemented for this mode");
     break;
   case 2:

@@ -839,18 +839,32 @@ bool COMIX::Single_Process::BornSpinAmplitudes
   if (p.size() != Flavours().size()) return false;
   Amplitude *bg(p_map != NULL ? p_map->p_bg : p_bg);
   if (bg == NULL) return false;
-  Amplitude::Scoped_No_Projection noproj(bg);
-  const Vec4D_Vector pold(bg->Momenta());
-  if (!bg->SetMomenta(p)) { bg->SetMomenta(pold); return false; }
-  // The guard owns the restore; the mutator is private to Amplitude.
-  Amplitude::Scoped_Prop_Scale guard(bg, propscale, decscale, deccid);
-  const double s_lastxs(m_lastxs), s_dxs(m_dxs), s_w(m_w);
-  const double xs(Partonic(p, Variations_Mode::nominal_only, 0));
-  amps.clear();
-  std::vector<std::vector<Complex> > cols;
-  FillAmplitudes(amps, cols);
-  m_lastxs = s_lastxs; m_dxs = s_dxs; m_w = s_w;
+  /*
+    The amplitude is shared with every process mapped onto it, which a group
+    evaluates later at the momenta its Trigger set. Save that point in the
+    convention SetMomenta takes (ExternalMomenta: Momenta() holds the incoming
+    legs negated) and restore it after the no-projection scope, so a YFS
+    amplitude is projected again exactly as before this call.
+  */
+  const Vec4D_Vector pold(bg->ExternalMomenta());
+  double xs(0.);
+  bool ok(false);
+  {
+    Amplitude::Scoped_No_Projection noproj(bg);
+    if (bg->SetMomenta(p)) {
+      // The guard owns the restore; the mutator is private to Amplitude.
+      Amplitude::Scoped_Prop_Scale guard(bg, propscale, decscale, deccid);
+      const double s_lastxs(m_lastxs), s_dxs(m_dxs), s_w(m_w);
+      xs = Partonic(p, Variations_Mode::nominal_only, 0);
+      amps.clear();
+      std::vector<std::vector<Complex> > cols;
+      FillAmplitudes(amps, cols);
+      m_lastxs = s_lastxs; m_dxs = s_dxs; m_w = s_w;
+      ok = true;
+    }
+  }
   bg->SetMomenta(pold);
+  if (!ok) return false;
   if (me2) *me2 = xs;
   return !amps.empty();
 }
@@ -872,17 +886,25 @@ bool COMIX::Single_Process::BornSpinAmplitudesShifts
   if (p.size() != Flavours().size()) return false;
   Amplitude *bg(p_map != NULL ? p_map->p_bg : p_bg);
   if (bg == NULL) return false;
-  Amplitude::Scoped_No_Projection noproj(bg);
-  const Vec4D_Vector pold(bg->Momenta());
-  if (!bg->SetMomenta(p)) { bg->SetMomenta(pold); return false; }
-  Amplitude::Scoped_Prop_Shifts guard(bg, shifts);
-  const double s_lastxs(m_lastxs), s_dxs(m_dxs), s_w(m_w);
-  const double xs(Partonic(p, Variations_Mode::nominal_only, 0));
-  amps.clear();
-  std::vector<std::vector<Complex> > cols;
-  FillAmplitudes(amps, cols);
-  m_lastxs = s_lastxs; m_dxs = s_dxs; m_w = s_w;
+  // save and restore the point as in BornSpinAmplitudes
+  const Vec4D_Vector pold(bg->ExternalMomenta());
+  double xs(0.);
+  bool ok(false);
+  {
+    Amplitude::Scoped_No_Projection noproj(bg);
+    if (bg->SetMomenta(p)) {
+      Amplitude::Scoped_Prop_Shifts guard(bg, shifts);
+      const double s_lastxs(m_lastxs), s_dxs(m_dxs), s_w(m_w);
+      xs = Partonic(p, Variations_Mode::nominal_only, 0);
+      amps.clear();
+      std::vector<std::vector<Complex> > cols;
+      FillAmplitudes(amps, cols);
+      m_lastxs = s_lastxs; m_dxs = s_dxs; m_w = s_w;
+      ok = true;
+    }
+  }
   bg->SetMomenta(pold);
+  if (!ok) return false;
   if (me2) *me2 = xs;
   return !amps.empty();
 }

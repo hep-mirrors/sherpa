@@ -6,11 +6,10 @@
 #include "PHASIC++/Scales/Scale_Setter_Base.H"
 #include "YFS/Main/YFS_Base.H"
 #include "YFS/NLO/Massification.H"
+#include <functional>
 #include <memory>
 
 // namespace PHASIC{
-//   class Color_Correlated_ME2;
-// }
 
 namespace YFS{
 
@@ -21,6 +20,10 @@ namespace YFS{
         ~Virtual();
         double Calc(const ATOOLS::Vec4D_Vector momenta, double b);    
         std::unique_ptr<PHASIC::Virtual_ME2_Base> p_loop_me;
+        //! the Born current's alignment with the beams at given Born momenta, for
+        //! providers that ask for it (Virtual_ME2_Base::NeedsCurrentAlignment)
+        typedef std::function<bool(const ATOOLS::Vec4D_Vector &, double &)> AlignmentSource;
+        inline void SetAlignmentSource(AlignmentSource f) { m_alignment = std::move(f); }
         //! YFS: VIRTUAL_MASSIFICATION (null when off)
         std::unique_ptr<Massification> p_massif;
         //! the provider's 1/eps coefficient (ME_E1 units) of the last call
@@ -40,6 +43,7 @@ namespace YFS{
                            const ATOOLS::Vec4D_Vector &peval, double b);
         MODEL::Coupling_Map m_cpls;
         double m_factor;
+        AlignmentSource m_alignment;
         //! Not owned; set by SetProc, may be null.
         PHASIC::Process_Base *p_vproc = nullptr;
         inline void SetProc(PHASIC::Process_Base *proc) {p_vproc=proc;}

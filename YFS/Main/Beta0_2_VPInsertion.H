@@ -46,6 +46,20 @@ namespace YFS {
   */
   double VPInsertionBox(const ATOOLS::Flavour_Vector &fl, double s, double t);
 
+  /*!
+    YFS: BETA0_2_VP_HADRONS - the same insertions with the hadronic loop: w(z) = R(z)/(3 z)
+    (alpha/pi), R(s) a finite-width rho(770) pi pi form factor, a multi-hadron ramp to
+    perturbative QCD and zero-width omega, phi, J/psi, psi(2S), Upsilon(1S-3S), with two
+    parameters fitted to hadr5x's spacelike Delta alpha_had(t) (to 0.2% for |t| < 10 GeV^2;
+    a_mu^HVP,LO = 7.05e-8 from the same R). Tables Beta0_2_VPHad_Table.H (vertex, e and mu
+    lines) and Beta0_2_VPHadBox_Table.H (boxes, net of Delta alpha_had(t) times the photonic
+    boxes, Delta alpha_had from the same R), yfs-helpers/vp-insertions/hadronic. Same
+    conventions, masses and ranges as VPInsertionVertex and VPInsertionBox.
+  */
+  double VPHadronVertex(const ATOOLS::Vec4D &p, const ATOOLS::Vec4D &pp, double M,
+                        const ATOOLS::Vec4D &k, const ATOOLS::Vec4D &kp, double m);
+  double VPHadronBox(const ATOOLS::Flavour_Vector &fl, double s, double t);
+
 }
 
 #endif

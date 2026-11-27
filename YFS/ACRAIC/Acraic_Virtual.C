@@ -113,6 +113,10 @@ Complex Acraic_Base::CnuA(double svar, double m1, double m2) const
 double Acraic_Base::InitialVertexShift(double s1, double s2) const
 {
   if (!(s1 > 0.) || !(s2 > 0.)) return 0.;
+  // delta_I is the vertex of the beams annihilating into the s channel. Beams
+  // that cannot annihilate (mu e -> mu e and its multi-leg relatives) have no
+  // such vertex, and their external virtual needs no shift.
+  if (!HasAnnihilationVertex()) return 0.;
   const Complex d(0.5 * sqr(m_qe) * m_alpha / Complex(M_PI, 0)
                   * (CnuA(s1, m_mass_I, m_mass_I) - CnuA(s2, m_mass_I, m_mass_I)));
   return 2. * d.real();

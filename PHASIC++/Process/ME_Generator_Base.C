@@ -335,6 +335,21 @@ int ME_Generator_Base::ShiftMasses(Cluster_Amplitude *const ampl)
   return ShiftMassesDefault(ampl, cms, pdfs);
 }
 
+namespace {
+  /*
+    Whether the legs are already on their shells up to numerical noise: then
+    xi may have to sit just above one, which the mass mode 1 search in [0, 1]
+    alone cannot reach. After an MC@NLO emission off YFS-reduced beams the
+    legs carry masses off by up to ~1e-5 (relative), so x = 1 misses the
+    energy by up to a few 1e-8: 1e-6 still only admits noise, not kinematics.
+  */
+  bool NearlyOnShell(ShiftMasses_Energy &etot, const double E)
+  {
+    return IsEqual(etot(1.0), E, 1.0e-6);
+  }
+
+}
+
 int ME_Generator_Base::ShiftMassesDefault(Cluster_Amplitude *const ampl,
                                           Vec4D cms, const int pdfs)
 {
@@ -349,7 +364,8 @@ int ME_Generator_Base::ShiftMassesDefault(Cluster_Amplitude *const ampl,
     ShiftMasses_Energy etot(this,ampl,-1);
     double xi(etot.WDBSolve(cms[0],0.0,1.0));
     if (!IsEqual(etot(xi),cms[0],rpa->gen.Accu())) {
-      if (m_massmode==0) xi=etot.WDBSolve(cms[0],1.0,2.0);
+      if (m_massmode==0 || NearlyOnShell(etot,cms[0]))
+        xi=etot.WDBSolve(cms[0],1.0,2.0);
       if (!IsEqual(etot(xi),cms[0],rpa->gen.Accu())) return -1;
     }
     for (size_t i(0);i<ampl->NIn();++i) {
@@ -366,7 +382,8 @@ int ME_Generator_Base::ShiftMassesDefault(Cluster_Amplitude *const ampl,
   ShiftMasses_Energy etot(this,ampl,1);
   double xi(etot.WDBSolve(cms[0],0.0,1.0));
   if (!IsEqual(etot(xi),cms[0],rpa->gen.Accu())) {
-    if (m_massmode==0) xi=etot.WDBSolve(cms[0],1.0,2.0);
+    if (m_massmode==0 || NearlyOnShell(etot,cms[0]))
+      xi=etot.WDBSolve(cms[0],1.0,2.0);
     if (!IsEqual(etot(xi),cms[0],rpa->gen.Accu())) return -1;
   }
   for (size_t i(ampl->NIn());i<ampl->Legs().size();++i) {

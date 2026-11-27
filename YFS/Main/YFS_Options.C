@@ -134,17 +134,27 @@ namespace {
     {"all", beta02pairs::all}, {"same_side", beta02pairs::same_side}};
 
   const std::vector<Option_Name> s_ifvirtual{
-    {"tbvirt_exact_ir", ifvirtual::tbvirt_exact_ir}, {"exact", ifvirtual::exact},
-    {"tbvirt", ifvirtual::tbvirt}, {"s_channel", ifvirtual::s_channel}};
+    {"tchannel_exact", ifvirtual::tchannel_exact},
+    {"tbvirt_exact_ir", ifvirtual::tbvirt_exact_ir}, {"tbvirt", ifvirtual::tbvirt}};
+
+  const std::vector<Option_Name> s_isrsprimechannels{
+    {"all", isrsprimechannels::all}, {"leading_log", isrsprimechannels::leading_log}};
 
   const std::vector<Option_Name> s_beta02vertex{
     {"high_energy", beta02vertex::high_energy}, {"exact", beta02vertex::exact}};
 
   const std::vector<Option_Name> s_beta02on{
-    {"born", beta02on::born}, {"beta1", beta02on::beta1}};
+    {"born", beta02on::born}, {"beta1", beta02on::beta1},
+    {"beta1_rv_squared", beta02on::beta1_rv_squared}};
+
+  const std::vector<Option_Name> s_beta2virtual{
+    {"none", beta2virtual::none}, {"factorised", beta2virtual::factorised}};
 
   const std::vector<Option_Name> s_beta02higher{
     {"none", beta02higher::none}, {"exponentiated", beta02higher::exponentiated}};
+
+  const std::vector<Option_Name> s_nophotonregion{
+    {"smeared", nophotonregion::smeared}, {"point", nophotonregion::point}};
 
   const std::vector<Option_Name> s_beta02mueboxes{
     {"none", beta02mueboxes::none}, {"photonic", beta02mueboxes::photonic}};
@@ -160,6 +170,8 @@ namespace {
     {"one_loop", dysonvpleptons::one_loop}, {"two_loop", dysonvpleptons::two_loop}};
   const std::vector<Option_Name> s_beta02vp{
     {"none", beta02vp::none}, {"vertex", beta02vp::vertex}, {"vertex_box", beta02vp::vertex_box}};
+  const std::vector<Option_Name> s_beta02vphad{
+    {"none", beta02vphad::none}, {"vertex_box", beta02vphad::vertex_box}};
 
   const std::vector<Option_Name> s_m1square{
     {"averaged", m1square::averaged}, {"helicity", m1square::helicity}};
@@ -169,8 +181,7 @@ namespace {
     {"helicity", ewhohel::helicity}};
 
   const std::vector<Option_Name> s_rvmode{
-    {"legacy", rvmode::legacy}, {"remainder", rvmode::remainder},
-    {"remainder_own_legs", rvmode::remainder_own_legs}};
+    {"remainder_own_legs", rvmode::remainder_own_legs}, {"legacy", rvmode::legacy}};
 
   const std::vector<Option_Name> s_rrmode{
     {"legacy", rrmode::legacy}, {"exact", rrmode::exact},
@@ -198,6 +209,9 @@ namespace {
     {"event", fluxmode::event}, {"mapped", fluxmode::mapped},
     {"average", fluxmode::average}};
 
+  const std::vector<Option_Name> s_genprobe{
+    {"none", genprobe::none}, {"collinear_isr", genprobe::collinear_isr}};
+
   const std::vector<Option_Name> s_crudegen{
     {"auto", crudegen::automatic}, {"off", crudegen::off},
     {"on", crudegen::on}, {"compare", crudegen::compare}};
@@ -206,6 +220,11 @@ namespace {
     {"partition_legs", tchmultiphoton::partition_legs},
     {"one_photon_point", tchmultiphoton::one_photon_point},
     {"factorised", tchmultiphoton::factorised}};
+
+  const std::vector<Option_Name> s_multiphotonscheme{
+    {"partition_shifts", multiphotonscheme::partition_shifts},
+    {"balanced", multiphotonscheme::balanced},
+    {"balanced_factorised", multiphotonscheme::balanced_factorised}};
 
   const std::vector<Option_Name> s_pseudoflux{
     {"rho0_and_rho1", pseudoflux::rho0_and_rho1},
@@ -224,6 +243,18 @@ namespace {
   const std::vector<Option_Name> s_beta1legs{
     {"physical", beta1legs::physical}, {"balanced", beta1legs::balanced}};
 
+  const std::vector<Option_Name> s_beta1belowxcut{
+    {"flux", beta1belowxcut::flux}, {"next_to_soft", beta1belowxcut::next_to_soft}};
+  const std::vector<Option_Name> s_beta2belowxcut{
+    {"none", beta2belowxcut::none}, {"next_to_soft", beta2belowxcut::next_to_soft}};
+  const std::vector<Option_Name> s_beta1softscale{
+    {"beams", beta1softscale::beams},
+    {"born_invariant", beta1softscale::born_invariant}};
+
+  const std::vector<Option_Name> s_nonradiatingff{
+    {"inclusive", nonradiatingff::inclusive},
+    {"explicit", nonradiatingff::explicit_photons}};
+
   const std::vector<Option_Name> s_weikonal{
     {"daughters", weikonal::daughters}, {"partition", weikonal::partition}};
 
@@ -234,6 +265,8 @@ namespace {
   const std::vector<Option_Name> s_tnpifivirtual{
     {"auto", tnpifivirtual::automatic}, {"own_boxes", tnpifivirtual::own_boxes},
     {"mirrored", tnpifivirtual::mirrored}, {"none", tnpifivirtual::none}};
+  const std::vector<Option_Name> s_tnpifisplit{
+    {"stage", tnpifisplit::stage}, {"line", tnpifisplit::line}};
 
   // RR_CONVENTIONS: the old integer mask's values of the four pieces
   const std::vector<Option_Name> s_rrconventions{
@@ -367,6 +400,11 @@ std::istream &YFS::operator>>(std::istream &s, ifvirtual::code &c)
 std::ostream &YFS::operator<<(std::ostream &s, const ifvirtual::code &c)
 { return WriteOption(s, c, s_ifvirtual); }
 
+std::istream &YFS::operator>>(std::istream &s, isrsprimechannels::code &c)
+{ return ReadOption(s, c, s_isrsprimechannels, "YFS: ISR_SPRIME_CHANNELS"); }
+std::ostream &YFS::operator<<(std::ostream &s, const isrsprimechannels::code &c)
+{ return WriteOption(s, c, s_isrsprimechannels); }
+
 std::istream &YFS::operator>>(std::istream &s, beta02vertex::code &c)
 { return ReadOption(s, c, s_beta02vertex, "YFS: BETA0_2_CROSSED_VERTEX"); }
 std::ostream &YFS::operator<<(std::ostream &s, const beta02vertex::code &c)
@@ -377,10 +415,20 @@ std::istream &YFS::operator>>(std::istream &s, beta02on::code &c)
 std::ostream &YFS::operator<<(std::ostream &s, const beta02on::code &c)
 { return WriteOption(s, c, s_beta02on); }
 
+std::istream &YFS::operator>>(std::istream &s, beta2virtual::code &c)
+{ return ReadOption(s, c, s_beta2virtual, "ACRAIC: BETA2_VIRTUAL"); }
+std::ostream &YFS::operator<<(std::ostream &s, const beta2virtual::code &c)
+{ return WriteOption(s, c, s_beta2virtual); }
+
 std::istream &YFS::operator>>(std::istream &s, beta02higher::code &c)
 { return ReadOption(s, c, s_beta02higher, "YFS: BETA0_2_HIGHER"); }
 std::ostream &YFS::operator<<(std::ostream &s, const beta02higher::code &c)
 { return WriteOption(s, c, s_beta02higher); }
+
+std::istream &YFS::operator>>(std::istream &s, nophotonregion::code &c)
+{ return ReadOption(s, c, s_nophotonregion, "YFS: NO_PHOTON_REGION"); }
+std::ostream &YFS::operator<<(std::ostream &s, const nophotonregion::code &c)
+{ return WriteOption(s, c, s_nophotonregion); }
 
 std::istream &YFS::operator>>(std::istream &s, beta02mueboxes::code &c)
 { return ReadOption(s, c, s_beta02mueboxes, "YFS: BETA0_2_MUE_BOXES"); }
@@ -404,6 +452,10 @@ std::istream &YFS::operator>>(std::istream &s, beta02vp::code &c)
 { return ReadOption(s, c, s_beta02vp, "YFS: BETA0_2_VP_INSERTIONS"); }
 std::ostream &YFS::operator<<(std::ostream &s, const beta02vp::code &c)
 { return WriteOption(s, c, s_beta02vp); }
+std::istream &YFS::operator>>(std::istream &s, beta02vphad::code &c)
+{ return ReadOption(s, c, s_beta02vphad, "YFS: BETA0_2_VP_HADRONS"); }
+std::ostream &YFS::operator<<(std::ostream &s, const beta02vphad::code &c)
+{ return WriteOption(s, c, s_beta02vphad); }
 
 std::istream &YFS::operator>>(std::istream &s, m1square::code &c)
 { return ReadOption(s, c, s_m1square, "YFS: M1_SQUARE"); }
@@ -450,10 +502,20 @@ std::istream &YFS::operator>>(std::istream &s, fluxmode::code &c)
 std::ostream &YFS::operator<<(std::ostream &s, const fluxmode::code &c)
 { return WriteOption(s, c, s_fluxmode); }
 
+std::istream &YFS::operator>>(std::istream &s, genprobe::code &c)
+{ return ReadOption(s, c, s_genprobe, "YFS: GENERATION_PROBE"); }
+std::ostream &YFS::operator<<(std::ostream &s, const genprobe::code &c)
+{ return WriteOption(s, c, s_genprobe); }
+
 std::istream &YFS::operator>>(std::istream &s, crudegen::code &c)
 { return ReadOption(s, c, s_crudegen, "ACRAIC: CRUDE_FROM_GENERATOR"); }
 std::ostream &YFS::operator<<(std::ostream &s, const crudegen::code &c)
 { return WriteOption(s, c, s_crudegen); }
+
+std::istream &YFS::operator>>(std::istream &s, multiphotonscheme::code &c)
+{ return ReadOption(s, c, s_multiphotonscheme, "ACRAIC: MULTIPHOTON_SCHEME"); }
+std::ostream &YFS::operator<<(std::ostream &s, const multiphotonscheme::code &c)
+{ return WriteOption(s, c, s_multiphotonscheme); }
 
 std::istream &YFS::operator>>(std::istream &s, tchmultiphoton::code &c)
 { return ReadOption(s, c, s_tchmultiphoton, "ACRAIC: TCHANNEL_MULTIPHOTON"); }
@@ -480,6 +542,24 @@ std::istream &YFS::operator>>(std::istream &s, beta1legs::code &c)
 std::ostream &YFS::operator<<(std::ostream &s, const beta1legs::code &c)
 { return WriteOption(s, c, s_beta1legs); }
 
+std::istream &YFS::operator>>(std::istream &s, beta1belowxcut::code &c)
+{ return ReadOption(s, c, s_beta1belowxcut, "ACRAIC: BETA1_BELOW_XCUT"); }
+std::ostream &YFS::operator<<(std::ostream &s, const beta1belowxcut::code &c)
+{ return WriteOption(s, c, s_beta1belowxcut); }
+std::istream &YFS::operator>>(std::istream &s, beta2belowxcut::code &c)
+{ return ReadOption(s, c, s_beta2belowxcut, "ACRAIC: BETA2_BELOW_XCUT"); }
+std::ostream &YFS::operator<<(std::ostream &s, const beta2belowxcut::code &c)
+{ return WriteOption(s, c, s_beta2belowxcut); }
+std::istream &YFS::operator>>(std::istream &s, beta1softscale::code &c)
+{ return ReadOption(s, c, s_beta1softscale, "ACRAIC: BETA1_SOFT_SCALE"); }
+std::ostream &YFS::operator<<(std::ostream &s, const beta1softscale::code &c)
+{ return WriteOption(s, c, s_beta1softscale); }
+
+std::istream &YFS::operator>>(std::istream &s, nonradiatingff::code &c)
+{ return ReadOption(s, c, s_nonradiatingff, "YFS: NONRADIATING_FF"); }
+std::ostream &YFS::operator<<(std::ostream &s, const nonradiatingff::code &c)
+{ return WriteOption(s, c, s_nonradiatingff); }
+
 std::istream &YFS::operator>>(std::istream &s, weikonal::code &c)
 { return ReadOption(s, c, s_weikonal, "ACRAIC: W_EIKONAL"); }
 std::ostream &YFS::operator<<(std::ostream &s, const weikonal::code &c)
@@ -494,3 +574,7 @@ std::istream &YFS::operator>>(std::istream &s, tnpifivirtual::code &c)
 { return ReadOption(s, c, s_tnpifivirtual, "ACRAIC: TNP_IFI_VIRTUAL"); }
 std::ostream &YFS::operator<<(std::ostream &s, const tnpifivirtual::code &c)
 { return WriteOption(s, c, s_tnpifivirtual); }
+std::istream &YFS::operator>>(std::istream &s, tnpifisplit::code &c)
+{ return ReadOption(s, c, s_tnpifisplit, "ACRAIC: TNP_IFI_SPLIT"); }
+std::ostream &YFS::operator<<(std::ostream &s, const tnpifisplit::code &c)
+{ return WriteOption(s, c, s_tnpifisplit); }

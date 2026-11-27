@@ -49,6 +49,7 @@ void NLO_Base::InitBeta02()
   shared.weak  = Main()["YFS"]["BETA0_2_WEAK_PRODUCT"].Get<bool>();
   shared.wsquare = Main()["YFS"]["BETA0_2_W_SQUARE"].Get<bool>();
   shared.vpinsertions = Main()["YFS"]["BETA0_2_VP_INSERTIONS"].Get<beta02vp::code>();
+  shared.vphadrons = Main()["YFS"]["BETA0_2_VP_HADRONS"].Get<beta02vphad::code>();
   shared.higher = Main()["YFS"]["BETA0_2_HIGHER"].Get<beta02higher::code>();
   shared.alpha = Beta02Alpha(Main()["YFS"]["BETA0_2_ALPHA"].Get<beta02alpha::code>());
   shared.imc   = Main()["ACRAIC"]["VIRT_HEL_IM_C"].SetDefault(0.5).Get<double>();
@@ -65,17 +66,14 @@ void NLO_Base::InitBeta02()
   if (!(m_b02acraic.On() || m_b02nlo.On())) return;
   /*
     delta_f is the photonic remainder in the B convention of the
-    subtraction actually used (Beta0_2.H). With Dim_Reg false the s-channel
-    dipoles are subtracted with BVirtGeneral, the one-in-one-out formula of
-    YFS_Form_Factor::A2 applied to two incoming or two outgoing legs: it is
-    (alpha/pi)(L^2/2 + L/2 + 1 + pi^2/2) below KKMC's SBvirt per s-channel
-    pair (310 alpha/pi for the Z-pole beams), so the one-loop delta itself is
-    wrong there and no delta^(2) can be built on it.
+    subtraction actually used (Beta0_2.H), the dim.-reg. one. The
+    photon-mass subtraction (Dim_Reg false, YFS_Form_Factor::BVirt) has
+    not been validated with BETA0_2.
   */
   if (!m_dim_reg)
     THROW(fatal_error, "YFS/ACRAIC: BETA0_2 needs YFS: Dim_Reg: true. The"
-          " photon-mass subtraction (BVirtGeneral) of an s-channel dipole is"
-          " not KKMC's B, see NLO_Beta02.C.");
+          " photon-mass subtraction has not been validated with it, see"
+          " NLO_Beta02.C.");
   rpa->gen.AddCitation(1, "The second-order virtual corrections of YFS/ACRAIC BETA0_2 follow the"
                        " coherent exclusive exponentiation of \\cite{Jadach:2000ir}, with the"
                        " two-loop massive form factor of \\cite{Penin:2005eh}.");

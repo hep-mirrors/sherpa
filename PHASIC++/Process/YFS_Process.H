@@ -6,6 +6,8 @@
 #include "PHASIC++/Process/Process_Base.H"
 #include "SHERPA/PerturbativePhysics/Matrix_Element_Handler.H"
 #include "ATOOLS/Phys/Variations.H"
+#include "YFS/Main/YFS_Handler.H"
+#include <memory>
 namespace ATOOLS {
   class Hard_Process_Variation_Generator_Base;
 }
@@ -102,6 +104,19 @@ namespace PHASIC {
     bool m_noborn = false;
 
     void MakeActive();
+    //! The provider half of MakeActive: NLO providers and ACRAIC's processes
+    void ActivateProviders();
+    //! |M|^2 of this process's Born at p, as the YFS handler's SetBorn takes it
+    double BornXS(const ATOOLS::Vec4D_Vector &p, const ATOOLS::Flavour_Vector &fl);
+    Process_Base *BornChannel(Process_Base *proc, const ATOOLS::Flavour_Vector &fl);
+
+    //! YFS_Handler::Underlying_Born: a process with QCD partons beyond its
+    //! quark pair takes its QED weight from the 2 -> 2 process of that pair,
+    //! which must be in the run (with multi-jet merging it is the lowest
+    //! multiplicity). Empty flavours: the process is its own Born.
+    ATOOLS::Flavour_Vector m_underlyingflavs;
+    std::unique_ptr<YFS::YFS_Handler::Underlying_Born> m_underlying;
+    const YFS::YFS_Handler::Underlying_Born *UnderlyingBorn();
 
     Process_Base* Selected();
     /*!
@@ -118,6 +133,8 @@ namespace PHASIC {
     void OneRealEvent();
     //! Pick a partonic channel of the Born group for the shower interface
     void SelectBornChannel(ATOOLS::Weight_Info *winfo, const int wmode);
+    //! the selected channel's share of the group weight (see YFS_Process.C)
+    double ChannelShare(Process_Base *group, Process_Base *channel, const double selprob) const;
     inline Process_Base* GetBornProcess() {return p_bornproc;}
     inline Process_Base* GetRealProcess() {return p_realproc;}
     inline Process_Base* GetVirtProcess() {return p_virtproc;}

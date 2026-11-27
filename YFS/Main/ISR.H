@@ -35,7 +35,6 @@ public:
   double m_W; // for beta1
   bool m_setmass;
   double m_nsuccess, m_nfail, m_ntotal;
-  // ATOOLS::Particle *p_photon;
   // Genuinely per-photon, indexed alongside m_photons.
   std::vector<double> m_yini, m_del1, m_del2, m_zini, m_cos;
   // Per-EVENT quantities, built from m_photonSum rather than from any one
@@ -61,6 +60,8 @@ public:
   double CalculateBeta(const ATOOLS::Vec4D &p);
   void GenerateAngles();
   void Weight();
+  //! gamma of the incoming dipole (SetIncoming)
+  inline double Gamma() const { return m_g; }
   double Eikonal(Vec4D);
   double Eikonal(const Vec4D &k, const Vec4D &p1, const Vec4D &p2);
   double EikonalMassless(const Vec4D &k, const Vec4D &p1, const Vec4D &p2);

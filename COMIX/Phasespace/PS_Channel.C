@@ -696,9 +696,13 @@ double PS_Channel::GenerateWeight
       wgt*=PropWeight((PS_Current*)jc->SCC(),pid,
 		      smin,smax,sp=m_s[pid]);
     }
+    // se, sp as in GeneratePoint: SCut (the mass squared) for a single
+    // particle, the propagator virtuality for a cluster. m_s is filled for
+    // clusters only, so a massive single leg got the massless t-channel
+    // bounds here and the weight did not invert the generated point.
     wgt*=TChannelWeight(jc,jc->Dip()?jc->Dip():v->Dip(),
 			bid,aid,-m_p[aid],-m_p[m_rid],
-			m_p[bid],m_p[pid],m_s[bid],m_s[pid]);
+			m_p[bid],m_p[pid],se,sp);
     nr+=2;
 #ifdef DEBUG__BG
     msg_Debugging()<<"    t "<<nr<<": {"<<ID(ja->CId())

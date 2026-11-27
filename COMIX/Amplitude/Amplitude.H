@@ -205,6 +205,14 @@ namespace COMIX {
       Scoped_Prop_Scale &operator=(const Scoped_Prop_Scale &) = delete;
     };
     typedef std::vector<std::pair<size_t, ATOOLS::Vec4D> > Prop_Shifts;
+    /*!
+      Switch ProjectWideMomenta off for the evaluations inside the scope.
+      ACRAIC hands Comix legs that do not balance by construction (the other
+      photons of the event are elsewhere in the partition sum), and the
+      projection would move them; every other evaluation in the run keeps
+      the projection, which is Comix's collinear-stability fix for the real
+      matrix elements the fixed-order side needs.
+    */
     class Scoped_No_Projection {
     private:
       Amplitude *p_amp; bool m_old;
@@ -323,7 +331,15 @@ namespace COMIX {
 
     inline void SetMinNTChannel(const size_t &ntc) { m_minntc=ntc; }
 
+    //! the internal momenta, all outgoing: incoming legs are negated
     inline const ATOOLS::Vec4D_Vector   &Momenta() const  { return m_p;  }
+    //! the momenta as SetMomenta takes them (incoming legs physical), to restore a saved point
+    inline ATOOLS::Vec4D_Vector ExternalMomenta() const
+    {
+      ATOOLS::Vec4D_Vector p(m_p);
+      for (size_t i(0);i<p.size() && i<m_dirs.size();++i) if (m_dirs[i]>0) p[i]=-p[i];
+      return p;
+    }
     inline const ATOOLS::Flavour_Vector &Flavours() const { return m_fl; }
 
     inline const Current_Matrix &Currents() const { return m_cur; }
