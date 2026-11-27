@@ -2,9 +2,25 @@
 #include "ATOOLS/Math/Random.H"
 #include "MODEL/Main/Single_Vertex.H"
 #include "ATOOLS/Phys/LDME.H"
+#include "ATOOLS/Org/Settings.H"
+#include "ATOOLS/Org/Scoped_Settings.H"
+#include "ATOOLS/Org/Exception.H"
 
 #define ZMIN 1e-9
 #define ZMAX 1.
+
+namespace {
+
+double VV1S0PDFScale2(const char *setting)
+{
+  const double scale = ATOOLS::Settings::GetMainSettings()["SHOWER"]
+    [setting].SetDefault(-1.).Get<double>();
+  if (ATOOLS::IsBad(scale) || (scale != -1. && scale <= 0.))
+    THROW(fatal_error, std::string(setting) + " must be -1 or positive");
+  return scale;
+}
+
+} // namespace
 
 namespace CSSHOWER {
 
@@ -23,8 +39,10 @@ class LF_VV1S0_Quarkonia_FI : public SF_Lorentz {
 
 protected:
   double m_Jmax;
+  double m_pdfscale;
 public:
-  inline LF_VV1S0_Quarkonia_FI(const SF_Key &key) : SF_Lorentz(key) {}
+  inline LF_VV1S0_Quarkonia_FI(const SF_Key &key)
+    : SF_Lorentz(key), m_pdfscale(VV1S0PDFScale2("VV1S0_FI_PDF_SCALE2")) {}
 
   double operator()(const double, const double, const double, const double,
                     const double);
@@ -37,8 +55,10 @@ class LF_VV1S0_Quarkonia_IF : public SF_Lorentz {
 
 protected:
   double m_Jmax;
+  double m_pdfscale;
 public:
-  inline LF_VV1S0_Quarkonia_IF(const SF_Key &key) : SF_Lorentz(key) {}
+  inline LF_VV1S0_Quarkonia_IF(const SF_Key &key)
+    : SF_Lorentz(key), m_pdfscale(VV1S0PDFScale2("VV1S0_IF_PDF_SCALE2")) {}
 
   double operator()(const double, const double, const double, const double,
                     const double);
@@ -51,9 +71,11 @@ class LF_VV1S0_Quarkonia_II : public SF_Lorentz {
 
 protected:
   double m_Jmax;
+  double m_pdfscale;
 
 public:
-  inline LF_VV1S0_Quarkonia_II(const SF_Key &key) : SF_Lorentz(key) {}
+  inline LF_VV1S0_Quarkonia_II(const SF_Key &key)
+    : SF_Lorentz(key), m_pdfscale(VV1S0PDFScale2("VV1S0_II_PDF_SCALE2")) {}
 
   double operator()(const double, const double, const double, const double,
                     const double);
@@ -164,7 +186,7 @@ double LF_VV1S0_Quarkonia_FI::operator()(
   value /= sij*sqr(sij-sqr(M));
   // Convert the paper's ds measure to the shower's dt/t measure.
   value *= scale/(z*(1-z)*sij);
-  return sqr(p_cf->Coupling(scale, 0))*value*JFI(y, eta, scale);
+  return sqr(p_cf->Coupling(scale, 0))*value*JFI(y, eta, m_pdfscale > 0. ? m_pdfscale : scale);
 }
 
 double LF_VV1S0_Quarkonia_FI::OverIntegrated(const double zmin, const double zmax,
@@ -203,7 +225,7 @@ double LF_VV1S0_Quarkonia_IF::operator()(
   // Cross s*F_T with -z, then convert dV to dt/t; dV/dt=1/(1-z)
   // for the supported IF gluon evolution schemes. JIF supplies flux/PDF once.
   const double value = scale*(1+sqr(r))/(z*(1-z)*sqr(V+M2));
-  return sqr(p_cf->Coupling(scale, 0))*value*JIF(z, y, eta, scale);
+  return sqr(p_cf->Coupling(scale, 0))*value*JIF(z, y, eta, m_pdfscale > 0. ? m_pdfscale : scale);
 }
 
 double LF_VV1S0_Quarkonia_IF::OverIntegrated(
@@ -241,7 +263,7 @@ double LF_VV1S0_Quarkonia_II::operator()(
   // Same collinear -z crossing as IF. Convert dV to dt/t and call JII
   // once, following FFV_II's sampled-z flux/PDF convention.
   const double value = scale*(1+sqr(r))/(z*(1-z)*sqr(V+M2));
-  return sqr(p_cf->Coupling(scale, 0))*value*JII(z, y, eta, scale);
+  return sqr(p_cf->Coupling(scale, 0))*value*JII(z, y, eta, m_pdfscale > 0. ? m_pdfscale : scale);
 }
 
 double LF_VV1S0_Quarkonia_II::OverIntegrated(

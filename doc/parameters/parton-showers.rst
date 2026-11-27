@@ -227,6 +227,18 @@ For octet-transition validation, the following opt-in settings are available:
   transition-window and eligibility diagnostics without additional random
   draws or PDF evaluations.
 
+Use ``SHOWER: QUARKONIA_PRODUCTION_TOPOLOGY`` to restrict quarkonium
+production splittings by emitter and spectator type. The values
+``FF``, ``FI``, ``IF`` and ``II`` select individual topologies.
+``FINAL`` selects final-state emitters (FF and FI), and ``INITIAL``
+selects initial-state emitters (IF and II). The default ``ALL``
+registers all available production topologies.
+
+For fixed-scale VV1S0 tests, set ``SHOWER: VV1S0_FI_PDF_SCALE2``,
+``VV1S0_IF_PDF_SCALE2`` or ``VV1S0_II_PDF_SCALE2`` to a positive
+PDF scale squared in GeV squared. The default ``-1`` uses the splitting
+scale. This controls the PDF ratio in the selected kernel.
+
 Likewise, the splitting kinematic can be biased using:
  - ``SHOWER: ENHANCE``, for flat enhancement
  - ``SHOWER: ENHANCE_FUNCTION`` with the same convention of the hard-event

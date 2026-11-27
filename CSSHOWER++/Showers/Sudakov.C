@@ -203,6 +203,22 @@ void Sudakov::AddQuarkoniaSplittingFunctions(Model_Base *md, const int kfmode) {
   Single_Vertex v;
   // if (!flav.IsOn()) continue;
 
+  const string topology = Settings::GetMainSettings()["SHOWER"]
+    ["QUARKONIA_PRODUCTION_TOPOLOGY"].SetDefault("ALL").Get<string>();
+  if (topology!="ALL" && topology!="FINAL" && topology!="INITIAL" &&
+      topology!="FF" && topology!="FI" && topology!="IF" && topology!="II")
+    THROW(fatal_error,"Invalid SHOWER: QUARKONIA_PRODUCTION_TOPOLOGY");
+  const auto add = [&](cstp::code type, int colour) {
+    const bool final = type==cstp::FF || type==cstp::FI;
+    if (topology=="ALL" || topology==(final?"FINAL":"INITIAL") ||
+        (topology=="FF" && type==cstp::FF) ||
+        (topology=="FI" && type==cstp::FI) ||
+        (topology=="IF" && type==cstp::IF) ||
+        (topology=="II" && type==cstp::II))
+      Add(new Splitting_Function_Base(
+        SF_Key(&v, 0, type, kfmode, m_qcdmode, m_ewmode, colour, m_pdfmin)));
+  };
+
   // This is c -> c singlets
   list<kf_code> singlets = {kf_J_psi_1S, kf_eta_c_1S, kf_h_c1, kf_chi_c0_1P, kf_chi_c1_1P, kf_chi_c2_1P};
                             // kf_Upsilon_1S, kf_eta_b, kf_h_b1, kf_chi_b0_1P, kf_chi_b1_1P, kf_chi_b2_1P}; 
@@ -222,24 +238,24 @@ void Sudakov::AddQuarkoniaSplittingFunctions(Model_Base *md, const int kfmode) {
       splitypes.pop_front();
       v.cpl.push_back(cpl0);
       v.order[0] = 1;
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+      add(cstp::FF, 1);
+      add(cstp::FF, -1);
+      add(cstp::FI, 1);
+      add(cstp::FI, -1);
+      add(cstp::II, 1);
+      add(cstp::II, -1);
+      add(cstp::IF, 1);
+      add(cstp::IF, -1);
       v.in[0] = v.in[0].Bar();
       v.in[1] = v.in[1].Bar();
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
+      add(cstp::FF, 1);
+      add(cstp::FF, -1);
+      add(cstp::FI, 1);
+      add(cstp::FI, -1);
+      add(cstp::II, 1);
+      add(cstp::II, -1);
+      add(cstp::IF, 1);
+      add(cstp::IF, -1);
       msg_IODebugging() << METHOD << ": added splitting functions for " << singletflav.IDName() << "\n";
     }
   // This is c -> c 3S1/1S0 octets
@@ -259,23 +275,23 @@ void Sudakov::AddQuarkoniaSplittingFunctions(Model_Base *md, const int kfmode) {
       splitypes.pop_front();
       v.cpl.push_back(cpl0); // Check later
       v.order[0] = 1;
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, 1, m_pdfmin)));
+      add(cstp::FF, 1);
       // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      add(cstp::FI, 1);
       // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      add(cstp::II, 1);
       // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      add(cstp::IF, 1);
       // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
       v.in[0] = v.in[0].Bar();
       v.in[1] = v.in[1].Bar();
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, 1, m_pdfmin)));
+      add(cstp::FF, 1);
       // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      add(cstp::FI, 1);
       // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      add(cstp::II, 1);
       // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
-      Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+      add(cstp::IF, 1);
       // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
       msg_Out() << METHOD << ": added splitting functions for " << octetflav.IDName() << "\n";
         }
@@ -302,13 +318,13 @@ void Sudakov::AddQuarkoniaSplittingFunctions(Model_Base *md, const int kfmode) {
     splitypes.pop_front();
     v.cpl.push_back(cpl0); // Check later
     v.order[0] = 1;
-    Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+    add(cstp::FF, 1);
     // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
-    Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+    add(cstp::FI, 1);
     // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::FI, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
-    Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+    add(cstp::IF, 1);
     // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::IF, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
-    Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode,  1, m_pdfmin)));
+    add(cstp::II, 1);
     // Add(new Splitting_Function_Base(SF_Key(&v, 0, cstp::II, kfmode, m_qcdmode, m_ewmode, -1, m_pdfmin)));
   }
 
