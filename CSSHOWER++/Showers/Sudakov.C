@@ -951,6 +951,7 @@ int Sudakov::Generate(Parton *split,Parton *spect,
         info.x = x;
         info.y = y;
         info.z = z;
+        info.Q2 = Q2;
         info.flspec = Selected()->Lorentz()->FlSpec();
         p_split->SudakovReweightingInfos().push_back(info);
       }
@@ -1046,7 +1047,7 @@ bool Sudakov::DefineIIBoundaries(double Q2,double x,int beam)
   m_zmax   = Q2/(Q2+m_k0sqi);
   if (m_zmin>m_zmax) return false;
   m_scale  = p_split->KtStart();
-  double over(OverIntegrated(m_zmin,m_zmax,m_scale,x,beam));
+  double over(OverIntegrated(m_zmin,m_zmax,m_scale,x,beam,Q2));
   if (over<0. || IsNan(over)) {
     msg_Error()<<"Error in "<<METHOD<<"\n"
     	       <<"   Integral for SF's<0 :"
@@ -1058,7 +1059,8 @@ bool Sudakov::DefineIIBoundaries(double Q2,double x,int beam)
 
 
 double Sudakov::OverIntegrated(const double zmin,const double zmax,
-			       const double scale,const double xbj,int beam) {
+			       const double scale,const double xbj,int beam,
+                               const double Q2) {
   for (m_splitter=m_splittings.begin();m_splitter!=m_splittings.end();m_splitter++) {
     if ((*m_splitter)->GetType()==m_type &&
 	(p_split->GetLeft()==p_spect || p_split->GetRight()==p_spect ||
@@ -1082,7 +1084,7 @@ double Sudakov::OverIntegrated(const double zmin,const double zmax,
 	(*m_splitter)->AddSpec(p_spect);
 	(*m_splitter)->SetSpec(p_spect);
 	if (beam!=-1) (*m_splitter)->Lorentz()->SetBeam(beam);
-	m_lastint += (*m_splitter)->OverIntegrated(zmin,zmax,scale,xbj);
+	m_lastint += (*m_splitter)->OverIntegrated(zmin,zmax,scale,xbj,Q2);
 	if (m_lastint>0. && m_lastint <0.) cout<<(*this);
       }
     }  

@@ -33,6 +33,8 @@ namespace CSSHOWER {
     double Lambda(const double &a,const double &b,const double &c) const;
     bool PDFValueAllowedAsDenominator(const double& val,
                                       const double& eta);
+    double JIIWithRecoil(const double z, const double eta,
+                         const double scale, const double recoil);
 
   public:
 
@@ -51,6 +53,10 @@ namespace CSSHOWER {
       */
     virtual double OverIntegrated(const double zmin,const double zmax,
 				  const double scale,const double xbj) = 0;
+    virtual double OverIntegrated(const double zmin,const double zmax,
+                                  const double scale,const double xbj,
+                                  const double Q2)
+    { return OverIntegrated(zmin,zmax,scale,xbj); }
     /**
       * Overestimate of operator
       */
@@ -67,8 +73,9 @@ namespace CSSHOWER {
     double JFI(const double &y,const double &eta,const double &scale);
     double JIF(const double &z,const double &y,
 	       const double &eta,const double &scale);
-    double JII(const double &z,const double &y,
-	       const double &eta,const double &scale);
+    virtual double JII(const double &z,const double &y,
+                       const double &eta,const double &scale,
+                       const double Q2=0.);
 
     inline const ATOOLS::Flavour &FlA() const { return m_flavs[0]; }
     inline const ATOOLS::Flavour &FlB() const { return m_flavs[1]; }

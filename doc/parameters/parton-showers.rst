@@ -244,6 +244,12 @@ This replaces the kernel-specific ``VV1S0_FI_PDF_SCALE2``,
 ``VV1S0_IF_PDF_SCALE2`` and ``VV1S0_II_PDF_SCALE2`` settings; migrate test
 cards to the common setting (legacy names raise an error). PDF support and denominator checks still apply.
 
+For VV1S0 II splittings with massless incoming legs, PDF rescaling uses
+the mapped incoming fraction ``(1-M^2/Q^2)*eta/z``. The x-weighted PDF
+ratio is divided by ``1-M^2/Q^2`` to preserve the sampled-z measure.
+The same correction enters the veto bound and PDF variations. Other
+kernels and massive incoming legs retain their existing prescription.
+
 Likewise, the splitting kinematic can be biased using:
  - ``SHOWER: ENHANCE``, for flat enhancement
  - ``SHOWER: ENHANCE_FUNCTION`` with the same convention of the hard-event

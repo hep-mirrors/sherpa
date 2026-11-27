@@ -27,7 +27,7 @@ namespace CSSHOWER {
     double lastj;
     double lastcpl;
     Splitting_Function_Base* sf;
-    double x, y, z;
+    double x, y, z, Q2;
     ATOOLS::Flavour flspec;
   };
   typedef std::vector<Sudakov_Reweighting_Info> Sudakov_Reweighting_Infos;

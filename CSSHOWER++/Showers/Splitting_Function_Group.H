@@ -21,7 +21,8 @@ namespace CSSHOWER {
 			const cstp::code & type);
     virtual double operator() (const double,const double,const double,
 			       const double,const double);
-    virtual double OverIntegrated(const double,const double,const double,const double);
+    double OverIntegrated(const double,const double,const double,
+                          const double,const double=0.) override;
     virtual double Overestimated(const double,const double);
     virtual double RejectionWeight(const double,const double,
 				   const double eta=1.,const double scale=0.,

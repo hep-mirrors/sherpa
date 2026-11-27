@@ -802,7 +802,7 @@ double Shower::Reweight(QCD_Variation_Params* varparams,
       switch (type) {
       case cstp::II:
         newJ = info.sf->Lorentz()->JII(
-            info.z, info.y, info.x, muF2fac * info.scale);
+            info.z, info.y, info.x, muF2fac * info.scale, info.Q2);
         break;
       case cstp::IF:
         newJ = info.sf->Lorentz()->JIF(

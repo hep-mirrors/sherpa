@@ -53,7 +53,7 @@ namespace CSSHOWER {
       (const double z,const double y,const double eta,
        const double scale,const double Q2);
     virtual double OverIntegrated(const double,const double,
-				  const double,const double);
+				  const double,const double,const double=0.);
     virtual double Overestimated(const double,const double);
     virtual double RejectionWeight(const double,const double,
 				   const double,const double,const double);

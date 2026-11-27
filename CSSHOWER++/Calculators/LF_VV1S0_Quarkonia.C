@@ -49,12 +49,18 @@ public:
 
 class LF_VV1S0_Quarkonia_II : public SF_Lorentz {
 
+  double RecoilFactor(const double Q2) const;
+
 protected:
   double m_Jmax;
 
 public:
   inline LF_VV1S0_Quarkonia_II(const SF_Key &key) : SF_Lorentz(key) {}
 
+  double JII(const double &z, const double &y, const double &eta,
+             const double &scale, const double Q2) override;
+  double OverIntegrated(const double, const double, const double, const double,
+                        const double Q2) override;
   double operator()(const double, const double, const double, const double,
                     const double);
   double OverIntegrated(const double, const double, const double, const double);
@@ -227,6 +233,29 @@ double LF_VV1S0_Quarkonia_IF::Z() {
   return 1./((1-r)/m_zmin+r/m_zmax);
 }
 
+double LF_VV1S0_Quarkonia_II::RecoilFactor(const double Q2) const
+{
+  if (!(Q2 > 0.) ||
+      p_ms->Mass2(m_flavs[0]) != 0. || p_ms->Mass2(m_flavs[1]) != 0. ||
+      p_ms->Mass2(m_flspec) != 0.)
+    return 1.;
+  return 1.-sqr(m_flavs[2].Mass(true))/Q2;
+}
+
+double LF_VV1S0_Quarkonia_II::JII(const double &z, const double &y,
+                                const double &eta, const double &scale,
+                                const double Q2)
+{
+  if (scale < 0. || m_disablepdfrescaling)
+    return SF_Lorentz::JII(z,y,eta,scale,Q2);
+  // ConstructIIDipole gives x_a=(1-M^2/Q2)*eta/z with massless beams.
+  // Use that x in the PDF, but keep the sampled-z measure: GetXPDF
+  // includes x, so divide its ratio by the recoil factor.
+  const double recoil = RecoilFactor(Q2);
+  if (!(recoil > 0.)) return m_lastJ = 0.;
+  return JIIWithRecoil(z,eta,scale,recoil);
+}
+
 double LF_VV1S0_Quarkonia_II::operator()(
   const double z, const double y, const double eta, const double scale, const double Q2) {
   if (!(z > 0. && z < 1. && y > 0. && y < 1-z && scale > 0.)) return 0.;
@@ -245,14 +274,25 @@ double LF_VV1S0_Quarkonia_II::operator()(
   // Same collinear -z crossing as IF. Convert dV to dt/t and call JII
   // once, following FFV_II's sampled-z flux/PDF convention.
   const double value = scale*(1+sqr(r))/(z*(1-z)*sqr(V+M2));
-  return sqr(p_cf->Coupling(scale, 0))*value*JII(z, y, eta, scale);
+  return sqr(p_cf->Coupling(scale, 0))*value*JII(z, y, eta, scale,Q2);
 }
 
 double LF_VV1S0_Quarkonia_II::OverIntegrated(
   const double zmin, const double zmax,  const double scale, const double xbj) {
+  return OverIntegrated(zmin,zmax,scale,xbj,0.);
+}
+
+double LF_VV1S0_Quarkonia_II::OverIntegrated(
+    const double zmin, const double zmax, const double scale, const double xbj,
+    const double Q2) {
   m_zmin = std::max(zmin,ZMIN);
   m_zmax = std::min(zmax,1.);
-  m_Jmax = m_disablepdfrescaling ? 1. : 5.;
+  if (m_zmin >= m_zmax) return 0.;
+  const double recoil = RecoilFactor(Q2);
+  if (!(recoil > 0.)) return 0.;
+  // The PDF envelope bounds the x*f ratio. Include its 1/c conversion
+  // in both the pointwise bound and the integral used to draw the scale.
+  m_Jmax = m_disablepdfrescaling ? 1. : 5./recoil;
   // Same per-colour-connection normalization as IF; do not count the
   // second incoming leg here. L, spin and evolution constants enter once.
   const double prefactor = VV1S0Prefactor(m_flavs[2]);

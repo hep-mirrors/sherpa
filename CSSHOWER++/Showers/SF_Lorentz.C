@@ -88,7 +88,13 @@ double SF_Lorentz::JIF(const double &z,const double &y,const double &eta,
 }
 
 double SF_Lorentz::JII(const double &z,const double &y,const double &eta,
-		       const double &scale)
+                       const double &scale,const double Q2)
+{
+  return JIIWithRecoil(z,eta,scale,1.);
+}
+
+double SF_Lorentz::JIIWithRecoil(const double z,const double eta,
+                                const double scale,const double recoil)
 {
   if (scale < 0.0) {
     m_lastJ = 1.0 / z;
@@ -97,12 +103,12 @@ double SF_Lorentz::JII(const double &z,const double &y,const double &eta,
     m_lastJ = 1.0 / z ;
   } else {
     const double scalea(scale), scaleb(scale);
-    const double fresh = p_sf->GetXPDF(scalea,eta/z,m_flavs[0],m_beam);
+    const double fresh = p_sf->GetXPDF(scalea,recoil*eta/z,m_flavs[0],m_beam);
     const double old = p_sf->GetXPDF(scaleb,eta,m_flavs[1],m_beam);
     if (fresh < 0.0 || old < 0.0 || !PDFValueAllowedAsDenominator(old, eta))
       m_lastJ = 0.0;
     else
-      m_lastJ = fresh / old;
+      m_lastJ = fresh / old / recoil;
   }
   return m_lastJ;
 }

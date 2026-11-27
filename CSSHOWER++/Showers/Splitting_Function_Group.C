@@ -64,9 +64,10 @@ void Splitting_Function_Group::SelectOne()
 }
 
 double Splitting_Function_Group::OverIntegrated(const double zmin,const double zmax,
-						const double scale,const double xbj) {
+                                                const double scale,const double xbj,
+                                                const double Q2) {
   for (size_t i(0);i<m_splittings.size();++i)
-    m_partint[i] = m_lastint += m_splittings[i]->OverIntegrated(zmin,zmax,scale,xbj);
+    m_partint[i] = m_lastint += m_splittings[i]->OverIntegrated(zmin,zmax,scale,xbj,Q2);
   return m_lastint;
 }
 

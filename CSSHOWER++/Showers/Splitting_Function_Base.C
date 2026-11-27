@@ -185,7 +185,7 @@ double Splitting_Function_Base::MEPSWeight
   case cstp::IF:
     return (8.0*M_PI)/((Q2+mk2)*y)/p_lf->JIF(z,y,eta,scale);
   case cstp::II:
-    return (8.0*M_PI)/(Q2*y)/p_lf->JII(z,y,eta,scale);
+    return (8.0*M_PI)/(Q2*y)/p_lf->JII(z,y,eta,scale,Q2);
   case cstp::none: break;
   }
   return 0.0;
@@ -209,7 +209,8 @@ double Splitting_Function_Base::operator()
 }
 
 double Splitting_Function_Base::OverIntegrated
-(const double zmin,const double zmax,const double scale,const double xbj)
+(const double zmin,const double zmax,const double scale,const double xbj,
+ const double Q2)
 {
   if (m_mth && (m_type==cstp::FF || m_type==cstp::FI)) {
     if (p_lf->FlA().Mass(true)<m_mth &&
@@ -219,7 +220,7 @@ double Splitting_Function_Base::OverIntegrated
 	sqr(p_lf->FlB().Mass(true)+
 	    p_lf->FlC().Mass(true))>scale) return 0.0;
   }
-  double lastint = p_lf->OverIntegrated(zmin,zmax,scale,xbj)/m_symf/m_polfac;
+  double lastint = p_lf->OverIntegrated(zmin,zmax,scale,xbj,Q2)/m_symf/m_polfac;
   if (!(IsBad(lastint)||lastint<0.0)) {
     if (m_efac!=1.0) lastint*=m_efac;
     m_lastint+=lastint;

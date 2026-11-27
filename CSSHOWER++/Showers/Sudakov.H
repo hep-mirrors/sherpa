@@ -74,7 +74,7 @@ namespace CSSHOWER {
     bool   Generate(Parton *,double);
     int    Generate(Parton *,Parton *,double,double,double&,double&,double&,double&);
     double OverIntegrated(const double,const double,const double,
-			  const double=1.,const int=-1);
+			  const double=1.,const int=-1,const double=0.);
 
     inline void GetSplittingParameters(double &,double &,double &,double &);
 
