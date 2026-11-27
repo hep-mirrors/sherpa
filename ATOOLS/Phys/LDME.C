@@ -151,6 +151,7 @@ void LoadLDME()
 
   //CCBAR
   double ldmefactor = 3.*3./(2.*M_PI); // we convert to LDMEs to keep it consistent
+  onia["10443"].SetDefault(0.); // Enable h_c production with an explicit LDME.
   onia["441"].SetDefault(ldmefactor*0.810);
   onia["443"].SetDefault(ldmefactor*0.810);
   onia["100443"].SetDefault(ldmefactor*0.529);
@@ -213,8 +214,7 @@ void LoadLDME()
   // load(onia, kf_3P1_c_8_psi_2S,       "3P1_100443");
   // load(onia, kf_3P2_c_8_J_psi_1S,     "3P2_443");
   // load(onia, kf_3P2_c_8_psi_2S,       "3P2_100443");
-
-  load(onia, kf_3S1_b_8_Upsilon_1S,   "3S1_553");
+  // load(onia, kf_3S1_b_8_Upsilon_1S,   "3S1_553");
 
   loaded = true;
   msg_Debugging() <<" LDME for Quarkonia has been loaded.\n";
