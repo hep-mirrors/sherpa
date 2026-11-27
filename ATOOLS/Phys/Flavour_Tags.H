@@ -41,6 +41,8 @@
 #define      kf_DM_vector                 53
 #define      kf_DM_mediator_scalar        54
 #define      kf_DM_mediator_vector        55
+// A photon that couples to the charged leptons only
+#define      kf_ISR_photon                56
 // internal
 #define      kf_shgluon                   89
 #define      kf_lepton                    90

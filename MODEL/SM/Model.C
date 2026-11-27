@@ -63,6 +63,24 @@ Standard_Model::Standard_Model() :
   CustomContainerInit();
 }
 
+namespace {
+
+  //! BEAMS is a charged lepton and a hadron or nucleus (read from the
+  //! settings: the model is set up before the beams; the defaults are
+  //! Beam_Parameters::RegisterDefaultBeams')
+  bool LeptonHadronBeams()
+  {
+    Settings &s(Settings::GetMainSettings());
+    const int beam1(s["BEAM_1"].SetDefault(0).Get<int>());
+    const int beam2(s["BEAM_2"].SetDefault(0).Get<int>());
+    const std::vector<int> kf(s["BEAMS"].SetDefault({beam1, beam2}).GetTwoVector<int>());
+    auto lepton = [](int k) { k = std::abs(k); return k == 11 || k == 13 || k == 15; };
+    auto hadron = [](int k) { return std::abs(k) > 100; };
+    return (lepton(kf[0]) && hadron(kf[1])) || (hadron(kf[0]) && lepton(kf[1]));
+  }
+
+}
+
 void Standard_Model::ParticleInit()
 {
   s_kftable[kf_none] = new ATOOLS::Particle_Info(kf_none,-1,0,0,0,0,0,-1,0,1,0,"no_particle","no_particle","no_particle", "no_particle", 1,1);
@@ -82,6 +100,14 @@ void Standard_Model::ParticleInit()
   AddParticle(kf_nutau,.0,.0,.0,0,0,1,0,1,1,0,"vtau","vtaub", "\\nu_{\\tau}", "\\bar{\\nu}_{\\tau}");
   AddParticle(kf_gluon,.0,.0,.0,0,8,2,-1,1,1,0,"G","G", "G", "G");
   AddParticle(kf_photon,.0,.0,.0,0,0,2,-1,1,1,0,"P","P","\\gamma","\\gamma");
+  /*
+    Couples to the charged leptons only (see Flavour_Tags.H). On only for a
+    lepton beam on a hadron beam, where it is the external photon of the
+    lepton-line real: elsewhere it would also be exchanged between leptons,
+    a second photon propagator in e.g. e+e- -> mu+mu-.
+  */
+  AddParticle(kf_ISR_photon,.0,.0,.0,0,0,2,-1,LeptonHadronBeams(),1,0,
+              "ISRPhoton","ISRPhoton","\\gamma_{\\ell}","\\gamma_{\\ell}");
   AddParticle(kf_Z,91.1876,.0,2.4952,0,0,2,-1,1,0,1,"Z","Z","Z","Z");
   AddParticle(kf_Wplus,80.379,.0,2.085,3,0,2,0,1,0,1,"W+","W-","W^{+}","W^{-}");
   AddParticle(kf_h0,125.09,.0,0.0041,0,0,0,-1,1,0,1,"h0","h0","h_{0}","h_{0}");
@@ -454,6 +480,17 @@ void Standard_Model::InitQEDVertices()
       m_v.back().Lorentz.push_back("FFV");
       m_v.back().cpl.push_back(cpl*Q);
       m_v.back().order[1]=1;
+      // the lepton-line photon: the same vertex, charged leptons only
+      if (i > 10 && Flavour(kf_ISR_photon).IsOn()) {
+        m_v.push_back(Single_Vertex());
+        m_v.back().AddParticle(flav.Bar());
+        m_v.back().AddParticle(flav);
+        m_v.back().AddParticle(Flavour(kf_ISR_photon));
+        m_v.back().Color.push_back(Color_Function(cf::None));
+        m_v.back().Lorentz.push_back("FFV");
+        m_v.back().cpl.push_back(cpl*Q);
+        m_v.back().order[1]=1;
+      }
     }
   }
 }
