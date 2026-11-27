@@ -658,9 +658,13 @@ double XS_instanton::CustomRelativeVariationWeightForRenormalizationScaleFactor(
 
 /*!
   Appends an outgoing parton if its mass still fits into the instanton mass.
+  Partons get the masses the rest of the event uses (Mass(), i.e. zero for
+  flavours treated as massless), so that the shower receives them on its
+  mass shell.  Charm and bottom keep their masses only if they are set
+  massive in the run card.
 */
 bool XS_instanton::AddParton(const Flavour & flav, double & totmass) {
-  const double mass = flav.Mass(true);
+  const double mass = flav.Mass();
   if (totmass+mass>m_Ehat) return false;
   m_flavours.push_back(flav);
   totmass += mass;
@@ -698,7 +702,7 @@ bool XS_instanton::DefineFlavours() {
   for (size_t kf=4;kf<=nheavy;kf++) {
     if (ran->Get()>=probs[kf-4]) continue;
     const Flavour quark = Flavour(kf);
-    if (totmass+2.*quark.Mass(true)>m_Ehat) continue;
+    if (totmass+2.*quark.Mass()>m_Ehat) continue;
     AddParton(quark,totmass);
     AddParton(quark.Bar(),totmass);
   }
@@ -720,14 +724,14 @@ size_t XS_instanton::NumberOfGluons() {
 
 /*!
   Distributes the final-state momenta uniformly in phase space (Rambo) in the
-  instanton rest frame.
+  instanton rest frame, with the masses of AddParton.
 */
 bool XS_instanton::DistributeMomenta() {
   m_momenta.clear();
   m_masses.clear();
   double totmass = 0.;
   for (size_t i=0;i<m_flavours.size();i++) {
-    const double mass = m_flavours[i].Mass(true);
+    const double mass = m_flavours[i].Mass();
     m_masses.push_back(mass);
     if (i>1) totmass += mass;
   }
