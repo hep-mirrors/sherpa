@@ -213,6 +213,20 @@ For CS shower debugging, :option:`SHOWER:DISABLE_PDF_RESCALING` (default
 shower splitting. Overestimates, beam momentum limits and
 hard-process PDFs are unchanged. 
 
+For octet-transition validation, the following opt-in settings are available:
+
+* ``SHOWER: OCTET_TRANSITION_TOPOLOGY`` selects ``ALL`` (default), ``FF``
+  or ``FI`` spectator connections for gluon-to-octet transitions. It does
+  not restrict quarkonium production splittings.
+* ``SHOWER: OCTET_TRANSITION_DECOUPLE_MASS_SCALE`` (default ``false``)
+  offers a transition below its mass threshold when the original connection
+  starts below that threshold. The offer is placed immediately below the
+  original starting boundary and is not repeated after scale resets.
+  Physical recoil, PDF support and shower stopping boundaries still apply.
+* ``SHOWER: OCTET_TRANSITION_DIAGNOSTICS`` (default ``false``) prints
+  transition-window and eligibility diagnostics without additional random
+  draws or PDF evaluations.
+
 Likewise, the splitting kinematic can be biased using:
  - ``SHOWER: ENHANCE``, for flat enhancement
  - ``SHOWER: ENHANCE_FUNCTION`` with the same convention of the hard-event

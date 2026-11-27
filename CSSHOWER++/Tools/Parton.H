@@ -43,6 +43,7 @@ namespace CSSHOWER {
     double          m_kt_start, m_kt_veto, m_kt_test;
     double          m_z_test, m_y_test, m_phi, m_weight, m_xBj, m_t;
     double          m_kt_soft[2];
+    double          m_transition_start[2]{-1.,-1.};
     bool            m_fromdec;
     Parton        * p_left, * p_right;
     Parton        * p_spect, * p_prev, * p_next;
@@ -87,6 +88,10 @@ namespace CSSHOWER {
     inline size_t                  Id()           const;
     inline double                  KtStart()      const;
     inline double                  KtSoft(int i)  const;
+    double TransitionStart(int i) const { return m_transition_start[i]; }
+    void SetTransitionStart(int i,double scale) {
+      if (m_transition_start[i]<0.) m_transition_start[i]=scale;
+    }
     inline double                  KtVeto()       const;
     inline double                  KtTest()       const;
     inline double                  ZTest()        const;

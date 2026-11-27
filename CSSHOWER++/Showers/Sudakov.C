@@ -112,6 +112,15 @@ void Sudakov::InitSplittingFunctions(MODEL::Model_Base *md,const int kfmode)
   }
 
   auto onia = Settings::GetMainSettings()["QUARKONIA"];
+  m_transition_diagnostics = Settings::GetMainSettings()["SHOWER"]
+    ["OCTET_TRANSITION_DIAGNOSTICS"].SetDefault(false).Get<bool>();
+  m_decouple_octet_scale = Settings::GetMainSettings()["SHOWER"]
+    ["OCTET_TRANSITION_DECOUPLE_MASS_SCALE"].SetDefault(false).Get<bool>();
+  const string topology = Settings::GetMainSettings()["SHOWER"]
+    ["OCTET_TRANSITION_TOPOLOGY"].SetDefault("ALL").Get<string>();
+  if (topology!="ALL" && topology!="FF" && topology!="FI")
+    THROW(fatal_error,"OCTET_TRANSITION_TOPOLOGY must be ALL, FF or FI");
+  m_octet_topology=topology=="FF"?1:topology=="FI"?2:0;
   
   onia["v8_2"].SetDefault(0.21);
   v8_2 = onia["v8_2"].Get<double>();
@@ -490,6 +499,16 @@ void Sudakov::AddToMaps(Splitting_Function_Base * split,const int mode)
 bool Sudakov::Generate(Parton* split, double kt2win)
 {
   m_weight=1.0;
+  if (m_decouple_octet_scale && split->GetType()==pst::FS) {
+    // Freeze the original boundary for each connection. Recomputing it after
+    // ResetScales would offer a declined conversion again at every shower step.
+    for (int side=0;side<2;++side) {
+      double start = Min(split->KtStart(),split->KtSoft(side));
+      if (split->GetLeft()==split->GetRight())
+        start=Min(start,split->KtSoft(1-side));
+      split->SetTransitionStart(side,start);
+    }
+  }
   int cc(split->GetFlavour().StrongCharge());
   if (((cc==8 || (split->GetType()==pst::FS?cc:-cc)==3) &&
        split->GetLeft()==NULL) ||
@@ -578,6 +597,44 @@ bool Sudakov::Generate(Parton* split, double kt2win)
   return (p_spect!=NULL);
 }
 
+void Sudakov::TraceTransitionWindow(Parton *split,Parton *spect,
+                                  double t0,double kt2win,bool boundaries)
+{
+  if (!m_transition_diagnostics || split->GetType()!=pst::FS) return;
+  const auto channels = m_stmap.find(split->GetFlavour());
+  if (channels==m_stmap.end()) return;
+  const bool ff = spect->GetType()==pst::FS;
+  const double Q2 = ff ? (split->Momentum()+spect->Momentum()).Abs2()
+                       : -(split->Momentum()-spect->Momentum()).Abs2();
+  double start = split->KtStart();
+  if (spect==split->GetLeft()) start=Min(start,split->KtSoft(0));
+  if (spect==split->GetRight()) start=Min(start,split->KtSoft(1));
+  const double stop = Max(t0,kt2win);
+  const double spectator_mass = sqrt(Max(0.,spect->Momentum().Abs2()));
+  const size_t call = ++m_transition_diagnostic_call;
+  // Raw connection attempts, including boundary failures and no conversion.
+  // No PDF evaluation, RNG draw or shower-state modification is performed.
+  for (const auto &channel : *channels->second) {
+    const double mass2 = channel.OutMass2();
+    const int side = spect==split->GetLeft()?0:1;
+    const double threshold = m_decouple_octet_scale
+      ? Min(mass2,std::nextafter(split->TransitionStart(side),0.)) : mass2;
+    msg_Out()<<"OCTET_WINDOW event="<<rpa->gen.NumberOfGeneratedEvents()
+      <<" trial="<<rpa->gen.NumberOfTrials()<<" call="<<call
+      <<" emitter="<<split->Id()<<" spectator="<<spect->Id()
+      <<" topology="<<(ff?"FF":"FI")
+      <<" pid="<<channel.GetFlavourB().Kfcode()
+      <<" pt="<<sqrt(Max(0.,split->Momentum().PPerp2()))
+      <<" start2="<<split->KtStart()<<" effective_start2="<<start
+      <<" stop2="<<stop<<" winner2="<<kt2win
+      <<" mass2="<<mass2<<" threshold2="<<threshold<<" dipole_q2="<<Q2
+      <<" upper_ok="<<(threshold<start)
+      <<" lower_ok="<<(threshold>stop)
+      <<" mass_ok="<<(ff?Q2>sqr(channel.OutMass()+spectator_mass):Q2>0.)
+      <<" ordinary_ok="<<boundaries<<"\n";
+  }
+}
+
 int Sudakov::Generate(Parton *split,Parton *spect,
 		      double t0,double kt2win,double &t,double &y,double &z,double &phi)
 {
@@ -595,13 +652,17 @@ int Sudakov::Generate(Parton *split,Parton *spect,
   case pst::FS:
     if (spect->GetType()==pst::FS) {
       Q2    = (split->Momentum()+spect->Momentum()).Abs2();
-      if (!DefineFFBoundaries(Q2,1.)) return false;
+      const bool boundaries = DefineFFBoundaries(Q2,1.);
+      TraceTransitionWindow(split,spect,t0,kt2win,boundaries);
+      if (!boundaries) return false;
       break;
     }
     if (spect->GetType()==pst::IS) {
       Q2       = -(split->Momentum()-spect->Momentum()).Abs2();
       beam     = spect->Beam();
-      if (!DefineFIBoundaries(Q2,spect->Xbj(),beam)) return false;
+      const bool boundaries = DefineFIBoundaries(Q2,spect->Xbj(),beam);
+      TraceTransitionWindow(split,spect,t0,kt2win,boundaries);
+      if (!boundaries) return false;
       break;
     }
   case pst::IS:
@@ -682,12 +743,19 @@ int Sudakov::Generate(Parton *split,Parton *spect,
         return -1;
       }
     }
-    if (m_stmap.find(split->GetFlavour()) != m_stmap.end() && split->GetType() != pst::IS) {
+    if (m_stmap.find(split->GetFlavour()) != m_stmap.end() && split->GetType() != pst::IS &&
+        (m_octet_topology!=1 || p_spect->GetType()==pst::FS) &&
+        (m_octet_topology!=2 || p_spect->GetType()==pst::IS)) {
       ST_Set *transitions = m_stmap[split->GetFlavour()];
 
       double tr_Q2 = p_spect->GetType() == pst::FS ? (p_split->Momentum() + p_spect->Momentum()).Abs2() : -(p_split->Momentum() - p_spect->Momentum()).Abs2();
       for (ST_Set::iterator transit = transitions->begin(); transit != transitions->end(); ++transit) {
-        const double threshold = transit->OutMass2();
+        // Keep the ordinary mass atom when accessible. Otherwise place the
+        // one-time offer just below the original connection starting boundary.
+        const int side = p_spect==split->GetLeft()?0:1;
+        const double threshold = m_decouple_octet_scale
+          ? Min(transit->OutMass2(),std::nextafter(split->TransitionStart(side),0.))
+          : transit->OutMass2();
         // Process each crossed threshold once, in descending ST_Set order.
         // The first spectator wins exact ties; lower/equal candidates are not sampled.
         if (!(threshold < previous_t && threshold >= t &&
@@ -708,21 +776,21 @@ int Sudakov::Generate(Parton *split,Parton *spect,
           }
 
           const int beamIdx = p_spect->Beam();
-          const double num = transit->GetXPDF(sqr(tr_mass),
-                                            (1 + sqr(tr_mass) / tr_Q2) * eta,
+          const double pdf_scale = p_split->Momentum().PPerp2();
+          const double num = transit->GetXPDF(pdf_scale,
+                                            (1 + sqr(tr_mass) / tr_Q2) * eta ,
                                             spec_fl,
                                             beamIdx,
                                             0);
-          const double den = transit->GetXPDF(sqr(tr_mass),
+          const double den = transit->GetXPDF(pdf_scale,
                                             eta,
                                             spec_fl,
                                             beamIdx,
                                             0);
-          if (!std::isfinite(num) || !std::isfinite(den) || den == 0.0) {
+          if (!std::isfinite(num) || !std::isfinite(den) || den == 0.0 || num == -1 || den == -1) {
             msg_Error() << METHOD << ": bad GetXPDF num="<<num<<" den="<<den<<", skipping transition\n";
             continue;
           }
-          // GetXPDF returns x*f(x); divide by the incoming-fraction rescaling.
           tr_phw = num / den / (1 + sqr(tr_mass) / tr_Q2);
         }
         // FF needs timelike pair-production phase space. FI keeps a

@@ -33,6 +33,10 @@ namespace CSSHOWER {
     Shower *p_shower;
     std::vector<SFC_Getter*> m_cgets;
     bool m_keeprewinfo, m_forced_splittings;
+    bool m_transition_diagnostics{false};
+    bool m_decouple_octet_scale{false};
+    int m_octet_topology{0};
+    size_t m_transition_diagnostic_call{0};
     double m_reweightscalecutoff, m_gluon_xscaling_in_forced_splittings;
     std::pair<double, double> m_pdfmin;
     static bool s_init;
@@ -48,6 +52,7 @@ namespace CSSHOWER {
     bool DefineFIBoundaries(double,double,int);
     bool DefineIFBoundaries(double,double,int);
     bool DefineIIBoundaries(double,double,int);
+    void TraceTransitionWindow(Parton *,Parton *,double,double,bool);
     void Add(Splitting_Function_Base * split);
     void AddToMaps(Splitting_Function_Base * split,const int mode=1);
   public:
