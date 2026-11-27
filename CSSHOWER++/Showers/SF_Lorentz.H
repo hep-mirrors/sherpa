@@ -33,6 +33,9 @@ namespace CSSHOWER {
     double Lambda(const double &a,const double &b,const double &c) const;
     bool PDFValueAllowedAsDenominator(const double& val,
                                       const double& eta);
+    double MassiveIIRecoilFactor(const double Q2) const;
+    double JIIMassive(const double z, const double y, const double eta,
+                     const double scale, const double Q2);
     double JIIWithRecoil(const double z, const double eta,
                          const double scale, const double recoil);
 

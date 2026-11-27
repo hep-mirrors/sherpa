@@ -244,7 +244,7 @@ This replaces the kernel-specific ``VV1S0_FI_PDF_SCALE2``,
 ``VV1S0_IF_PDF_SCALE2`` and ``VV1S0_II_PDF_SCALE2`` settings; migrate test
 cards to the common setting (legacy names raise an error). PDF support and denominator checks still apply.
 
-For VV1S0 II splittings with massless incoming legs, PDF rescaling uses
+For VV1S0 and VV3P0/1/2 II splittings with massless incoming legs, PDF rescaling uses
 the mapped incoming fraction ``(1-M^2/Q^2)*eta/z``. The x-weighted PDF
 ratio is divided by ``1-M^2/Q^2`` to preserve the sampled-z measure.
 The same correction enters the veto bound and PDF variations. Other

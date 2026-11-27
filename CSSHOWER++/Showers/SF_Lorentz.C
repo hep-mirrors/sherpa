@@ -93,6 +93,26 @@ double SF_Lorentz::JII(const double &z,const double &y,const double &eta,
   return JIIWithRecoil(z,eta,scale,1.);
 }
 
+double SF_Lorentz::MassiveIIRecoilFactor(const double Q2) const
+{
+  if (!(Q2 > 0.) || p_ms->Mass2(m_flavs[0]) != 0. ||
+      p_ms->Mass2(m_flavs[1]) != 0. || p_ms->Mass2(m_flspec) != 0.)
+    return 1.;
+  return 1.-sqr(m_flavs[2].Mass(true))/Q2;
+}
+
+double SF_Lorentz::JIIMassive(const double z, const double y,
+                             const double eta, const double scale,
+                             const double Q2)
+{
+  if (scale < 0. || m_disablepdfrescaling)
+    return SF_Lorentz::JII(z,y,eta,scale,Q2);
+  const double recoil = MassiveIIRecoilFactor(Q2);
+  if (!(recoil > 0.)) return m_lastJ = 0.;
+  // GetXPDF includes x: compensate the mapped fraction to retain dz/z.
+  return JIIWithRecoil(z,eta,scale,recoil);
+}
+
 double SF_Lorentz::JIIWithRecoil(const double z,const double eta,
                                 const double scale,const double recoil)
 {

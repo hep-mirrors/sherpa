@@ -54,6 +54,12 @@ protected:
 public:
   inline LF_VV3P0_Quarkonia_II(const SF_Key &key) : SF_Lorentz(key) {}
 
+  double JII(const double &z, const double &y, const double &eta,
+             const double &scale, const double Q2) override {
+    return JIIMassive(z,y,eta,scale,Q2);
+  }
+  double OverIntegrated(const double, const double, const double, const double,
+                        const double Q2) override;
   double operator()(const double, const double, const double, const double,
                     const double);
   double OverIntegrated(const double, const double, const double, const double);
@@ -232,14 +238,23 @@ double LF_VV3P0_Quarkonia_II::operator()(
     * (1+2*(1-z)*v*(v+z*u)/sqr(z));
   // -z crossing of s*F_T, followed by dV -> dt/t. JII supplies flux/PDF once.
   const double value = scale*z/(1-z)*density;
-  return sqr(p_cf->Coupling(scale, 0))*value*JII(z, y, eta, scale);
+  return sqr(p_cf->Coupling(scale, 0))*value*JII(z, y, eta, scale,Q2);
 }
 
 double LF_VV3P0_Quarkonia_II::OverIntegrated(
   const double zmin, const double zmax, const double scale, const double xbj) {
+  return OverIntegrated(zmin,zmax,scale,xbj,0.);
+}
+
+double LF_VV3P0_Quarkonia_II::OverIntegrated(
+  const double zmin, const double zmax, const double scale, const double xbj,
+  const double Q2) {
   m_zmin = std::max(zmin,ZMIN);
   m_zmax = std::min(zmax,1.);
-  m_Jmax = m_disablepdfrescaling ? 1. : 5.;
+  if (m_zmin >= m_zmax) return 0.;
+  const double recoil = MassiveIIRecoilFactor(Q2);
+  if (!(recoil > 0.)) return 0.;
+  m_Jmax = m_disablepdfrescaling ? 1. : 5./recoil;
   const double M = m_flavs[2].Mass(true);
   // Same paper normalization as FI: L includes the 2J+1 spin multiplicity.
   // Include alpha_s/4, dt/(2*pi*t), polarization /2 and both neighbours.
