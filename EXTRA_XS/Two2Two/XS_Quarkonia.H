@@ -359,6 +359,8 @@ namespace EXTRAXS {
     private:
         double m_alphaS, m_pref;
         QuarkoniumState Q;
+        bool m_leading_power;
+        int m_lp_topology{0};
     public:
         XS_gg_g3S1_oct(const PHASIC::External_ME_Args& args);
         double operator()(const ATOOLS::Vec4D_Vector& mom);

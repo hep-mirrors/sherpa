@@ -4,6 +4,7 @@
 #include "ATOOLS/Phys/Flow.H"
 #include "ATOOLS/Phys/LDME.H"
 #include "ATOOLS/Org/Message.H"
+#include "ATOOLS/Org/Scoped_Settings.H"
 #include "MODEL/Main/Running_AlphaS.H"
 #include "MODEL/Main/Running_AlphaQED.H"
 #include "MODEL/Main/Model_Base.H"
@@ -316,6 +317,36 @@ namespace Quarkonium{
           double dnom = sM2*sM2*tM2*uM2;
           double all = (heq0+heq1)*nom/dnom;
           return -1./(144.*pow(sqrt(mass2),3))*all;
+      }
+      // Coefficient evaluated on massless inverse-Born invariants.
+      double gg_g3S1_oct_LP_coefficient(double s,double t,double u,double mass2){
+          const double B = 3.-t*u/sqr(s)-s*u/sqr(t)-s*t/sqr(u);
+          return 3.*B/(8.*pow(sqrt(mass2),3));
+      }
+      // Colour-connection fractions of the internal gg -> gg Born generator.
+      double gg_octet_connection(double s,double t,double u,bool ff){
+          const double U=1.+t*t/(u*s)-s*t/(u*u)-t*u/(s*s);
+          const double S=1.+s*s/(t*u)-s*t/(u*u)-u*s/(t*t);
+          const double T=1.+u*u/(s*t)-u*s/(t*t)-t*u/(s*s);
+          return ff ? .5*(T+U)/(S+T+U) : .5*(T+S)/(S+T+U);
+      }
+      double gg_g3S1_oct_LP_topology(double s,double t,double u,double mass2,int topology){
+          const double m2=s+t+u;
+          double result=0.;
+          if (topology!=2) {
+              const double fac=-s/(t+u);
+              result+=gg_g3S1_oct_LP_coefficient(s,fac*t,fac*u,mass2)
+                *gg_octet_connection(s,fac*t,fac*u,true);
+          }
+          if (topology==1) return result;
+          for (double q : {t,u}) {
+              if (q>=0.) continue;
+              const double r=1.-m2/q, sb=s/r, ub=-sb-q;
+              if (ub>=0.) continue;
+              // dx_B=dx_H/r and flux 1/s_B^2 give the net factor r.
+              result+=r*gg_g3S1_oct_LP_coefficient(sb,q,ub,mass2)*gg_octet_connection(sb,q,ub,false);
+          }
+          return result;
       }
       double qg_q3P0_oct(const double & s, const double & t, const double & u, const double & mass2){
           return -5./(54.*pow(sqrt(mass2),3))*(sqr(t-3.*mass2)*(sqr(s)+sqr(u)))/(t*pow(t-mass2,4));
@@ -1345,8 +1376,16 @@ operator()(const External_ME_Args &args) const
 }
 
 XS_gg_g3S1_oct::XS_gg_g3S1_oct(const External_ME_Args& args):
-  ME2_Base(args), Q(args.Flavours())
+  ME2_Base(args), Q(args.Flavours()), m_leading_power(false)
 {
+  Scoped_Settings onia = Settings::GetMainSettings()["QUARKONIA"];
+  m_leading_power = onia["GG_3S1_OCTET_LEADING_POWER"].SetDefault(false).Get<bool>();
+  const std::string topology=onia["GG_3S1_OCTET_LP_TOPOLOGY"].SetDefault("ALL").Get<std::string>();
+  if (topology!="ALL" && topology!="FF" && topology!="FI")
+    THROW(fatal_error,"GG_3S1_OCTET_LP_TOPOLOGY must be ALL, FF or FI");
+  m_lp_topology=topology=="FF"?1:topology=="FI"?2:0;
+  if (m_lp_topology && !m_leading_power)
+    THROW(fatal_error,"LP topology requires GG_3S1_OCTET_LEADING_POWER");
   m_oqcd = 3; m_oew = 0;
   const ATOOLS::Flavour_Vector& fl = args.Flavours();
   for (short int i=0;i<4;i++) {
@@ -1361,7 +1400,9 @@ double XS_gg_g3S1_oct::operator()(const Vec4D_Vector& mom)
   double s  = (mom[0]+mom[1]).Abs2();
   double t  = (mom[0]-mom[2]).Abs2();
   double u  = (mom[0]-mom[3]).Abs2();
-  double all = Quarkonium::Calc::gg_g3S1_oct(s,t,u,Q.mass2);
+  double all = m_leading_power
+    ? Quarkonium::Calc::gg_g3S1_oct_LP_topology(s,t,u,Q.mass2,m_lp_topology)
+    : Quarkonium::Calc::gg_g3S1_oct(s,t,u,Q.mass2);
   return m_pref*all*CouplingFactor(3,0);
 }
 
