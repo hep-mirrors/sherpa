@@ -293,7 +293,6 @@ void FSR::NPhotons() {
 
 
 void FSR::GeneratePhotonMomentum() {
-  // DEBUG_FUNC(METHOD<<"# of soft photons generated: "<<m_n<<std::endl);
   DEBUG_FUNC(" FSR Nphotons: " << m_n);
   m_photons.clear();
   m_MassWls.clear();
@@ -384,11 +383,9 @@ bool FSR::MakeFSR() {
   MakePair(sqrt(m_sprim), m_dipole[0], m_dipole[1]);
   m_px = m_dipole[0] + m_dipole[1] + m_photonSum;
   m_Q = m_dipole[0] + m_dipole[1];
-  // CE.Isotropic2Momenta(m_Q, sqr(m_mass[0]), sqr(m_mass[0]), m_dipole[0], m_dipole[1], ran->Get(), ran->Get(), -1, 1);
 
   double masc1 = m_mass[0] * sqrt(m_sQ / m_dip_sp);
   double masc2 = m_mass[1] * sqrt(m_sQ / m_dip_sp);
-  // CE.Isotropic2Momenta(m_Q, sqr(masc1), sqr(masc2), m_r1, m_r2, ran->Get(), ran->Get(), -1, 1);
   double eta1;
   double eta2;
   MakePair(sqrt(m_sprim), m_r1, m_r2, masc1, masc2, eta1, eta2);
@@ -444,7 +441,6 @@ Vec4D FSR::ScalePhoton(const int &i) {
 }
 
 double FSR::ScalePhoton(const Vec4D & _k) {
-  // HidePhotons(m_photonspreboost);
   Vec4D k = _k;
   k = k/m_scalek;
   double x;
@@ -458,8 +454,6 @@ double FSR::ScalePhoton(const Vec4D & _k) {
 bool FSR::F() {
   double del1, del2;
   double ener = sqrt(m_sprim) / 2.;
-  // double am1 = 1-m_betaBar1*m_betaBar1;
-  // double am2 = 1-m_betaBar2*m_betaBar2;
   double am1 = sqr(m_mass[0]/ener);
   double am2 = sqr(m_mass[1]/ener);
   m_eta1 = (m_sprim + m_dipole[0].Abs2() - m_dipole[1].Abs2()) / m_sprim;
@@ -483,8 +477,6 @@ bool FSR::F() {
     if (m_eikonal_mode) {
       m_f    = Eikonal(m_photons[i]);
       m_fbar = EikonalInterferance(m_photons[i]);
-      // m_fbar *= m_sprim/m_sQ;
-      // m_fbar = m_alpi / (2  * M_PI) * m_fbarvec[i];
 
     }
     else {
@@ -626,7 +618,6 @@ void FSR::HidePhotons() {
   }
   p_dipole->SetNPhoton(ph.size());
   m_photons = ph;
-  // m_photonspreboost = phboost;
   p_dipole->AddPhotonsToDipole(m_photons);
 }
 
@@ -654,8 +645,6 @@ void FSR::MakePair(double cms, Vec4D &p1, Vec4D &p2, double mass1, double mass2,
   double beta =  sqrt(beta2);
   eta1 = (s + sqr(mass1) - sqr(mass2)) / (s);
   eta2 = (s - sqr(mass1) + sqr(mass2)) / (s);
-  // p1 = {eta1 * E, 0, 0, beta * E};
-  // p2 = {eta2 * E, 0, 0, -beta * E};
   double lamCM = 0.5*sqrt(MySqLam(s,mass1*mass1,mass2*mass2)/s);
   double E1 = lamCM*sqrt(1+mass1*mass1/sqr(lamCM));
   double E2 = lamCM*sqrt(1+mass2*mass2/sqr(lamCM));
@@ -687,8 +676,6 @@ void FSR::MakePair(double cms, Vec4D &p1, Vec4D &p2) {
   double beta =  sqrt(beta2);
   double eta1 = (s + sqr(mass1) - sqr(mass2)) / s;
   double eta2 = (s - sqr(mass1) + sqr(mass2)) / s;
-  // p1 = {E * eta1, 0, 0, beta * E};
-  // p2 = {E * eta2, 0, 0, -beta * E};
   double lamCM = 0.5*sqrt(MySqLam(s,mass1*mass1,mass2*mass2)/s);
   double E1 = lamCM*sqrt(1+mass1*mass1/sqr(lamCM));
   double E2 = lamCM*sqrt(1+mass2*mass2/sqr(lamCM));

@@ -89,7 +89,6 @@ void Debug::InitializeHist() {
 		m_histograms_FSR["A4"]  = std::make_unique<Histogram>(0, -10, 0, 40);
 		m_histograms_FSR["A"]  = std::make_unique<Histogram>(0, 0, 1, 40);
 		m_histograms_FSR["BtilXCrude"]  = std::make_unique<Histogram>(0, 7, 8, 20);
-		// m_histograms_FSR["Hide-W"] = std::make_unique<Histogram>(0,0,2,10);
 		m_histograms_FSR["TotalW"]    = std::make_unique<Histogram>(0, 0, 2, 10);
 		m_histograms_FSR["cos(theta)"]    = std::make_unique<Histogram>(0, -1.1, 1.1, 22);
 		m_histograms_FSR["sin(theta)"]    = std::make_unique<Histogram>(0, -1.1, 1.1, 22);
@@ -144,7 +143,6 @@ void Debug::FillHist(const Vec4D_Vector &plab, YFS::ISR *p_isr, YFS::FSR *p_fsr,
 		double pt = (plab[2] + plab[3]).PPerp();
 		double k0(0);
 		double ph_pt = photonSumFSR.PPerp();
-		// if(FSRPhotons.size()==0) ph_pt = 0;
 		int nrem = p_fsr->m_n - FSRPhotons.size();
 		for (auto k : FSRPhotons) k0 += k.E();
 		double hidecut = 1;
@@ -164,7 +162,6 @@ void Debug::FillHist(const Vec4D_Vector &plab, YFS::ISR *p_isr, YFS::FSR *p_fsr,
 			m_histograms_FSR["NPhotons"]->Insert(int(FSRPhotons.size()),W);
 			m_histograms_FSR["NPhotons_before_Removal"]->Insert(p_fsr->m_n,W);
 			m_histograms_FSR["FSRWeight"]->Insert(p_fsr->m_fsrWeight / p_fsr->m_fsrform,W);
-			// m_histograms_FSR["E1"]->Insert(p_fsr->m_dipole[0].E(),W);
 			m_histograms_FSR["E1"]->Insert(p_fsr->m_dipole[0].E(),W);
 			m_histograms_FSR["E1"]->Insert(p_fsr->m_dipole[0].E(),W);
 			m_histograms_FSR["E2"]->Insert(p_fsr->m_dipole[1].E(),W);
@@ -223,16 +220,12 @@ void Debug::FillHist(const Vec4D_Vector &plab, YFS::ISR *p_isr, YFS::FSR *p_fsr,
 		m_histograms_FSR["g"]->Insert(p_fsr->m_g,W);
 		m_histograms_FSR["gp"]->Insert(p_fsr->m_gp,W);
 		m_histograms_FSR["beta"]->Insert(p_fsr->m_beta1,W);
-		// m_histograms_FSR["qboost"]->Insert(m_Q.Mass(),W);
-		// m_histograms_FSR["pxboost"]->Insert(m_Q.Mass(),W);
 		if (FSRPhotons.size() != 0) {
 			m_histograms_FSR["K0"]->Insert(photonSumFSR.E(),W);
 			m_histograms_FSR["Photon_pT"]->Insert(p_fsr->m_photonSumPreBoost.PPerp(),W);
 			m_histograms_FSR["yy"]->Insert(p_fsr->m_yy,W);
 			m_histograms_FSR["xfact"]->Insert(1. / p_fsr->m_xfact,W);
 		}
-		// }
-		// else m_histograms_FSR["Cutflow"]->Insert(0,W);
 	}
 	if (m_isr_debug && HasISR()) {
 		Vec4D_Vector ISRPhotons = p_isr->GetPhotons();
@@ -243,7 +236,6 @@ void Debug::FillHist(const Vec4D_Vector &plab, YFS::ISR *p_isr, YFS::FSR *p_fsr,
 		m_histograms_ISR["weight"]->Insert(p_isr->m_weight,W);
 		m_histograms_ISR["massweight"]->Insert(p_isr->m_massW,W);
 		m_histograms_ISR["jacweight"]->Insert(p_isr->m_jacW,W);
-		// m_histograms_ISR["Cutflow"]->Insert(p_isr->m_cut,W);
 		if (p_isr->m_cut == 0) m_histograms_ISR["Cutflow"]->Insert(0.1,W);
 		else m_histograms_ISR["Cutflow"]->Insert(1.1,W);
 		std::vector<double> cos   = p_isr->m_cos;
@@ -307,7 +299,6 @@ void Debug::WriteHistograms() {
 		}
 		for (auto &hit : m_histograms2d) {
 			name  = string(m_debugDIR_ISR) + "/" + hit.first + string(".dat");
-			// hit.second->MPISync();
 			hit.second->Finalize();
 			hit.second->Output(name);
 		}

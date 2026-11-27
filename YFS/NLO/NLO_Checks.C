@@ -95,7 +95,6 @@ void NLO_Base::WriteHistograms() {
     string name;
     for (auto &hit : m_histograms2d) {
       name = string(m_debugDIR_NLO) + "/" + hit.first + string(".dat");
-      // hit.second->MPISync();
       hit.second->Finalize();
       hit.second->Output(name);
     }
@@ -110,8 +109,6 @@ void NLO_Base::WriteHistograms() {
 
 
 void NLO_Base::CheckRealSub(Vec4D k, int mode) {
-  // if(k.E() < 20) return;
-  // k*=100;
   double real;
   const std::string gen(p_real?p_real->ActiveGenName():"none");
   std::string tag(gen);
@@ -218,8 +215,6 @@ void NLO_Base::CheckRealCollinearSub(Vec4D k, int mode) {
 }
 
 void NLO_Base::CheckRealVirtualSub(Vec4D k) {
-  // if(k.E() < 20) return;
-  // k*=100;
   double real;
   const std::string gen(p_realvirt?p_realvirt->ActiveGenName():"none");
   std::string filename = "RealVirtual_subtracted_" + gen;
@@ -270,8 +265,6 @@ void NLO_Base::CheckRealVirtualSub(Vec4D k) {
 }
 
 void NLO_Base::CheckRealRealSub(Vec4D k1, Vec4D k2) {
-  // if(k.E() < 20) return;
-  // k*=100;
   double real;
   Vec4D _k1 = k1;
   Vec4D _k2 = k2;
@@ -311,12 +304,10 @@ void NLO_Base::CheckRealRealSub(Vec4D k1, Vec4D k2) {
   k1 = _k1;
   for (double i = 1; i < 20; i += 0.02) {
     k2 = k2 / i;
-    // if(k2.E() <= 1e-16 ) break;
     if(k2.E()< m_isrcut*sqrt(m_s)) break;
     real = CalculateRealReal(k1, k2);
     out_sub << k2.E() << "," << fabs(real) / m_born << std::endl;
     acc2.Add(k2.E(), fabs(real) / m_born);
-    // if(IsZero(real)) break;
   }
   acc2.Print("RealReal subtraction check, k2 -> 0 (" + filename2 + ")");
   out_sub.close();
@@ -332,7 +323,6 @@ void NLO_Base::CheckRealRealSub(Vec4D k1, Vec4D k2) {
     acc12.Add(k1.E(), fabs(real) / m_born);
     if (k1.E() <= 1e-16 || real == 0 && !m_failcut)
       break;
-    // if(IsZero(real)) break;
   }
   acc12.Print("RealReal subtraction check, k1&k2 -> 0 (" + filename3 + ")");
   out_sub.close();
@@ -584,8 +574,6 @@ void NLO_Base::CheckMasses(Vec4D_Vector &p, int realmode) {
   }
   if (!allonshell) {
     m_stretcher.StretchMomenta(p, masses);
-    // for (int i = 0; i < p.size(); ++i) {
-    // }
   }
 }
 

@@ -57,7 +57,6 @@ void Coulomb::Calculate(const ATOOLS::Vec4D p1, const ATOOLS::Vec4D p2){
 
 void Coulomb::Subtract(){
   m_weight-= sqrt(m_s)*m_alpha/(2*m_p)*M_PI;
-  // m_weight-= 0;
 }
 
 

@@ -121,14 +121,11 @@ void Dipole::Boost() {
     }
     Vec4D Q;
     Q = m_bornmomenta[0] + m_bornmomenta[1] - m_photonSum;
-    // if(Q.Abs2() > )
     double sp = Q * Q;
     double zz = sqrt(sp) / 2.;
     double z = zz * sqrt((sp - sqr(m_masses[0] - m_masses[1])) * (sp - sqr(m_masses[0] + m_masses[1]))) / sp;
     double m1 = m_masses[0];
     double m2 = m_masses[1];
-    // m_newmomenta[0] = {zz, 0, 0, z};
-    // m_newmomenta[1] = {zz, 0, 0, -z};
     double signz = m_bornmomenta[0][3]>0?1:-1;
     double lamCM = 0.5*sqrt(Lambda(Q.Abs2(),m1*m1,m2*m2)/Q.Abs2());
     double E1 = lamCM*sqrt(1+m1*m1/sqr(lamCM));
@@ -194,7 +191,6 @@ void Dipole::Boost() {
       }
     }
     m_photonSum*=0.;
-    // m_dipolePhotonsEEX.clear();
     for (auto &k : m_dipolePhotons) {
       m_dipolePhotonsEEX.push_back(k);
       Boost(k);
@@ -207,7 +203,6 @@ void Dipole::Boost() {
 void Dipole::BoostNLO(ATOOLS::Vec4D &p) {
   p_Pboost->Boost(p);
   p_rotate.RotateBack(p);
-  // RandomRotate(p);
   p_boost.BoostBack(p);
   // PRINT_VAR(p_boost.PL());
 }
@@ -230,14 +225,11 @@ bool Dipole::BoostNLO() {
     }
     Vec4D Q;
     Q = m_bornmomenta[0] + m_bornmomenta[1] - m_photonSum;
-    // if(Q.Abs2() > )
     double sp = Q * Q;
     double zz = sqrt(sp) / 2.;
     double z = zz * sqrt((sp - sqr(m_masses[0] - m_masses[1])) * (sp - sqr(m_masses[0] + m_masses[1]))) / sp;
     double m1 = m_masses[0];
     double m2 = m_masses[1];
-    // m_newmomenta[0] = {zz, 0, 0, z};
-    // m_newmomenta[1] = {zz, 0, 0, -z};
     double signz = m_bornmomenta[0][3]>0?1:-1;
     double lamCM = 0.5*sqrt(Lambda(Q.Abs2(),m1*m1,m2*m2)/Q.Abs2());
     double E1 = lamCM*sqrt(1+m1*m1/sqr(lamCM));
@@ -262,35 +254,17 @@ bool Dipole::BoostNLO() {
     if (m_dipolePhotons.size() == 0) return true;
     m_photonSum*=0;
     for(auto &k: m_dipolePhotons) m_photonSum+=k;
-    // if (m_dipolePhotons.size() != 1){
-    //   msg_Error()<<"Wrong Photon multiplicity in BoostNLO \n"
-    //              <<"Photon vector size: "<<m_dipolePhotons.size()<<std::endl
-    //              <<"Photons Generated: "<<m_Nphotons<<std::endl;
-    // }
-    // if(!IsEqual(m_dipolePhotons[0],m_photonSum)){
-    //   msg_Error()<<"Wrong photon momentum in "<<METHOD<<std::endl;
-    // }
-    // Check that the final state fermions
-    // are in their own restframe;
-    // m_ranTheta = acos(0.99999*(1.-2.*ran->Get()));
     m_ranPhi = ran->Get()*2.*M_PI;
     double s = (m_momenta[0]+m_momenta[1]).Abs2();
     double t = (m_momenta[0]-m_momenta[0]).Abs2();
     Vec4D Q = m_bornmomenta[0]+m_bornmomenta[1];
     m_ranTheta = acos((m_bornmomenta[0]+m_bornmomenta[1]).CosTheta());
     Poincare boost(m_bornmomenta[0]+m_bornmomenta[1]);
-    // Poincare boost(m_newmomenta[0]+m_newmomenta[1]);
-    // boost.Boost(m_photonSum);
     double x = 1./(1-m_photonSum.E());
     double y = 1./(1. + m_photonSum.E()/m_photonscale + 0.25*m_photonSum*m_photonSum/m_photonscale/m_photonscale);
     double sprim =(Q).Abs2()*y;
     Vec4D preboostk = m_photonSum;
-    // if(IsBad(sprim)) return  false;
-    // double m1 = m_momenta[0].Mass();
-    // double m2 = m_momenta[1].Mass();
-    // Vec4D rref = Q-m_photonSum;
     MakePair(sqrt(sprim), m_momenta[0], m_momenta[1]);
-    // PHASIC::CE.Isotropic2Momenta(rref, m1*m1, m2*m2,m_momenta[0], m_momenta[1],ran->Get(), ran->Get());
     Vec4D qqk = m_momenta[0] + m_momenta[1] + m_photonSum;
     p_Pboost = new Poincare(qqk);
     Vec4D ref = m_bornmomenta[0];
@@ -301,17 +275,11 @@ bool Dipole::BoostNLO() {
     for (size_t i = 0; i < 2; ++i)
     {
       BoostNLO(m_momenta[i]);
-      // p_boost.Boost(m_momenta[i]);
-      // p_rotate.Rotate(m_momenta[i]);
       m_newmomenta[i]=m_momenta[i];
     }
-    // m_eikmomentum = m_momenta;
     m_photonSum*=0.;
     for (auto &k : m_dipolePhotons) {
       BoostNLO(k);
-      // p_Pboost->Boost(k);
-      // // p_rotate.Rotate(k);
-      // p_boost.BoostBack(k);
       m_photonSum+=k;
     }
     if (p_Pboost) delete p_Pboost;
@@ -325,10 +293,6 @@ bool Dipole::BoostNLO() {
         }
       }
     }
-    // if(IsBad(m_newmomenta[0]) || IsBad(m_newmomenta[1]) ){
-    //   msg_Error()<<"NLO Boost Failed"<<std::endl;
-    //   return false;
-    // }
     return true;
   }
   return true;
@@ -345,8 +309,6 @@ void Dipole::MakePair(double cms, Vec4D &p1, Vec4D &p2) {
   double beta =  sqrt(beta2);
   double eta1 = (s + sqr(mass1) - sqr(mass2)) / s;
   double eta2 = (s - sqr(mass1) + sqr(mass2)) / s;
-  // p1 = {E * eta1, 0, 0, beta * E};
-  // p2 = {E * eta2, 0, 0, -beta * E};
   double lamCM = 0.5*sqrt(Lambda(s,mass1*mass1,mass2*mass2)/s);
   double E1 = lamCM*sqrt(1+mass1*mass1/sqr(lamCM));
   double E2 = lamCM*sqrt(1+mass2*mass2/sqr(lamCM));
@@ -354,7 +316,6 @@ void Dipole::MakePair(double cms, Vec4D &p1, Vec4D &p2) {
   p2 =  {E2, 0, 0, -lamCM};
   Poincare boost(p1+p2);
   boost.Boost(m_photonSum);
-  // p2 = P-p1;
 }
 
 
@@ -490,7 +451,6 @@ bool Dipole::IsDecayAllowed(){
     int diff = fabs(m_flavs[0].Kfcode() -m_flavs[1].Kfcode());
     if(diff==1) return true;
     else return false;
-    // if(m_flavs[1])
   }
   else{
     if(m_flavs[0] == m_flavs[1].Bar() ) return true;

@@ -8,8 +8,6 @@
 #include <memory>
 
 // namespace PHASIC{
-//   class Color_Correlated_ME2;
-// }
 
 namespace YFS{
 
