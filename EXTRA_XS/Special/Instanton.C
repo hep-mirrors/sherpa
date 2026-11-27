@@ -537,9 +537,17 @@ XS_instanton::XS_instanton(const External_ME_Args& args) : ME2_Base(args)
 
 /*!
   Fills the gg, qg, qq and qqbar tables: from the run card where given,
-  otherwise from the built-in tables of the selected model.
+  otherwise from the built-in tables of the selected model.  The former
+  single table INSTANTON_XSECS has different columns and is rejected rather
+  than ignored.
 */
 void XS_instanton::InitialiseTables() {
+  Settings& s = Settings::GetMainSettings();
+  s.DeclareMatrixSettingsWithEmptyDefault({ "INSTANTON_XSECS" });
+  if (!s["INSTANTON_XSECS"].GetMatrix<double>().empty())
+    THROW(fatal_error,"INSTANTON_XSECS is no longer supported; give the tables "
+	  "per channel as INSTANTON_XSECS_GG, _QG, _QQ, _QQBAR, with rows "
+	  "(sqrt(s'), sigma, 1/rho, alpha_s, <n_g>, P(c cbar), P(b bbar)).");
   const std::string names[4] = { "gg", "qg", "qq", "qqbar" };
   const std::string tags[4]  = { "INSTANTON_XSECS_GG", "INSTANTON_XSECS_QG",
 				 "INSTANTON_XSECS_QQ", "INSTANTON_XSECS_QQBAR" };
