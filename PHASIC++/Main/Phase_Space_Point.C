@@ -270,7 +270,6 @@ bool Phase_Space_Point::DefineISRKinematics(Process_Integrator *const process) {
                                  p_isrhandler->Upper2() * (1. - yfseps));
       p_isrhandler->SetSprimeMin(m_smin);
     }
-    p_isrhandler->SetPole(m_sprime);
     p_isrhandler->SetLimits(m_beamykey[2]);
     if (m_yfsresonance) m_isrspkey[4] = 0.0;
     if (m_yfspoint) m_isrspkey[3] = m_sprime;
