@@ -250,6 +250,22 @@ ratio is divided by ``1-M^2/Q^2`` to preserve the sampled-z measure.
 The same correction enters the veto bound and PDF variations. Other
 kernels and massive incoming legs retain their existing prescription.
 
+For fixed-scale VV1S0 IF and II tests with PDF rescaling enabled,
+``SHOWER: VV1S0_IF_PDF_PROPOSAL: true`` and
+``VV1S0_II_PDF_PROPOSAL: true`` use a piecewise envelope of the beam gluon
+PDF to sample z. Both default to ``false`` and require a positive
+``SHOWER: FIXED_PDF_SCALE2``. The II proposal also clips the massive endpoint.
+The integral, sampled z and pointwise veto bound use the same envelope;
+physical kernels and normalization are unchanged within the retained support.
+
+These are experimental fixed-scale proposals, not a running-PDF-scale mode.
+Each calculator caches a 256-bin table per beam, using 17 PDF evaluations
+per bin at initialization. Tables are rebuilt if the PDF pointer or beam
+rescaling factor changes. The numerical envelope includes a safety margin;
+an evaluated PDF ratio above the envelope raises an error. A finite grid
+does not establish a rigorous bound for arbitrary PDFs. Validate the PDF
+configuration and benchmark accepted events per CPU time before large runs.
+
 Likewise, the splitting kinematic can be biased using:
  - ``SHOWER: ENHANCE``, for flat enhancement
  - ``SHOWER: ENHANCE_FUNCTION`` with the same convention of the hard-event
