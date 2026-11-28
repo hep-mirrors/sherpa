@@ -89,6 +89,12 @@ public:
     // Comix-Spinoren (Helizitätsbasis im Labor), Reihenfolge [h=-1, h=+1]
     static Polarization_Spinor_Basis FromComix(const ATOOLS::Vec4D& p, double M2,
                                              int masssign, bool anti, bool out);
+    static Polarization_Spinor_Basis HelicityBasis(const ATOOLS::Vec4D& p_frame, double M2,
+                                               int masssign, bool anti, bool out);
+    void ApplyRigidityPhase(const ATOOLS::Vec4D& p_frame);
+
+    std::vector<std::vector<Complex>> BasisTrafoTensor(const Polarization_Spinor_Basis& old, bool chk) const;
+
     // Konstruktor ohne expliziten Referenzimpuls
     Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,double M2,bool anti = false,bool out = false);
 
