@@ -251,7 +251,7 @@ const{
       beta = Beta(signalblob, prod_amps, current_refsystem);
     }
     polweights.push_back(Calculation(signalblob, prod_amps, decay_matrices, default_polarization_vectors,
-                                     default_spinors, beta, current_refsystem));
+                                     default_spinors, beta, current_refsystem, apply_decays));
   }
   return polweights;
 }
@@ -366,13 +366,15 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
                                                              std::map<int, METOOLS::Polarization_Vector>& default_polarization_vectors,
                                                              //std::map<int, METOOLS::Polarization_Spinor_Basis>& default_spinors,
                                                              SpinorMap& default_spinors,
-                                                             ATOOLS::Vec4D beta, std::string refsystem) const {
+                                                             ATOOLS::Vec4D beta, std::string refsystem, bool apply_decays) const {
 
   // pol_amps is copy of prod_amps
+  apply_decays = false;
   METOOLS::Amplitude2_Tensor* pol_amps = new METOOLS::Amplitude2_Tensor(*prod_amps);
   //pol_amps->Print(std::cout, "POL_AMPS");
   //pol_amps->PrintStructure(std::cout, "POL_AMPS", 0);
   std::vector<METOOLS::Decay_Matrix> trafo_decay_matrices = std::vector<METOOLS::Decay_Matrix>();
+  
   ATOOLS::Vec4D new_ref_mom(m_new_refmom);
   bool require_trafo = false;
 
@@ -463,7 +465,9 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         default_spinors.erase(number);
         default_spinors.emplace(number,
         METOOLS::Polarization_Spinor_Basis::FromComix(mom, ATOOLS::sqr(fl.Mass()), fl.MassSign(), anti, out));
-
+        
+        //std::vector<METOOLS::Decay_Matrix> trafo_decay_matrices = none;
+  
         //debug -----------------------
        /* bool m_debug_spinors = false;
         if (m_debug_spinors) {
@@ -577,10 +581,11 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         }
         // basis transformation
         coeff_in = new_spinor_pair.BasisTrafoTensor(it->second, m_pol_checks);
-        bool m_pol_checks = false;
+        bool m_pol_checks = true;
         //std::cerr << "CHK refsystem=" << refsystem << " helicity=" << m_helicitybasis
           //<< " beta=" << beta << " checks=" << m_pol_checks << std::endl;
           const auto& old_basis = default_spinors.at(number);
+          
 if (m_pol_checks) {
   CheckSpinorBasis(new_spinor_pair, mom, M2, number);              // Dirac + Norm, mom jetzt im Lab
   CheckSpinorBasis(old_basis, mom, M2, number);
@@ -721,7 +726,7 @@ if (m_pol_checks) {
                  << "Trace = " << pol_amps->Trace() << std::endl;
       ++n_dump;
     }
-  }*/
+  }
   //}
   // Multiplication of production tensor and decay matrices to get the actual polarized matrix elements
   if (!decay_matrices.empty()){
@@ -730,12 +735,19 @@ if (m_pol_checks) {
       pol_amps->Multiply(pointer_to_Decay_Matrix);
       delete pointer_to_Decay_Matrix;
     }
+  }*/
+  if (apply_decays && !decay_matrices.empty()) {
+  for (const auto & current_trafo_decay_matrix : trafo_decay_matrices) {
+    METOOLS::Decay_Matrix* pointer_to_Decay_Matrix = new METOOLS::Decay_Matrix(current_trafo_decay_matrix);
+    pol_amps->Multiply(pointer_to_Decay_Matrix);
+    delete pointer_to_Decay_Matrix;
   }
+}
   // Labeling the polarized matrix elements and storing results in p_polweights
   PolWeights_Map* polWeightMap = new METOOLS::PolWeights_Map(pol_amps, m_trans_mode, m_customweights,
-                                                             m_singlepol_channel, m_pol_checks);
+                                                             m_singlepol_channel, m_pol_checks && apply_decays);
   //bool m_pol_checks=true;
-  if (m_pol_checks) Tests((*signalblob)["ATensor"]->Get<METOOLS::Amplitude2_Tensor*>(), pol_amps);
+  if (m_pol_checks && apply_decays) Tests((*signalblob)["ATensor"]->Get<METOOLS::Amplitude2_Tensor*>(), pol_amps);
   delete pol_amps;
   return polWeightMap;
 }

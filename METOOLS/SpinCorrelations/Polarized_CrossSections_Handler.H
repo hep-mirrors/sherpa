@@ -33,6 +33,7 @@ namespace METOOLS {
     ATOOLS::Vec4D m_new_refmom;
     bool m_helicitybasis;
     bool m_pol_checks;
+    bool apply_decays = true;
 
     void InitPolSettings();
     void InitRefMoms();
@@ -44,7 +45,7 @@ namespace METOOLS {
                                          //std::map<int, METOOLS::Polarization_Spinor_Basis>& default_spinors, 
                                          SpinorMap& default_spinors,
                                          ATOOLS::Vec4D beta,
-                                         std::string refsystem) const;
+                                         std::string refsystem, bool apply_decays) const;
     void Tests(const METOOLS::Amplitude2_Tensor* amps, const METOOLS::Amplitude2_Tensor* trafo_pol_amps) const;
 
   public:
