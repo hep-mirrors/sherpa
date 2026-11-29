@@ -816,7 +816,7 @@ int Sudakov::Generate(Parton *split,Parton *spect,
                                             beamIdx,
                                             0);
           if (!std::isfinite(num) || !std::isfinite(den) || den == 0.0 || num == -1 || den == -1) {
-            msg_Error() << METHOD << ": bad GetXPDF num="<<num<<" den="<<den<<", skipping transition\n";
+            // msg_Error() << METHOD << ": bad GetXPDF num="<<num<<" den="<<den<< " at scale Q2: " << pdf_scale << " at z " << (1 + sqr(tr_mass) / tr_Q2) * eta<< ", skipping transition\n";
             continue;
           }
           tr_phw = num / den / (1 + sqr(tr_mass) / tr_Q2);

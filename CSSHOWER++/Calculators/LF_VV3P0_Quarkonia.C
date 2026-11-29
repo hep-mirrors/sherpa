@@ -231,6 +231,9 @@ double LF_VV3P0_Quarkonia_II::operator()(
   // ConstructIIDipole invariant; independent of the evolution scheme.
   const double V = (Q2-M2-mb2)*y/z-M2;
   if (IsBad(V) || !(V >= z*M2/(1-z))) return 0.;
+  // Exclude impossible massless-incoming recoil before weighted acceptance.
+  if (mb2 == 0. && p_ms->Mass2(m_flavs[0]) == 0. &&
+      p_ms->Mass2(m_flavs[1]) == 0. && (V+M2)*(1-z-y) < M2) return 0.;
   const double u = M2/(V+M2), v = V/(V+M2);
   // Cross the time-like density at s=-V, x=1-1/z. This positive form
   // retains the physical quarkonium mass and avoids polynomial cancellation.
