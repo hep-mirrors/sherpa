@@ -17,7 +17,8 @@
 using namespace METOOLS;
 using namespace ATOOLS;
 
-namespace {
+namespace { // a lot of fuctions for tests -> delete afterwards/check what is useful and 
+  // implement it properly
   void CheckUnitary(const std::vector<std::vector<Complex> >& c, int number)
   {
     for (size_t i = 0; i < 2; ++i) for (size_t j = 0; j < 2; ++j) {
@@ -570,30 +571,26 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
           momboost.BoostBack(mom);    
         }
 
-        
         auto it = default_spinors.find(number);
 
         if (it == default_spinors.end()) {
-          //METOOLS::Polarization_Spinor_Basis default_basis(mom, mom.Abs2(), anti, false);
-          //it = default_spinors.emplace(number, std::move(default_basis)).first;
           THROW(fatal_error,
           "default_spinors: no basis found for particle number");
         }
         // basis transformation
         coeff_in = new_spinor_pair.BasisTrafoTensor(it->second, m_pol_checks);
-        bool m_pol_checks = true;
-        //std::cerr << "CHK refsystem=" << refsystem << " helicity=" << m_helicitybasis
-          //<< " beta=" << beta << " checks=" << m_pol_checks << std::endl;
-          const auto& old_basis = default_spinors.at(number);
+        bool m_pol_checks = false;
+        
+        const auto& old_basis = default_spinors.at(number);
           
-if (m_pol_checks) {
-  CheckSpinorBasis(new_spinor_pair, mom, M2, number);              // Dirac + Norm, mom jetzt im Lab
-  CheckSpinorBasis(old_basis, mom, M2, number);
-  CheckH(old_basis, "old"); CheckH(new_spinor_pair, "new");
-  CheckUnitary(coeff_in, number);
-  if (m_helicitybasis && refsystem == "Lab") CheckDiagonalPhases(coeff_in, number);
-  chk.push_back(SpinorChk(default_spinors.at(number), new_spinor_pair, coeff_in, anti));
-}
+        if (m_pol_checks) {
+            CheckSpinorBasis(new_spinor_pair, mom, M2, number);              // Dirac + Norm, mom jetzt im Lab
+            CheckSpinorBasis(old_basis, mom, M2, number);
+            CheckH(old_basis, "old"); CheckH(new_spinor_pair, "new");
+            CheckUnitary(coeff_in, number);
+            if (m_helicitybasis && refsystem == "Lab") CheckDiagonalPhases(coeff_in, number);
+            chk.push_back(SpinorChk(default_spinors.at(number), new_spinor_pair, coeff_in, anti));
+          }
   
         coeff_out = std::vector<std::vector<Complex>>(coeff_in);
         // determine complex conjugate coefficients
@@ -667,20 +664,7 @@ if (m_pol_checks) {
     bool m_pol_checks = false;
     if (m_pol_checks) CheckSingletTrafo(chk);
     // Transformation of production tensor
-    //static int n_dump = 0;
-    //const bool dump = (n_dump < 8);
-
-    // 1. Dump VOR der Transformation
-    /*if (dump) {
-        std::ostringstream before;
-        pol_amps->Print(before, "pol_amps VOR PolBasisTrafo");
-
-         msg_Info() << "\n===== [dump " << n_dump
-               << "] VOR Trafo =====\n"
-               << before.str()
-               << "Trace = " << pol_amps->Trace()
-               << std::endl;
-    }*/
+    
     if (require_trafo) pol_amps->PolBasisTrafo(coeff_vec, conj_coeff_vec, 0);
   }
   else trafo_decay_matrices = std::vector<METOOLS::Decay_Matrix>(decay_matrices);
@@ -688,44 +672,19 @@ if (m_pol_checks) {
     THROW(fatal_error, "Vector of decay matrices does not contain the same hard decaying particles as the given "
                        "production tensor!")
   }
-    // 3. Dump NACH der Transformation
-   /*if (dump) {
-    std::ostringstream after;
-    pol_amps->Print(after, "pol_amps NACH PolBasisTrafo");
-
-    msg_Info() << "\n===== [dump " << n_dump
-               << "] NACH Trafo =====\n"
-               << after.str()
-               << "Trace = " << pol_amps->Trace()
-               << std::endl;
-
-    ++n_dump;
-    }*/
+   
+ 
       // Transformation of production tensor
    // static int n_dump = 0;
     //const bool dump = (n_dump < 8);            // erste Aufrufe: Lab und COM von ~4 Ereignissen
 
-    /*if (dump) {
-      std::ostringstream before;
-      pol_amps->Print(before, "pol_amps VOR PolBasisTrafo");
-      msg_Info() << "\n===== [dump " << n_dump << "] VOR Trafo =====\n" << before.str()
-                 << "Trace = " << pol_amps->Trace() << std::endl;
-    }
-
+    /*
     if (require_trafo) pol_amps->PolBasisTrafo(coeff_vec, conj_coeff_vec, 0);
     else trafo_decay_matrices = std::vector<METOOLS::Decay_Matrix>(decay_matrices);
   if (trafo_decay_matrices.size()!=decay_matrices.size()){
     THROW(fatal_error, "Vector of decay matrices does not contain the same hard decaying particles as the given "
                        "production tensor!")
   }
-
-    if (dump) {
-      std::ostringstream after;
-      pol_amps->Print(after, "pol_amps NACH PolBasisTrafo");
-      msg_Info() << "\n===== [dump " << n_dump << "] NACH Trafo =====\n" << after.str()
-                 << "Trace = " << pol_amps->Trace() << std::endl;
-      ++n_dump;
-    }
   }
   //}
   // Multiplication of production tensor and decay matrices to get the actual polarized matrix elements
@@ -741,8 +700,8 @@ if (m_pol_checks) {
     METOOLS::Decay_Matrix* pointer_to_Decay_Matrix = new METOOLS::Decay_Matrix(current_trafo_decay_matrix);
     pol_amps->Multiply(pointer_to_Decay_Matrix);
     delete pointer_to_Decay_Matrix;
+    }
   }
-}
   // Labeling the polarized matrix elements and storing results in p_polweights
   PolWeights_Map* polWeightMap = new METOOLS::PolWeights_Map(pol_amps, m_trans_mode, m_customweights,
                                                              m_singlepol_channel, m_pol_checks && apply_decays);
