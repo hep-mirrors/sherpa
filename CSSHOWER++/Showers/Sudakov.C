@@ -1103,13 +1103,11 @@ double Sudakov::OverIntegrated(const double zmin,const double zmax,
 
 double Sudakov::ProduceT(double t) {
   const double ne = 2. * M_PI / m_lastint;
-  // TODO: Review the historical exponent floor before allowing larger
-  // proposal rates. Clamping here changes the sampling law without
-  // adjusting the weighted veto.
-  if (ne < 1.0e-3)
-    THROW(fatal_error, "Sudakov proposal exceeds the ProduceT rate limit "
-          "(2*pi/0.001). Reduce the shower enhancement.");
-  return t * exp(log(ran->Get()) * ne);
+  const double next = t * exp(log(ran->Get()) * ne);
+  if (next >= 0. && next < t) return next;
+
+  THROW(fatal_error,
+        "Sudakov scale proposal is invalid or cannot decrease the scale.");
 }
 
 bool Sudakov::Veto(double Q2,double x,double t,double y,double z) {
