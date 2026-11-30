@@ -33,3 +33,7 @@ sherpa_create_git_info(BeamMain ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINA
 add_library(BeamMain ${SHERPA_SUBLIB_TYPE} ${BeamMain_SOURCES} ${CMAKE_CURRENT_BINARY_DIR}/Git_Info.C )
 sherpa_handle_shared_library(BeamMain BeamMain)
 add_dependencies(BeamMain BeamMain_Git_Info)
+
+if (SHERPA_ENABLE_NUFLUX)
+  target_link_libraries(BeamMain PRIVATE Nuflux::Nuflux)
+endif()

@@ -757,6 +757,7 @@ bool Initialization_Handler::InitializeThePDFs()
   Settings& settings = Settings::GetMainSettings();
   // Load all necessary PDF libraries and check that they are available
   LoadPDFLibraries(settings);
+  for (size_t i = 0; i < 2; ++i) p_beamspectra->GetBeam(i)->InitPDFs();
   // Define bunch flavours
   DefineBunchFlavours(settings);
   // Initialisation of PDF sets
@@ -1175,7 +1176,8 @@ bool Initialization_Handler::InitializeTheBeamRemnants()
   if (p_beamremnants)  delete p_beamremnants;
   p_beamremnants = new Beam_Remnant_Handler(p_beamspectra,
 					    m_remnanthandlers[isr::hard_process],
-					    m_schandlers[isr::hard_subprocess]);
+					    m_schandlers[isr::hard_subprocess],
+					    m_isrhandlers[isr::hard_process]);
   return 1;
 }
 

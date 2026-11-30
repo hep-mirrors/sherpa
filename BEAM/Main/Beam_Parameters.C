@@ -1,3 +1,4 @@
+#include "ATOOLS/Org/CXXFLAGS_PACKAGES.H"
 #include "ATOOLS/Org/Exception.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Phys/KF_Table.H"
@@ -11,6 +12,11 @@
 #include "BEAM/Spectra/Pomeron.H"
 #include "BEAM/Spectra/Reggeon.H"
 #include "BEAM/Spectra/Interpolated.H"
+#include "BEAM/Spectra/Target_Matter.H"
+#include "PDF/Main/PDF_Base.H"
+#ifdef USING__NUFLUX
+#include "BEAM/Spectra/Nuflux_Neutrinos.H"
+#endif
 
 using namespace ATOOLS;
 using namespace BEAM;
@@ -69,6 +75,10 @@ std::ostream& BEAM::operator<<(std::ostream& ostr, const beamspectrum spect)
     return ostr << "Dark Matter";
   case beamspectrum::neutrinos_from_protons:
     return ostr << "Neutrino Beam";
+  case beamspectrum::target_matter:
+    return ostr << "Target Matter";
+  case beamspectrum::neutrinos_nuflux:
+    return ostr << "Neutrino Beam (live nuflux)";
   default:
     break;
   }
@@ -114,6 +124,12 @@ Beam_Base* Beam_Parameters::InitSpectrum(const size_t& num)
     return InitializeDM_beam(num);
   case beamspectrum::neutrinos_from_protons:
     return InitializeNeutrinoFromProton(num);
+  case beamspectrum::target_matter:
+    return InitializeTargetMatter(num);
+#ifdef USING__NUFLUX
+  case beamspectrum::neutrinos_nuflux:
+    return InitializeNeutrinoNuflux(num);
+#endif
 
   default:
     break;
@@ -252,6 +268,105 @@ Beam_Base* Beam_Parameters::InitializeNeutrinoFromProton(int num)
   double  E    = m_settings["BEAM_ENERGIES"].GetTwoVector<double>()[num];
   msg_Out()<<METHOD<<" for "<<flav<<"\n";
   return new Interpolated_Neutrinos(flav, E, 1 - 2 * num);
+}
+
+#ifdef USING__NUFLUX
+Beam_Base* Beam_Parameters::InitializeNeutrinoNuflux(int num)
+{
+  Flavour flav = GetFlavour("BEAMS", num);
+  double  E    = m_settings["BEAM_ENERGIES"].GetTwoVector<double>()[num];
+  msg_Out()<<METHOD<<" for "<<flav<<"\n";
+  return new Nuflux_Neutrinos(flav, E, 1 - 2 * num);
+}
+#endif
+
+void Beam_Parameters::AddTargetComponent(
+    double N, double Z, double A, const std::string& set,
+    const std::string& default_set, double enhance,
+    std::vector<double>& weight, std::vector<double>& drawweight,
+    std::vector<Flavour>& flavour, std::vector<size_t>& group,
+    std::vector<std::string>& group_set,
+    std::vector<bool>& group_isospin_swap)
+{
+  if (Z <= 0. || A <= 0. || Z > A)
+    THROW(fatal_error,
+          "TARGET_MATTER: require 0 < Z <= A (got Z=" + ToString(Z) +
+              ", A=" + ToString(A) + ").");
+  const std::string pdfset = set.empty() ? default_set : set;
+  const long particle = PDF::PDFSetParticleCode(pdfset);
+  const size_t g = group_set.size();
+  group_set.push_back(pdfset);
+  group_isospin_swap.push_back(particle < 1000000000);
+  if (Z > 0.) {
+    weight.push_back(N * Z);
+    drawweight.push_back(N * Z * enhance);
+    flavour.push_back(Flavour(kf_p_plus));
+    group.push_back(g);
+  }
+  if (A - Z > 0.) {
+    weight.push_back(N * (A - Z));
+    drawweight.push_back(N * (A - Z) * enhance);
+    flavour.push_back(Flavour(kf_n));
+    group.push_back(g);
+  }
+}
+
+Beam_Base* Beam_Parameters::InitializeTargetMatter(int num)
+{
+  double beam_energy =
+      m_settings["BEAM_ENERGIES"].GetTwoVector<double>()[num];
+  double beam_polarization =
+      m_settings["BEAM_POLARIZATIONS"].GetTwoVector<double>()[num];
+  std::string default_set =
+      m_settings["PDF_SET"].GetTwoVector<std::string>()[num];
+
+  InitializeFlav(kf_p_plus);
+  InitializeFlav(kf_n);
+
+  std::vector<double> weight;
+  std::vector<double> drawweight;
+  std::vector<Flavour> flavour;
+  std::vector<size_t> group;
+  std::vector<std::string> group_set;
+  std::vector<bool> group_isospin_swap;
+
+  if (m_settings["TARGET_MATTER"]["COMPONENTS"].IsSetExplicitly()) {
+    for (auto& comp : m_settings["TARGET_MATTER"]["COMPONENTS"].GetItems()) {
+      double N = comp["N"].SetDefault(1.).Get<double>();
+      double Z = comp["Z"].SetDefault(-1.).Get<double>();
+      double A = comp["A"].SetDefault(-1.).Get<double>();
+      std::string set = comp["PDF_SET"].SetDefault("").Get<std::string>();
+      double enhance = comp["ENHANCE"].SetDefault(1.).Get<double>();
+      AddTargetComponent(N, Z, A, set, default_set, enhance, weight,
+                          drawweight, flavour, group, group_set,
+                          group_isospin_swap);
+    }
+  } else {
+    double Z = m_settings["TARGET_MATTER"]["Z"].SetDefault(-1.).Get<double>();
+    double A = m_settings["TARGET_MATTER"]["A"].SetDefault(-1.).Get<double>();
+    AddTargetComponent(1., Z, A, "", default_set, 1., weight, drawweight,
+                        flavour, group, group_set, group_isospin_swap);
+  }
+
+  double W = 0.;
+  for (double w : weight) W += w;
+  if (W <= 0.)
+    THROW(fatal_error, "TARGET_MATTER: no valid target species configured.");
+
+  double P = 0.;
+  for (double p : drawweight) P += p;
+  if (P <= 0.)
+    THROW(fatal_error, "TARGET_MATTER: all species have ENHANCE <= 0.");
+
+  std::vector<double> true_fraction(weight.size()), probability(weight.size());
+  for (size_t i = 0; i < weight.size(); ++i) {
+    true_fraction[i] = weight[i] / W;
+    probability[i] = drawweight[i] / P;
+  }
+
+  return new Target_Matter(true_fraction, probability, flavour, group,
+                            group_set, group_isospin_swap,
+                            num, beam_energy, beam_polarization, 1 - 2 * num);
 }
 
 
@@ -397,6 +512,12 @@ bool Beam_Parameters::SpecifySpectra()
       m_beamspec[num] = beamspectrum::DM;
     else if (bs == "Neutrinos")
       m_beamspec[num] = beamspectrum::neutrinos_from_protons;
+    else if (bs == "TargetMatter")
+      m_beamspec[num] = beamspectrum::target_matter;
+#ifdef USING__NUFLUX
+    else if (bs == "Neutrinos_Nuflux")
+      m_beamspec[num] = beamspectrum::neutrinos_nuflux;
+#endif
     else
       m_beamspec[num] = beamspectrum::unknown;
   }

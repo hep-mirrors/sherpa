@@ -10,8 +10,9 @@ using namespace ATOOLS;
 Beam_Remnant_Handler::Beam_Remnant_Handler(
         BEAM::Beam_Spectra_Handler* const beam,
         REMNANTS::Remnant_Handler* const  remnants,
-        Soft_Collision_Handler* const     softcollisions)
-    : p_remnants(remnants), p_bunchremnants(nullptr),
+        Soft_Collision_Handler* const     softcollisions,
+        PDF::ISR_Handler* const           isr)
+    : p_remnants(remnants), p_bunchremnants(nullptr), p_isr(isr),
       p_shrimps(softcollisions ? softcollisions->GetShrimps() : nullptr),
       p_beam(beam), m_bunchrescatter(false), m_fill(true), m_vmode(false)
 {
@@ -167,8 +168,13 @@ Blob * Beam_Remnant_Handler::FillBunchBlob(int beam,Particle * particle)
   // Intact beam: monochromatic beam where the particle is the beam
   // itself.  For spectral beams (On() == true) the particle is a
   // bunch parton and we need to construct the beam + remnant below.
-  if (particle->Flav()==p_beam->GetBeam(beam)->Beam() &&
-      !p_beam->GetBeam(beam)->On()) {
+  const BEAM::Beam_Base* const beambase = p_beam->GetBeam(beam);
+  const bool sameflav = beambase->IsMultiSpecies() ||
+                        particle->Flav() == beambase->Beam();
+  const bool nuflux =
+      beambase->Type() == BEAM::beamspectrum::neutrinos_nuflux ||
+      beambase->Type() == BEAM::beamspectrum::neutrinos_from_protons;
+  if (sameflav && (!beambase->On() || nuflux)) {
     Particle *p = new Particle(*particle);
     p->SetNumber(0);
     blob->AddToInParticles(p);

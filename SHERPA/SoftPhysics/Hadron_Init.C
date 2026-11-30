@@ -271,6 +271,7 @@ void Hadron_Init::Init() {
   AddHadron(kf_deuterium,   2.014    *A,2.1   ,0.,  3,0,false,true,1,"deuterium", "H$_2$");
   AddHadron(kf_helium4,     4.0026033*A,1.9049,0.,  6,0,false,true,1,"helium4",   "He$_4$");
   AddHadron(kf_carbon12,   12.0000000*A,2.7473,0., 18,0,false,true,1,"carbon12",  "C$_{12}$");
+  AddHadron(kf_oxygen16,   15.9949146*A,3.0238,0., 24,0,false,true,1,"oxygen16",  "O$_{16}$");
   AddHadron(kf_calcium40,  39.9625912*A,4.1039,0., 60,0,false,true,1,"calcium40", "Ca$_{40}$");
   AddHadron(kf_silver107, 106.905097 *A,5.6970,0.,141,0,false,true,1,"silver107", "Ag$_{107}$");
   AddHadron(kf_gold197,   196.966552 *A,6.9823,0.,237,0,false,true,1,"gold197",   "Au$_{197}$");
