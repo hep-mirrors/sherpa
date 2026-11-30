@@ -39,7 +39,8 @@ using namespace std;
 
 YFS_Process::YFS_Process
 (ME_Generators& gens, NLOTypeStringProcessMap_Map *pmap):
-  m_gens(gens), p_bornproc(NULL), p_realproc(NULL), p_virtproc(NULL),
+  m_gens(gens), p_yfs(NULL),
+  p_bornproc(NULL), p_realproc(NULL), p_virtproc(NULL),
   p_realvirtproc(NULL), p_realrealproc(NULL), p_vv(NULL),
   p_yfsvirt(NULL), p_yfsreal(NULL), p_yfsrealvirt(NULL), p_yfsrealreal(NULL),
   p_yfsvv(NULL)
@@ -51,13 +52,15 @@ YFS_Process::YFS_Process
 }
 
 YFS_Process::~YFS_Process() {
+  // CalculateTotalXSec borrows the born process's integrator. Otherwise the
+  // integrator created by Process_Base is still owned by the base class.
+  if (p_bornproc && p_int == p_bornproc->Integrator()) p_int = NULL;
   if (p_bornproc) delete p_bornproc;
   if (p_realproc) delete p_realproc;
   if (p_virtproc) delete p_virtproc;
   if (p_realrealproc) delete p_realrealproc;
   if (p_realvirtproc) delete p_realvirtproc;
   if (p_vv) delete p_vv;
-  if (p_int) delete p_int;
   // ME providers for this process's YFS corrections; the shared NLO_Base only
   // borrows them, so they are released here.
   if (p_yfsvirt) delete p_yfsvirt;
@@ -73,7 +76,6 @@ YFS_Process::~YFS_Process() {
   // Initialization_Handler, so deleting it here was a double free as soon as
   // there was more than one process.
   if (p_apmap) delete p_apmap;
-  if (p_gen) delete p_gen;
 }
 
 namespace {
@@ -484,6 +486,7 @@ Process_Base* YFS_Process::InitProcess
 bool YFS_Process::CalculateTotalXSec(const std::string &resultpath,
                                      const bool create)
 {
+  if (p_int != p_bornproc->Integrator()) delete p_int;
   p_int = p_bornproc->Integrator();
   p_int->Reset();
   auto psh = p_int->PSHandler();
@@ -804,12 +807,6 @@ void YFS_Process::SetSelector(const Selector_Key &key)
   for (size_t n(0); n < m_realnprocs.size(); ++n)
     if (m_realnprocs[n]) m_realnprocs[n]->SetSelector(key);
   if (p_realvirtproc) p_realvirtproc->SetSelector(key);
-}
-
-void YFS_Process::SetGenerator(ME_Generator_Base *const gen)
-{
-  PRINT_INFO("HERE");
-  p_gen = gen;
 }
 
 
