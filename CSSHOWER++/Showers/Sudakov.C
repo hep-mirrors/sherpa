@@ -499,7 +499,7 @@ int Sudakov::Generate(Parton *split,Parton *spect,
     p_split->SetForcedSplitting(false);
     if (m_forced_splittings &&
 	p_split->GetType()==pst::IS &&
-	t<sqr(p_split->GetFlavour().HadMass()) && t>Max(t0,kt2win)) {
+  t<sqr(p_split->GetFlavour().HadMass()) && t>Max(m_k0sqi[0],kt2win)) {
       if (FixOne(Flavour(kf_gluon),p_split->GetFlavour(),
 		 p_spect->GetType()==pst::IS ? cstp::II : cstp::IF)) {
 	t     = sqr(p_split->GetFlavour().HadMass());
