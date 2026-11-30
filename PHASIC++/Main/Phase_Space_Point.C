@@ -236,26 +236,6 @@ bool Phase_Space_Point::DefineISRKinematics(Process_Integrator *const process) {
   if (p_yfshandler->HasISR() && p_yfshandler->LeptonHadron())
     return DefineLeptonHadronYFSKinematics(process);
   if(p_yfshandler->HasISR()){
-    // p_isrchannels reads its s'-bound keys (smin/smax/pole) from the shared
-    // "ISR::s'" Info_Key, which ISR_Handler::SetLimits() populates from
-    // m_splimits[] -- normally done by the p_isrhandler->On() block above,
-    // which is skipped here whenever there is no generic PDF-based ISR
-    // handler active (e.g. PDF_LIBRARY: None), the usual YFS-only setup.
-    // Without this, GeneratePoint() reads an uninitialised key and returns
-    // nan from the very first event -- harmless with a monochromatic beam
-    // (m_sprime is constant, so whatever the key defaults to happens not to
-    // matter), but fatal once BEAM_SPECTRA makes m_sprime vary event by
-    // event. m_sprime here is already the correct per-event value from
-    // DefineBeamKinematics(), so this mirrors the On() block using it rather
-    // than a fixed nominal energy.
-    /*
-      YFS: NO_PHOTON_REGION point (KKMC KKee2f MapPlus): with probability
-      P0 = (eps/v_max)^gamma the event is the no-photon point v = 0, s' = s;
-      otherwise the s' channels sample v >= eps only. CalculateWeight puts
-      1/P0 or 1/(1 - P0) on the weight, ISR::Weight the region's integral B.
-      gamma is the last event's ISR dipole exponent (any P0 in (0,1) is
-      unbiased, as long as the weight uses the P0 of the choice).
-    */
     m_yfspoint = false;
     m_yfsp0 = 0.;
     double yfseps(0.);
@@ -270,7 +250,9 @@ bool Phase_Space_Point::DefineISRKinematics(Process_Integrator *const process) {
                                  p_isrhandler->Upper2() * (1. - yfseps));
       p_isrhandler->SetSprimeMin(m_smin);
     }
+    const double yfssprimemax(p_isrhandler->SprimeMax());
     p_isrhandler->SetLimits(m_beamykey[2]);
+    SetYFSSprimeKeys(yfssprimemax);
     if (m_yfsresonance) m_isrspkey[4] = 0.0;
     if (m_yfspoint) m_isrspkey[3] = m_sprime;
     else p_isrchannels->GeneratePoint();
@@ -311,15 +293,15 @@ bool Phase_Space_Point::DefineISRKinematics(Process_Integrator *const process) {
                                process->Process()->Selected()->Flavours());
 }
 
+void Phase_Space_Point::SetYFSSprimeKeys(const double yfssprimemax) {
+  const double lightcone_s(m_isrspkey[2]);
+  if (!(lightcone_s > 0.)) return;
+  m_isrspkey[1] = Min(yfssprimemax, m_isrspkey[1] * m_sprime / lightcone_s);
+  m_isrspkey[2] = m_sprime;
+}
+
 bool Phase_Space_Point::DefineLeptonHadronYFSKinematics(
     Process_Integrator *const process) {
-  /*
-    Electron-ion running. The PDF block of DefineISRKinematics has sampled
-    the parton's x and left s'_pdf = (p_e + x P)^2 in m_sprime. MakeISR puts
-    the electron and the parton in the lab. The YFS channels then sample the
-    s' of the hard process, s'_hat = (1 - v_e) s'_pdf, between s_min and
-    s'_pdf. YFS takes (p_e, x P) as its beams.
-  */
   if (!p_isrhandler->On() || p_yfschannels == NULL)
     THROW(fatal_error, "YFS electron-ion running needs a PDF on the hadron "
           "and its own s' channels.");

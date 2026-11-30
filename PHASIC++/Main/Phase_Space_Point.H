@@ -67,6 +67,7 @@ namespace PHASIC {
     bool   DefineISRKinematics(Process_Integrator * process);
     bool   DefineFSRKinematics();
     bool   DefineLeptonHadronYFSKinematics(Process_Integrator *const process);
+    void   SetYFSSprimeKeys(const double yfssprimemax);
     bool   Check4Momentum();
     double YFSResonanceWeight() const;
     void   SetYFSResonance();
