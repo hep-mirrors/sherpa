@@ -7,6 +7,7 @@
 #include "METOOLS/HadronCurrents/FormFactors/K1_Decays.H"
 #include "METOOLS/HadronCurrents/FormFactors/A0_Decays.H"
 #include "METOOLS/HadronCurrents/FormFactors/K_0_800_Decays.H"
+#include "METOOLS/HadronCurrents/FormFactors/NStar_Decays.H"
 #include "ATOOLS/Org/Message.H"
 
 
@@ -70,6 +71,10 @@ void Line_Shapes::Init() {
   // phi(1020): kf_phi_1020=333, confirmed against the real
   // ATOOLS/Phys/Flavour_Tags.H.
   Add(Flavour(kf_phi_1020),      new Phi_1020_Lineshape());
+  Add(Flavour(kf_N_1440),         new N_1440_0_Lineshape());
+  Add(Flavour(kf_N_1440_plus),    new N_1440_plus_Lineshape());
+  Add(Flavour(kf_N_1535),         new N_1535_0_Lineshape());
+  Add(Flavour(kf_N_1535_plus),    new N_1535_plus_Lineshape());
   msg_Out()<<"Initialised "<<m_lineshapes.size()<<" lineshapes.\n"
 	   <<"=================================================\n";
 }
