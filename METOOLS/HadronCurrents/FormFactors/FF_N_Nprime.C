@@ -16,8 +16,10 @@ FF_N_Nprime::FF_N_Nprime(const FF_Parameters & params) :
 {
   if      (m_name=="F1prime") m_fftype = FFtype::F1prime;
   else if (m_name=="F2prime") m_fftype = FFtype::F2prime;
+  else if (m_name=="FAprime") m_fftype = FFtype::FAprime;
+  else if (m_name=="FPprime") m_fftype = FFtype::FPprime;
   else THROW(fatal_error,"FF_N_Nprime has no form factor '"+m_name+"'; use "
-             "F1prime, F2prime.");
+             "F1prime, F2prime, FAprime or FPprime.");
   ValidateModel();
 
   GeneralModel empty;
@@ -25,6 +27,11 @@ FF_N_Nprime::FF_N_Nprime(const FF_Parameters & params) :
   FixMode(md);
   m_N  = m_masses[m_pi[1]];
   m_R  = m_masses[m_pi[0]];
+  m_mpi = Flavour(kf_pi).HadMass();
+  m_s2  = std::abs(MODEL::s_model->ComplexConstant(string("csin2_thetaW")));
+  m_T3  = (m_vertex==FF_N_Nprime_vertex::Z_p) ? 0.5 : -0.5;
+  m_FA0 = 2.*md("fpi",0.093)*md("GPINR",0.)/(m_R+m_N);
+  m_MA  = md("MA_R",1.0);
 
   // p_model dangles once the owning current's setup returns, as in FF_P_X.
   p_model = NULL;
@@ -37,31 +44,31 @@ FF_N_Nprime::FF_N_Nprime(const FF_Parameters & params) :
 
 void FF_N_Nprime::FixMode(const GeneralModel & md)
 {
-  const kf_code kf0(m_flavs[m_pi[0]].Kfcode());
-  const kf_code kf1(m_flavs[m_pi[1]].Kfcode());
-
-  const bool proton_in = (kf1 == kf_p_plus);
-  const bool neutron_in = (kf1 == kf_n);
-  const bool N1440_out = (kf0 == kf_N_1440 || kf0 == kf_N_1440_plus);
-  const bool N1535_out = (kf0 == kf_N_1535 || kf0 == kf_N_1535_plus);
-
-  const bool proton_transition = proton_in && (kf0 == kf_N_1440_plus || kf0 == kf_N_1535_plus);
-  const bool neutron_transition = neutron_in && (kf0 == kf_N_1440 || kf0 == kf_N_1535);
-
-  const int boson(std::abs(int(md("BOSON", 22.))));
-  if (boson != 22)
-    THROW(fatal_error,
-          "FF_N_Nprime: only electromagnetic transitions with BOSON 22 "
-          "are supported.");
-
-  if (proton_transition)
-    m_vertex = FF_N_Nprime_vertex::gamma_p;
-  else if (neutron_transition)
-    m_vertex = FF_N_Nprime_vertex::gamma_n;
-  else
+  // m_pi = [resonance, nucleon]; as FF_N_N, the boson must match the charges
+  const Flavour R(m_flavs[m_pi[0]]), N(m_flavs[m_pi[1]]);
+  const kf_code kfR(R.Kfcode()), kfN(N.Kfcode());
+  if ((kfN!=kf_p_plus && kfN!=kf_n) ||
+      (kfR!=kf_N_1440 && kfR!=kf_N_1440_plus && kfR!=kf_N_1535 && kfR!=kf_N_1535_plus))
     THROW(fatal_error,
           "FF_N_Nprime: unsupported nucleon-to-resonance transition "
           "for the supplied particle legs.");
+  m_pos = (kfR==kf_N_1440 || kfR==kf_N_1440_plus);
+  const bool cc(R.IntCharge()!=N.IntCharge()), isp(kfN==kf_p_plus);
+  const int  boson(std::abs(int(md("BOSON", cc ? 24. : 22.))));
+  if      (boson==22 && !cc) m_vertex = isp ? FF_N_Nprime_vertex::gamma_p : FF_N_Nprime_vertex::gamma_n;
+  else if (boson==23 && !cc) m_vertex = isp ? FF_N_Nprime_vertex::Z_p : FF_N_Nprime_vertex::Z_n;
+  else if (boson==24 &&  cc) m_vertex = FF_N_Nprime_vertex::W_pn;
+  else THROW(fatal_error,"FF_N_Nprime: BOSON "+std::to_string(boson)+
+             " does not match the nucleon and resonance legs.");
+}
+
+double FF_N_Nprime::Axial(const double & Q2) const
+{
+  switch (GetModel()) {
+    case Model::Point:       return m_FA0;
+    case Model::PCAC_Dipole: return m_FA0*std::pow(1.+Q2/sqr(m_MA),-2);
+    default:                 return 0.;
+  }
 }
 
 ////////////////////////////////////////////////////////////////////////////
@@ -197,6 +204,14 @@ void FF_N_Nprime::Vector(const double & Q2,double & F1primep,double & F2primep,
 ////////////////////////////////////////////////////////////////////////////
 double FF_N_Nprime::FF_Assigner(const double & Q2) const
 {
+  // axial
+  if (m_fftype==FFtype::FAprime || m_fftype==FFtype::FPprime) {
+    double FA(Axial(Q2));
+    if      (m_vertex==FF_N_Nprime_vertex::gamma_p || m_vertex==FF_N_Nprime_vertex::gamma_n) FA = 0.;
+    else if (m_vertex==FF_N_Nprime_vertex::Z_p     || m_vertex==FF_N_Nprime_vertex::Z_n)     FA *= m_T3;
+    return m_fftype==FFtype::FAprime ? FA :
+      (m_R+m_N)*(m_R+(m_pos ? m_N : -m_N))/(Q2+sqr(m_mpi))*FA;
+  }
   // vector
   double F1primep, F2primep, F1primen, F2primen;
   Vector(Q2,F1primep, F2primep, F1primen, F2primen);
@@ -204,6 +219,9 @@ double FF_N_Nprime::FF_Assigner(const double & Q2) const
   switch (m_vertex) {
     case FF_N_Nprime_vertex::gamma_p: return Fp;
     case FF_N_Nprime_vertex::gamma_n: return Fn;
+    case FF_N_Nprime_vertex::Z_p:     return m_T3*(Fp-Fn)-2.*m_s2*Fp;
+    case FF_N_Nprime_vertex::Z_n:     return m_T3*(Fp-Fn)-2.*m_s2*Fn;
+    case FF_N_Nprime_vertex::W_pn:    return Fp-Fn;
     default:                   return 0.;
   }
 }
@@ -214,6 +232,7 @@ double FF_N_Nprime::FF_Assigner(const double & Q2) const
 
 void FF_N_Nprime::CreateF1F2Histogram() const
 {
+  if (m_fftype==FFtype::FAprime || m_fftype==FFtype::FPprime) return;
   const int nBins = 1000;
   const double Q2Min = 1.0e-4;
   const double Q2Max = 2.0;

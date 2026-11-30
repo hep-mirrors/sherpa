@@ -7,8 +7,11 @@
 #                        2 PCAC with the AFF model, 10 pion dipole
 #   PPFF (VA_N_NPi pion-pole part of the contact term, Z and W only):
 #                        0 off, 1 point, 11 rho dominance (default), 12 F1V (VFF model)
+#   RES  (VA_N_NPi RESONANCE, required): Born, Inclusive (Born + all N*), or a
+#        list written out in the current, e.g. RESONANCE: [Born, 202212];
+#        202212 N(1440) 1/2+, 102212 N(1535) 1/2-. Widen the W selector to see them.
 
-TAGS: {VFF: 11, AFF: 21, PIFF: 10, PPFF: 11, lepton: 12, nucleon: 2212, pion: 111}
+TAGS: {VFF: 11, AFF: 21, PIFF: 10, PPFF: 11, RES: Inclusive, lepton: 12, nucleon: 2212, pion: 111}
 
 EVENTS: 10k
 
@@ -44,12 +47,13 @@ PROCESSES:
       # - Boson: 22
       #   J1: {Type: VA_F_F, Indices: [2, 0]}    # electron [out in]
       #   J2: {Type: VA_N_NPi, Indices: [3, 1, 4],    # nucleon [out in], pion last
-      #         BOSON: 22, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), PION_NN_FF: $(PIFF)}
+      #         BOSON: 22, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), PION_NN_FF: $(PIFF),
+      #         RESONANCE: $(RES)}
       - Boson: 23
         J1: {Type: VA_F_F, Indices: [2, 0]}
-        J2: {Type: VA_N_NPi, Indices: [3, 1, 4], 
+        J2: {Type: VA_N_NPi, Indices: [3, 1, 4],
               BOSON: 23, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), PION_NN_FF: $(PIFF),
-              PIPOLE_FF: $(PPFF)}
+              PIPOLE_FF: $(PPFF), RESONANCE: $(RES)}
 
 # settings for now for low energies
 

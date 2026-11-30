@@ -7,18 +7,27 @@ namespace METOOLS {
   // Boson x nucleon line, fixed from the legs and BOSON in FixMode().
   enum class FF_N_Nprime_vertex {
     gamma_p = 1, gamma_n = 2,
+    Z_p     = 11, Z_n    = 12,
+    W_pn    = 21,
     unknown = 999
   };
 
 //////////////////////////////////////////////////////////////////////////
-// Electromagnetic N -> N* transition form factors.
-//
-// F1prime, F2prime: transition Dirac and Pauli form factors.
-// Proton and neutron transitions are selected using m_vertex.
-//
-// FORM_FACTOR: 0 zero, 1 point.
+// N -> N* (spin 1/2) transition form factors, combined for the boson as
+// in FF_N_N (index order m_pi = [resonance, nucleon]):
+//   F1prime, F2prime : photon F^N, Z T3 F^V - 2 s_W^2 F^N, W F^V = F^p - F^n,
+//                      with F^p (F^n) the p -> R+ (n -> R0) transition (CVC).
+//   FAprime          : photon 0, Z T3 F_A, W F_A
+//   FPprime          : PCAC, (m_R+m_N)(m_R +- m_N)/(Q^2+m_pi^2) F_A, +- = parity
+// F_A (PCAC, derived in the rotated basis of implementation_res.tex):
+//   F_A(0) = 2 f_pi F_piNR/(m_R+m_N)  (reduces to g_A for R = N),
+//   dipole in MA_R (default 1.0 GeV; approach of Lalakulich, Paschos,
+//   Piranishvili, PRD 74 (2006) 014009, arXiv:hep-ph/0602210).
+//   F_piNR is read from the model key GPINR, set by VA_N_NPi.
+// FORM_FACTOR: 0 zero, 1 point; vector 10 MAID2009_1440, 20 MAID2009_1535;
+//   axial 30 PCAC_Dipole.
 // To add a model: add an enum entry, a case in ValidateModel(),
-// and implement the model in Vector().
+// and implement the model in Vector() or Axial().
 //////////////////////////////////////////////////////////////////////////
 
   class FF_N_Nprime : public FormFactor_Base {
@@ -30,30 +39,39 @@ namespace METOOLS {
       MAID2009_1440 = 10,
 
       // N1535 20-29
-      MAID2009_1535 = 20
+      MAID2009_1535 = 20,
 
-
+      // axial 30-39
+      PCAC_Dipole = 30
     };
   protected:
     Model GetModel() const { return ModelAs<Model>(); }
     void ValidateModel() const {
+      const bool axial(m_fftype==FFtype::FAprime || m_fftype==FFtype::FPprime);
       switch (GetModel()) {
         case Model::None:
         case Model::Point:
+          return;
         case Model::MAID2009_1440:
         case Model::MAID2009_1535:
-          return;
+          if (!axial) return;
+          break;
+        case Model::PCAC_Dipole:
+          if (axial) return;
+          break;
       }
       THROW(fatal_error, "Unknown FORM_FACTOR=" + std::to_string(m_ffmodel) +
             " for FF_N_Nprime '" + m_name + "'");
     }
   private:
-    enum class FFtype { F1prime, F2prime };
+    enum class FFtype { F1prime, F2prime, FAprime, FPprime };
     FFtype       m_fftype;
     FF_N_Nprime_vertex m_vertex;
-    double      m_N, m_R;
+    double      m_N, m_R, m_mpi, m_s2, m_T3, m_FA0, m_MA;
+    bool        m_pos;
 
     void FixMode(const GeneralModel & md);
+    double Axial(const double & Q2) const;
 
     void   MAID2009_1440_p(const double & Q2,double & F1,double & F2) const;
     void   MAID2009_1440_n(const double & Q2,double & F1,double & F2) const;

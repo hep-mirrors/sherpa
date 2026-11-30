@@ -115,6 +115,16 @@ Current_Base * Exchange_ME::MakeCurrent(Scoped_Settings s,
   GeneralModel model;
   for (const auto & key: s.GetKeys()) {
     if (key=="Type" || key=="Indices") continue;
+    if (key=="RESONANCE") {
+      // VA_N_NPi: Born, Inclusive and/or kf codes, scalar or list, stored
+      // as RESONANCE_N entries RESONANCE_i (Born 0, Inclusive -1, else kf).
+      const vector<string> res(s[key].SetDefault<string>({}).GetVector<string>());
+      for (size_t i(0);i<res.size();++i)
+        model[key+"_"+ToString(i)] = res[i]=="Born" ? 0. :
+          res[i]=="Inclusive" ? -1. : ToType<double>(res[i]);
+      model[key+"_N"] = res.size();
+      continue;
+    }
     if (s[key].GetItemsCount()>1) {
       model[key+string("_abs")]   = s[key][0].GetScalarWithOtherDefault(-1.0);
       model[key+string("_phase")] = s[key][1].GetScalarWithOtherDefault(0.0);

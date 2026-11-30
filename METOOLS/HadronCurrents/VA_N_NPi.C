@@ -1,15 +1,26 @@
 #include "METOOLS/HadronCurrents/VA_N_NPi.H"
 #include "METOOLS/HadronCurrents/FormFactors/FF_N_N.H"
 #include "METOOLS/HadronCurrents/FormFactors/FF_N_NPi.H"
+#include "METOOLS/HadronCurrents/FormFactors/FF_N_Nprime.H"
+#include "METOOLS/HadronCurrents/FormFactors/NStar_Decays.H"
+#include "METOOLS/HadronCurrents/FormFactors/Line_Shapes.H"
 #include "METOOLS/Main/XYZFuncs.H"
 #include "MODEL/Main/Model_Base.H"
 #include "ATOOLS/Org/Run_Parameter.H"
 #include "ATOOLS/Org/Exception.H"
 #include "ATOOLS/Org/Message.H"
+#include <algorithm>
+#include <cmath>
 
 using namespace METOOLS;
 using namespace ATOOLS;
 using namespace std;
+
+namespace {
+  // implemented spin-1/2 resonances, {neutral, charged}
+  const std::vector<std::pair<kf_code,kf_code> > s_nstar =
+    { {kf_N_1440,kf_N_1440_plus}, {kf_N_1535,kf_N_1535_plus} };
+}
 
 VA_N_NPi::VA_N_NPi(const ATOOLS::Flavour_Vector& flavs,
                    const std::vector<int>& indices,
@@ -20,7 +31,7 @@ VA_N_NPi::VA_N_NPi(const ATOOLS::Flavour_Vector& flavs,
   m_mN(0.), m_norm(1.), m_s2(0.), m_gA(0.), m_fpi(0.),
   m_mNP(0.), m_mCNP(0.), m_mex2(0.), m_mpole2(0.),
   m_cNP(0.), m_cCNP(0.), m_cPF(0.), m_cX(0.), m_cCT(0.),
-  m_onPF(false), m_wardcheck(true)
+  m_born(false), m_onPF(false), m_wardcheck(true)
 {
   for (size_t k(0);k<4;++k) p_NP[k] = p_CNP[k] = NULL;
   if (p_i.size()!=3)
@@ -43,6 +54,10 @@ VA_N_NPi::~VA_N_NPi()
   for (size_t k(0);k<4;++k) {
     if (p_NP[k])  delete p_NP[k];
     if (p_CNP[k]) delete p_CNP[k];
+    for (NStar & R : m_res) {
+      if (R.NP[k])  delete R.NP[k];
+      if (R.CNP[k]) delete R.CNP[k];
+    }
   }
   if (p_F1V) delete p_F1V;
   if (p_gpiNN) delete p_gpiNN;
@@ -64,15 +79,97 @@ double VA_N_NPi::CPi(const int Qin,const int Qout) const
   return sqrt(2.);
 }
 
-void VA_N_NPi::MakeVertexFF(FF_N_N * ff[4],const int iout,const int iin,
-                            const int vff,const int aff,GeneralModel & md)
+template <class FF>
+void VA_N_NPi::MakeVertexFF(FF * ff[4],const int iout,const int iin,
+                            const int vff,const int aff,GeneralModel & md,
+                            const std::string & suffix)
 {
+  // FF_N_N: F1..FP, FF_N_Nprime: F1prime..FPprime (suffix "prime")
   static const std::string names[4] = { "F1", "F2", "FA", "FP" };
   const std::vector<int> idx = { iout, iin };
   for (size_t k(0);k<4;++k) {
     std::map<std::string,double> pmap;
-    FF_Parameters params(k<2 ? vff : aff,m_ffflavs,idx,pmap,names[k],&md);
-    ff[k] = new FF_N_N(params);
+    FF_Parameters params(k<2 ? vff : aff,m_ffflavs,idx,pmap,names[k]+suffix,&md);
+    ff[k] = new FF(params);
+  }
+}
+
+void VA_N_NPi::SetResonances(const GeneralModel & model,const int QR,
+                             const int QRC,GeneralModel & mX)
+{
+  // RESONANCE (required): Born 0, Inclusive -1, else kf codes (Exchange_ME)
+  std::string impl;
+  for (const auto & R : s_nstar) impl += " "+ToString(R.first)+"/"+ToString(R.second);
+  const int nres(int(model("RESONANCE_N",0.)+0.5));
+  if (nres==0)
+    THROW(fatal_error,"Current "+m_name+" needs RESONANCE: Born, Inclusive, "
+          "or a list of these and resonance kf codes, e.g. [Born, 202212]. "
+          "Implemented:"+impl+".");
+  std::vector<kf_code> kfs;
+  for (int i(0);i<nres;++i) {
+    const long int code(std::lround(model("RESONANCE_"+ToString(i),0.)));
+    if (code<=0) m_born = true;
+    if (code==-1) for (const auto & R : s_nstar) kfs.push_back(R.first);
+    if (code<=0) continue;
+    bool known = false;
+    for (const auto & R : s_nstar)
+      if (static_cast<kf_code>(code)==R.first || static_cast<kf_code>(code)==R.second) {
+        kfs.push_back(R.first); known = true;
+      }
+    if (!known)
+      THROW(fatal_error,"Current "+m_name+": RESONANCE "+ToString(code)+
+            " is not implemented. Implemented:"+impl+".");
+  }
+  std::sort(kfs.begin(),kfs.end());
+  kfs.erase(std::unique(kfs.begin(),kfs.end()),kfs.end());
+  if (kfs.empty()) return;
+
+  if (LineShapes==NULL) { LineShapes = new Line_Shapes(); LineShapes->Init(); }
+  const double mpi(Flavour(kf_pi).HadMass());
+  for (const kf_code kf : kfs) {
+    NStar R;
+    R.kf  = kf;
+    R.pos = NStar_Positive(kf);
+    for (size_t k(0);k<4;++k) R.NP[k] = R.CNP[k] = NULL;
+    R.lsNP = R.lsCNP = NULL;
+    // R0, R+ appended, so FF_N_Nprime::FixMode sees the vertex
+    const kf_code kfp(kf==kf_N_1440 ? kf_N_1440_plus : kf_N_1535_plus);
+    const int i0(m_ffflavs.size());
+    m_ffflavs.push_back(Flavour(kf));
+    m_ffflavs.push_back(Flavour(kfp));
+    auto res = [i0](const int Q) { return Q==1 ? i0+1 : i0; };
+    R.mR = m_ffflavs[i0].Mass(true);
+    // g_piNR from Gamma_R BR(N pi) = 3 g_eff^2 k (E_N -+ m_N)/(4 pi m_R),
+    // g_eff = F_piNR (m_R +- m_N)/(m_R + m_N), the |M|^2 of NStar_Lineshape
+    const double sg(R.pos ? 1. : -1.), mR(R.mR), mN(m_mN);
+    const double k(sqrt((sqr(mR)-sqr(mN+mpi))*(sqr(mR)-sqr(mN-mpi)))/(2.*mR));
+    const double EN((sqr(mR)+sqr(mN)-sqr(mpi))/(2.*mR));
+    const double g((mR+mN)/(mR+sg*mN)*
+                   sqrt(4.*M_PI*mR*Flavour(kf).Width()*NStar_BRNPi(kf)
+                        /(3.*k*(EN-sg*mN))));
+    R.gpiNR = model("GPINR_"+ToString(kf),g);
+    GeneralModel mR_(mX);
+    mR_["GPINR"] = R.gpiNR;
+    const int rff(int(model("RESONANCE_FF_"+ToString(kf),R.pos ? 10. : 20.)+0.5));
+    const int raff(m_boson==kf_photon ? ff_zero :
+                   int(model("RESONANCE_AXIAL_FF",30.)+0.5));
+    // NR: N(Q2) + X -> R(QR); CNR: R(QRC) + X -> N'(Q4), legs reversed for
+    // FixMode (F1'..FP' are unchanged by the reversal)
+    if (p_NP[0]) {
+      MakeVertexFF(R.NP,res(QR),p_i[1],rff,raff,mR_,"prime");
+      R.lsNP = LineShapes->Get(m_ffflavs[res(QR)]);
+    }
+    if (p_CNP[0]) {
+      MakeVertexFF(R.CNP,res(QRC),p_i[0],rff,raff,mR_,"prime");
+      R.lsCNP = LineShapes->Get(m_ffflavs[res(QRC)]);
+    }
+    if ((R.NP[0] && !R.lsNP) || (R.CNP[0] && !R.lsCNP))
+      THROW(fatal_error,"Current "+m_name+": no lineshape for "+ToString(Flavour(kf))+".");
+    m_res.push_back(R);
+    msg_Tracking()<<"### "<<m_name<<": resonance "<<Flavour(kf)<<" ("
+                  <<(R.pos ? "1/2+" : "1/2-")<<"), m = "<<R.mR<<", Gamma = "
+                  <<Flavour(kf).Width()<<", g_piNR = "<<R.gpiNR<<", NR "
+                  <<(R.NP[0]!=NULL)<<", CNR "<<(R.CNP[0]!=NULL)<<"\n";
   }
 }
 
@@ -157,9 +254,13 @@ void VA_N_NPi::SetModelParameters(struct GeneralModel model)
   FF_Parameters pr(int(model("PIPOLE_FF",11.)+0.5),m_ffflavs,pn,pmap,"FPiPole",&mW);
   p_FPiPole = new FF_N_NPi(pr);
 
+  SetResonances(model,QR,QRC,mX);
+  if (!m_born && m_res.empty())
+    THROW(fatal_error,"Current "+m_name+": RESONANCE selects no diagram.");
+
   msg_Tracking()<<"### "<<m_name<<": "<<m_flavs[p_i[1]]<<" -> "
                 <<m_flavs[p_i[0]]<<" "<<m_flavs[p_i[2]]<<" via "
-                <<Flavour(m_boson)<<", diagrams NP "<<(p_NP[0]!=NULL)
+                <<Flavour(m_boson)<<", Born "<<m_born<<", diagrams NP "<<(p_NP[0]!=NULL)
                 <<", CNP "<<(p_CNP[0]!=NULL)<<", PF "<<m_onPF
                 <<", CT "<<(m_cCT!=0.)<<", g_piNN = "<<p_gpiNN->FF_Assigner(0.)
                 <<", norm = "<<m_norm<<"\n";
@@ -174,22 +275,73 @@ void VA_N_NPi::Calc(const ATOOLS::Vec4D_Vector& moms, bool anti)
   const double m4(p_masses[0]), m2(p_masses[1]), mpi2(p5.Abs2());
   const double Q2(-q.Abs2()), t((p2-p4).Abs2()), m2N(2.*m_mN);
   const double p4p5(p4*p5), p2p5(p2*p5);
+  const double s(p.Abs2()), u(pc.Abs2());
 
-  // NP: A + B p5slash, G D = c_pi g_piNN/(2m_N)/(p^2-m^2)
-  double A(0.), B(0.), GD(0.), F1(0.), F2(0.), FA(0.), FP(0.);
-  if (p_NP[0]) {
-    A  = p.Abs2()-sqr(m4);  B = m4+m_mNP;
-    GD = m_cNP*p_gpiNN->FF_Assigner(-mpi2)/m2N/(p.Abs2()-sqr(m_mNP));
-    F1 = p_NP[0]->FF_Assigner(Q2); F2 = p_NP[1]->FF_Assigner(Q2);
-    FA = p_NP[2]->FF_Assigner(Q2); FP = p_NP[3]->FF_Assigner(Q2);
+  // spin 1/2 poles: one Pole per diagram, the nucleon (Born) first, then
+  // each resonance. The intermediate mass m is m_N for the nucleon, and
+  // +m_R / -m_R for a 1/2+ / 1/2- resonance (rotated basis).
+  //   NP  (s channel): ubar4 g5 (A  + B  p5slash) Gamma^mu u2
+  //                    A  = s - m4^2,  B  = m4 + m
+  //   CNP (u channel): ubar4 Gamma^mu (Ac + Bc p5slash) g5 u2
+  //                    Ac = u - m2^2,  Bc = -(m + m2)
+  // A and Ac do not depend on m, so they are the same for every diagram.
+  struct Pole {
+    double  B;               // B (NP) or Bc (CNP)
+    Complex GD;              // G D = c_pi g/den x propagator
+    double  F1, F2, FA, FP;  // boson vertex form factors at Q^2
+    double  den;             // 2M of the F2, FP terms: 2m_N or m_N + m_R
+    bool    tr;              // true: F1 g^mu -> F1 (g^mu - q^mu qslash/q^2)
+  };
+  const double A(s-sqr(m4)), Ac(u-sqr(m2));
+  std::vector<Pole> np, cnp;
+
+  // Born NP: N(p2) + X -> N(p) -> N(p4) + pi(p5), G D = c_pi g_piNN/(2m_N)/(s-m^2)
+  if (m_born && p_NP[0]) {
+    Pole d;
+    d.B   = m4+m_mNP;
+    d.GD  = m_cNP*p_gpiNN->FF_Assigner(-mpi2)/m2N/(s-sqr(m_mNP));
+    d.F1  = p_NP[0]->FF_Assigner(Q2);  d.F2 = p_NP[1]->FF_Assigner(Q2);
+    d.FA  = p_NP[2]->FF_Assigner(Q2);  d.FP = p_NP[3]->FF_Assigner(Q2);
+    d.den = m2N;
+    d.tr  = false;
+    np.push_back(d);
   }
-  // CNP: A' - B' p5slash
-  double Ac(0.), Bc(0.), GDc(0.), F1c(0.), F2c(0.), FAc(0.), FPc(0.);
-  if (p_CNP[0]) {
-    Ac  = pc.Abs2()-sqr(m2);  Bc = m_mCNP+m2;
-    GDc = m_cCNP*p_gpiNN->FF_Assigner(-mpi2)/m2N/(pc.Abs2()-sqr(m_mCNP));
-    F1c = p_CNP[0]->FF_Assigner(Q2); F2c = p_CNP[1]->FF_Assigner(Q2);
-    FAc = p_CNP[2]->FF_Assigner(Q2); FPc = p_CNP[3]->FF_Assigner(Q2);
+  // Born CNP: N(p2) -> N(p') + pi(p5), N(p') + X -> N(p4)
+  if (m_born && p_CNP[0]) {
+    Pole d;
+    d.B   = -(m_mCNP+m2);
+    d.GD  = m_cCNP*p_gpiNN->FF_Assigner(-mpi2)/m2N/(u-sqr(m_mCNP));
+    d.F1  = p_CNP[0]->FF_Assigner(Q2);  d.F2 = p_CNP[1]->FF_Assigner(Q2);
+    d.FA  = p_CNP[2]->FF_Assigner(Q2);  d.FP = p_CNP[3]->FF_Assigner(Q2);
+    d.den = m2N;
+    d.tr  = false;
+    cnp.push_back(d);
+  }
+  // Resonances NR, CNR: m = sg m_R, sg = +1 (1/2+) or -1 (1/2-),
+  // G D = c_pi g_piNR/(m_N+m_R)/(x - m_R^2 + i m_R Gamma_R(x)), x = s or u,
+  // F2' -> sg F2' (MAID is written unrotated).
+  for (const NStar & R : m_res) {
+    const double sg(R.pos ? 1. : -1.);
+    if (R.NP[0]) {
+      Pole d;
+      d.B   = m4+sg*R.mR;
+      d.GD  = m_cNP*R.gpiNR/(m_mN+R.mR)/Complex(s-sqr(R.mR),R.mR*(*R.lsNP)(s));
+      d.F1  = R.NP[0]->FF_Assigner(Q2);  d.F2 = sg*R.NP[1]->FF_Assigner(Q2);
+      d.FA  = R.NP[2]->FF_Assigner(Q2);  d.FP = R.NP[3]->FF_Assigner(Q2);
+      d.den = m_mN+R.mR;
+      d.tr  = true;
+      np.push_back(d);
+    }
+    if (R.CNP[0]) {
+      Pole d;
+      d.B   = -(sg*R.mR+m2);
+      d.GD  = m_cCNP*R.gpiNR/(m_mN+R.mR)/Complex(u-sqr(R.mR),R.mR*(*R.lsCNP)(u));
+      d.F1  = R.CNP[0]->FF_Assigner(Q2);  d.F2 = sg*R.CNP[1]->FF_Assigner(Q2);
+      d.FA  = R.CNP[2]->FF_Assigner(Q2);  d.FP = R.CNP[3]->FF_Assigner(Q2);
+      d.den = m_mN+R.mR;
+      d.tr  = true;
+      cnp.push_back(d);
+    }
   }
   // PF: everything but Y(g5) and (k1+k2)^mu
   const double F1V((m_onPF || m_cCT!=0.) ? p_F1V->FF_Assigner(Q2) : 0.);
@@ -200,8 +352,14 @@ void VA_N_NPi::Calc(const ATOOLS::Vec4D_Vector& moms, bool anti)
   const double FR((m_cCT!=0. && m_boson!=kf_photon) ?
                   m_cCT/m_fpi*p_FPiPole->FF_Assigner(m_pipolearg ? -t : Q2) : 0.);
 
+  // spin 3/2 to be implemented in the future.
+
   XYZFunc F(moms,m_flavs,anti,p_i);
   Vec4C amp[2][2];
+  const Vec4C qC(q);
+  // transverse projection, F1 g^mu -> F1 (g^mu - q^mu qslash/q^2)
+  auto T = [&](const Vec4C & v,const bool tr)
+    { return tr ? v-((qC*v)/q.Abs2())*qC : v; };
   for (int h0=0;h0<2;h0++) {
     for (int h1=0;h1<2;h1++) {
       const Complex Y(F.Y(0,h0,1,h1,1.,1.)),       Y5(F.Y(0,h0,1,h1,1.,-1.));
@@ -209,7 +367,9 @@ void VA_N_NPi::Calc(const ATOOLS::Vec4D_Vector& moms, bool anti)
       const Vec4C   L(F.L(0,h0,1,h1,1.,1.)),       L5(F.L(0,h0,1,h1,1.,-1.));
       const Vec4C   W(F.W(0,h0,p5,1,h1,1.,1.)),    W5(F.W(0,h0,p5,1,h1,1.,-1.));
       Vec4C J(Complex(0.,0.),Complex(0.,0.),Complex(0.,0.),Complex(0.,0.));
-      if (p_NP[0]) {
+      // NP-type diagrams (Born NP, resonance NR)
+      for (const Pole & d : np) {
+        const double  B(d.B), F1(d.F1), F2(d.F2), FA(d.FA), FP(d.FP), den(d.den);
         // P(chi) = ubar4 g5 (A + B p5slash) g^mu chi u2
         auto P = [&](const Complex & y,const Vec4C & l,const Vec4C & w)
           { return -A*l+(2.*B*y)*p5-B*w; };
@@ -219,24 +379,26 @@ void VA_N_NPi::Calc(const ATOOLS::Vec4D_Vector& moms, bool anti)
           - ( A*((2.*Y5)*p4-m4*L5)
               + B*((-2.*X5)*p4+2.*p4p5*L5-m4*((2.*Y5)*p5-W5)) )
           - ( A*W5-(2.*B*X5)*p5+B*mpi2*L5 );
-        J += Complex(0.,-GD)*( F1*P(Y5,L5,W5)-FA*P(Y,L,W)+(F2/m2N)*sig
-                       -(FP/m2N*(A*Y-B*X))*q );
+        J += d.GD*( F1*T(P(Y5,L5,W5),d.tr) - FA*P(Y,L,W) + (F2/den)*sig
+                    - (FP/den*(A*Y-B*X))*q );
       }
-      if (p_CNP[0]) {
-        // sigma term: ubar4 (-q^mu + qslash g^mu)(A' - B' p5slash) g5 u2,
+      // CNP-type diagrams (Born CNP, resonance CNR)
+      for (const Pole & d : cnp) {
+        const double  Bc(d.B), F1c(d.F1), F2c(d.F2), FAc(d.FA), FPc(d.FP), den(d.den);
+        // sigma term: ubar4 (-q^mu + qslash g^mu)(Ac + Bc p5slash) g5 u2,
         // ubar4 qslash = ubar4 (m4 + p5slash - p2slash)
-        const Vec4C sig = (-(Ac*Y5-Bc*X5))*q + m4*(Ac*L5-Bc*W5)
-          + Ac*((2.*Y5)*p5-W5) - Bc*((2.*X5)*p5-mpi2*L5)
+        const Vec4C sig = (-(Ac*Y5+Bc*X5))*q + m4*(Ac*L5+Bc*W5)
+          + Ac*((2.*Y5)*p5-W5) + Bc*((2.*X5)*p5-mpi2*L5)
           - ( Ac*((2.*Y5)*p2+m2*L5)
-              - Bc*((2.*X5)*p2-2.*p2p5*L5-m2*W5) );
-        J += Complex(0.,-GDc)*( F1c*(Ac*L5-Bc*W5)-FAc*(Ac*L+Bc*W)+(F2c/m2N)*sig
-                        -(FPc/m2N*(Ac*Y+Bc*X))*q );
+              + Bc*((2.*X5)*p2-2.*p2p5*L5-m2*W5) );
+        J += d.GD*( F1c*T(Ac*L5+Bc*W5,d.tr) - FAc*(Ac*L-Bc*W) + (F2c/den)*sig
+                    - (FPc/den*(Ac*Y-Bc*X))*q );
       }
-      if (m_onPF) J += (Complex(0.,-GPF)*Y5)*K;
-      if (m_cCT!=0.) {
-        J += Complex(0.,-KR)*L5;
+      if (m_born && m_onPF) J += (GPF*Y5)*K;
+      if (m_born && m_cCT!=0.) {
+        J += Complex(KR,0.)*L5;
         if (m_boson!=kf_photon)
-          J += Complex(0.,FR)*( L+(((m4-m2)*Y+2.*X)/(2.*(Q2+m_mpole2)))*q );
+          J += Complex(-FR,0.)*( L+(((m4-m2)*Y+2.*X)/(2.*(Q2+m_mpole2)))*q );
       }
       amp[h0][h1] = m_norm*J;
       vector<pair<int,int> > spins;
@@ -296,8 +458,9 @@ PrintInfo(std::ostream &st,const size_t width) const {
   st<<"Example: the nucleon-pion side of $e^-p\\rightarrow e^-p\\pi^0$ \n\n"
     <<"Order: 0 = outgoing nucleon, 1 = incoming nucleon, 2 = pion \n\n"
     <<"Nucleon Born terms: nucleon pole, crossed nucleon pole, pion in "
-    <<"flight, contact term. \n\n"
-    <<"Parameters: {\\tt BOSON}, {\\tt VECTOR\\_FF}, {\\tt AXIAL\\_FF}, "
+    <<"flight, contact term; spin-1/2 resonances N(1440), N(1535). \n\n"
+    <<"Parameters: {\\tt RESONANCE} (required: Born, Inclusive, or a list "
+    <<"with kf codes), {\\tt BOSON}, {\\tt VECTOR\\_FF}, {\\tt AXIAL\\_FF}, "
     <<"{\\tt PION\\_NN\\_FF}, {\\tt PIPOLE\\_FF}, {\\tt PIPOLE\\_FF\\_ARG}. \n"
     <<"The nucleon beam needs {\\tt PDF\\_SET: Intact}. \n"
     <<std::endl;
