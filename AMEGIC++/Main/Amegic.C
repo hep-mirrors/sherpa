@@ -135,6 +135,7 @@ void Amegic::RegisterDefaults() const
   s["NLO_BVI_MODE"].SetDefault(0);
   s["NLO_EPS_MODE"].SetDefault(0);
   s["NLO_DR_MODE"].SetDefault(0);
+  s["USE_SCHANNEL_PEAK"].SetDefault(false);
 }
 
 PHASIC::Process_Base *Amegic::InitializeProcess(const PHASIC::Process_Info &pi,

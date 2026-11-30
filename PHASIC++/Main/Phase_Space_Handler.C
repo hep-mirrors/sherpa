@@ -292,6 +292,7 @@ void Phase_Space_Handler::RegisterDefaults() const
   settings["PS_POINT"].SetDefault("");
   settings["TCHANNEL_ALPHA"].SetDefault(0.9);
   settings["SCHANNEL_ALPHA"].SetDefault(0.5);
+  settings["SCHANNEL_PEAK"].SetDefault(1.0);
   settings["CHANNEL_EPSILON"].SetDefault(0.0);
   settings["THRESHOLD_EXPONENT"].SetDefault(0.5);
   settings["ENHANCE_XS"].SetDefault(0);

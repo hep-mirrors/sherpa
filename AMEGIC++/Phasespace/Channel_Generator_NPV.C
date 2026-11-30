@@ -7,6 +7,7 @@
 #include "ATOOLS/Org/MyStrStream.H"
 #include "ATOOLS/Org/Run_Parameter.H"
 #include "ATOOLS/Org/My_MPI.H"
+#include "ATOOLS/Org/Scoped_Settings.H"
 
 #include <algorithm>
 #include <stdio.h>
@@ -24,6 +25,7 @@ Channel_Generator_NPV::Channel_Generator_NPV(int _nin,int _nout,
   m_idstr = string("");
   GenerateTopos(plist);
   m_aid = _aid;
+  m_usespeak = Settings::GetMainSettings()["AMEGIC"]["USE_SCHANNEL_PEAK"].Get<bool>();
 }
 
 Channel_Generator_NPV::~Channel_Generator_NPV() 
@@ -223,7 +225,7 @@ int Channel_Generator_NPV::MakeChannel(int& echflag,int n,string& path,string& p
      <<"  class "<<name<<" : public Single_Channel {"<<endl;
 
   //actual Channel
-  chf <<"    double m_thexp;"<<endl;
+  chf <<"    double m_thexp"<<(m_usespeak?",m_speak":"")<<";"<<endl;
   if (tcount>0) chf <<"    double m_alpha,m_ctmax,m_ctmin;"<<endl;
   if (m_idc.size()>0) {
     chf <<"    Info_Key ";
@@ -301,6 +303,7 @@ int Channel_Generator_NPV::MakeChannel(int& echflag,int n,string& path,string& p
 	<<"  m_rannum = "<<rannumber<<";"<<endl
 	<<"  p_rans  = new double[m_rannum];"<<endl
 	<<"  m_thexp = s[\"THRESHOLD_EXPONENT\"].Get<double>();"<<endl;
+  if (m_usespeak) chf<<"  m_speak = s[\"SCHANNEL_PEAK\"].Get<double>();"<<endl;
   if (tcount>0) {
     chf	<<"  m_alpha = .5;"<<endl
 	<<"  m_ctmax = 1.;"<<endl
@@ -812,7 +815,7 @@ void Channel_Generator_NPV::GenerateMassFwd(int flag,Point* p,int& rannum,ofstre
     }
     else {
       sf<<"  SHERPA_MAYBE_UNUSED double s"<<mummy<<" = CE.MasslessPropMomenta(1.,s"<<mummy<<"_min,"
-	<<"s"<<mummy<<"_max,ran["<<rannum<<"]);"<<endl;
+	<<"s"<<mummy<<"_max,"<<(m_usespeak?"m_speak,":"")<<"ran["<<rannum<<"]);"<<endl;
     }
     rannum++;
     break;
@@ -830,7 +833,7 @@ void Channel_Generator_NPV::GenerateMassFwd(int flag,Point* p,int& rannum,ofstre
     }
     else {
       sf<<"  wt *= CE.MasslessPropWeight(1.,s"<<mummy<<"_min,"
-	<<"s"<<mummy<<"_max,s"<<mummy<<",p_rans["<<rannum<<"]);"<<endl;
+	<<"s"<<mummy<<"_max,s"<<mummy<<","<<(m_usespeak?"m_speak,":"")<<"p_rans["<<rannum<<"]);"<<endl;
     }
     rannum++;
   }

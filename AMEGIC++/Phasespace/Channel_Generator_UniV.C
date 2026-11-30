@@ -7,6 +7,7 @@
 #include "ATOOLS/Org/MyStrStream.H"
 #include "ATOOLS/Org/Run_Parameter.H"
 #include "ATOOLS/Org/My_MPI.H"
+#include "ATOOLS/Org/Scoped_Settings.H"
 
 #include <algorithm>
 #include <stdio.h>
@@ -24,6 +25,7 @@ Channel_Generator_UniV::Channel_Generator_UniV(int _nin,int _nout,
   m_idstr = string("");
   GenerateTopos(plist);
   m_aid = _aid;
+  m_usespeak = Settings::GetMainSettings()["AMEGIC"]["USE_SCHANNEL_PEAK"].Get<bool>();
 }
 
 Channel_Generator_UniV::~Channel_Generator_UniV() 
@@ -174,7 +176,7 @@ int Channel_Generator_UniV::MakeChannel(int& echflag,int n,string& path,string& 
      <<"  class "<<name<<" : public Single_Channel {"<<endl;
 
   //actual Channel
-  chf <<"    double m_salpha,m_thexp;"<<endl;
+  chf <<"    double m_salpha,m_thexp"<<(m_usespeak?",m_speak":"")<<";"<<endl;
   if (tcount>0) chf <<"    double m_alpha,m_ctmax,m_ctmin;"<<endl;
   if (m_idc.size()>0) {
     chf <<"    Info_Key ";
@@ -253,6 +255,7 @@ int Channel_Generator_UniV::MakeChannel(int& echflag,int n,string& path,string& 
 	<<"  p_rans  = new double[m_rannum];"<<endl
         <<"  m_salpha = s[\"SCHANNEL_ALPHA\"].Get<double>();"<<endl
 	<<"  m_thexp = s[\"THRESHOLD_EXPONENT\"].Get<double>();"<<endl;
+  if (m_usespeak) chf<<"  m_speak = s[\"SCHANNEL_PEAK\"].Get<double>();"<<endl;
   if (tcount>0) {
     chf	<<"  m_alpha = s[\"TCHANNEL_ALPHA\"].Get<double>();"<<endl
 	<<"  m_ctmax = 1.;"<<endl
@@ -681,7 +684,7 @@ void Channel_Generator_UniV::GenerateMassChain(int flag,Point* p,Point* clmp,int
     else {
       if (!dth) {
 	sf<<"  SHERPA_MAYBE_UNUSED double s"<<mummy<<" = CE.MasslessPropMomenta("<<mlexp<<",s"<<mummy<<"_min,"
-	  <<"s"<<mummy<<"_max,ran["<<rannum<<"]);"<<endl;
+	  <<"s"<<mummy<<"_max,"<<(m_usespeak?"m_speak,":"")<<"ran["<<rannum<<"]);"<<endl;
       } 
       else {
         sf<<"  double s"<<mummy<<" = CE.ThresholdMomenta(m_thexp,"
@@ -707,7 +710,7 @@ void Channel_Generator_UniV::GenerateMassChain(int flag,Point* p,Point* clmp,int
     else {
       if (!dth) {
 	sf<<"  wt *= CE.MasslessPropWeight("<<mlexp<<",s"<<mummy<<"_min,"
-	  <<"s"<<mummy<<"_max,s"<<mummy<<",p_rans["<<rannum<<"]);"<<endl;
+	  <<"s"<<mummy<<"_max,s"<<mummy<<","<<(m_usespeak?"m_speak,":"")<<"p_rans["<<rannum<<"]);"<<endl;
       }
       else {
         sf<<"  wt *= CE.ThresholdWeight(m_thexp,"<<hi<<".*sqrt(s"<<mummy<<"_min),s"<<mummy<<"_min,"

@@ -17,6 +17,7 @@ typedef std::map<std::string,std::string> Decls;
     
     int         extrachannelflag,newchannel;
     int         tcount,acount,m_aid;
+    bool        m_usespeak;
     String_List m_idc;
     std::string m_idstr,m_mapstr;
     std::vector<Point *> m_topos,m_pclist;
