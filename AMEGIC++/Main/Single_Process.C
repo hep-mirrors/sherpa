@@ -757,10 +757,14 @@ double AMEGIC::Single_Process::Partonic(const Vec4D_Vector &_moms,
                                         Variations_Mode varmode,
                                         int mode)
 {
-  if (IsMapped() && !p_partner->Selector()->Result()) mode=0;
   if (mode==1) return m_mewgtinfo.m_B=m_lastbxs=m_lastxs;
   if (!Selector()->Result()) return m_mewgtinfo.m_B=m_lastbxs=m_lastxs=0.0;
-  if (!(IsMapped() && LookUp())) {
+  // The partner's last results belong to this phase-space point only if
+  // the partner was evaluated here, in the same group, and passed its own
+  // cuts.
+  const bool lookup(m_lookup && p_partner->LookUp() &&
+		    p_partner->Selector()->Result());
+  if (!(IsMapped() && lookup)) {
     p_partner->ScaleSetter()->CalculateScale(_moms,m_cmode);
   }
   m_mewgtinfo.m_K=p_partner->LastK();
@@ -768,9 +772,9 @@ double AMEGIC::Single_Process::Partonic(const Vec4D_Vector &_moms,
     Vec4D_Vector moms(_moms);
     Poincare lab(Vec4D(1.0e2,0.0,0.0,1.0));
     for (size_t i(0);i<m_nin+m_nout;++i) lab.Boost(moms[i]);
-    return m_mewgtinfo.m_B=DSigma(moms,m_lookup);
+    return m_mewgtinfo.m_B=DSigma(moms,lookup);
   }
-  return m_mewgtinfo.m_B=DSigma(_moms,m_lookup);
+  return m_mewgtinfo.m_B=DSigma(_moms,lookup);
 }
 
 double AMEGIC::Single_Process::DSigma(const ATOOLS::Vec4D_Vector &_moms,bool lookup)

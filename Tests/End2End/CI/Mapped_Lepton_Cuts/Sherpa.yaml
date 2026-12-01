@@ -1,0 +1,43 @@
+# Drell-Yan in the u and c channels with a pT cut on the electrons only. The
+# muon processes are mapped onto the electron ones, whose amplitudes are the
+# same, but must keep their own cuts. They make up about half of the group,
+# whose integrated cross section must agree with and without process mapping,
+# see Tests/End2End/CI/Mapped_Lepton_Cuts/compare.sh. The muon and electron
+# final states must stay in one group: mapped processes look up their
+# partners' results only within a group. GEN chooses the matrix-element
+# generator. MODE None runs at LO.
+EVENTS: 0
+PRETTY_PRINT: Off
+INTEGRATION_ERROR: 0.02
+PSI: {NOPT: 4}
+TAGS: {GEN: Comix, MODE: None, PART: B}
+
+FRAGMENTATION: None
+MI_HANDLER: None
+SHOWER_GENERATOR: None
+BEAM_REMNANTS: false
+ME_QED: {ENABLED: false}
+ME_GENERATORS: [Comix, Amegic]
+
+BEAMS: 2212
+BEAM_ENERGIES: 6500
+SCALES: VAR{sqr(91.1876)}
+PARTICLE_DATA:
+  1: {Active: false}
+  3: {Active: false}
+  5: {Active: false}
+  15: {Active: false}
+
+PROCESSES:
+  - 93 93 -> 90 90:
+      Order: {QCD: 0, EW: 2}
+      NLO_Order: {QCD: 1, EW: 0}
+      NLO_Mode: $(MODE)
+      NLO_Part: $(PART)
+      ME_Generator: $(GEN)
+
+SELECTORS:
+  - [Mass, 11, -11, 66, 116]
+  - [Mass, 13, -13, 66, 116]
+  - [PT, 11, 25, E_CMS]
+  - [PT, -11, 25, E_CMS]
