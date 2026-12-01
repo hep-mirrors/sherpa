@@ -104,6 +104,9 @@ namespace YFS {
         inline Vec4D_Vector GetMomenta() { return m_plab; }
         inline Vec4D GetMomenta(int i) { return m_plab[i]; }
         inline Vec4D_Vector BornMomenta() { return m_bornMomenta; }
+        inline const Vec4D_Vector &PreFSRMomenta() const { return m_reallab; }
+        inline const ATOOLS::Particle_Vector &Particles() const { return m_particles; }
+        inline const ATOOLS::ParticleMomMap &GetOutParticles() const { return m_outparticles; }
 
         inline void SetInFlav(Flavour &fl) {m_inflav.push_back(fl);}
         inline Flavour GetInFlav(int i) {return m_inflav[i];}

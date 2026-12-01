@@ -12,6 +12,8 @@ namespace REMNANTS {
     FlavourList     m_constituents;
     PDF::PDF_Base * p_pdfbase;
     YFS::YFS_Handler * p_yfs;
+    // a lepton extracted with the full beam momentum
+    ATOOLS::Particle * p_wholebeam = nullptr;
   public:
     Electron_Remnant(PDF::PDF_Base * pdf,const unsigned int & beam,
 		     const unsigned int & tag=0);
@@ -23,6 +25,9 @@ namespace REMNANTS {
                   const bool& copy = true) override;
     bool TestExtract(const ATOOLS::Flavour& flav, const ATOOLS::Vec4D& mom,
                      const double& spair) override;
+    bool Extract(ATOOLS::Particle* parton, Colour_Generator* colours,
+                 const double& spair) override;
+    void Reset(const bool& resc = false, const bool& DIS = false) override;
   };
 }
 
