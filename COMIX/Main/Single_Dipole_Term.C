@@ -72,7 +72,10 @@ double COMIX::Single_Dipole_Term::Partonic(const Vec4D_Vector &p,
   Single_Dipole_Term *sp(this);
   if (mode==1) return m_lastxs;
   if (m_zero || !Selector()->Result()) return m_lastxs;
-  if (!p_bg->RSTrigger(Selector(),m_mcmode))
+  // The cuts of a mapped process act on its own flavours, which its own
+  // subevents carry, see COMIX::Single_Process::Partonic.
+  if (!p_bg->RSTrigger(Selector(),m_mcmode,
+		       p_proc->IsMapped()?p_proc->GetSubevtList():NULL))
     return m_lastxs=0.0;
   sp->p_scale->CalculateScale(p);
   if (m_mcmode==1) p_rsint->ColorIntegrator()->GeneratePoint();
