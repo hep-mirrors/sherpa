@@ -260,6 +260,24 @@ bool YFS_Handler::CalculateFSR(){
   return CalculateFSR(m_plab);
 }
 
+static void AbsorbHiddenPhotons(Vec4D &p1, Vec4D &p2, const double m1,
+                                const double m2, const Vec4D &khidden)
+{
+  const Vec4D P(p1 + p2), Pnew(P + khidden);
+  Vec4D q1(p1);
+  Poincare rest(P);
+  rest.Boost(q1);
+  const Vec3D n(Vec3D(q1)/Vec3D(q1).Abs());
+  const double snew(Pnew.Abs2());
+  const double lambda(sqr(snew-m1*m1-m2*m2)-4.*m1*m1*m2*m2);
+  const double q(0.5*sqrt(lambda/snew));
+  p1 = Vec4D(sqrt(q*q + m1*m1), q*n);
+  p2 = Vec4D(sqrt(q*q + m2*m2), -q*n);
+  Poincare restnew(Pnew);
+  restnew.BoostBack(p1);
+  restnew.BoostBack(p2);
+}
+
 bool YFS_Handler::CalculateFSR(Vec4D_Vector & p) {
   // update NLO momenta from PHASIC
   // m_reallab should be used for 
@@ -279,6 +297,7 @@ bool YFS_Handler::CalculateFSR(Vec4D_Vector & p) {
       m_outparticles[m_particles[i]] = m_plab[i];
     return true;
   }
+  std::map<size_t, Vec4D> recordonly;
   for (Dipole_Vector::iterator Dip = p_dipoles->GetDipoleFF()->begin();
        Dip != p_dipoles->GetDipoleFF()->end(); ++Dip) {
     if(!Dip->IsResonance()) continue;
@@ -312,14 +331,26 @@ bool YFS_Handler::CalculateFSR(Vec4D_Vector & p) {
     Dip->AddPhotonsToDipole(m_FSRPhotons);
     p_fsr->Weight();
     m_fsrWeight *= p_fsr->GetWeight();
-    int i(0);
-    for (auto f : Dip->m_flavs) {
-      m_plab[p_dipoles->m_flav_label[f]] =  Dip->GetNewMomenta(i);
-      i++;
+    std::vector<size_t> legs;
+    for (auto f : Dip->m_flavs) legs.push_back(p_dipoles->m_flav_label[f]);
+    Vec4D pairbefore;
+    for (size_t leg : legs) pairbefore += m_plab[leg];
+    for (size_t i(0); i < legs.size(); ++i)
+      m_plab[legs[i]] = Dip->GetNewMomenta(i);
+    if (legs.size() == 2 && m_FSRPhotons.size() < m_fsrphotonsforME.size()) {
+      Vec4D khidden(pairbefore - m_plab[legs[0]] - m_plab[legs[1]]);
+      for (const Vec4D &k : m_FSRPhotons) khidden -= k;
+      Vec4D p1(m_plab[legs[0]]), p2(m_plab[legs[1]]);
+      AbsorbHiddenPhotons(p1, p2, m_flavs[legs[0]].Mass(),
+                          m_flavs[legs[1]].Mass(), khidden);
+      recordonly[legs[0]] = p1;
+      recordonly[legs[1]] = p2;
     }
   }
   for(size_t i = 2; i < m_plab.size(); ++i) {
-    m_outparticles[m_particles[i]] = m_plab[i];
+    const auto rec(recordonly.find(i));
+    m_outparticles[m_particles[i]] =
+      rec == recordonly.end() ? m_plab[i] : rec->second;
   }
   // get all photons
   m_FSRPhotons.clear();
