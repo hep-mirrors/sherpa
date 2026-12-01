@@ -71,6 +71,51 @@ if (SHERPA_ENABLE_INTEGRATION_TESTS)
              )
   set_tests_properties( Main${test}part4 PROPERTIES DEPENDS "Main${test}mapping1part3;Main${test}mapping0part3")
 
+  # Integrate Drell-Yan with a cut on the electrons only, with and without
+  # process mapping: the muon processes are mapped onto the electron ones but
+  # must keep their own cuts (part4 for AMEGIC, part2 for Comix)
+  set(card ${PROJECT_SOURCE_DIR}/Tests/End2End/CI/Mapped_Lepton_Cuts/Sherpa.yaml)
+  set(test test-Amegic-Mapped_Lepton_Cuts)
+  foreach(mapping 1 0)
+    set(dir ${CMAKE_CURRENT_BINARY_DIR}/${test}/mapping${mapping})
+    file(MAKE_DIRECTORY ${dir})
+    set(args "TAGS: {GEN: Amegic}" "AMEGIC: {ALLOW_MAPPING: ${mapping}}")
+    add_test( NAME Main${test}mapping${mapping}part1 COMMAND Sherpa ${card} ${args}
+                                  WORKING_DIRECTORY ${dir}
+               )
+    add_test( NAME Main${test}mapping${mapping}part2 COMMAND ${makelibsscript}
+                                  WORKING_DIRECTORY ${dir}
+               )
+    add_test( NAME Main${test}mapping${mapping}part3 COMMAND Sherpa ${card} ${args} "LOG_FILE: run.log"
+                                  WORKING_DIRECTORY ${dir}
+               )
+    SET_TESTS_PROPERTIES( Main${test}mapping${mapping}part1 Main${test}mapping${mapping}part2 Main${test}mapping${mapping}part3
+                          PROPERTIES ENVIRONMENT "${STANDARDENVIRONMENT}")
+    set_tests_properties( Main${test}mapping${mapping}part2 PROPERTIES DEPENDS Main${test}mapping${mapping}part1)
+    set_tests_properties( Main${test}mapping${mapping}part3 PROPERTIES DEPENDS Main${test}mapping${mapping}part2)
+  endforeach()
+  add_test( NAME Main${test}part4 COMMAND sh ${PROJECT_SOURCE_DIR}/Tests/End2End/CI/KP_Photoproduction/compare.sh
+                                mapping1/run.log mapping0/run.log
+                                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}
+             )
+  set_tests_properties( Main${test}part4 PROPERTIES DEPENDS "Main${test}mapping1part3;Main${test}mapping0part3")
+
+  set(test test-Comix-Mapped_Lepton_Cuts)
+  foreach(mapping true false)
+    set(dir ${CMAKE_CURRENT_BINARY_DIR}/${test}/mapping${mapping})
+    file(MAKE_DIRECTORY ${dir})
+    add_test( NAME Main${test}mapping${mapping}part1 COMMAND Sherpa ${card}
+                                  "KFACTOR_ALLOW_MAPPING: ${mapping}" "LOG_FILE: run.log"
+                                  WORKING_DIRECTORY ${dir}
+               )
+    SET_TESTS_PROPERTIES( Main${test}mapping${mapping}part1 PROPERTIES ENVIRONMENT "${STANDARDENVIRONMENT}")
+  endforeach()
+  add_test( NAME Main${test}part2 COMMAND sh ${PROJECT_SOURCE_DIR}/Tests/End2End/CI/KP_Photoproduction/compare.sh
+                                mappingtrue/run.log mappingfalse/run.log
+                                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}
+             )
+  set_tests_properties( Main${test}part2 PROPERTIES DEPENDS "Main${test}mappingtruepart1;Main${test}mappingfalsepart1")
+
 
   set(test test-LO_Z)
   file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test})
