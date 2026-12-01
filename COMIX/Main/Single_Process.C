@@ -465,6 +465,9 @@ double COMIX::Single_Process::Partonic(const Vec4D_Vector &p,
 	  for (size_t i(0);i<campl->Legs().size();++i)
 	    campl->Leg(i)->SetFlav(ReMap(campl->Leg(i)->Flav(),0));
       }
+      // A mapped process that computed the partner's amplitude weights only
+      // its own copy of the subevents with m_w, see below.
+      if (src!=p_map) m_subs.MultME(m_w);
     }
   }
   else {
