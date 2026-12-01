@@ -45,6 +45,17 @@ Selectors SMin(double smin)
   };
 }
 
+// The energy minimum a pT cut sets on both leptons, as in
+// PT_Selector::BuildCuts for massless particles.
+Selectors LeptonPT(double ptmin)
+{
+  return [ptmin](PHASIC::Cut_Data& cuts) {
+    for (int i : {2, 3}) cuts.energymin[i] = ATOOLS::Max(ptmin, cuts.energymin[i]);
+  };
+}
+
+const Selectors NoCuts = [](PHASIC::Cut_Data&) {};
+
 } // namespace
 
 TEST_CASE("Cut_Data keeps the s' minimum a selector sets",
@@ -70,4 +81,14 @@ TEST_CASE("Cut_Data takes the smallest selector s' minimum of a group",
     f.Build(SMin(1600.0));
   }
   CHECK(f.cuts.Smin() == 900.0);
+}
+
+TEST_CASE("Cut_Data keeps one process's energy cuts out of the next "
+          "process's s' minimum", "[PHASIC::Cut_Data]")
+{
+  Cut_Data_Fixture f;
+  f.Build(LeptonPT(25.0));
+  CHECK(f.cuts.Smin() == 2500.0);
+  f.Build(NoCuts);
+  CHECK(f.cuts.Smin() == 0.0);
 }

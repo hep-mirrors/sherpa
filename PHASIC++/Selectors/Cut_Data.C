@@ -20,6 +20,14 @@ std::ostream & PHASIC::operator<<(std::ostream & s , Cut_Data & cd)
 }
 
 
+namespace {
+  // the energy minimum of a leg before any selector raises it
+  double InitialEnergyMin(const Flavour &fl)
+  {
+    return fl.IsKK()?0.0:Max(0.,fl.SelMass());
+  }
+}
+
 Cut_Data::Cut_Data() {
   energymin = 0;
   etmin = 0;
@@ -62,8 +70,7 @@ void Cut_Data::Init(int _nin,const Flavour_Vector &_fl) {
     scut[i]        = new double[ncut];
     scut_save[i]   = new double[ncut];
     scut_set[i]    = new int[ncut];
-    energymin[i]   = Max(0.,fl[i].SelMass());
-    if (fl[i].IsKK()) energymin[i] = 0.;
+    energymin[i]   = InitialEnergyMin(fl[i]);
     energymin_save[i] = energymin[i];
     etmin[i]       = 0.;
   }
@@ -78,9 +85,11 @@ void Cut_Data::Init(int _nin,const Flavour_Vector &_fl) {
 
 void Cut_Data::Init()
 {
-  // the selectors of the next process set their own s' minimum
+  // the selectors of the next process set their own s' minimum and
+  // energy cuts
   smin = 0.;
   for (short int i=0;i<ncut;i++) {
+    energymin[i] = InitialEnergyMin(fl[i]);
     for (short int j=0;j<ncut;j++) {
       scut[i][j]=0;
     }
