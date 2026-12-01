@@ -116,6 +116,34 @@ if (SHERPA_ENABLE_INTEGRATION_TESTS)
              )
   set_tests_properties( Main${test}part2 PROPERTIES DEPENDS "Main${test}mappingtruepart1;Main${test}mappingfalsepart1")
 
+  # Integrate the RS part of direct photoproduction with AMEGIC (part1-3) and
+  # Comix (part4); the gamma -> q qbar QED dipoles must give the same result (part5)
+  set(test test-RS_Photoproduction)
+  set(card ${PROJECT_SOURCE_DIR}/Tests/End2End/CI/RS_Photoproduction/Sherpa.yaml)
+  file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/amegic)
+  file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/comix)
+  add_test( NAME Main${test}part1 COMMAND Sherpa ${card} ME_GENERATORS:Amegic
+                                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/amegic
+             )
+  add_test( NAME Main${test}part2 COMMAND ${makelibsscript}
+                                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/amegic
+             )
+  add_test( NAME Main${test}part3 COMMAND Sherpa ${card} ME_GENERATORS:Amegic "LOG_FILE: run.log"
+                                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/amegic
+             )
+  add_test( NAME Main${test}part4 COMMAND Sherpa ${card} ME_GENERATORS:Comix "LOG_FILE: run.log"
+                                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/comix
+             )
+  SET_TESTS_PROPERTIES( Main${test}part1 Main${test}part2 Main${test}part3 Main${test}part4
+                        PROPERTIES ENVIRONMENT "${STANDARDENVIRONMENT}")
+  set_tests_properties( Main${test}part2 PROPERTIES DEPENDS Main${test}part1)
+  set_tests_properties( Main${test}part3 PROPERTIES DEPENDS Main${test}part2)
+  add_test( NAME Main${test}part5 COMMAND sh ${PROJECT_SOURCE_DIR}/Tests/End2End/CI/KP_Photoproduction/compare.sh
+                                amegic/run.log comix/run.log
+                                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}
+             )
+  set_tests_properties( Main${test}part5 PROPERTIES DEPENDS "Main${test}part3;Main${test}part4")
+
 
   set(test test-LO_Z)
   file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test})

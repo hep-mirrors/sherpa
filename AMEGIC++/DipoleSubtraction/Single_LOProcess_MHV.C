@@ -158,6 +158,7 @@ int Single_LOProcess_MHV::InitAmplitude(Amegic_Model * model,Topology* top,
 					std::vector<ATOOLS::Vec4D>* epol,std::vector<double> * pfactors)
 {
   m_type = 11;
+  if (m_stype&sbt::qed) THROW(fatal_error,"MHV cannot cope with EW.");
   if (!model->p_model->CheckFlavours(m_nin,m_nout,&m_flavs.front())) return 0;
   model->p_model->GetCouplings(m_cpls);
   
