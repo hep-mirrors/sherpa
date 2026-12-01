@@ -313,6 +313,8 @@ int AMEGIC::Single_LOProcess::InitAmplitude(Amegic_Model * model,Topology* top,
   if (!directload) {
   map<string,Complex> cplmap;
   for (size_t j=0;j<links.size();j++) if (Type()==links[j]->Type()) {
+    if (m_name.rfind("QCD")!=links[j]->Name().rfind("QCD") || 
+        m_name.rfind("EW")!=links[j]->Name().rfind("EW")) continue;
     cplmap.clear();
     if (checkloopmap && !NaiveMapping(links[j])) continue;
     if (checkloopmap==2 || m_pinfo.m_special.find("MapOff")!=std::string::npos) continue;
@@ -483,6 +485,8 @@ int Single_LOProcess::InitAmplitude(Amegic_Model * model,Topology* top,
   if (!directload) {
   map<string,Complex> cplmap;
   for (size_t j=0;j<links.size();j++) if (Type()==links[j]->Type()) {
+    if (m_name.rfind("QCD")!=links[j]->Name().rfind("QCD") || 
+        m_name.rfind("EW")!=links[j]->Name().rfind("EW")) continue;
     cplmap.clear();
     if (m_pinfo.m_special.find("MapOff")!=std::string::npos) continue;
     Single_LOProcess *pp=dynamic_cast<Single_LOProcess*>(links[j]);
