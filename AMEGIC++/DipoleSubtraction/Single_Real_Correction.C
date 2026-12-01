@@ -174,7 +174,7 @@ int Single_Real_Correction::InitAmplitude(Amegic_Model * model,Topology* top,
       for (size_t k=0;k<m_flavs.size();k++) if (k!=i&&k!=j&&i!=j) {
         if (j<m_nin) continue;
         std::vector<sbt::subtype> stypes;
-        bool isPFFsplitting(false);
+        bool isPFFsplitting(false), isISPhotonSplitting(false);
         if (cinfo.m_maxcpl[0]>=1.) {
           if (m_flavs[i].IsQCD() && m_flavs[j].IsQCD() && m_flavs[k].IsQCD()) {
             if (m_user_stype&sbt::qcd) stypes.push_back(sbt::qcd);
@@ -188,6 +188,7 @@ int Single_Real_Correction::InitAmplitude(Amegic_Model * model,Topology* top,
           if (m_flavs[i].IsPhoton() && m_flavs[j].Charge() &&
               m_flavs[k].Charge()) {
             qedsub=true;
+            isISPhotonSplitting=(i<m_nin);
           }
           else if (m_flavs[i].Charge() && m_flavs[j].IsPhoton() &&
               m_flavs[k].Charge()) {
@@ -225,9 +226,14 @@ int Single_Real_Correction::InitAmplitude(Amegic_Model * model,Topology* top,
           msg_Out()<<"types: "<<ststr<<std::endl;
         }
         for (size_t s(0);s<stypes.size();++s) {
+          // The shower emits no photons, so MC@NLO and MEPS@NLO drop the QED
+          // dipoles. An incoming photon splitting into a fermion pair is
+          // kept, as in Comix: its collinear region belongs to the resolved
+          // photon (photon PDF and pointlike KP term), and without the dipole
+          // the H-events would keep that collinear singularity.
 	  if ((m_pinfo.m_ckkw || m_pinfo.m_nlomode==nlo_mode::mcatnlo) &&
               m_pinfo.m_special.find("EnforceQEDRealSubtraction")==std::string::npos &&
-	      stypes[s]==sbt::qed) continue;
+	      stypes[s]==sbt::qed && !isISPhotonSplitting) continue;
           Single_DipoleTerm *pdummy
             = new Single_DipoleTerm(cinfo,i,j,k,stypes[s],p_int);
           msg_Debugging()<<stypes[s]<<"[("<<i<<","<<j<<");"<<k<<"]("

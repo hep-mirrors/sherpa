@@ -162,6 +162,34 @@ if (SHERPA_ENABLE_INTEGRATION_TESTS)
              )
   set_tests_properties( Main${test}part8 PROPERTIES DEPENDS "Main${test}part6;Main${test}part7")
 
+  # MC@NLO for direct photoproduction with the RS from AMEGIC (part1-3) and from
+  # Comix (part4-6, the BVI from AMEGIC in both); the gamma -> q qbar QED dipoles
+  # of the H-events must give the same result (part7)
+  set(test test-MCatNLO_Photoproduction)
+  set(card ${PROJECT_SOURCE_DIR}/Tests/End2End/CI/MCatNLO_Photoproduction/Sherpa.yaml)
+  foreach(gen Amegic Comix)
+    string(TOLOWER ${gen} dir)
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/${dir})
+    add_test( NAME Main${test}${dir}part1 COMMAND Sherpa ${card} "TAGS: {RSGEN: ${gen}}"
+                                  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/${dir}
+               )
+    add_test( NAME Main${test}${dir}part2 COMMAND ${makelibsscript}
+                                  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/${dir}
+               )
+    add_test( NAME Main${test}${dir}part3 COMMAND Sherpa ${card} "TAGS: {RSGEN: ${gen}}" "LOG_FILE: run.log"
+                                  WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/${dir}
+               )
+    SET_TESTS_PROPERTIES( Main${test}${dir}part1 Main${test}${dir}part2 Main${test}${dir}part3
+                          PROPERTIES ENVIRONMENT "${STANDARDENVIRONMENT}")
+    set_tests_properties( Main${test}${dir}part2 PROPERTIES DEPENDS Main${test}${dir}part1)
+    set_tests_properties( Main${test}${dir}part3 PROPERTIES DEPENDS Main${test}${dir}part2)
+  endforeach()
+  add_test( NAME Main${test}part7 COMMAND sh ${PROJECT_SOURCE_DIR}/Tests/End2End/CI/KP_Photoproduction/compare.sh
+                                amegic/run.log comix/run.log
+                                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}
+             )
+  set_tests_properties( Main${test}part7 PROPERTIES DEPENDS "Main${test}amegicpart3;Main${test}comixpart3")
+
 
   set(test test-LO_Z)
   file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test})
