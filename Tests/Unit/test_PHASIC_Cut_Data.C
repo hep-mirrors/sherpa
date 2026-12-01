@@ -5,10 +5,14 @@
 #include "ATOOLS/Math/MathTools.H"
 
 #include <functional>
+#include <utility>
+#include <vector>
 
 namespace {
 
 using Selectors = std::function<void(PHASIC::Cut_Data&)>;
+// on-shell conditions: legs as bit mask, s value
+using OnShell = std::vector<std::pair<size_t, double>>;
 
 // The cuts of u ubar -> e- e+, all massless, shared by the processes of a
 // group as in Phase_Space_Point::InitCuts.
@@ -28,12 +32,15 @@ public:
 
   // One process of the group, as Process_Base::BuildCuts and
   // Combined_Selector::BuildCuts handle it: reset the per-process bounds,
-  // let the selectors write theirs, then combine.
-  void Build(const Selectors& selectors)
+  // let the selectors write theirs, combine, and set the on-shell
+  // conditions before and again after combining.
+  void Build(const Selectors& selectors, const OnShell& onshell = {})
   {
     cuts.Init();
     selectors(cuts);
+    for (const auto& c : onshell) cuts.Setscut(c.first, c.second);
     cuts.Complete();
+    for (const auto& c : onshell) cuts.Setscut(c.first, c.second);
   }
 };
 
@@ -89,6 +96,17 @@ TEST_CASE("Cut_Data keeps one process's energy cuts out of the next "
   Cut_Data_Fixture f;
   f.Build(LeptonPT(25.0));
   CHECK(f.cuts.Smin() == 2500.0);
+  f.Build(NoCuts);
+  CHECK(f.cuts.Smin() == 0.0);
+}
+
+TEST_CASE("Cut_Data keeps one process's on-shell conditions out of the next "
+          "process's s' minimum", "[PHASIC::Cut_Data]")
+{
+  Cut_Data_Fixture f;
+  // the lepton pair (legs 2 and 3) on the Z mass shell
+  f.Build(NoCuts, {{(1 << 2) | (1 << 3), 8315.0}});
+  CHECK(f.cuts.Smin() == 8315.0);
   f.Build(NoCuts);
   CHECK(f.cuts.Smin() == 0.0);
 }
