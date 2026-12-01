@@ -58,7 +58,7 @@ public:
 Hard_Decay_Handler::Hard_Decay_Handler() :
   p_newsublist(NULL), m_resultdir(""), m_offshell(""),
   m_decay_tau(false), m_set_widths(false),
-  m_br_weights(true), m_usemass(true), m_min_prop_width(0.0)
+  m_br_weights(true), m_usemass(true), m_min_prop_width(0.0), m_apply_decay(false)
 {
   auto& s = Settings::GetMainSettings();
   auto ds = s["HARD_DECAYS"];
@@ -70,6 +70,7 @@ Hard_Decay_Handler::Hard_Decay_Handler() :
   m_store_results   = ds["Store_Results"].SetDefault(0).Get<int>();
   m_br_weights      = ds["Apply_Branching_Ratios"].SetDefault(true).Get<bool>();
   m_decay_tau       = ds["Decay_Tau"].SetDefault(false).Get<bool>();
+  m_apply_decay     = ds["Apply_Decay"].SetDefault(true).Get<bool>();
   m_set_widths      = ds["Set_Widths"].SetDefault(false).Get<bool>();
   m_min_prop_width  = ds["Min_Prop_Width"].SetDefault(std::numeric_limits<double>::min()).Get<double>();
   m_int_accuracy    = ds["Int_Accuracy"].SetDefault(0.01).Get<double>();

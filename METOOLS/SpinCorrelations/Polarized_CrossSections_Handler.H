@@ -33,7 +33,7 @@ namespace METOOLS {
     ATOOLS::Vec4D m_new_refmom;
     bool m_helicitybasis;
     bool m_pol_checks;
-    bool apply_decays = true;
+    bool apply_decays =true;
 
     void InitPolSettings();
     void InitRefMoms();

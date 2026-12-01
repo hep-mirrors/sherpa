@@ -89,7 +89,7 @@ Polarization_Spinor_Basis::Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,doub
 }
 
 void Polarization_Spinor::FillComponents()
-{
+{  //is still necessary for calculating with a fixed spin axis
   const double m = std::sqrt(std::max(m_M2, 0.0));
 
   const int r   = m_anti ? -1 : +1;    // u / v, wie ConstructJ (m_anti = physikalische Flavour)
@@ -99,8 +99,8 @@ void Polarization_Spinor::FillComponents()
   METOOLS::CSpinor<double> ref(r, b, hel, m_k, 0, 0, 0, 0, 0.0, 1);   // masselos erzwingen
 
   const double pk = m_p * m_k;
-  if (!(pk > 1e-12*std::abs(m_p[0])*std::abs(m_k[0])))
-    THROW(fatal_error, "p and ref_mom are (anti)parallel or invalid: p.k <= 0")
+  if (!(pk > 1e-12*std::abs(m_p[0])*std::abs(m_k[0]))){
+    THROW(fatal_error, "p and ref_mom are (anti)parallel or invalid: p.k <= 0")}
   const double N = std::sqrt(2.0*pk);
 
   // pslash in der Weyl-Darstellung (wie im Header C_Spinor.H)
@@ -229,19 +229,20 @@ Polarization_Spinor::Polarization_Spinor(const METOOLS::CSpinor<double>& s,
   : m_hel(h), m_p(p), m_M2(M2), m_anti(anti), m_out(out)
 {
   // m_u liegt in der Basisklasse: Zuweisung kopiert Komponenten, r, b, On, H, Farben
-  static_cast<METOOLS::CSpinor<double>&>(*this) = s;
+  static_cast<METOOLS::CSpinor<double>&>(*this) = s; //explizite typumwandlug durch static_cast
 }
  Polarization_Spinor_Basis
 Polarization_Spinor_Basis::FromComix(const ATOOLS::Vec4D& p, double M2,
                                      int masssign, bool anti, bool out)
 {  //method for getting default_spinors directly from COMIX
+   // goal is to have a vector with two spinors
   // m_out > 0 incoming
-  const int m_out = out ? -1 : +1;
+  const int m_out = out ? -1 : +1; //if out=true -1 otherwise +1
 
   // Entspricht anti ^ (m_dir > 0) in ConstructJ()
-  const bool first_branch = anti ^ (m_out > 0);
-  const int r = first_branch ? -1 : +1;
-  const int b = +1; //anti ? -1 : +1;               u-artig / v-artig
+  const bool first_branch = anti ^ (m_out > 0); //set  true when out=1 and false if out=-1, ^ true if one is true and false if both are the same
+  const int r = first_branch ? -1 : +1; 
+  const int b = +1; //bar flag
   std::vector<Polarization_Spinor> s;
   s.reserve(2);
 
@@ -261,35 +262,29 @@ Polarization_Spinor_Basis::FromComix(const ATOOLS::Vec4D& p, double M2,
 }
 
 void METOOLS::Polarization_Spinor_Basis::BoostBack(const ATOOLS::Vec4D& beta) {
-  //ATOOLS::Poincare_Spinor spinboost(beta);       // wie Poincare momboost(beta)
-
-  //QUESTION: is it smart to give beta to this method instead of the spinor?
-  if (beta== ATOOLS::Vec4D(0.,0.,0.,0.)) {
-     //std::cerr << "[BB] Zero boost, return" << std::endl;
-    return;
-    }
+  // methode for spinor boost (need to boost back to the labframe)
+  // if beta is zero we dont need a boost
+  if (beta== ATOOLS::Vec4D(0.,0.,0.,0.)) return;
+  
+  // basis needs to have two spinors
   if (m_s.size() != 2) {
-        std::cerr << "ERROR: unexpected basis size="
-                  << m_s.size() << std::endl;
-
+        std::cerr << "ERROR: unexpected basis size=" << m_s.size() << std::endl;
         THROW(fatal_error, "Invalid spinor basis size");
     }
-  //TODO: adjungierte spinoren richtig behandeln
+  
   ATOOLS::Spinor_Boost boost(beta);
 
   // each component of spinor vector gets a boost
   for (size_t i(0); i<m_s.size(); ++i) {
     
-    if (m_s[i].B() < 0){
+    if (m_s[i].B() < 0){ //row spinor ubar is replaced by ubar*S^-1 (thats why I need to make it a collumn) 
       METOOLS::CSpinor<double> tmp = m_s[i].Bar();
-      //m_s[i] = m_s[i].Bar();
-      boost.BoostBack(tmp);
-      tmp = tmp.Bar();
-      //m_s[i] = m_s[i].Bar();
-      static_cast<METOOLS::CSpinor<double>&>(m_s[i]) = tmp;
+      boost.BoostBack(tmp); // spinor is boosted back in Labframe
+      tmp = tmp.Bar(); 
+      static_cast<METOOLS::CSpinor<double>&>(m_s[i]) = tmp; 
     }
-    else{
-      boost.BoostBack(m_s[i]);
+    else{ //collumn spinor u is replaced by S*u
+      boost.BoostBack(m_s[i]); // spinor is boosted back in Labframe
     }
   }
 }
@@ -487,23 +482,12 @@ void Polarization_Vector::Test(Vec4D p)
 std::vector<std::vector<Complex>>
 Polarization_Spinor_Basis::BasisTrafo(const Polarization_Spinor_Basis& old_basis, bool pol_checks) const
 {
-    //Polarization_Spinor_Basis old_work = old_basis;
-
-//Polarization_Spinor_Basis old_work = old_basis;
-
-/*if (old_basis[0].IsAnti()) {
-    for (size_t j = 0; j < old_work.size(); ++j) {
-        static_cast<METOOLS::CSpinor<double>&>(old_work[j]) =
-            old_basis[j].Bar();
-    }
-}*/
-
-    
     const size_t n  = 2;
     const size_t nc = 4;
     for (size_t i = 0; i < n; ++i)
-  if ((*this)[i].B() != old_basis[i].B() || (*this)[i].R() != old_basis[i].R())
-    THROW(fatal_error, "BasisTrafo: bases differ in B() or R()")
+    if ((*this)[i].B() != old_basis[i].B() || (*this)[i].R() != old_basis[i].R()){
+      THROW(fatal_error, "BasisTrafo: bases differ in B() or R()")
+    }
    
     if (size() != n || old_basis.size() != n) {
         THROW(fatal_error,"BasisTrafo: spinor bases must contain exactly two spinors");
@@ -522,35 +506,7 @@ Polarization_Spinor_Basis::BasisTrafo(const Polarization_Spinor_Basis& old_basis
 
     // Dirac metric: gamma^0 = diag(1,1,-1,-1)
     const double metric[4] = {1.0, 1.0, 1.0, 1.0};
-   /* std::cout << "\n===== OLD BASIS =====\n";
-
-for (size_t i = 0; i < 2; ++i) {
-    std::cout << "old[" << i << "]"
-              << " B=" << old_work[i].B()
-              << " R=" << old_work[i].R()
-              << " anti=" << old_work[i].IsAnti()
-              << '\n';
-
-    for (size_t mu = 0; mu < 4; ++mu) {
-        std::cout << "  [" << mu << "] = "
-                  << old_work[i][mu] << '\n';
-    }
-}
-
-std::cout << "\n===== NEW BASIS =====\n";
-
-for (size_t i = 0; i < 2; ++i) {
-    std::cout << "new[" << i << "]"
-              << " B=" << (*this)[i].B()
-              << " R=" << (*this)[i].R()
-              << " anti=" << (*this)[i].IsAnti()
-              << '\n';
-
-    for (size_t mu = 0; mu < 4; ++mu) {
-        std::cout << "  [" << mu << "] = "
-                  << (*this)[i][mu] << '\n';
-    }
-}*/
+ 
     // --------------------------------------------------
     // 1. Gram matrix of the old basis
     // --------------------------------------------------
@@ -560,7 +516,6 @@ for (size_t i = 0; i < 2; ++i) {
 
                 const double g = anti ? metric[mu] : 1.0;
                 G[j][k] += g * conj(old_basis[j][mu]) * old_basis[k][mu];
-                //G[j][k] += g * conj(old_work[j][mu]) * old_work[k][mu];
             }
         }
     }
@@ -573,7 +528,6 @@ for (size_t i = 0; i < 2; ++i) {
             for (size_t mu = 0; mu < nc; ++mu) {
                 const double g = anti ? metric[mu] : 1.0;
                 rhs[j][i] += g * conj(old_basis[j][mu]) * (*this)[i][mu];
-                //rhs[j][i] += g * conj(old_work[j][mu]) * (*this)[i][mu];
             }
         }
     }
@@ -601,7 +555,6 @@ for (size_t i = 0; i < 2; ++i) {
     for (size_t i = 0; i < n; ++i) {
         for (size_t j = 0; j < n; ++j) {
             for (size_t k = 0; k < n; ++k) {
-                //coeff[i][j] += rhs[k][i] * Ginv[k][j];
                 coeff[i][j] += Ginv[j][k] * rhs[k][i];
             }
         }
@@ -618,21 +571,9 @@ for (size_t i = 0; i < 2; ++i) {
             //a += conj(old_work[j][mu]) * (*this)[i][mu];
             b += conj((*this)[i][mu]) * (*this)[i][mu];
         }
+     }
     }
-
-    //std::cout << "new spinor " << i
-      //        << " norm = " << b << '\n';
-}
-    // Print transformation matrix
-//std::cout << "\n===== BasisTrafo matrix =====" << std::endl;
-
-/*for (size_t i = 0; i < n; ++i) {
-    for (size_t j = 0; j < n; ++j) {
-        std::cout << "coeff[" << i << "][" << j << "] = "
-                  << coeff[i][j] << std::endl;
-    }
-  }*/
-  pol_checks=false;
+    
    // 6. Reconstruction test
     // --------------------------------------------------
     if (pol_checks) {
@@ -646,7 +587,6 @@ for (size_t i = 0; i < 2; ++i) {
                 for (size_t j = 0; j < n; ++j) {
                     reconstructed +=
                         coeff[i][j] * old_basis[j][mu];
-                        //coeff[i][j] * old_work[j][mu];
                 }
 
                 const Complex diff =
@@ -666,8 +606,6 @@ for (size_t i = 0; i < 2; ++i) {
                       << rel_error << '\n';
         }
     }
-
-
     return coeff;
 
 }

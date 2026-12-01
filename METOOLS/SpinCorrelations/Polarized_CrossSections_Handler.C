@@ -17,118 +17,6 @@
 using namespace METOOLS;
 using namespace ATOOLS;
 
-namespace { // a lot of fuctions for tests -> delete afterwards/check what is useful and 
-  // implement it properly
-  void CheckUnitary(const std::vector<std::vector<Complex> >& c, int number)
-  {
-    for (size_t i = 0; i < 2; ++i) for (size_t j = 0; j < 2; ++j) {
-      Complex s(0., 0.);
-      for (size_t k = 0; k < 2; ++k) s += c[i][k] * std::conj(c[j][k]);
-      if (std::abs(s - (i == j ? Complex(1., 0.) : Complex(0., 0.))) > 1e-8) {
-        std::cerr << "CheckUnitary: Teilchen " << number << " Eintrag " << i << j
-                  << " = " << s << std::endl;
-        THROW(fatal_error, "BasisTrafo is not unitary")
-      }
-    }
-    std::cerr << "OK checkunitarity p" << number << std::endl;
-  }
-  void CheckDiagonalPhases(const std::vector<std::vector<Complex> >& c, int number)
-  {
-    for (size_t i = 0; i < 2; ++i) for (size_t j = 0; j < 2; ++j) {
-      const double a = std::abs(c[i][j]);
-      if ((i == j && std::abs(a - 1.0) > 1e-8) || (i != j && a > 1e-8)) {
-        std::cerr << "CheckDiagonalPhases: Teilchen " << number << " c[" << i << "][" << j
-                  << "] = " << c[i][j] << std::endl;
-        THROW(fatal_error, "Lab helicity basis: coefficients not diagonal phases")
-      }
-    }
-    std::cerr << "OK checkdiagonalphases p" << number << std::endl;
-  }
-
-  void CheckSpinorBasis(const METOOLS::Polarization_Spinor_Basis& b, const ATOOLS::Vec4D& p,
-                      double M2, int number)
-{
-  typedef std::complex<double> C;
-  const double m = std::sqrt(std::max(M2, 0.0));
-  const C pp(p[0]+p[3]), pm(p[0]-p[3]), pt(p[1],p[2]), ptc(p[1],-p[2]);
-  const double sgn = (b[0].R() > 0) ? +1.0 : -1.0;          // u: pslash u = +m u, v: pslash v = -m v
-  for (size_t i = 0; i < 2; ++i) {
-    const auto& u = b[i];
-    const C t[4] = { pm*u[2]-ptc*u[3], -pt*u[2]+pp*u[3], pp*u[0]+ptc*u[1], pt*u[0]+pm*u[1] };
-    double r = 0., n = 0.;
-    for (int a = 0; a < 4; ++a) { r += std::norm(t[a]-sgn*m*u[a]); n += std::norm(u[a]); }
-    if (std::sqrt(r/n) > 1e-8) {
-      std::cerr << "Dirac residual p" << number << " i=" << i << ": " << std::sqrt(r/n) << std::endl;
-      THROW(fatal_error, "spinor does not solve the Dirac equation at the lab momentum")
-    }
-    if (std::abs(n - 2.0*std::abs(p[0])) > 1e-8*n)
-      THROW(fatal_error, "spinor normalisation u^dagger u != 2 E")
-  }
-  C ov(0., 0.);
-  for (int a = 0; a < 4; ++a) ov += std::conj(b[0][a]) * b[1][a];
-  if (std::abs(ov) > 1e-8 * 2.0*std::abs(p[0])) THROW(fatal_error, "spinors of one basis are not orthogonal")
-  std::cerr << "OK checkspinorbasis p" << number << std::endl;
-}
-void CheckH(const METOOLS::Polarization_Spinor_Basis& b, const char* name)
-{
-  if (b[0].H() > 1 || b[1].H() > 1 || b[0].H() == b[1].H()) {
-    std::cerr << name << ": H = " << b[0].H() << "," << b[1].H() << std::endl;
-    THROW(fatal_error, "H flags of the spinor basis are not {0,1}")
-  }
-  std::cerr << "OK checkH p" << std::endl;
-}
-
-// ū γ5 v: Amplitude eines reinen J=0-Zustands
-  Complex M5(const METOOLS::CSpinor<double>& u, const METOOLS::CSpinor<double>& v)
-  {
-    METOOLS::CSpinor<double> ub = u.Bar();                                // Zeilenspinor (B=-1)
-    METOOLS::CSpinor<double> v5(v.R(), v.B(), -v[0], -v[1], v[2], v[3]);  // γ5 = diag(-1,-1,1,1)
-    return ub * v5;                                                       // B verschieden: Skalarprodukt
-  }
-
-  struct SpinorChk {
-    METOOLS::Polarization_Spinor_Basis old_b, new_b;
-    std::vector<std::vector<Complex> > c;     // rohe BasisTrafo-Koeffizienten (nicht coeff_out)
-    bool anti;
-    SpinorChk(const METOOLS::Polarization_Spinor_Basis& o,
-              const METOOLS::Polarization_Spinor_Basis& n,
-              const std::vector<std::vector<Complex> >& cc, bool a)
-      : old_b(o), new_b(n), c(cc), anti(a) {}
-  };
-
-  void CheckSingletTrafo(const std::vector<SpinorChk>& v)
-  {
-    if (v.size() != 2 || v[0].anti == v[1].anti) return;     // nur Teilchen + Antiteilchen
-    const SpinorChk& t  = v[0].anti ? v[1] : v[0];
-    const SpinorChk& tb = v[0].anti ? v[0] : v[1];
-
-    const auto ct  = t.new_b.BasisTrafo(t.old_b, false);     // rohe Positionsmatrix, neu berechnet
-const auto ctb = tb.new_b.BasisTrafo(tb.old_b, false);
-double dc = 0.;
-for (size_t i = 0; i < 2; ++i) for (size_t j = 0; j < 2; ++j)
-  dc = std::max(dc, std::max(std::abs(ct[i][j]  - t.c[i][j]),
-                             std::abs(ctb[i][j] - tb.c[i][j])));
-std::cerr << "SingletChk: |c_gespeichert - c_neu| = " << dc << std::endl;
-
-    Complex Mo[2][2], Mn[2][2];
-    for (size_t i = 0; i < 2; ++i) for (size_t j = 0; j < 2; ++j) {
-      Mo[i][j] = M5(t.old_b[i], tb.old_b[j]);
-      Mn[i][j] = M5(t.new_b[i], tb.new_b[j]);
-    }
-    double dev = 0., ref = 0.;
-    for (size_t i = 0; i < 2; ++i) for (size_t j = 0; j < 2; ++j) {
-      Complex tr(0., 0.);
-      for (size_t a = 0; a < 2; ++a) for (size_t b = 0; b < 2; ++b)
-        tr += std::conj(t.c[i][a]) * tb.c[j][b] * Mo[a][b];
-      dev = std::max(dev, std::abs(tr - Mn[i][j]));
-      ref = std::max(ref, std::abs(Mn[i][j]));
-    }
-    std::cerr << "SingletChk: |Mn| = [[" << std::abs(Mn[0][0]) << "," << std::abs(Mn[0][1]) << "],["
-              << std::abs(Mn[1][0]) << "," << std::abs(Mn[1][1]) << "]]  dev/ref=" << dev/ref << std::endl;
-    if (dev > 1e-8*ref) THROW(fatal_error, "singlet amplitude does not transform with the BasisTrafo coefficients")
-  }
-}
-
 Polarized_CrossSections_Handler::Polarized_CrossSections_Handler()
   : m_old_refmom(ATOOLS::Vec4D()), m_new_refmom(ATOOLS::Vec4D()), m_helicitybasis(false), m_trans_mode(1),
   m_customweights(std::map<std::string, std::string>())
@@ -239,12 +127,8 @@ const{
   }
   std::map<int, METOOLS::Polarization_Vector> default_polarization_vectors =
     std::map<int,METOOLS::Polarization_Vector>();
-  //std::map<int, SpinorType> default_spinors = std::map<int, SpinorType>();
-  // Calculate polarization fractions for each desired reference system
-  //std::map<int, METOOLS::Polarization_Spinor_Basis> default_spinors = std::map<int,METOOLS::Polarization_Spinor_Basis>();
-  //std::map<std::pair<int, bool>,METOOLS::Polarization_Spinor_Basis> default_spinors;
-  //std::map<int, METOOLS::Polarization_Spinor> default_spinors;
   SpinorMap default_spinors;
+  // Calculate polarization fractions for each desired reference system
   std::vector<METOOLS::PolWeights_Map*> polweights;
   for (const auto & current_refsystem : m_refsystem){
     ATOOLS::Vec4D beta = ATOOLS::Vec4D();
@@ -279,8 +163,6 @@ ATOOLS::Vec4D Polarized_CrossSections_Handler::Beta(const ATOOLS::Blob* signalbl
         // select hard decaying particles from all outcoming particles of hard process blob
         if (signalblob->ConstOutParticle(i)->DecayBlob()){
           particles.push_back(signalblob->ConstOutParticle(i)->Number());
-          //debugging print
-           //std::cout << "calculating beta for COM" << std::endl;
           beta += (*(signalblob->ConstOutParticle(i)->DecayBlob()))["p_onshell"]->Get<ATOOLS::Vec4D>();
         }
       }
@@ -369,40 +251,14 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
                                                              SpinorMap& default_spinors,
                                                              ATOOLS::Vec4D beta, std::string refsystem, bool apply_decays) const {
 
-  // pol_amps is copy of prod_amps
-  apply_decays = false;
+  //apply_decays = true; //TODO: has to be changed by a proper flag? or in case of keyword in the runcard set it to false
+  // maybe change the name, because its better to copy the production matrix at a point and leave the rest as it is
   METOOLS::Amplitude2_Tensor* pol_amps = new METOOLS::Amplitude2_Tensor(*prod_amps);
-  //pol_amps->Print(std::cout, "POL_AMPS");
-  //pol_amps->PrintStructure(std::cout, "POL_AMPS", 0);
   std::vector<METOOLS::Decay_Matrix> trafo_decay_matrices = std::vector<METOOLS::Decay_Matrix>();
   
   ATOOLS::Vec4D new_ref_mom(m_new_refmom);
   bool require_trafo = false;
 
-  // DEBUG: print original COMIX spin-density tensor
-  static bool tensor_dumped = true;
-
-  if (!tensor_dumped && prod_amps != nullptr) {
-
-    tensor_dumped = true;
-
-    std::ostringstream output;
-
-    prod_amps->Print(
-        output,
-        "COMIX ORIGINAL PRODUCTION TENSOR"
-    );
-
-    msg_Info()
-        << "\n========== COMIX SPIN TENSOR ==========\n"
-        << output.str()
-        << "\n=======================================\n";
-
-    msg_Info()
-        << "COMIX tensor Trace = "
-        << prod_amps->Trace()
-        << std::endl;
-  }
   if (!(m_spinbasis=="ComixDefault" && refsystem == "Lab")) {
     // Determination of transformation coefficients and transformation of decay matrices
     METOOLS::Amplitude2_Tensor *tmp_amps(pol_amps);
@@ -412,7 +268,7 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
     std::vector<std::vector<std::vector<Complex>>> coeff_vec;
     std::vector<std::vector<std::vector<Complex>>> conj_coeff_vec;
 
-    std::vector<SpinorChk> chk;
+    //std::vector<SpinorChk> chk;
     do {
       if (tmp_amps->SpinDegreesofFreedom() != 3 && tmp_amps->SpinDegreesofFreedom() != 1
       && !(tmp_amps->CurrentParticle().Flav().IsFermion() && (refsystem == "Lab" || refsystem == "COM" )))
@@ -459,33 +315,17 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
       }
       //hier werden default_spinors befüllt
       if (spin == 0.5) {
+        apply_decays = false; // sollte auch für vektorbosonen möglich sein, damit ich mir auch qutrit/qutrit anschauen könnte
         const int number = tmp_amps->CurrentParticle().Number();
-        const ATOOLS::Flavour fl = tmp_amps->CurrentParticle().Flav();  // Zugriff anpassen
+        const ATOOLS::Flavour fl = tmp_amps->CurrentParticle().Flav(); 
 
-        // Basis hängt von mom ab: jedes Mal neu bauen
+        // TODO: Basis hängt von mom ab: jedes Mal neu bauen -> checken ob erase nötig, weil im spin==1 fall 
+        // gibts das ja nicht, da wird das über die if bedingung gelöst, sollte ich auch so machen, ist effizienter
         default_spinors.erase(number);
+        // TODO: defaultspinors should be the ones that Comix calculates (maybe rename function so that it fits the style of vectorbosons)
         default_spinors.emplace(number,
         METOOLS::Polarization_Spinor_Basis::FromComix(mom, ATOOLS::sqr(fl.Mass()), fl.MassSign(), anti, out));
         
-        //std::vector<METOOLS::Decay_Matrix> trafo_decay_matrices = none;
-  
-        //debug -----------------------
-       /* bool m_debug_spinors = false;
-        if (m_debug_spinors) {
-        const auto& basis = default_spinors.at(number);
-        std::cout << "default spinors: particle " << number << " p=" << mom
-              << " anti=" << anti << " out=" << out << "\n";
-        for (size_t i = 0; i < basis.size(); ++i)
-            std::cout << "  h=" << (i == 0 ? -1 : +1) << ": " << basis[i] << "\n";
-        }
-        static bool selftest_done = false;
-        if (m_debug_spinors && !selftest_done) {
-            selftest_done = true;
-            const double M2 = ATOOLS::sqr(fl.Mass());                 // wie in deiner Factory
-            //METOOLS::Polarization_Spinor_Basis::SelfTestRigidity(mom, M2, false);
-            //METOOLS::Polarization_Spinor_Basis::SelfTestRigidity(mom, M2, true);
-        }*/
-        // ---------------------------
       }
 
       // for refsystem=RestFrames polarization of a particle is defined in its own rest frame, therefore beta is
@@ -497,12 +337,6 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
       ATOOLS::Poincare momboost(beta);
       if (beta != ATOOLS::Vec4D(0.0, 0.0, 0.0, 0.0)) {
         momboost.Boost(mom);
-        //Debug print
-        //static int nprint3 = 0;
-        //if (m_pol_checks && nprint3++ < 20)
-        //if (nprint3++ < 20)
-        //std::cout << "COMCHECK nr=" << tmp_amps->CurrentParticle().Number()
-          //  << " beta=" << beta << " mom_ref=" << mom << std::endl;
 
       }
 
@@ -525,6 +359,7 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
       // CALCULATION OF POLARIZATION OBJECTS IN THE NEW POLARIZATION BASIS
       std::vector<std::vector<Complex>> coeff_in;
       std::vector<std::vector<Complex>> coeff_out;
+
       if (spin==0){
         coeff_vec.push_back(std::vector<std::vector<Complex>>(1, std::vector<Complex>(1,1)));
         conj_coeff_vec.push_back(std::vector<std::vector<Complex>>(1, std::vector<Complex>(1,1)));
@@ -533,38 +368,16 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
       }
       else if (spin==0.5){
         
-        //const double M2 = mom.Abs2(); 
         const int number = tmp_amps->CurrentParticle().Number();
         const ATOOLS::Flavour fl = tmp_amps->CurrentParticle().Flav();
         const double M2 =ATOOLS::sqr(fl.Mass()); //like in Comix
         const int ms = fl.MassSign();
         // building new spinors with reference momentum
-        //METOOLS::Polarization_Spinor_Basis new_spinor_pair(mom,M2,new_ref_mom, anti, out);
-
          // mom liegt hier schon im Referenzsystem F
          // only need ref_mom for custom spinbasis
         METOOLS::Polarization_Spinor_Basis new_spinor_pair = m_helicitybasis
             ? METOOLS::Polarization_Spinor_Basis::HelicityBasis(mom, M2, ms, anti, out)
             : METOOLS::Polarization_Spinor_Basis(mom, M2, new_ref_mom, anti, out);
-
-
-        //debug
-        /*bool show_newspinorpair = false;
-        if (show_newspinorpair){
-        std::cout << "=== new_spinor_pair ===\n"
-              << "anti = " << anti << ", out = " << out << '\n'
-              << "mom = " << mom << '\n'
-              << "M2 = " << M2 << '\n'
-              << "new_ref_mom = " << new_ref_mom << '\n';
-
-        for (size_t i = 0; i < new_spinor_pair.size(); ++i) {
-            std::cout << "Spinor " << i << ":\n";
-        for (size_t j = 0; j < 4; ++j) {
-            std::cout << "  [" << j << "] = "
-                      << new_spinor_pair[i][j] << '\n';
-          }
-        }
-        std::cout << "========================\n";}*/
     
         if (beta != ATOOLS::Vec4D(0.0, 0.0, 0.0, 0.0)) {
           new_spinor_pair.BoostBack(beta);
@@ -579,18 +392,17 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         }
         // basis transformation
         coeff_in = new_spinor_pair.BasisTrafoTensor(it->second, m_pol_checks);
-        bool m_pol_checks = false;
         
         const auto& old_basis = default_spinors.at(number);
           
-        if (m_pol_checks) {
+        /*if (m_pol_checks) {
             CheckSpinorBasis(new_spinor_pair, mom, M2, number);              // Dirac + Norm, mom jetzt im Lab
             CheckSpinorBasis(old_basis, mom, M2, number);
             CheckH(old_basis, "old"); CheckH(new_spinor_pair, "new");
             CheckUnitary(coeff_in, number);
             if (m_helicitybasis && refsystem == "Lab") CheckDiagonalPhases(coeff_in, number);
             chk.push_back(SpinorChk(default_spinors.at(number), new_spinor_pair, coeff_in, anti));
-          }
+          }*/
   
         coeff_out = std::vector<std::vector<Complex>>(coeff_in);
         // determine complex conjugate coefficients
@@ -623,8 +435,7 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         // generate ingoing polarization vectors for particles, for outgoing ones or antiparticles (or equivalently the
         // complex conjugate ones in the squared amplitude tensor) the transformation coefficients should be the complex
         // conjugate of the ingoing coefficients
-        
-        //m_pol_checks=true;
+       
         coeff_in = new_polarization.BasisTrafo(
             default_polarization_vectors.find(tmp_amps->CurrentParticle().Number())->second, m_pol_checks);
 
@@ -658,43 +469,18 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
       }
       tmp_amps = tmp_amps->Next()[0];
     }
-    //-------debug
     
-    while (tmp_amps->IsP_Next());
-    bool m_pol_checks = false;
-    if (m_pol_checks) CheckSingletTrafo(chk);
     // Transformation of production tensor
-    
-    if (require_trafo) pol_amps->PolBasisTrafo(coeff_vec, conj_coeff_vec, 0);
-  }
-  else trafo_decay_matrices = std::vector<METOOLS::Decay_Matrix>(decay_matrices);
-  if (trafo_decay_matrices.size()!=decay_matrices.size()){
-    THROW(fatal_error, "Vector of decay matrices does not contain the same hard decaying particles as the given "
-                       "production tensor!")
-  }
-   
- 
-      // Transformation of production tensor
-   // static int n_dump = 0;
-    //const bool dump = (n_dump < 8);            // erste Aufrufe: Lab und COM von ~4 Ereignissen
-
-    /*
-    if (require_trafo) pol_amps->PolBasisTrafo(coeff_vec, conj_coeff_vec, 0);
-    else trafo_decay_matrices = std::vector<METOOLS::Decay_Matrix>(decay_matrices);
-  if (trafo_decay_matrices.size()!=decay_matrices.size()){
-    THROW(fatal_error, "Vector of decay matrices does not contain the same hard decaying particles as the given "
-                       "production tensor!")
-  }
-  }
-  //}
-  // Multiplication of production tensor and decay matrices to get the actual polarized matrix elements
-  if (!decay_matrices.empty()){
-    for (const auto & current_trafo_decay_matrix : trafo_decay_matrices){
-      METOOLS::Decay_Matrix* pointer_to_Decay_Matrix = new METOOLS::Decay_Matrix(current_trafo_decay_matrix);
-      pol_amps->Multiply(pointer_to_Decay_Matrix);
-      delete pointer_to_Decay_Matrix;
+    while (tmp_amps->IsP_Next()); 
+       if (require_trafo) pol_amps->PolBasisTrafo(coeff_vec, conj_coeff_vec, 0);
     }
-  }*/
+      else trafo_decay_matrices = std::vector<METOOLS::Decay_Matrix>(decay_matrices);
+    if (trafo_decay_matrices.size()!=decay_matrices.size()){
+        THROW(fatal_error, "Vector of decay matrices does not contain the same hard decaying particles as the given "
+                       "production tensor!")
+      }
+
+  // change the flag and do it properly, introduce a flag in the runcard
   if (apply_decays && !decay_matrices.empty()) {
   for (const auto & current_trafo_decay_matrix : trafo_decay_matrices) {
     METOOLS::Decay_Matrix* pointer_to_Decay_Matrix = new METOOLS::Decay_Matrix(current_trafo_decay_matrix);
@@ -702,6 +488,7 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
     delete pointer_to_Decay_Matrix;
     }
   }
+
   // Labeling the polarized matrix elements and storing results in p_polweights
   PolWeights_Map* polWeightMap = new METOOLS::PolWeights_Map(pol_amps, m_trans_mode, m_customweights,
                                                              m_singlepol_channel, m_pol_checks && apply_decays);
