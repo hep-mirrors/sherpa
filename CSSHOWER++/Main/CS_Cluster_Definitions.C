@@ -14,8 +14,28 @@ using namespace PDF;
 using namespace ATOOLS;
 
 CS_Cluster_Definitions::CS_Cluster_Definitions
-(Shower *const shower,const int kmode,const int pdfcheck,const int kfmode):
-  p_shower(shower), m_kmode(kmode), m_pdfcheck(pdfcheck), m_kfmode(kfmode) {}
+(Shower *const shower,const int kmode,const int pdfcheck,const int kfmode,
+ const bool clusterqed):
+  p_shower(shower), m_kmode(kmode), m_pdfcheck(pdfcheck), m_kfmode(kfmode),
+  m_clusterqed(clusterqed) {}
+
+bool CS_Cluster_Definitions::Usable
+(const Splitting_Function_Base *sf,const int kmode) const
+{
+  if (sf==NULL) return false;
+  if (sf->On()) return true;
+  // Kernels the shower does not emit. Without EW_MODE these include the QED
+  // ones, which are still needed for clustering, e.g. to give a real
+  // emission the scale of its QED dipole in the photon-collinear limit.
+  if (!m_clusterqed && !(kmode&Cluster_Config::qed_clustering)) return false;
+  const SF_Lorentz *lf(sf->Lorentz());
+  int nphoton(0), nfermion(0);
+  for (const Flavour &fl : {lf->FlA(), lf->FlB(), lf->FlC()}) {
+    if (fl.IsPhoton()) ++nphoton;
+    else if (fl.IsFermion() && fl.Charge()) ++nfermion;
+  }
+  return nphoton==1 && nfermion==2;
+}
 
 Cluster_Param CS_Cluster_Definitions::Cluster(const Cluster_Config &ca)
 {
@@ -94,7 +114,7 @@ CS_Parameters CS_Cluster_Definitions::KT2
   cs.m_wk=0.0;
   cs.m_col=col;
   Splitting_Function_Base *cdip(GetSF(i,j,k,mo,cs));
-  if (cdip==NULL || !cdip->On()) return cs;
+  if (!Usable(cdip,kmode)) return cs;
   if ((i->Id()&3)==0) {
     if ((j->Id()&3)==0) {
       if ((k->Id()&3)==0) {
@@ -176,7 +196,7 @@ void CS_Cluster_Definitions::KernelWeight
  const ATOOLS::Cluster_Leg *k,const ATOOLS::Flavour &mo,
  CS_Parameters &cs,const int kmode) const
 {
-  if (cdip==NULL || !cdip->On()) {
+  if (!Usable(cdip,kmode)) {
     cs.m_wk=0.0;
     return;
   }

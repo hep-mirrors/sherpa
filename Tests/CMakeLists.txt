@@ -98,6 +98,24 @@ if (SHERPA_ENABLE_INTEGRATION_TESTS)
                                 WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}
              )
   set_tests_properties( Main${test}part5 PROPERTIES DEPENDS "Main${test}part3;Main${test}part4")
+  # METS must give the real emission the gamma -> q qbar dipole's scale also when
+  # the shower has no QED emissions (part6), as with them (part7); compared in part8
+  set(mets "SCALES: METS{MU_F2}{MU_R2}{MU_Q2}" "SHOWER_GENERATOR: CSS")
+  file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/mets)
+  file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/mets_ew)
+  add_test( NAME Main${test}part6 COMMAND Sherpa ${card} ME_GENERATORS:Comix ${mets} "LOG_FILE: run.log"
+                                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/mets
+             )
+  add_test( NAME Main${test}part7 COMMAND Sherpa ${card} ME_GENERATORS:Comix ${mets} "SHOWER: {EW_MODE: true}"
+                                "LOG_FILE: run.log"
+                                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/mets_ew
+             )
+  SET_TESTS_PROPERTIES( Main${test}part6 Main${test}part7 PROPERTIES ENVIRONMENT "${STANDARDENVIRONMENT}")
+  add_test( NAME Main${test}part8 COMMAND sh ${PROJECT_SOURCE_DIR}/Tests/End2End/CI/KP_Photoproduction/compare.sh
+                                mets/run.log mets_ew/run.log
+                                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}
+             )
+  set_tests_properties( Main${test}part8 PROPERTIES DEPENDS "Main${test}part6;Main${test}part7")
 
 
   set(test test-LO_Z)

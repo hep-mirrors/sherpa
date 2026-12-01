@@ -241,6 +241,15 @@ bool MEPS_Scale_Setter::CheckSubEvents(const Cluster_Config &cc) const
   return false;
 }
 
+bool MEPS_Scale_Setter::HasQEDDipole() const
+{
+  NLO_subevtlist *subs(p_proc->Caller()->GetRSSubevtList());
+  if (subs==NULL) return false;
+  for (size_t i(0);i+1<subs->size();++i)
+    if ((*subs)[i]->m_stype&sbt::qed) return true;
+  return false;
+}
+
 void MEPS_Scale_Setter::Combine
 (Cluster_Amplitude &ampl,const Cluster_Info &ci) const
 {
@@ -449,6 +458,11 @@ void MEPS_Scale_Setter::Cluster
   ampl->SetMS(p_proc->Generator());
   size_t oldsize(ampls.size());
   bool frs(m_rproc && ampl->Prev()==NULL);
+  // A real emission subtracted with QED dipoles must also be clustered
+  // with their splittings, else it does not get the dipoles' scales in
+  // their singular limits.
+  const int ccmode((m_nproc?16:0)|
+		   ((frs && HasQEDDipole())?Cluster_Config::qed_clustering:0));
   bool strict(!((m_cmode&1) && !rpa->gen.NumberOfTrials()));
   DEBUG_FUNC("nmin = "<<m_nmin<<", strict = "<<strict<<", ord = "<<ord);
   msg_Debugging()<<*ampl<<"\n";
@@ -465,7 +479,7 @@ void MEPS_Scale_Setter::Cluster
 	  for (size_t k(0);k<ampl->Legs().size();++k) {
 	    Cluster_Leg *lk(ampl->Leg(k));
 	    if (k!=i && k!=j) {
-	      Cluster_Config cc(ampl,i,j,k,cf[f],p_ms,NULL,-1,m_nproc?16:0);
+	      Cluster_Config cc(ampl,i,j,k,cf[f],p_ms,NULL,-1,ccmode);
 	      if (frs && !CheckSubEvents(cc)) continue;
 	      DEBUG_FUNC("Combine "<<ID(li->Id())<<" & "<<ID(lj->Id())
 			 <<" <-> "<<ID(lk->Id())<<" ["<<cc.m_mo<<"], f = "<<f);

@@ -41,6 +41,7 @@ namespace PHASIC {
     bool CheckSplitting(const PDF::Cluster_Info &cp,
 			const int ord) const;
     bool CheckSubEvents(const PDF::Cluster_Config &cc) const;
+    bool HasQEDDipole() const;
     void Combine(ATOOLS::Cluster_Amplitude &ampl,
 		 const PDF::Cluster_Info &ci) const;
 

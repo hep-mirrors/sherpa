@@ -34,7 +34,9 @@ namespace CSSHOWER {
 
     Shower *p_shower;
     int     m_kmode, m_pdfcheck, m_kfmode;
+    bool    m_clusterqed;
 
+    bool Usable(const Splitting_Function_Base *sf,const int kmode) const;
     void KernelWeight(Splitting_Function_Base *cdip,
 		      const ATOOLS::Cluster_Leg *i,
 		      const ATOOLS::Cluster_Leg *j,
@@ -45,8 +47,11 @@ namespace CSSHOWER {
 
   public:
 
+    // clusterqed: always allow the QED kernels the shower does not emit,
+    // otherwise only for Cluster_Config::qed_clustering
     CS_Cluster_Definitions(Shower *const shower,const int kmode,
-			   const int pdfcheck,const int kfmode);
+			   const int pdfcheck,const int kfmode,
+			   const bool clusterqed=false);
 
     // CS cluster kperps
     double GetX(const ATOOLS::Cluster_Leg*,

@@ -8,6 +8,10 @@
 namespace PDF {
 
   struct Cluster_Config {
+    // m_mode bit: also cluster with QED kernels that the shower does not
+    // emit, as needed for the scales of real emissions with QED dipoles
+    static constexpr int qed_clustering = 64;
+
     ATOOLS::Cluster_Amplitude *p_ampl;
     int m_i, m_j, m_k, m_kin, m_mode;
     ATOOLS::Flavour m_mo;
