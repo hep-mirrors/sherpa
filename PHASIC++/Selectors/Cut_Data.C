@@ -25,6 +25,8 @@ Cut_Data::Cut_Data() {
   etmin = 0;
   scut      = 0;
   ncut      = 0;
+  smin      = 0.;
+  m_groupsmin = -1.;
 }
 
 Cut_Data::~Cut_Data() {
@@ -44,7 +46,8 @@ Cut_Data::~Cut_Data() {
 
 void Cut_Data::Init(int _nin,const Flavour_Vector &_fl) {
   if (energymin != 0) return;
-  smin = -1;
+  smin = 0.;
+  m_groupsmin = -1.;
   nin            = _nin;
   ncut           = _fl.size();
   fl             = &_fl.front();
@@ -75,6 +78,8 @@ void Cut_Data::Init(int _nin,const Flavour_Vector &_fl) {
 
 void Cut_Data::Init()
 {
+  // the selectors of the next process set their own s' minimum
+  smin = 0.;
   for (short int i=0;i<ncut;i++) {
     for (short int j=0;j<ncut;j++) {
       scut[i][j]=0;
@@ -115,7 +120,11 @@ void Cut_Data::Complete()
   local_smin = Max(local_smin,sqr(e1)-sqr(e2));
   local_smin = Max(local_smin,sqr(2.*etmm));
   local_smin = Max(local_smin,Getscut(str));
-  smin = smin>=0?Min(smin,local_smin):local_smin;
+  // the bound the selectors of this process set, see Init()
+  local_smin = Max(local_smin,smin);
+  // a group samples s' down to the smallest minimum of its processes
+  m_groupsmin = m_groupsmin>=0.0?Min(m_groupsmin,local_smin):local_smin;
+  smin = m_groupsmin;
 
   msg_Tracking()<<"Cut_Data::Complete(): Q_{min} = "
 		<<sqrt(smin)<<" <- "<<sqrt(local_smin)<<endl;
