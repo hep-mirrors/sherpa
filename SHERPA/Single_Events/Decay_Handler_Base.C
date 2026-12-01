@@ -244,11 +244,14 @@ void Decay_Handler_Base::TreatInitialBlob(ATOOLS::Blob* blob,
   for (size_t i=0; i<daughters.size(); ++i) {
     if (!daughters[i]->Flav().Stable() &&
 	abs(daughters[i]->Momentum().Abs2()-
-	    sqr(daughters[i]->FinalMass()))>1e-6) {
+	    sqr(daughters[i]->FinalMass()))>1e-5) {
       if ((m_oserrors++)<5) {
+        int prec = msg->Precision();
+        msg->SetPrecision(max(5,prec));
 	PRINT_INFO("Initial particle "<<daughters[i]->Flav()<<" not onshell: "
 		   <<"sqrt|p^2|="<<sqrt(daughters[i]->Momentum().Abs2())
 		   <<" vs. m="<<daughters[i]->FinalMass());
+        msg->SetPrecision(prec);
       }
       throw Return_Value::Retry_Event;
     }
