@@ -6,6 +6,11 @@
 # is made once with AMEGIC and once with Comix (ME_GENERATORS on the command
 # line), and the two cross sections must agree, see compare.sh. AMEGIC's MHV
 # amplitudes stay enabled, since only they showed the problem.
+# The test also runs Comix with METS scales and the CS shower (command line),
+# once with SHOWER: {EW_MODE: true}. METS must cluster the real emission with
+# the gamma -> q qbar splitting even when the shower does not emit photons, so
+# that it gets the dipole's scale in the collinear limit; with the 2 -> 2 core
+# both runs must then give the same cross section.
 EVENTS: 0
 PRETTY_PRINT: Off
 INTEGRATION_ERROR: 0.05

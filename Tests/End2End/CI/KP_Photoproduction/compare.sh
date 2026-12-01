@@ -3,7 +3,7 @@
 # Every integrated cross section must be finite and agree between the two runs
 # within five combined standard deviations. Used by the KP_Photoproduction and
 # Mapped_Lepton_Cuts (with and without process mapping) and RS_Photoproduction
-# (AMEGIC and Comix) tests.
+# (AMEGIC and Comix; METS with and without QED shower kernels) tests.
 set -eu
 
 # process, cross section and error of the last integration of each process

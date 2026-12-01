@@ -54,7 +54,8 @@ CS_Shower::CS_Shower(PDF::ISR_Handler* const _isr,
 
   p_shower = new Shower(_isr,_qcd,_qed,type);
   p_next = new All_Singlets();
-  p_cluster = new CS_Cluster_Definitions(p_shower,m_kmode,pdfcheck,ckfmode);
+  p_cluster = new CS_Cluster_Definitions(p_shower,m_kmode,pdfcheck,ckfmode,
+                                         m_cluster_qed);
 }
 
 CS_Shower::~CS_Shower()
