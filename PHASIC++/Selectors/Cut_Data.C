@@ -101,7 +101,14 @@ void Cut_Data::Complete()
 {
   for (int i=0;i<ncut;i++) {
     for (int j=i+1;j<ncut;j++) {
-      if ((i<nin)^(j<nin)) continue;
+      if ((i<nin)^(j<nin)) {
+	// t-channel bounds, zero or negative and set in the upper triangle
+	// (see IQ2_Selector): a group samples down to the least restrictive
+	// bound of its processes
+	if (scut_set[i][j]) scut[i][j] = Max(scut[i][j],scut_save[i][j]);
+	scut_set[i][j] = 1;
+	continue;
+      }
       double ijmin=sqr(fl[i].SelMass()+fl[j].SelMass());
       scut[i][j] = scut[j][i] =Max(scut_set[i][j]?
 				   Min(scut[i][j],scut_save[i][j]):scut[i][j],

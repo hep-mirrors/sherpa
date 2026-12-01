@@ -63,6 +63,15 @@ Selectors LeptonPT(double ptmin)
 
 const Selectors NoCuts = [](PHASIC::Cut_Data&) {};
 
+// The t-channel bound a Q^2 cut on the first beam and the electron sets, as
+// in IQ2_Selector::BuildCuts.
+Selectors ElectronQ2(double q2min)
+{
+  return [q2min](PHASIC::Cut_Data& cuts) {
+    cuts.scut[0][2] = ATOOLS::Min(cuts.scut[0][2], -q2min);
+  };
+}
+
 } // namespace
 
 TEST_CASE("Cut_Data keeps the s' minimum a selector sets",
@@ -109,4 +118,16 @@ TEST_CASE("Cut_Data keeps one process's on-shell conditions out of the next "
   CHECK(f.cuts.Smin() == 8315.0);
   f.Build(NoCuts);
   CHECK(f.cuts.Smin() == 0.0);
+}
+
+TEST_CASE("Cut_Data keeps the least restrictive t-channel bound of a group",
+          "[PHASIC::Cut_Data]")
+{
+  Cut_Data_Fixture uncut, cut;
+  uncut.Build(NoCuts);
+  uncut.Build(ElectronQ2(100.0));
+  CHECK(uncut.cuts.scut[0][2] == 0.0);
+  cut.Build(ElectronQ2(100.0));
+  cut.Build(ElectronQ2(400.0));
+  CHECK(cut.cuts.scut[0][2] == -100.0);
 }
