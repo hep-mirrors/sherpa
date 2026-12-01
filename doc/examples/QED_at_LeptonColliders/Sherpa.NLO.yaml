@@ -1,0 +1,44 @@
+BEAMS: [11, -11]
+BEAM_ENERGIES: 250.
+PDF_SET: PDFe
+
+SCALES: METS{Abs2(p[2]+p[3])}
+MEPS:
+  ALLOW_SCALE_UNORDERING: 0
+
+PROCESSES:
+- 11 -11 -> 14 -14:
+    Order: {QCD: 0, EW: 2}
+    NLO_Order: {QCD: 0, EW: 1}
+    NLO_Mode: MC@NLO
+    ME_Generator: Amegic
+    RS_ME_Generator: Comix
+    Loop_Generator: OpenLoops
+
+KP:
+  FACTORISATION_SCHEME: 2
+
+NLO_SUBTRACTION_MODE: QED
+
+EW_SCHEME: Gmu
+MIXED_ALPHA_SCHEME: true
+PDFE_EPS: 1.e-8
+PDFE_DELTA: 1.e-4
+PDFE_OVERWEIGHT_SCHEME: Linear
+PDFE_ALPHA_SCHEME: Thomson
+
+SHOWER:
+  EW_MODE: photons
+  FORCED_IS_QUARK_SPLITTING: false
+  QED_SPECTATOR_SCHEME: One
+  QED_IS_PT2MIN: 1e-4
+  PDF_MIN_X: 1.e-1
+
+DIPOLES:
+  AMIN: 1e-11
+
+FRAGMENTATION: None
+MI_HANDLER: None
+
+YFS:
+  MODE: 0
