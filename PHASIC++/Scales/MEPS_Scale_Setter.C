@@ -67,7 +67,10 @@ MEPS_Scale_Setter::MEPS_Scale_Setter
   if (s_ccfmkfac && s_allowuo) m_reqkfac="CCFM";
   m_scale.resize(2*stp::size);
   std::string tag(args.m_scale), core(s_core), uoscale(s_uoscale);
-  m_nproc=!(p_proc->Info().m_fi.NLOType()==nlo_type::lo);
+  // NLO in QCD only: YFS QED NLO types keep the LO alpha_s scales
+  const std::vector<double> &nlocpl(p_proc->Info().m_fi.m_nlocpl);
+  const bool qcdnlo(!nlocpl.empty() && nlocpl[0] > 0.);
+  m_nproc=!(p_proc->Info().m_fi.NLOType()==nlo_type::lo) && qcdnlo;
   m_nmin=p_proc->Info().m_fi.NMinExternal();
   size_t pos(tag.find('['));
   if (pos==4) {
