@@ -85,9 +85,10 @@ void Cut_Data::Init(int _nin,const Flavour_Vector &_fl) {
 
 void Cut_Data::Init()
 {
-  // the selectors of the next process set their own s' minimum and
-  // energy cuts
+  // the selectors of the next process set their own s' minimum, energy
+  // cuts and on-shell conditions
   smin = 0.;
+  m_smin_map.clear();
   for (short int i=0;i<ncut;i++) {
     energymin[i] = InitialEnergyMin(fl[i]);
     for (short int j=0;j<ncut;j++) {
