@@ -275,7 +275,8 @@ bool YFS_Handler::CalculateFSR(Vec4D_Vector & p) {
   if(m_mode==yfsmode::isrfsr)  p_dipoles->MakeDipolesIF(m_flavs, m_plab, m_plab);
   m_FSRPhotons.clear();
   if (p_dipoles->GetDipoleFF()->size() == 0) {
-    THROW(fatal_error,"No dipoles found in the final state for YFS.");
+    for(size_t i = 2; i < m_plab.size(); ++i)
+      m_outparticles[m_particles[i]] = m_plab[i];
     return true;
   }
   for (Dipole_Vector::iterator Dip = p_dipoles->GetDipoleFF()->begin();
