@@ -19,6 +19,30 @@ using namespace SHERPA;
 using namespace ATOOLS;
 using namespace std;
 
+// YFS: full-energy leptons in, post-FSR legs and all photons out
+static void LHEParticles(Blob_List *const blobs,Blob *const signal,
+			 Particle_Vector &ins,Particle_Vector &outs)
+{
+  Blob *isr(blobs->FindFirst(btp::YFS_Initial));
+  Blob *fsr(NULL);
+  for (Blob *blob : *blobs)
+    if (blob->Type()==btp::QED_Radiation && blob->TypeSpec()=="YFS_FSR") {
+      fsr=blob;
+      break;
+    }
+  Blob *in(isr?isr:signal);
+  for (int i=0;i<in->NInP();i++) ins.push_back(in->InParticle(i));
+  for (int i=0;i<signal->NOutP();i++)
+    if (!fsr || signal->OutParticle(i)->DecayBlob()!=fsr)
+      outs.push_back(signal->OutParticle(i));
+  if (fsr)
+    for (int i=0;i<fsr->NOutP();i++) outs.push_back(fsr->OutParticle(i));
+  if (isr)
+    for (int i=0;i<isr->NOutP();i++)
+      if (isr->OutParticle(i)->Flav().IsPhoton())
+	outs.push_back(isr->OutParticle(i));
+}
+
 Output_LHEF::Output_LHEF(const Output_Arguments &args):
   Output_Base{ "LHEF" },
   m_xs(1.0), m_xserr(1.0),
@@ -152,7 +176,9 @@ void Output_LHEF::Output(Blob_List* blobs)
   for (Blob_List::const_iterator blit=blobs->begin();blit!=blobs->end();++blit){
     if ((*blit)->Type()==ATOOLS::btp::Signal_Process) {
       //LHE event information
-      int NUP = (*blit)->NInP()+(*blit)->NOutP();
+      Particle_Vector ins, outs;
+      LHEParticles(blobs,*blit,ins,outs);
+      int NUP = ins.size()+outs.size();
       int IDPRUP = 1;
       double XWGTUP = weight;
       double SCALUP = sqrt((*(*blit))["Factorisation_Scale"]->Get<double>());
@@ -170,30 +196,30 @@ void Output_LHEF::Output(Blob_List* blobs)
 		 <<std::setw(18)<<SCALUP<<" "
 		 <<std::setw(18)<<AQEDUP<<" "
 		 <<std::setw(18)<<AQCDUP<<std::endl;
-      for (int i=0;i<(*blit)->NInP();i++) {
-	Vec4D p((*blit)->InParticle(i)->Momentum());
+      for (const Particle *part : ins) {
+	Vec4D p(part->Momentum());
 	if (m_bntp) cms.Boost(p);
-	m_outstream<<std::setw(8)<<(long int)(*blit)->InParticle(i)->Flav()<<" -1  0  0 "
-		   <<std::setw(4)<<(*blit)->InParticle(i)->GetFlow(1)<<" "
-		   <<std::setw(4)<<(*blit)->InParticle(i)->GetFlow(2)<<" "
+	m_outstream<<std::setw(8)<<(long int)part->Flav()<<" -1  0  0 "
+		   <<std::setw(4)<<part->GetFlow(1)<<" "
+		   <<std::setw(4)<<part->GetFlow(2)<<" "
 		   <<std::setw(18)<<p[1]<<" "
 		   <<std::setw(18)<<p[2]<<" "
 		   <<std::setw(18)<<p[3]<<" "
 		   <<std::setw(18)<<p[0]<<" "
-		   <<std::setw(18)<<(*blit)->InParticle(i)->FinalMass()<<" "
+		   <<std::setw(18)<<part->FinalMass()<<" "
 		   <<" 0  9"<<std::endl;
       }
-      for (int i=0;i<(*blit)->NOutP();i++) {
-	Vec4D p((*blit)->OutParticle(i)->Momentum());
+      for (const Particle *part : outs) {
+	Vec4D p(part->Momentum());
 	if (m_bntp) cms.Boost(p);
-	m_outstream<<std::setw(8)<<(long int)(*blit)->OutParticle(i)->Flav()<<"  1  1  2 "
-		   <<std::setw(4)<<(*blit)->OutParticle(i)->GetFlow(1)<<" "
-		   <<std::setw(4)<<(*blit)->OutParticle(i)->GetFlow(2)<<" "
+	m_outstream<<std::setw(8)<<(long int)part->Flav()<<"  1  1  2 "
+		   <<std::setw(4)<<part->GetFlow(1)<<" "
+		   <<std::setw(4)<<part->GetFlow(2)<<" "
 		   <<std::setw(18)<<p[1]<<" "
 		   <<std::setw(18)<<p[2]<<" "
 		   <<std::setw(18)<<p[3]<<" "
 		   <<std::setw(18)<<p[0]<<" "
-		   <<std::setw(18)<<(*blit)->OutParticle(i)->FinalMass()<<" "
+		   <<std::setw(18)<<part->FinalMass()<<" "
 		   <<" 0  9"<<std::endl;
       }
       m_outstream<<std::resetiosflags(std::ios::fixed);

@@ -175,7 +175,9 @@ bool Remnant_Handler::ExtractShowerInitiators(Blob *const showerblob) {
   // Make sure only shower blobs with exactly two initiators are treated,
   // and only once.
   // (Shower blob with more initiators are typically from hadron decays.)
-  if (showerblob->Type() != btp::Shower ||
+  // (or the YFS_Initial blob, whose incoming leptons the beams give up)
+  if ((showerblob->Type() != btp::Shower &&
+       showerblob->Type() != btp::YFS_Initial) ||
       m_treatedshowerblobs.find(showerblob) != m_treatedshowerblobs.end())
     return true;
   size_t countIn = 0;
@@ -211,6 +213,15 @@ bool Remnant_Handler::ConnectColours(ATOOLS::Blob *const showerblob) {
 
 Return_Value::code Remnant_Handler::MakeBeamBlobs(Blob_List* const bloblist,
 						  const bool & isrescatter) {
+  // a retried event: extract the initiators again, YFS_Initial first
+  if (!isrescatter) {
+    for (Blob *blob : *bloblist)
+      if (blob->Type() == btp::YFS_Initial && !ExtractShowerInitiators(blob))
+        return Return_Value::New_Event;
+    for (Blob *blob : *bloblist)
+      if (blob->Type() == btp::Shower && !ExtractShowerInitiators(blob))
+        return Return_Value::New_Event;
+  }
   // Adding the blobs related to the breakup of incident beams: one for each
   // beam, plus, potentially a third one to balance transverse momenta.
   InitBeamAndSoftBlobs(bloblist,isrescatter);

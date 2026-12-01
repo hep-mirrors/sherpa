@@ -40,6 +40,7 @@ namespace SHERPA {
     bool DefineInitialConditions(const ATOOLS::Blob *,const ATOOLS::Blob_List *,
                                  Perturbative_Interface *);
     bool AftermathOfNoShower(ATOOLS::Blob *,ATOOLS::Blob_List *);
+    bool ExtractYFSInitiators(ATOOLS::Blob_List *,REMNANTS::Remnant_Handler *);
     bool AftermathOfSuccessfulShower(ATOOLS::Blob *,ATOOLS::Blob_List *,
 				     Perturbative_Interface *);
     ATOOLS::Blob * CreateMockShowerBlobs(ATOOLS::Blob * const meblob,
