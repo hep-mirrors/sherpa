@@ -11,6 +11,8 @@ namespace PHASIC {
     double ** scut_save;
     double *  energymin_save;
     std::map<size_t,double> m_smin_map;
+    // smallest s' minimum of the processes completed so far (-1: none)
+    double m_groupsmin;
     char GetIndexID(int id);
     double Getscut(std::vector<int>,std::vector<int>,int,int,int);
   public:
