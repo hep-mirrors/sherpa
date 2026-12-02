@@ -1,5 +1,4 @@
 #include "YFS/Main/DipoleSet.H"
-
 #include "ATOOLS/Math/Poincare.H"
 #include "ATOOLS/Org/Exception.H"
 #include "ATOOLS/Org/Message.H"

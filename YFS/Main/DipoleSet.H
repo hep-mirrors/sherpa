@@ -3,10 +3,10 @@
 
 #include "YFS/Main/Dipole.H"
 
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <vector>
-#include <cstddef>
 
 namespace YFS {
 

@@ -6,11 +6,12 @@
 // exists once per library.
 
 #include "ATOOLS/Math/MathTools.H"
-#include "ATOOLS/Math/Vector.H"
 #include "ATOOLS/Math/Poincare.H"
+#include "ATOOLS/Math/Vector.H"
 #include "ATOOLS/Org/Scoped_Settings.H"
 #include "MODEL/Main/Model_Base.H"
 #include "YFS/Main/Photon.H"
+
 #include <algorithm>
 #include <cmath>
 #include <vector>

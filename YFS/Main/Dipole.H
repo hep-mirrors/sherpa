@@ -1,14 +1,15 @@
 #ifndef YFS_Main_Dipole_H
 #define YFS_Main_Dipole_H
 
+#include "ATOOLS/Math/Poincare.H"
 #include "ATOOLS/Phys/Flavour.H"
 #include "ATOOLS/Phys/Particle.H"
-#include "ATOOLS/Math/Poincare.H"
-#include <optional>
 #include "METOOLS/Loops/Divergence_Array.H"
 #include "YFS/NLO/Virtual.H"
-#include <vector>
+
 #include <cmath>
+#include <optional>
+#include <vector>
 
 using namespace ATOOLS;
 

@@ -6,10 +6,10 @@
 */
 
 #include "YFS/Main/Beta0_2.H"
-#include "YFS/Main/Beta0_2_Vertex.H"
-#include "YFS/Main/Beta0_2_VPInsertion.H"
 #include "ATOOLS/Math/MathTools.H"
 #include "ATOOLS/Org/Run_Parameter.H"
+#include "YFS/Main/Beta0_2_VPInsertion.H"
+#include "YFS/Main/Beta0_2_Vertex.H"
 
 #include <cmath>
 #include <sstream>

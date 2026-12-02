@@ -5,14 +5,14 @@
 */
 
 #include "YFS/Main/Beta0_2_VPInsertion.H"
-#include "YFS/Main/Beta0_2_Vertex.H"
-#include "YFS/Main/Beta0_2_VP_Table.H"
-#include "YFS/Main/Beta0_2_VPBox_Table.H"
-#include "YFS/Main/Beta0_2_VPHad_Table.H"
-#include "YFS/Main/Beta0_2_VPHadBox_Table.H"
 #include "ATOOLS/Math/MathTools.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Phys/Flavour.H"
+#include "YFS/Main/Beta0_2_VPBox_Table.H"
+#include "YFS/Main/Beta0_2_VPHadBox_Table.H"
+#include "YFS/Main/Beta0_2_VPHad_Table.H"
+#include "YFS/Main/Beta0_2_VP_Table.H"
+#include "YFS/Main/Beta0_2_Vertex.H"
 
 #include <cmath>
 

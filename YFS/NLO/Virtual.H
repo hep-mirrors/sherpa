@@ -1,11 +1,12 @@
  #ifndef YFS_Virtual_H
 #define YFS_Virtual_H
-#include "PHASIC++/Process/Virtual_ME2_Base.H"
-#include "PHASIC++/Process/Tree_ME2_Base.H"
 #include "PHASIC++/Process/Color_Correlated_ME2.H"
+#include "PHASIC++/Process/Tree_ME2_Base.H"
+#include "PHASIC++/Process/Virtual_ME2_Base.H"
 #include "PHASIC++/Scales/Scale_Setter_Base.H"
 #include "YFS/Main/YFS_Base.H"
 #include "YFS/NLO/Massification.H"
+
 #include <functional>
 #include <memory>
 

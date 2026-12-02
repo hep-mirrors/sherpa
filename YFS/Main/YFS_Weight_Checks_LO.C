@@ -1,9 +1,10 @@
-#include "YFS/Main/YFS_Weight_Builder.H"
-#include "YFS/Main/YFS_Handler.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/Scoped_Settings.H"
-#include <sstream>
+#include "YFS/Main/YFS_Handler.H"
+#include "YFS/Main/YFS_Weight_Builder.H"
+
 #include <iomanip>
+#include <sstream>
 
 using namespace std;
 using namespace ATOOLS;

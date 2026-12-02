@@ -8,10 +8,9 @@
 // as a parameter, never stored in a member. Eikonal() and CalculateGamma() are
 // in Dipole.C.
 
-#include "YFS/Main/Dipole.H"
-
 #include "ATOOLS/Math/MathTools.H"
 #include "ATOOLS/Org/Message.H"
+#include "YFS/Main/Dipole.H"
 
 using namespace ATOOLS;
 using namespace YFS;

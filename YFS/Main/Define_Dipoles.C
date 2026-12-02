@@ -1,20 +1,21 @@
-#include <sstream>
 #include "YFS/Main/Define_Dipoles.H"
-#include "YFS/Main/Soft_Region.H"
-#include "PHASIC++/Process/Virtual_ME2_Base.H"
 #include "ATOOLS/Math/Poincare.H"
+#include "ATOOLS/Math/Random.H"
+#include "ATOOLS/Org/CXXFLAGS_PACKAGES.H"
 #include "ATOOLS/Org/Exception.H"
 #include "ATOOLS/Org/Message.H"
-#include "ATOOLS/Phys/Blob.H"
-#include "ATOOLS/Math/Random.H"
-#include "ATOOLS/Phys/Particle.H"
 #include "ATOOLS/Org/Scoped_Settings.H"
+#include "ATOOLS/Phys/Blob.H"
+#include "ATOOLS/Phys/Particle.H"
 #include "MODEL/Main/Single_Vertex.H"
-#include "ATOOLS/Org/CXXFLAGS_PACKAGES.H"
+#include "PHASIC++/Process/Virtual_ME2_Base.H"
+#include "YFS/Main/Soft_Region.H"
+
 #include <algorithm>
 #include <iomanip>
 #include <limits>
 #include <set>
+#include <sstream>
 
 using namespace YFS;
 using namespace ATOOLS;

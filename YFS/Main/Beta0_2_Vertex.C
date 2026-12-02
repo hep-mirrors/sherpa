@@ -5,9 +5,9 @@
 */
 
 #include "YFS/Main/Beta0_2_Vertex.H"
+#include "ATOOLS/Math/MathTools.H"
 #include "YFS/Main/Beta0_2.H"
 #include "YFS/Main/Beta0_2_Vertex_Table.H"
-#include "ATOOLS/Math/MathTools.H"
 
 #include <cmath>
 

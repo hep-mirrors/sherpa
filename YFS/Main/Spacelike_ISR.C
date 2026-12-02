@@ -1,7 +1,6 @@
 #include "YFS/Main/Spacelike_ISR.H"
-
-#include "ATOOLS/Math/Poincare.H"
 #include "ATOOLS/Math/MathTools.H"
+#include "ATOOLS/Math/Poincare.H"
 #include "ATOOLS/Org/Message.H"
 
 #include <algorithm>

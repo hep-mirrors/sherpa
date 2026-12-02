@@ -1,12 +1,11 @@
 #ifndef YFS_Main_Generate_Photon_H
 #define YFS_Main_Generate_Photon_H
 
+#include "ATOOLS/Math/Histogram.H"
 #include "ATOOLS/Phys/Particle.H"
 #include "BEAM/Main/Beam_Base.H"
-#include "ATOOLS/Math/Histogram.H"
-
-#include "YFS/Main/YFS_Base.H"
 #include "YFS/Main/Dipole.H"
+#include "YFS/Main/YFS_Base.H"
 
 using namespace ATOOLS;
 #include <memory>

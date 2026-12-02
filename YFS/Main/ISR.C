@@ -1,14 +1,11 @@
 #include "YFS/Main/ISR.H"
-
 #include "ATOOLS/Math/Random.H"
 #include "ATOOLS/Math/Vector.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/Scoped_Settings.H"
 
-#include <iostream>
-
-
 #include <algorithm>
+#include <iostream>
 using namespace YFS;
 using namespace ATOOLS;
 using namespace MODEL;

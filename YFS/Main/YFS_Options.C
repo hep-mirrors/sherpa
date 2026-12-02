@@ -1,5 +1,4 @@
 #include "YFS/Main/YFS_Options.H"
-
 #include "ATOOLS/Org/Exception.H"
 
 #include <algorithm>

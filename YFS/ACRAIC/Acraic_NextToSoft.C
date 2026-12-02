@@ -31,13 +31,13 @@
   representation of METOOLS/Currents/C_Spinor.H.
 */
 
-#include "YFS/ACRAIC/Acraic_Base.H"
-#include "ATOOLS/Phys/Spinor.H"
-#include "ATOOLS/Phys/Flavour.H"
 #include "ATOOLS/Math/MathTools.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/Run_Parameter.H"
 #include "ATOOLS/Org/Scoped_Settings.H"
+#include "ATOOLS/Phys/Flavour.H"
+#include "ATOOLS/Phys/Spinor.H"
+#include "YFS/ACRAIC/Acraic_Base.H"
 
 #include <array>
 

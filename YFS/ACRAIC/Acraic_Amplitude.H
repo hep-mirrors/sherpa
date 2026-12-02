@@ -1,8 +1,8 @@
 #ifndef YFS_ACRAIC_Acraic_Amplitude_H
 #define YFS_ACRAIC_Acraic_Amplitude_H
 
-#include "ATOOLS/Phys/Flavour.H"
 #include "ATOOLS/Math/MyComplex.H"
+#include "ATOOLS/Phys/Flavour.H"
 #include "YFS/Main/Leg_Set.H"
 
 #include <vector>

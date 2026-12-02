@@ -1,16 +1,17 @@
 #include "YFS/Main/YFS_Weight_Builder.H"
-#include "YFS/Main/YFS_Handler.H"
-#include "YFS/Main/ISR.H"
-#include "YFS/Main/Beta0_2.H"
-#include "YFS/Main/Beta0_2_Boxes.H"
+#include "ATOOLS/Math/MathTools.H"
 #include "ATOOLS/Math/MathTools.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/Scoped_Settings.H"
-#include "ATOOLS/Math/MathTools.H"
-#include <sstream>
-#include <iomanip>
+#include "YFS/Main/Beta0_2.H"
+#include "YFS/Main/Beta0_2_Boxes.H"
+#include "YFS/Main/ISR.H"
+#include "YFS/Main/YFS_Handler.H"
+
 #include <algorithm>
+#include <iomanip>
 #include <map>
+#include <sstream>
 
 using namespace std;
 using namespace ATOOLS;

@@ -1,15 +1,16 @@
-#include "ATOOLS/Org/Message.H"
-#include <sstream>
-#include <iomanip>
-#include <algorithm>
-#include <map>
 #include "YFS/Main/YFS_Handler.H"
-#include "ATOOLS/Org/My_MPI.H"
+#include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/MyStrStream.H"
-#include <set>
-#include "YFS/Main/YFS_Weight_Builder.H"
+#include "ATOOLS/Org/My_MPI.H"
 #include "BEAM/Main/Beam_Base.H"
 #include "YFS/Main/ISR.H"
+#include "YFS/Main/YFS_Weight_Builder.H"
+
+#include <algorithm>
+#include <iomanip>
+#include <map>
+#include <set>
+#include <sstream>
 
 using namespace std;
 using namespace ATOOLS;
@@ -108,8 +109,6 @@ YFS_Handler::~YFS_Handler()
                <<", ratio refused "<<p_nlo->m_ifi_skip_other<<std::endl;
     }
   }
-  // normally released in Signal_Processes::Finish already; without it (e.g.
-  // after an exception) each rank releases what it holds
   ReleaseAcraicObjects(false);
 }
 
@@ -129,13 +128,6 @@ namespace {
   }
 }
 
-/*
-  The ACRAIC objects report their run statistics in their destructors with
-  collective MPI calls (ReportTnp, ReportLoopN, ...). A rank holds one per
-  channel it met, so with several ranks every rank first takes the union of
-  the channels (building the ones it never met, with empty statistics), and
-  all of them are destroyed in key order.
-*/
 void YFS_Handler::ReleaseAcraicObjects(const bool collective)
 {
   if (p_acraic) m_acraicstore[m_acraickey] = std::move(p_acraic);

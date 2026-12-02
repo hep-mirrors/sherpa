@@ -19,13 +19,12 @@
 
   Squared amplitudes only: no spinor phase convention enters.
 */
-#include "YFS/NLO/NLO_Base.H"
-
 #include "ATOOLS/Math/MathTools.H"
 #include "ATOOLS/Math/Poincare.H"
 #include "ATOOLS/Org/Exception.H"
 #include "METOOLS/Main/Spin_Structure.H"
 #include "PHASIC++/Process/Process_Base.H"
+#include "YFS/NLO/NLO_Base.H"
 
 using namespace YFS;
 using namespace ATOOLS;

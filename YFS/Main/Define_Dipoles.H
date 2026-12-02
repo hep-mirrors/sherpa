@@ -3,10 +3,11 @@
 
 #include "ATOOLS/Phys/Particle.H"
 #include "YFS/Main/Dipole.H"
-#include <memory>
 #include "YFS/Main/DipoleSet.H"
 #include "YFS/Main/YFS_Base.H"
 #include "YFS/Main/YFS_Form_Factor.H"
+
+#include <memory>
 
 
 namespace MODEL {

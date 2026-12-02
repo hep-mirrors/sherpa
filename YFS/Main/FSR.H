@@ -1,15 +1,16 @@
 #ifndef YFS_Main_FSR_H
 #define YFS_Main_FSR_H
 
-#include "ATOOLS/Phys/Particle.H"
-#include "ATOOLS/Math/Poincare.H"
-#include "BEAM/Main/Beam_Base.H"
 #include "ATOOLS/Math/Histogram.H"
-#include "YFS/Main/YFS_Form_Factor.H"
-#include "YFS/Main/YFS_Base.H"
-#include "YFS/Main/Dipole.H"
-#include <memory>
+#include "ATOOLS/Math/Poincare.H"
+#include "ATOOLS/Phys/Particle.H"
+#include "BEAM/Main/Beam_Base.H"
 #include "YFS/Main/Define_Dipoles.H"
+#include "YFS/Main/Dipole.H"
+#include "YFS/Main/YFS_Base.H"
+#include "YFS/Main/YFS_Form_Factor.H"
+
+#include <memory>
 // #define FSR_DEBUG
 
 using namespace ATOOLS;

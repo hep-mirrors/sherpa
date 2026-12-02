@@ -2,9 +2,10 @@
 #define YFS_Main_YFS_Weight_Builder_H
 
 #include "ATOOLS/Phys/Weights.H"
-#include <vector>
+
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace YFS {
 

@@ -7,33 +7,34 @@
 #include "ATOOLS/Org/Run_Parameter.H"
 #include "ATOOLS/Org/Scoped_Settings.H"
 #include "ATOOLS/Phys/Flavour.H"
-#include "MODEL/Main/Running_AlphaQED.H"
-#include "YFS/NLO/NLO_Base.H"
+#include "EXTRA_XS/NNLO/ee_aa_QED_VV.H"
 #include "METOOLS/Main/Spin_Structure.H"
+#include "MODEL/Main/Model_Base.H"
+#include "MODEL/Main/Running_AlphaQED.H"
 #include "PHASIC++/Process/Process_Base.H"
 #include "PHASIC++/Selectors/Combined_Selector.H"
-#include <functional>
-#include <map>
+#include "YFS/NLO/NLO_Base.H"
+#include "YFS/NLO/NLO_Base_Internal.H"
+#include "YFS/NLO/Photon_Counterterm.H"
+#include "YFS/NLO/Virtual.H"
+#include "YFS/NLO/VirtualVirtual.H"
+
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#include <iostream>
-#include "YFS/NLO/Virtual.H"
-#include "YFS/NLO/VirtualVirtual.H"
-#include "YFS/NLO/Photon_Counterterm.H"
-#include "EXTRA_XS/NNLO/ee_aa_QED_VV.H"
+#include <fstream>
+#include <functional>
 #include <iomanip>
+#include <iomanip>
+#include <iostream>
+#include <map>
 #include <sstream>
-#include "MODEL/Main/Model_Base.H"
-#include <cmath>
-#include <algorithm>
+#include <sstream>
+#include <string>
 #include <utility>
 #include <vector>
-#include <fstream>
-#include <sstream>
-#include <iomanip>
-#include <string>
-#include "YFS/NLO/NLO_Base_Internal.H"
 
 using namespace YFS;
 using namespace MODEL;

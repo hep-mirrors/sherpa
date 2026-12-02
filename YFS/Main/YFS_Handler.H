@@ -1,30 +1,27 @@
 #ifndef YFS_Main_YFS_Handler_H
 #define YFS_Main_YFS_Handler_H
 
-#include "YFS/Main/YFS_Base.H"
-#include "YFS/Main/ISR.H"
-#include "YFS/Main/FSR.H"
+#include "ATOOLS/Phys/Weights.H"
+#include "BEAM/Main/Beam_Spectra_Handler.H"
+#include "YFS/ACRAIC/Acraic_Base.H"
 #include "YFS/Main/Coulomb.H"
 #include "YFS/Main/Debug.H"
-#include "YFS/Main/Photon.H"
-#include "YFS/Main/Emission.H"
-#include <map>
-#include <functional>
-#include "YFS/Main/Underlying_Born.H"
-#include "YFS/NLO/NLO_Base.H"
-#include "YFS/NLO/NC_Weak.H"
-// #include "BEAM/Main/Beam_Base.H"
-#include "BEAM/Main/Beam_Spectra_Handler.H"
-// #include "MODEL/Main/Model_Base.H"
 #include "YFS/Main/Define_Dipoles.H"
-#include "YFS/ACRAIC/Acraic_Base.H"
-#include "ATOOLS/Phys/Weights.H"
-#include <set>
+#include "YFS/Main/Emission.H"
+#include "YFS/Main/FSR.H"
+#include "YFS/Main/ISR.H"
+#include "YFS/Main/Photon.H"
+#include "YFS/Main/Underlying_Born.H"
+#include "YFS/Main/YFS_Base.H"
+#include "YFS/NLO/NC_Weak.H"
+#include "YFS/NLO/NLO_Base.H"
+
+#include <functional>
+#include <map>
 #include <memory>
+#include <set>
 
 
-// #include <iostream>
-// #include <fstream>
 namespace ATOOLS { class Blob_Data_Base; }
 
 

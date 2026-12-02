@@ -1,12 +1,12 @@
 #ifndef YFS_Main_FORM_H
 #define YFS_Main_FORM_H
 #include "ATOOLS/Math/Vector.H"
-#include "YFS/Main/YFS_Base.H"
+#include "METOOLS/Loops/Divergence_Array.H"
 #include "YFS/Main/Dipole.H"
 #include "YFS/Main/Leg.H"
 #include "YFS/Main/Soft_Region.H"
+#include "YFS/Main/YFS_Base.H"
 #include "YFS/NLO/Virtual.H"
-#include "METOOLS/Loops/Divergence_Array.H"
 
 using namespace METOOLS;
 

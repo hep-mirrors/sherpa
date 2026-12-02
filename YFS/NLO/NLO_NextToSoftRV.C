@@ -15,13 +15,13 @@
   yfs-helpers/nlp-power-corrections) and c the photon counterterm.
 */
 
-#include "YFS/NLO/NLO_Base.H"
-#include "YFS/NLO/Virtual.H"
-#include "YFS/NLO/NLO_Base_Internal.H"
 #include "ATOOLS/Math/MathTools.H"
 #include "ATOOLS/Math/Poincare.H"
 #include "ATOOLS/Org/Scoped_Settings.H"
 #include "ATOOLS/Phys/Flavour.H"
+#include "YFS/NLO/NLO_Base.H"
+#include "YFS/NLO/NLO_Base_Internal.H"
+#include "YFS/NLO/Virtual.H"
 
 #include <iomanip>
 #include <iostream>

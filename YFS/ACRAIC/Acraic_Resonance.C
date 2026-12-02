@@ -12,12 +12,12 @@
   ansatz). Charged resonance stages (W stages) are refused.
 */
 
-#include "YFS/ACRAIC/Acraic_Base.H"
-#include "PHASIC++/Process/Process_Base.H"
-#include "ATOOLS/Org/Message.H"
-#include "ATOOLS/Org/Exception.H"
-#include "ATOOLS/Org/Scoped_Settings.H"
 #include "ATOOLS/Math/MathTools.H"
+#include "ATOOLS/Org/Exception.H"
+#include "ATOOLS/Org/Message.H"
+#include "ATOOLS/Org/Scoped_Settings.H"
+#include "PHASIC++/Process/Process_Base.H"
+#include "YFS/ACRAIC/Acraic_Base.H"
 
 #include <iomanip>
 

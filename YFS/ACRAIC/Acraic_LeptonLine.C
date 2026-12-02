@@ -33,9 +33,9 @@
     T_B0 = 2 Re B0^* a,   T_j = 2 Re <D_j>^* a + 2 (<|D_j|^2> - |<D_j>|^2),
   a = B0 + sum_j <D_j>, so sum_c T_c = 2 (|a|^2 + sum_j var_j) = 2 x nominal.
 */
-#include "YFS/ACRAIC/Acraic_Base.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/Run_Parameter.H"
+#include "YFS/ACRAIC/Acraic_Base.H"
 
 using namespace YFS;
 using namespace ATOOLS;

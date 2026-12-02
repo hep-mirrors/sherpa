@@ -1,8 +1,9 @@
 #ifndef YFS_Main_Underlying_Born_H
 #define YFS_Main_Underlying_Born_H
 
-#include "ATOOLS/Phys/Flavour.H"
 #include "ATOOLS/Math/Vector.H"
+#include "ATOOLS/Phys/Flavour.H"
+
 #include <functional>
 
 namespace YFS {
