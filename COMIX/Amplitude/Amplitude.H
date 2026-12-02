@@ -88,11 +88,8 @@ namespace COMIX {
     
     std::vector<ATOOLS::Vec4<ATOOLS::DDouble> > m_pw;
     // YFS (METOOLS/Currents/YFS_Stable_Current.H): the "Y" currents of the
-    // processes YFS marks "YFS", and for those it marks "YFSStable"
-    // (COMIX_STABLE_PROPAGATORS) their invariant table
-    METOOLS::Invariant_Table m_inv;
-    bool m_yfs=false, m_yfsstable=false, m_invattached=false;
-    void FillInvariants();
+    // processes YFS marks "YFS"
+    bool m_yfs=false;
     METOOLS::Current *NewCurrent(const METOOLS::Current_Key &key) const;
     static METOOLS::YFS_Stable_Current *YFSPart(METOOLS::Current *const c);
     static void SetPropScale(METOOLS::Current *const c,const double &s);
@@ -181,7 +178,6 @@ namespace COMIX {
     bool ConstructChirs();
 
     void SetGauge(const size_t &n);
-
 
     void CalcJL();
 
@@ -343,9 +339,8 @@ namespace COMIX {
     inline const ATOOLS::Flavour_Vector &Flavours() const { return m_fl; }
 
     inline const Current_Matrix &Currents() const { return m_cur; }
-    // before Initialize: build the YFS currents, and their invariant table
+    // before Initialize: build the YFS currents
     inline void SetYFS(const bool on) { m_yfs=on; }
-    inline void SetYFSStable(const bool on) { m_yfsstable=on; if (on) m_yfs=true; }
 
     inline void SetDecayInfos(const ATOOLS::DecayInfo_Vector &id) 
     { m_decid=id; m_dec=m_decid.size(); }

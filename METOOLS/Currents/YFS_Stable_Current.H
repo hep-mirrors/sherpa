@@ -7,51 +7,6 @@
 
 namespace METOOLS {
 
-  struct Invariant_Table {
-    bool m_valid=false;
-    size_t m_n=0;
-    std::vector<ATOOLS::DDouble> m_m2, m_s;   // m_s[a*m_n+b], a<b
-    std::vector<ATOOLS::Vec4D> m_p;           // the legs, all outgoing
-    ATOOLS::Vec4D m_R;                        // sum of all legs
-    double m_tol=0.;                          // balance tolerance [GeV]
-    inline size_t Full() const { return (size_t(1)<<m_n)-1; }
-    inline size_t Count(const size_t &set) const
-    { size_t c(0); for (size_t a(0);a<m_n;++a) if (set&(size_t(1)<<a)) ++c; return c; }
-    // R + d = 0 within m_tol: the legs plus the extra momentum d balance
-    inline bool Balanced(const ATOOLS::Vec4D &d) const
-    {
-      for (int k(0);k<4;++k) if (std::abs(m_R[k]+d[k])>m_tol) return false;
-      return true;
-    }
-    // p^2 of the leg set with bit mask set, from the pair invariants
-    ATOOLS::DDouble SetVirtuality(const size_t &set) const
-    {
-      ATOOLS::DDouble p2(0.0);
-      for (size_t a(0);a<m_n;++a) {
-        if (!(set&(size_t(1)<<a))) continue;
-        p2+=m_m2[a];
-        for (size_t b(a+1);b<m_n;++b)
-          if (set&(size_t(1)<<b)) p2+=m_s[a*m_n+b];
-      }
-      return p2;
-    }
-    // the momentum of the leg set, in double-double
-    ATOOLS::Vec4<ATOOLS::DDouble> SetMomentum(const size_t &set) const
-    {
-      typedef ATOOLS::DDouble DD;
-      DD q[4]={DD(0.0),DD(0.0),DD(0.0),DD(0.0)};
-      for (size_t a(0);a<m_n;++a)
-        if (set&(size_t(1)<<a)) for (int k(0);k<4;++k) q[k]+=DD(m_p[a][k]);
-      return ATOOLS::Vec4<DD>(q[0],q[1],q[2],q[3]);
-    }
-    ATOOLS::DDouble Virtuality(const size_t &cid) const
-    {
-      const size_t set(cid&Full()), cnt(Count(set));
-      if (m_n-cnt<cnt && Balanced(ATOOLS::Vec4D())) return SetVirtuality(Full()^set);
-      return SetVirtuality(set);
-    }
-  };// end of struct Invariant_Table
-
   /*!
     Dot product of two momenta whose virtualities are known exactly.
     Vec4::LCDot forms p- = p[0]-p[3] by subtraction. 
@@ -81,7 +36,6 @@ namespace METOOLS {
   public:
     typedef ATOOLS::DDouble DD;
   protected:
-    const Invariant_Table *p_inv=nullptr;
     // double-double shadow of the current's m_p, and its virtuality
     ATOOLS::Vec4<DD> m_ph;
     DD m_p2;
@@ -155,39 +109,10 @@ namespace METOOLS {
                       (double)m_ph[2],(double)m_ph[3]);
     }
 
-    /*!
-      YFS: COMIX_STABLE_PROPAGATORS. The virtuality p2 and momentum ph the
-      propagator of current c uses, shifted: whether the line carries an
-      ACRAIC shift (then ph is the shifted momentum). Returns false without
-      a valid invariant table.
-    */
-    bool StableLine(const Current &c,DD &p2,ATOOLS::Vec4<DD> &ph,
-                    bool &shifted) const
-    {
-      shifted=m_haveshift;
-      if (p_inv==nullptr || !p_inv->m_valid) return false;
-      if (!shifted) { p2=p_inv->Virtuality(c.CId()); ph=m_ph; return true; }
-      const ATOOLS::Vec4D &dv(m_pshift);
-      if (p_inv->Balanced(dv)) {
-        const size_t sbar(p_inv->Full()^(c.CId()&p_inv->Full()));
-        const ATOOLS::Vec4<DD> q(p_inv->SetMomentum(sbar));
-        ph=ATOOLS::Vec4<DD>(-q[0],-q[1],-q[2],-q[3]);
-        p2=p_inv->SetVirtuality(sbar);
-        return true;
-      }
-      const ATOOLS::Vec4<DD> d{DD{dv[0]},DD{dv[1]},DD{dv[2]},DD{dv[3]}};
-      const DD d2(d[0]*d[0]-d[1]*d[1]-d[2]*d[2]-d[3]*d[3]);
-      const ATOOLS::Vec4<DD> &h(m_ph);
-      ph=ATOOLS::Vec4<DD>(h[0]+d[0],h[1]+d[1],h[2]+d[2],h[3]+d[3]);
-      p2=m_p2+DD(2.0)*YFSExactLCDot(h,m_p2,d,d2)+d2;
-      return true;
-    }
-
   public:
     YFS_Stable_Current(const double &m): m_p2(m*m) {}
     virtual ~YFS_Stable_Current() {}
 
-    inline void SetInvariantTable(const Invariant_Table *const inv) { p_inv=inv; }
     inline void SetPWideExt(const ATOOLS::Vec4<DD> &ph)
     { m_phx=ph; m_hasphx=true; }
 

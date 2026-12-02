@@ -236,8 +236,6 @@ namespace METOOLS {
       typedef ATOOLS::DDouble DD;
       DD p2(m_p2);
       bool sh(m_haveshift);
-      DD sp2; ATOOLS::Vec4<DD> sph; bool shifted(false);
-      if (StableLine(*this,sp2,sph,shifted)) { p2=sp2; sh=false; }
       const SComplex pp2(sh?SComplex(SType((this->m_p+m_pshift).Abs2()))
                          :SComplex(SType(p2)));
       SComplex prop(M_I/(pp2-this->m_cmass2));

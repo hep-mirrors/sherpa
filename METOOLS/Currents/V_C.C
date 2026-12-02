@@ -367,9 +367,8 @@ namespace METOOLS {
 
   /*!
     The vector current of the YFS processes (YFS_Stable_Current.H): p^2 for
-    the projection and the pole from the double-double virtuality (with an
-    invariant table, from the table), the pole optionally at a fixed scale
-    or shifted.
+    the projection and the pole from the double-double virtuality, the pole
+    optionally at a fixed scale or shifted.
   */
   template <typename SType>
   class CV_YFS: public CV<SType>, public YFS_Stable_Current {
@@ -399,11 +398,6 @@ namespace METOOLS {
       SComplex p2(SType(this->m_p2));
       SComplex pp2(this->m_haveshift
                    ?SComplex(SType((this->m_p+m_pshift).Abs2())):p2);
-      DD sp2; ATOOLS::Vec4<DD> sph; bool shifted(false);
-      if (StableLine(*this,sp2,sph,shifted)) {
-        p2=SComplex(SType((double)p_inv->Virtuality(this->m_cid)));
-        pp2=shifted?SComplex(SType((double)sp2)):p2;
-      }
       if (m_p2prop>0.0) pp2=SComplex(SType(m_p2prop));
       SComplex prop(-M_I/(pp2-this->m_cmass2));
       if (m_resexp!=0.0) {

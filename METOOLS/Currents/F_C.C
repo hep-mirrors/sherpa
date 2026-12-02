@@ -317,8 +317,7 @@ namespace METOOLS {
   /*!
     The fermion current of the YFS processes (YFS_Stable_Current.H): spinors
     from the projected double-double momentum, the propagator from the
-    double-double p^2, a shifted line at (p + d), and with an invariant
-    table the stable p^2 of YFS_Stable_Current::StableLine.
+    double-double p^2, and a shifted line at (p + d).
   */
   template <typename SType>
   class CF_YFS: public CF<SType>, public YFS_Stable_Current {
@@ -385,20 +384,6 @@ namespace METOOLS {
       DD p2(m_p2);
       ATOOLS::Vec4<DD> ph(m_ph);
       bool sh(m_haveshift);
-      DD sp2; ATOOLS::Vec4<DD> sph; bool shifted(false);
-      if (StableLine(*this,sp2,sph,shifted)) {
-        if (shifted) {
-          // the small light-cone component from p+ p- = p^2 + pT^2
-          DD pp(sph[0]+sph[r3]), pm(sph[0]-sph[r3]);
-          const DD pt2(sph[r1]*sph[r1]+sph[r2]*sph[r2]);
-          if (abs(pp)>abs(pm)) { if (pp!=DD(0.0)) pm=(sp2+pt2)/pp; }
-          else                 { if (pm!=DD(0.0)) pp=(sp2+pt2)/pm; }
-          DD c[4]={sph[0],sph[1],sph[2],sph[3]};
-          c[0]=DD(0.5)*(pp+pm); c[r3]=DD(0.5)*(pp-pm);
-          sph=ATOOLS::Vec4<DD>(c[0],c[1],c[2],c[3]);
-        }
-        p2=sp2; ph=sph; sh=false;
-      }
       // with a shift the whole momentum of the line is (p + d), numerator
       // and pole alike
       const ATOOLS::Vec4D ps(this->m_p+m_pshift);

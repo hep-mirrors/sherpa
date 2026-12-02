@@ -1044,7 +1044,7 @@ bool Amplitude::Map(const Amplitude &ampl,Flavour_Map &flmap)
 {
   flmap.clear();
   msg_Debugging()<<METHOD<<"(): {\n";
-  if (ampl.m_yfs!=m_yfs || ampl.m_yfsstable!=m_yfsstable) {
+  if (ampl.m_yfs!=m_yfs) {
     msg_Debugging()<<"  YFS currents differ\n} no match\n";
     return false;
   }
@@ -1339,79 +1339,6 @@ Current *Amplitude::NewCurrent(const Current_Key &key) const
   return Current_Getter::GetObject(std::string(1,m_pmode)+key.Type(),key);
 }
 
-/*!
-  YFS: COMIX_STABLE_PROPAGATORS: s_ab = 2 p_a.p_b of the external momenta
-  (all outgoing, m_p) without cancellation, arXiv:2406.07671 eqs. (1)-(5):
-  each momentum on its nominal mass shell with the direction its components
-  give, p = (p0, pbar v), pbar = p0 sqrt(1 - m^2/p0^2) (signed, so a crossed
-  incoming leg keeps its physical direction v), and
-
-    2 p.k = 2 p0 k0 (mu_p^2 + mu_k^2 - mu_p^2 mu_k^2)
-              / (1 + sqrt(1 - mu_p^2) sqrt(1 - mu_k^2))
-            + pbar kbar (v_p - v_k)^2 ,       mu^2 = m^2/p0^2 .
-
-  The small components of a nearly collinear pair, which the double momenta
-  hold to full relative precision, enter only through v_p - v_k.
-*/
-void Amplitude::FillInvariants()
-{
-  typedef ATOOLS::DDouble DD;
-  m_inv.m_valid=false;
-  if (!m_yfsstable) return;
-  if (!m_subs.empty() || m_n>8*sizeof(size_t)-1) {
-    static bool warned(false);
-    if (!warned) {
-      warned=true;
-      msg_Info()<<METHOD<<"(): YFS stable propagators not applied to an amplitude with "
-                <<m_subs.size()<<" subtraction terms / "<<m_n<<" legs\n";
-    }
-    return;
-  }
-  if (!m_invattached) {
-    size_t nyfs(0);
-    for (size_t l(0);l<m_cur.size();++l)
-      for (size_t i(0);i<m_cur[l].size();++i)
-        if (YFS_Stable_Current *y=YFSPart(m_cur[l][i])) {
-          y->SetInvariantTable(&m_inv); ++nyfs;
-        }
-    m_invattached=true;
-    msg_Info()<<METHOD<<"(): YFS stable propagators on "<<nyfs<<" currents ("<<m_n<<" legs)\n";
-  }
-  const size_t n(m_n);
-  m_inv.m_n=n;
-  m_inv.m_m2.assign(n,DD(0.0));
-  m_inv.m_s.assign(n*n,DD(0.0));
-  m_inv.m_p.assign(m_p.begin(),m_p.begin()+n);
-  m_inv.m_R=Vec4D();
-  double emax(0.);
-  for (size_t a(0);a<n;++a) { m_inv.m_R+=m_p[a]; emax=std::max(emax,std::abs(m_p[a][0])); }
-  // balanced: to well below the smallest photon the partition legs omit
-  m_inv.m_tol=1.0e-9*emax;
-  std::vector<DD> p0(n), pb(n), mu2(n), sq(n);
-  std::vector<ATOOLS::Vec4<DD> > v(n);
-  for (size_t a(0);a<n;++a) {
-    const DD m(m_cur[1][a]->Mass());
-    m_inv.m_m2[a]=m*m;
-    p0[a]=DD(m_p[a][0]);
-    mu2[a]=p0[a]!=DD(0.0)?m_inv.m_m2[a]/(p0[a]*p0[a]):DD(0.0);
-    sq[a]=sqrt(DD(1.0)-mu2[a]);
-    pb[a]=p0[a]*sq[a];
-    const DD x(m_p[a][1]), y(m_p[a][2]), z(m_p[a][3]);
-    const DD r(sqrt(x*x+y*y+z*z));
-    // physical direction: the crossed (negative-energy) legs flip back
-    const DD f(r==DD(0.0)?DD(0.0):(p0[a]<DD(0.0)?-DD(1.0):DD(1.0))/r);
-    v[a]=ATOOLS::Vec4<DD>(DD(0.0),x*f,y*f,z*f);
-  }
-  for (size_t a(0);a<n;++a)
-    for (size_t b(a+1);b<n;++b) {
-      const DD dvx(v[a][1]-v[b][1]), dvy(v[a][2]-v[b][2]), dvz(v[a][3]-v[b][3]);
-      const DD mass(DD(2.0)*p0[a]*p0[b]*(mu2[a]+mu2[b]-mu2[a]*mu2[b])
-                    /(DD(1.0)+sq[a]*sq[b]));
-      m_inv.m_s[a*n+b]=mass+pb[a]*pb[b]*(dvx*dvx+dvy*dvy+dvz*dvz);
-    }
-  m_inv.m_valid=true;
-}
-
 bool Amplitude::SetMomenta(const Vec4D_Vector &moms)
 {
 #ifdef DEBUG__BG
@@ -1436,7 +1363,6 @@ bool Amplitude::SetMomenta(const Vec4D_Vector &moms)
     ProjectWideMomenta();
     for (size_t i(0);i<m_n && i<m_cur[1].size();++i)
       if (YFS_Stable_Current *y=YFSPart(m_cur[1][i])) y->SetPWideExt(m_pw[i]);
-    FillInvariants();
   }
   if (m_subs.empty()) return true;
   p_dinfo->SetStat(1);

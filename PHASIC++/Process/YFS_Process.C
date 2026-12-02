@@ -469,14 +469,9 @@ Process_Base* YFS_Process::InitProcess
   cpi.m_fi.SetNLOType(nlotype);
   /*
     Every process YFS builds gets the YFS Comix currents
-    (METOOLS/Currents/YFS_Stable_Current.H). YFS: COMIX_STABLE_PROPAGATORS:
-    the real-emission processes also take their propagators' p^2 from
-    cancellation-free external invariants (arXiv:2406.07671).
+    (METOOLS/Currents/YFS_Stable_Current.H).
   */
-  static const bool stable(Settings::GetMainSettings()["YFS"]
-                           ["COMIX_STABLE_PROPAGATORS"].SetDefault(false).Get<bool>());
   cpi.m_special+=" YFS";
-  if (stable && nlotype==nlo_type::real) cpi.m_special+=" YFSStable";
   Process_Base* proc = m_gens.InitializeProcess(cpi, false);
   if (!proc)
   {

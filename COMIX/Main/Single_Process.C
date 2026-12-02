@@ -118,10 +118,8 @@ bool COMIX::Single_Process::Initialize
   p_model->GetCouplings(m_cpls);
   p_bg = new Amplitude();
   p_bg->SetCTS(p_cts);
-  // the processes YFS builds get the YFS currents (YFS_Stable_Current.H),
-  // and those it marks YFSStable their invariant table
+  // the processes YFS builds get the YFS currents (YFS_Stable_Current.H)
   if (m_pinfo.m_special.find("YFS")!=std::string::npos) p_bg->SetYFS(true);
-  if (m_pinfo.m_special.find("YFSStable")!=std::string::npos) p_bg->SetYFSStable(true);
   double isf(m_pinfo.m_ii.ISSymmetryFactor());
   double fsf(m_pinfo.m_fi.FSSymmetryFactor());
   Subprocess_Info info(m_pinfo.m_ii);
