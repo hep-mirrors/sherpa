@@ -200,3 +200,29 @@ from gluon splittings below their mass threshold. This behaviour can
 be steered using :option:`SHOWER:FORCED_IS_QUARK_SPLITTING`.
 Its precise kinematics are governed by :option:`SHOWER:FORCED_SPLITTING_GLUON_SCALING`.
 
+.. _MC@NLO options:
+
+MC@NLO options
+==============
+
+.. index:: B_MODE
+
+It is possible to integrate the BVI part (cf. :ref:`NLO_Part`) of an 
+MC@NLO calculation as one process or as separate B and VI processes,
+which can have consequences for convergence, however the optimal choice
+is process-dependent. This behaviour is controlled by 
+:Option:`MC@NLO:B_MODE` and has the following options:
+
+:option:`Separate`
+  separate B and VI processes. If there are multiple NLO corrections 
+  (cf. :ref:`NLO_Order`), there is one VI process for each.
+
+:option:`QCD`
+  combined QCD BVI process. EW VI, if calculated, is a separate process
+
+:option:`EW`
+  combined EW BVI process. QCD VI, if calculated, is a separate process
+
+:option:`Default`
+  equivalent to :option:`QCD` or :option:`EW`, as appropriate, 
+  for a single NLO correction and :option:`Separate` if there is more than one
