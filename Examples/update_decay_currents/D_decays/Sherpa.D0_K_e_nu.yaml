@@ -1,0 +1,126 @@
+# D0 -> K- e+ nu_e
+#
+# One D0 channel, forced, with its currents and form factors stated in
+# this card. This is the STARTING POINT of a tuning exercise: the form
+# factor below is deliberately the naive one, and the q^2 spectrum does
+# NOT match the data yet. Making it match is the exercise.
+#
+# The HADRON_DECAYS block overrides this channel's entry in
+# HADRONS++/Decaydata.yaml: Status: [2] forces it and switches every
+# other D0 channel off, BR: [1, 0] gives it the full weight. The decay
+# table itself is not touched, so nothing here changes anyone else's
+# runs. AlwaysIntegrate: 1 recomputes the partial width whenever the model
+# below is changed, instead of reusing the table's cached value.
+#
+# (Transitional: decays are still declared and run through HADRONS++,
+#  which is being retired. The J1/J2 blocks are read by METOOLS and are
+#  meant to carry over unchanged; the HADRON_DECAYS / EVENT_TYPE wrapper
+#  around them is what will change.)
+#
+# THE PHYSICS, AND WHERE IT LIVES
+#
+#   M = G_F/sqrt(2) V_cs H_mu L^mu
+#
+#   J1 = VA_0_FF   L^mu, the nu_e e+ current     METOOLS/HadronCurrents/VA_0_FF.H
+#   J2 = VA_P_P    H^mu, the D0 -> K- current    METOOLS/HadronCurrents/VA_P_P.H
+#                                                (start reading here)
+#   f+, f0         the two form factors          METOOLS/HadronCurrents/FormFactors/FF_P_X.{H,C}
+#   G_F/sqrt(2)    the contact exchange          METOOLS/HadronCurrents/Exchange_ME.C
+#   Reference: Frank's note charm_semileptonic (PDF), Secs. 1, 2, 8 and 9.
+#
+# Indices refer to the flavour list "-321,12,-11" after the decaying D0:
+# 0 = D0, 1 = K-, 2 = nu_e, 3 = e+.
+#
+# STARTING MODEL (deliberately naive). f+ is a simple pole (Fplus_SHAPE 2)
+# at the mass of the D_s*, the lightest c-sbar vector state: "nearest-
+# pole dominance", note Sec. 8.3. The normalisation Fplus_F0 is a modern
+# value, so the total rate comes out only ~8 percent low - but the shape
+# is wrong: the prediction drops further and further below the data
+# towards high q^2, to about 70 percent of it in the last bins. Why it
+# fails is explained in FF_P_X.C at "case ffq2_shape::simple_pole".
+#
+# THE KNOBS (all in the J2 block)
+#   Fplus_F0     f+(0): the overall height. Only Vcq * Fplus_F0 is
+#                observable, so keep Vcq fixed and move this.
+#   Fplus_MPOLE  the pole mass: the slope of the spectrum.
+#   Fplus_SHAPE  the functional form. FF_P_X.H lists all shapes (0-15),
+#                their note equations and the keys each reads, e.g. 3
+#                (modified pole, adds Fplus_ALPHA) or 12 (the charm
+#                z-series BESIII fit, keys Fplus_NCOEFF / Fplus_r1 /
+#                Fplus_NBLASCHKE / Fplus_mR0 - see the D0 block of
+#                HADRONS++/Decaydata.yaml for a worked example).
+#   Fzero_*      f0. Irrelevant for e+ (suppressed by m_e^2/q^2); it only
+#                matters in the muon channel "-321,14,-13". f0(0) is tied
+#                to f+(0) by the current, so Fzero_F0 does nothing.
+#
+# The partial width this model gives is printed at start-up, in a line
+#     421 -321,12,-11 <width/GeV> <error> <max>
+# PDG: Gamma(D0) * BR = 1.605e-12 GeV * 3.537e-2 = 5.68e-14 GeV.
+#
+# THE DATA. Both analyses below measure dGamma/dq^2 of this channel, per
+# D0 decay, in ns^-1:
+#   BESIII_2015_I1391138   d01-x01-y03  (18 bins, arXiv:1508.07560)
+#   BESIII_2024_I2819140   d01-x01-y01  (d02 is the muon channel, d03/d04
+#                                        are D+; those stay empty here)
+# Other D0 -> K- e+ nu analyses in Rivet: CLEOC_2009_I823313,
+# BELLE_2006_I715430, BABAR_2007_I1091435 (check their normalisation
+# conventions before comparing heights).
+#
+# NORMALISATION - READ BEFORE COMPARING HEIGHTS. The analyses divide by
+# the number of D0 mesons and the D0 lifetime. In this run EVERY D0
+# decays to K- e+ nu, so the Rivet output is too high by 1/BR. Multiply it
+# by this channel's branching fraction AS SHERPA COMPUTES IT:
+#     scale = <width from the start-up line> / 1.605e-12
+# (1.605e-12 GeV = hbar / 410.1 fs, the lifetime the analyses use). For
+# example, with yoda's Python module (one line; put the number in for S):
+#     python3 -c "import yoda; S=0.0323; a=yoda.read('D0_K_e_nu.yoda.gz'); [h.scale(S) for k,h in a.items() if not k.startswith('/RAW') and hasattr(h,'scale')]; yoda.write(a,'D0_K_e_nu.scaled.yoda.gz')"
+#     rivet-mkhtml D0_K_e_nu.scaled.yoda.gz:Title=Sherpa
+# (S = 0.0323 is the value for the starting model below.) A comparison of
+# SHAPES alone does not need the scale.
+#
+# Statistics: 50k events take under a minute and give ~2 percent MC
+# errors per bin; the BESIII 2024 data are ~1 percent.
+#
+# Run:  Sherpa -f Sherpa.D0_K_e_nu.yaml
+
+BEAMS: [11, -11]
+BEAM_ENERGIES: [7., 4.]   # irrelevant for a decayer run, but required
+
+EVENT_TYPE: HadronDecay
+DECAYER: 421
+EVENTS: 50000
+
+HADRON_DECAYS:
+  Spin_Correlations: 1
+  Channels:
+    421:
+      "-321,12,-11":
+        BR: [1., 0.]
+        Status: [2]
+        AlwaysIntegrate: 1
+        Currents:
+          Exchange:
+          - J1: {Type: VA_0_FF, Indices: [2, 3]}
+            J2:
+              Type: VA_P_P
+              Indices: [0, 1]
+              Vcq:          0.97349   # |V_cs|, fixed
+              Fplus_SHAPE:  2         # simple pole, note Sec. 8.3
+              Fplus_F0:     0.7383    # f+(0)
+              Fplus_MPOLE:  2.1122    # D_s*(2112): nearest-pole dominance
+              Fzero_SHAPE:  2         # simple pole ...
+              Fzero_MPOLE:  2.3170    # ... at the D_s0*(2317), the 0+ c-sbar state
+
+ANALYSIS: Rivet
+ANALYSIS_OUTPUT: D0_K_e_nu
+RIVET:
+  --ignore-beams: 1
+  --analyses:
+  - BESIII_2015_I1391138    # D0 -> K- e+ nu, D0 -> pi- e+ nu: q^2
+  - BESIII_2024_I2819140    # D0, D+ -> K l+ nu: q^2
+
+# Sherpa needs a hard process to initialise, even for a decayer run.
+SCALES: VAR{sqr(91.2)}
+PROCESSES:
+- 11 -11 -> 13 -13:
+    Order: {QCD: 0, EW: 2}
