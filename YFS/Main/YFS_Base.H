@@ -44,15 +44,14 @@ struct wwscheme {
     helicity  the provider's virtual per helicity (Loop_Generator: Recola),
               delta^h = A1^h/A0^h - alpha B_4; v/2 where unresolved
               (NLO_LoopHelicity.C, Acraic_LoopHelicity.C)
-    none      no virtual in the ACRAIC column: Born + real only
-    auto      (default) external if a loop provider supplies the virtual, else none
+    auto      (default) external if a loop provider supplies the virtual, else
+              ACRAIC's own (e+e- -> f fbar only)
 */
 struct acraicvirt {
   enum code {
     acraic     = 0,
     external = 1,
     helicity = 2,
-    none     = 3,
     automatic = 4
   };
 };
@@ -106,11 +105,10 @@ public:
     if (m_ifiomega_is_emin) m_ifiomega = 0.5*sqrt(m_s)*m_isrcut;
   }
 
-  double m_s,m_irscale;
+  double m_s;
   double m_v, m_vmax, m_isrcut, m_sp;
-  //! YFS: EXCHANGE_T_MIN, GeV^2
-  double m_exchange_tmin;
-  //! YFS: EXCHANGE_T_MIN_FINAL, GeV^2: the same bound on the physical event
+  //! YFS: EXCHANGE_T_MIN_FINAL, GeV^2: lower bound on |t| of the exchange lines
+  //! of the physical event
   double m_exchange_tmin_final = 0.;
   //! YFS: BORN_PHOTON_REDUCED_ANGLE, degrees
   double m_bornphoton_reduced_angle = 0.;
@@ -124,53 +122,28 @@ public:
   double m_deltacut, m_betatWW, m_eps, m_fixed_weight, m_resonace_max;
   //! YFS: NO_PHOTON_REGION (YFS_Options.H)
   nophotonregion::code m_nophoton = nophotonregion::smeared;
-  double m_rv_test_x, m_rv_test_theta, m_rv_test_phi;
   double m_rv_soft_cut; // soft-photon energy fraction below which RV is skipped
-  //! YFS: RV_COLLINEAR_CUT, min_i (p_i.k)/s below which RV is skipped
-  double m_rv_collinear_cut = 0.;
   // Soft-photon gate (E/sqrt(s)) for the double-real beta_2^2, per photon; <=0 disables.
   double m_rr_soft_cut;
-  // Skip an RV photon when |d1| < m_rv_cancel_eps*max(|m_rv|,|m_rvsub|)
-  // (roundoff-dominated cancellation); <=0 disables.
-  double m_rv_cancel_eps;
-  // Skip an RV photon when |rv| > m_rv_me_max_ratio*max(|rvsub|,|aB|), a guard
-  // against unstable soft/collinear provider MEs; O(1e6) recommended, <=0 disables.
-  double m_rv_me_max_ratio;
 
   int  m_order, m_betaorder, m_fullform;
   bool m_formWW, m_ifisub;
-  //! YFS: IFI - initial-final interference (false: none, IFI_Sub and IFI_Real too)
+  //! YFS: IFI - initial-final interference, with the IF real restoration
+  //! (false: none, IFI_Sub too)
   bool m_ifi = true;
   wwscheme::code m_wwscheme;
   bool m_wwonshell, m_wwpoleemission;
-  // Emission-side IFI: reweight photons by the IF radiation function and set
-  // the IF form factor's cutoff to m_ifiomega. Both or neither.
-  bool   m_ifireal;
+  // The IF form factor's cutoff; with IFI on, photons above it are reweighted
+  // by the IF radiation function.
   double m_ifiomega;
-  //! YFS: IF_VIRTUAL - the initial-final dipoles' virtual B
-  ifvirtual::code m_ifvirtual = ifvirtual::tchannel_exact;
   //! YFS: ISR_SPRIME_CHANNELS - the s' channels of the ISR multichannel
   isrsprimechannels::code m_isrsprimechannels = isrsprimechannels::all;
   //! IFI_Omega at its default, FSR's m_Emin = sqrt(s)/2 * m_isrcut (follows s via SetS)
   bool   m_ifiomega_is_emin = false;
-  // Per-photon IF reweight factors outside [m_ifi_rclip, 1/m_ifi_rclip] are
-  // dropped and counted in m_ifi_clipped.
-  double m_ifi_rclip;
-  //! YFS: NONRADIATING_FF
-  nonradiatingff::code m_nonradff = nonradiatingff::explicit_photons;
-  long   m_ifi_clipped;
-  // One-shot beta_0/beta_1 dump at a fixed point (NLO_Base::ACRAICComparePoint()).
-  int  m_acraic_compare;
-  // Fractional envelope on the EEX estimate of the missing double-virtual
-  // (YFS_Handler::GenerateWeight): the band is (1 +/- this) * VV_EEX.
-  double m_vv_approx_unc;
-  // Fill the in-run RV plateau-scan histograms (RV vs cancellation ratio and photon energy).
-  int  m_rv_cancel_hist;
-  int  m_check_mass_reg, m_check_poles, m_check_real, m_check_rv, m_rv_hard_photon;
+  int  m_check_mass_reg, m_check_poles, m_check_real;
   //! YFS: CHECK_REAL_REAL - dump the double real's momenta and ME
   int  m_check_rr = 0;
   int m_rmode, m_qedmode, m_kkmcAngles;
-  bool m_virt_sub;
   // m_no_born_setting: card value (YFS: No_Born), a global override.
   // m_no_born: effective flag, the override OR'd with the per-process SetNoBorn().
   bool m_no_born_setting;
@@ -180,8 +153,7 @@ public:
   // YFS: NLO_Columns: the YFS.NLO and YFS.NLO_EW named weights, off by default
   bool m_nlo_columns;
   bool m_ladder_weights;
-  int m_dump_dipoles;
-  int m_check_real_sub, m_check_rr_sub, m_check_virt_born;
+  int m_check_real_sub, m_check_virt_born;
   bool m_no_born, m_no_subtraction, m_noflux, m_massless_sub;
   //! Values of YFS: Check_Real_Sub (m_check_real_sub); see NLO_Checks.C.
   enum CheckRealSubMode {
@@ -192,25 +164,14 @@ public:
   };
   
   bool m_looptool, m_virtual_only, m_real_only, m_use_model_alpha,m_failcut,m_nlocuts;
-  //! ACRAIC_WEIGHT, resolved: take the O(alpha) factor from ACRAIC rather than
-  //! the EEX beta expansion.
-  bool m_acraic_weight = false;
-  //! NLO_FSR_FROM_EVENT: take the fixed-order real's final-state photons from the
-  //! event record (Dipole::GetPhotons()) rather than Dipole::GetMEPhotons(),
-  //! which is captured before Dipole::Boost() and keeps hidden photons.
-  bool m_nlo_fsr_from_event = false;
   bool m_isrinital, m_realtool, m_useacraic, m_coll_real, m_dim_reg;
-  //! YFS: WEIGHT_PER_POINT, one QED weight per phase-space point (YFS_Handler::GenerateWeight)
-  bool m_weightperpoint;
   /*
     Which NNLO tools exist. Only NLO_Base assigns these; other YFS_Base objects
     should ask p_nlo (NLO_Base::HasVV and friends).
   */
   bool m_realvirt = false, m_rrtool = false, m_vvtool = false;
-  bool m_skipNegWeights;
-  bool m_nlo_fsr_photons;
   fluxmode::code m_flux_mode;
-  bool m_hidephotons, m_eex_virt;
+  bool m_hidephotons;
   int m_photon_split, m_int_nlo;
   std::string m_name, m_type, m_debugDIR_ISR, m_debugDIR_FSR, m_debugDIR_NLO;
   Vec4D m_beam1, m_beam2;

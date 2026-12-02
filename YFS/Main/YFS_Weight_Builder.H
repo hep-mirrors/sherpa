@@ -31,8 +31,6 @@ namespace YFS {
       double corr_acraic_v0 = 0., corr_acraic_v1 = 0., corr_acraic_v2 = 0.;
       double corr_acraic_o0 = 0., corr_acraic_o0_ifcut = 0.;
       double corr_acraic_fo = 0., corr_acraic_fo2 = 0., corr_acraic_fo3 = 0.;
-      //! the EEX correction of the event (N1_PROBE)
-      double corr_eex = 0.;
       double corr_acraic_nob02 = 0., corr_acraic_novp = 0.;
       //! ACRAIC: BETA2_VIRTUAL factorised: v on the beta_2 terms, |A_2 + (v/2) A_2|^2 - |A_2 + (v/2) A_1|^2
       double b2v_acraic = 0.;
@@ -65,10 +63,6 @@ namespace YFS {
     void ApplyIFFormFactorCut(AcraicColumns &c);
     //! ACRAIC: FIXED_ORDER_STREAM
     void ComputeFixedOrderColumn(AcraicColumns &c);
-    //! YFS: N1_PROBE - the weight pieces of a one-photon event (@@@ N1PROBE)
-    void ProbeN1(const AcraicColumns &c, size_t nphot, double yfo);
-    //! YFS: N0_PROBE: the zero-photon fixed-order soft + virtual pieces per event
-    void ProbeN0(const AcraicColumns &c, size_t nphot, double yfo);
     //! ACRAIC: FIXED_ORDER_STREAM at ORDER 2: the O(alpha^2) truncation of
     //! exp(Y(emin)) rho on an event with nphot photons
     double AcraicFixedOrder2(size_t nphot, double y, double v, double d2,
@@ -77,7 +71,6 @@ namespace YFS {
     double AcraicFixedOrder3(size_t nphot, double y, double v, double d2,
                              double rvrem) const;
 
-    void AcraicCompare();
     void InitNLO();
     double CalculateNLO();
     double AcraicRealVirtualRemainder();
@@ -96,7 +89,7 @@ namespace YFS {
     //! photons before first keep their dv
     int MatchRealVirtualDV(std::vector<double> &dv, size_t first = 0,
                            std::vector<long> *entry = nullptr);
-    //! ACRAIC: ISR_VERTEX_AT_S: the initial vertex shift from the post-ISR Born
+    //! the initial vertex shift from the post-ISR Born
     //! point to s (the Born virtual), or to s_pt (an (n+1)-point's beams)
     double IsrVertexShift() const;
     double IsrVertexShift(double spt) const;

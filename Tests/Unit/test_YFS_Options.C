@@ -48,18 +48,11 @@ namespace {
 TEST_CASE("YFS options: every value survives print and parse", "[YFS][Options]") {
   using namespace YFS;
   CheckRoundTrip<tristate::code>({tristate::automatic, tristate::off, tristate::on});
-  CheckRoundTrip<realmap::code>({realmap::rest_frame, realmap::beam_axis,
-                                 realmap::scaled, realmap::invariant});
-  CheckRoundTrip<realfsrmap::code>({realfsrmap::rest_frame, realfsrmap::rescale_all,
-                                    realfsrmap::dipole, realfsrmap::pre_emission});
-  CheckRoundTrip<realsubeik::code>(
-    {realsubeik::coherent_point, realsubeik::crude, realsubeik::coherent_born,
-     realsubeik::crude_fsr, realsubeik::post_emission_fsr,
-     realsubeik::coherent_born_fsr, realsubeik::assignment_born_fsr,
-     realsubeik::multichannel, realsubeik::multichannel_prefsr});
-  // a table with a gap: 0, 1, 4
-  CheckRoundTrip<sub8fsrsub::code>({sub8fsrsub::generation, sub8fsrsub::point,
-                                    sub8fsrsub::blend});
+  CheckRoundTrip<sub8fsrlegs::code>({sub8fsrlegs::generation, sub8fsrlegs::post_emission,
+                                     sub8fsrlegs::event_density, sub8fsrlegs::point_density});
+  // a table with a gap: 0, 2
+  CheckRoundTrip<tchmultiphoton::code>({tchmultiphoton::partition_legs,
+                                        tchmultiphoton::factorised});
   CheckRoundTrip<beta1belowxcut::code>({beta1belowxcut::flux,
                                         beta1belowxcut::next_to_soft});
   CheckRoundTrip<beta2belowxcut::code>({beta2belowxcut::none,
@@ -68,8 +61,8 @@ TEST_CASE("YFS options: every value survives print and parse", "[YFS][Options]")
 
 TEST_CASE("YFS options: names are case-insensitive", "[YFS][Options]") {
   using namespace YFS;
-  CHECK(ParseTag<realsubeik::code>("MultiChannel_PreFSR") == realsubeik::multichannel_prefsr);
-  CHECK(ParseTag<realmap::code>("SCALED") == realmap::scaled);
+  CHECK(ParseTag<sub8fsrlegs::code>("Point_Density") == sub8fsrlegs::point_density);
+  CHECK(ParseTag<tchmultiphoton::code>("FACTORISED") == tchmultiphoton::factorised);
   CHECK(ParseTag<tristate::code>("Auto") == tristate::automatic);
 }
 
@@ -78,20 +71,18 @@ TEST_CASE("YFS options: aliases parse but are not printed", "[YFS][Options]") {
   CHECK(ParseTag<tristate::code>("true") == tristate::on);
   CHECK(ParseTag<tristate::code>("False") == tristate::off);
   CHECK(PrintCode(tristate::on) == "on");
-  // REAL_FSR_MAP: 4 is an old integer that behaves as rescale_all
-  CHECK(ParseTag<realfsrmap::code>("4") == realfsrmap::rescale_all);
-  CHECK(PrintCode(realfsrmap::rescale_all) == "rescale_all");
 }
 
 TEST_CASE("YFS options: unknown values are fatal", "[YFS][Options]") {
   using namespace YFS;
-  CHECK_THROWS(ParseTag<realmap::code>("bogus"));
-  CHECK_THROWS(ParseTag<realmap::code>("7"));
-  CHECK_THROWS(ParseTag<realsubeik::code>(""));
-  // inside the table's range but not one of its values
-  CHECK_THROWS(ParseTag<sub8fsrsub::code>("2"));
+  CHECK_THROWS(ParseTag<sub8fsrlegs::code>("bogus"));
+  CHECK_THROWS(ParseTag<sub8fsrlegs::code>("7"));
+  CHECK_THROWS(ParseTag<sub8fsrlegs::code>(""));
   // a name must match whole
-  CHECK_THROWS(ParseTag<realmap::code>("scale"));
+  CHECK_THROWS(ParseTag<sub8fsrlegs::code>("point"));
+  // removed value, inside the table's range
+  CHECK_THROWS(ParseTag<tchmultiphoton::code>("one_photon_point"));
+  CHECK_THROWS(ParseTag<tchmultiphoton::code>("1"));
 }
 
 TEST_CASE("YFS: MODE parses its own names, case-insensitively", "[YFS][Options]") {
@@ -116,22 +107,7 @@ TEST_CASE("YFS: MODE leaves YFS off for the values Photons++ reads", "[YFS][Opti
   }
 }
 
-TEST_CASE("YFS options: IF_VIRTUAL and RV_MODE, removed values are fatal", "[YFS][Options]") {
+TEST_CASE("ACRAIC: BETA0_2_ON round trip", "[YFS][Options]") {
   using namespace YFS;
-  CheckRoundTrip<ifvirtual::code>({ifvirtual::tchannel_exact, ifvirtual::tbvirt_exact_ir,
-                                   ifvirtual::tbvirt});
-  CheckRoundTrip<rvmode::code>({rvmode::remainder_own_legs, rvmode::legacy});
-  // removed: the wrong one-in-one-out B, the s-channel IF subtraction and the
-  // regulator-dependent real-virtual remainder
-  CHECK_THROWS(ParseTag<ifvirtual::code>("exact"));
-  CHECK_THROWS(ParseTag<ifvirtual::code>("s_channel"));
-  CHECK_THROWS(ParseTag<rvmode::code>("remainder"));
-  CHECK_THROWS(ParseTag<rvmode::code>("1"));
-}
-
-TEST_CASE("YFS: GENERATION_PROBE round trip", "[YFS][Options]") {
-  using namespace YFS;
-  CheckRoundTrip<genprobe::code>({genprobe::none, genprobe::collinear_isr});
-  CHECK_THROWS(ParseTag<genprobe::code>("stages"));
   CheckRoundTrip<beta02on::code>({beta02on::born, beta02on::beta1, beta02on::beta1_rv_squared});
 }

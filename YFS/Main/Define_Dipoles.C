@@ -45,8 +45,6 @@ Define_Dipoles::~Define_Dipoles() {
 
 
 void Define_Dipoles::MakeDipolesII(ATOOLS::Flavour_Vector const &fl, ATOOLS::Vec4D_Vector const &mom, ATOOLS::Vec4D_Vector const &born) {
-  m_N_born_Gamma=1;
-  for(auto f: fl) if(f.IsPhoton()) m_N_born_Gamma+=1;
   if(!HasISR()) return;
   if (m_flav_label_fl != fl) {
     m_flav_label.clear();
@@ -169,16 +167,13 @@ double Define_Dipoles::CalculateRealSub(const Vec4D &k) {
   if (m_ifi) sub = -m_alpha / (4 * M_PI * M_PI)*eik*eik;
   else sub = -m_alpha / (4 * M_PI * M_PI)*(eikI*eikI + eikF*eikF);
   /*
-    Identical photons in the Born (YFS: REAL_BORN_PHOTON_SYM). The eikonal is
-    returned UNDIVIDED: the n-extra-photon real matrix elements carry the
-    symmetry factor 1/(N+n)! against the Born's 1/N!, and NLO_Base multiplies
-    each of them by (N+n)!/N! (BornPhotonSym), so every subtraction here is
-    the plain soft factor.
+    Identical photons in the Born: the eikonal is returned UNDIVIDED. The
+    n-extra-photon real matrix elements carry the symmetry factor 1/(N+n)!
+    against the Born's 1/N!, and NLO_Base multiplies each of them by
+    (N+n)!/N! (BornPhotonSym), so every subtraction here is the plain soft
+    factor.
   */
-  static const bool bornphsym(ATOOLS::Settings::GetMainSettings()["YFS"]
-                              ["REAL_BORN_PHOTON_SYM"].SetDefault(true).Get<bool>());
-  if (bornphsym) return sub;
-  return sub/(m_N_born_Gamma!=0?m_N_born_Gamma:1.0);
+  return sub;
 }
 
 double Define_Dipoles::CalculateRealSubIF(const Vec4D &k) {
@@ -215,43 +210,12 @@ double Define_Dipoles::CalculateVirtualSub() {
 }
 
 /*
-  YFS: IF_VIRTUAL: the dim.-reg. virtual subtraction of an initial-final dipole, the
-  same B the exponent carries (YFS_Form_Factor::IFForFac).
-    tbvirt_exact_ir: BVirtT_eps with the exact massive IR coefficient: exact poles for
-                     any masses, TBvirt's finite part (a small remainder v').
-    tchannel_exact:  BVirtTExact_eps, the one-in-one-out B in closed form, exact for
-                     any masses (default).
-    tbvirt:          BVirtT_eps (KKMC's TBvirt): its IR coefficient needs one leg with
-                     m^2 << |t|, so it is wrong for a heavy line (the muon of mu e -> mu e).
+  The dim.-reg. virtual subtraction of an initial-final dipole, the same B the
+  exponent carries (YFS_Form_Factor::IFForFac): the one-in-one-out B in closed
+  form, exact for any masses.
 */
 DivArrD Define_Dipoles::IFVirtualBEps(YFS::Dipole &D) {
-  switch (m_ifvirtual) {
-  case ifvirtual::tbvirt_exact_ir: return p_yfsFormFact->BVirtT_eps(D, true);
-  case ifvirtual::tchannel_exact:  return p_yfsFormFact->BVirtTExact_eps(D);
-  case ifvirtual::tbvirt:          return p_yfsFormFact->BVirtT_eps(D, false);
-  }
   return p_yfsFormFact->BVirtTExact_eps(D);
-}
-
-void Define_Dipoles::VirtualSubParts(double &ii, double &ff, double &ifi) {
-  ii = ff = ifi = 0.;
-  if (m_dim_reg == 1) {   // CalculateVirtualSubEps, finite parts
-    for (auto &D : m_set.ByType(dipoletype::initial))
-      ii += (D.ChargeNorm()*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3)).Finite();
-    for (auto &D : m_set.FF())
-      if (!D.IsFinite())
-        ff += (D.ChargeNorm()*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3)).Finite();
-    for (auto &D : m_set.IF())
-      if (!D.IsFinite())
-        ifi += (D.ChargeNorm()*IFVirtualBEps(D)).Finite();
-    return;
-  }
-  for (auto &D : m_set.ByType(dipoletype::initial))
-    ii += D.ChargeNorm()*p_yfsFormFact->BVirt(D);
-  for (auto &D : m_set.FF())
-    ff += D.ChargeNorm()*p_yfsFormFact->BVirt(D);
-  for (auto &D : m_set.IF())
-    ifi += D.ChargeNorm()*p_yfsFormFact->BVirt(D);
 }
 
 /*
@@ -268,7 +232,7 @@ bool Define_Dipoles::DecayVirtualSubtraction() const {
 }
 
 /*
-  YFS: RV_MODE remainder_own_legs with RR_MODE 1 (NLO_Base::CalculateRealVirtualRemainder):
+  The real-virtual remainder (NLO_Base::CalculateRealVirtualRemainder):
   sum over the same dipoles and charge factors as CalculateVirtualSub of the
   real-soft integral B-tilde(K) (YFS_Form_Factor::BVR_full, mode 0), with the
   photon mass of the subtraction's regularisation: m_photonMass, or with
@@ -449,105 +413,6 @@ double Define_Dipoles::FormFactorSumDecay(){
   return form;
 }
 
-void Define_Dipoles::DumpDipoles(){
-  static bool done_pole(false), done_flat(false);
-  bool &done(m_pole_active ? done_pole : done_flat);
-  if (done) return;
-  done = true;
-
-  auto line = [this](YFS::Dipole &D, const std::string &type, double omega) {
-    double y(0.);
-    if (type == "DEC") {
-      const double M(D.GetMass(0)), ml(D.GetMass(1));
-      if (M > ml) y = fabs(D.m_QiQj)*p_yfsFormFact->BVR_decay(M, ml, omega);
-    } else if (type == "IF") {
-      y = m_ifisub
-              ? D.ChargeNorm()*p_yfsFormFact->IFForFac(D, IFIOmega()) : 0.;
-    } else {
-      y = D.ChargeNorm()*p_yfsFormFact->BVR_full(D, omega);
-    }
-    msg_Info() << "  " << std::setw(3) << type
-               << "  (" << D.GetFlav(0) << "," << D.GetFlav(1) << ")"
-               << "  legs=(" << D.Left() << "," << D.Right() << ")"
-               << "  QiQj=" << D.m_QiQj
-               << "  ChargeNorm=" << D.ChargeNorm()
-               << "  decay=" << (D.IsDecayAllowed() ? "yes" : "no ")
-               << "  radiates=" << (type == "FF" ? (D.IsResonance() ? "yes" : "no ") : "n/a")
-               << "  omega=" << omega << " GeV"
-               << "  Y=" << y
-               << std::endl;
-    // exponent region and generated region
-    msg_Info() << "        exponent: "
-               << (D.HasExpRegion() ? D.ExpRegion().Describe() : std::string("-"))
-               << "   generated: "
-               << (D.HasGenRegion() ? D.GenRegion().Describe() : std::string("-"))
-               << std::endl;
-  };
-
-  msg_Info() << "YFS dipole set (YFS: Dump_Dipoles), " << m_set.size()
-             << " dipoles"
-             << (m_wwscheme == wwscheme::pole
-                     ? (m_pole_active ? " [pole applied]" : " [fell back to flat]")
-                     : "")
-             << ":" << std::endl;
-  msg_Info() << "  scheme: " << m_wwscheme
-             << (m_wwscheme == wwscheme::pole && m_wwonshell ? " (W's on shell)" : "")
-             << std::endl;
-  for (auto &D : m_set.ByType(dipoletype::initial)) line(D, "II", sqrt(m_s)/2.);
-  for (auto &D : m_set.FF())                        line(D, "FF", sqrt(D.Sprime())/2.);
-  for (auto &D : m_set.Decay()) {
-    const double M(D.GetMass(0)), ml(D.GetMass(1));
-    line(D, "DEC", M > ml ? (M*M - ml*ml)/(2.*M) : 0.);
-    msg_Info() << "        (M=" << M << " GeV, m_l=" << ml << " GeV)"
-               << std::endl;
-  }
-  // IF dipoles contribute to the form factor only when IFI_Sub is on.
-  for (auto &D : m_set.IF())
-    line(D, "IF", m_ifisub ? IFIOmega() : 0.);
-  if (m_set.FF().empty())
-    msg_Info() << "  (no final-state dipoles: fewer than two charged out-legs)"
-               << std::endl;
-  msg_Info() << "  sum Y = " << FormFactorSum()
-             << "   form factor = " << FormFactor() << std::endl;
-}
-
-
-void Define_Dipoles::ProbeDipoles(std::ostream &out, double emin){
-  const SoftRegion gen(SoftRegion::Lab(emin, "P-gen"));
-  auto realOver = [this](YFS::Dipole &D, const SoftRegion &reg) {
-    Vec4D p1, p2;
-    D.LegsBeforeRadiation(p1, p2);
-    return p_yfsFormFact->BVR_full(reg, p1, p2, p1.Mass(), p2.Mass(), m_photonMass, 0);
-  };
-  auto print = [&](YFS::Dipole &D, const std::string &type, double expo, double realexp,
-                   DivArrD vsub) {
-    Vec4D p1, p2;
-    D.LegsBeforeRadiation(p1, p2);
-    out << "@@@ N0DIPOLE type=" << type << " cn=" << D.ChargeNorm() << " qq=" << D.m_QiQj
-        << " p1=" << p1[0] << "," << p1[1] << "," << p1[2] << "," << p1[3]
-        << " p2=" << p2[0] << "," << p2[1] << "," << p2[2] << "," << p2[3]
-        << " expo=" << expo << " realexp=" << realexp << " realgen=" << realOver(D, gen)
-        << " vsubfin=" << vsub.Finite() << " vsubir=" << vsub.GetIR()
-        << " lambda=" << m_photonMass << std::endl;
-  };
-  for (auto &D : m_set.ByType(dipoletype::initial)) {
-    const SoftRegion reg(p_yfsFormFact->ExponentRegion(D, sqrt(m_s)/2.));
-    print(D, "II", D.ChargeNorm()*p_yfsFormFact->BVR_full(D, sqrt(m_s)/2.),
-          D.ChargeNorm()*realOver(D, reg),
-          D.ChargeNorm()*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s)/2., 3));
-  }
-  for (auto &D : m_set.FF()) {
-    const SoftRegion reg(p_yfsFormFact->ExponentRegion(D, sqrt(D.Sprime())/2.));
-    print(D, "FF", D.ChargeNorm()*p_yfsFormFact->BVR_full(D, sqrt(D.Sprime())/2.),
-          D.ChargeNorm()*realOver(D, reg),
-          D.ChargeNorm()*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s)/2., 3));
-  }
-  for (auto &D : m_set.IF())
-    print(D, "IF", m_ifisub ? D.ChargeNorm()*p_yfsFormFact->IFForFac(D, IFIOmega()) : 0.,
-          0., D.ChargeNorm()*IFVirtualBEps(D));
-}
-
-
 double Define_Dipoles::FormFactorSumIF(){
   if (!m_ifisub) return 0.;
   double form = 0;
@@ -605,7 +470,6 @@ double Define_Dipoles::FormFactorShiftToRegionFinal(double emin){
 
 double Define_Dipoles::FormFactorShiftNonRadiating(double emin){
   if (!m_ifi) return 0.;   // no interference between emitters: nothing explicit to match
-  if (m_nonradff == nonradiatingff::inclusive) return 0.;
   const SoftRegion gen(SoftRegion::Lab(emin, "P-gen"));
   double shift(0.);
   for (auto &D : m_set.FF()) {
@@ -624,7 +488,7 @@ double Define_Dipoles::FormFactorShiftNonRadiating(double emin){
 
 double Define_Dipoles::CalculateRealSubNonRadiating(const Vec4D &k) {
   double sub(0);
-  if (!m_ifi || m_nonradff == nonradiatingff::inclusive) return sub;
+  if (!m_ifi) return sub;
   for (auto &D : m_set.FF()) {
     if (Radiates(D)) continue;
     sub += D.Eikonal(k, D.GetBornMomenta(0), D.GetBornMomenta(1));
@@ -671,7 +535,7 @@ double Define_Dipoles::RealIFWeight(const ATOOLS::Vec4D_Vector &photons) {
   // Interference not carried by the IF form factor once IFIOmega() is lowered to
   // the generation cutoff: per generated photon, coherent over crude radiation function.
   
-  if (!m_ifireal || m_set.IF().empty()) return 1.;
+  if (!m_ifi || m_set.IF().empty()) return 1.;
   const double omega = IFIOmega();
   double w(1.);
   for (const auto &k : photons) {
@@ -681,12 +545,7 @@ double Define_Dipoles::RealIFWeight(const ATOOLS::Vec4D_Vector &photons) {
     const double crude = CalculateRealSubEEX(k);
     const double coh   = CalculateRealSub(k);
     if (IsZero(crude) || IsBad(crude) || IsBad(coh)) continue;
-    double r = coh/crude;
-    if (m_ifi_rclip > 0.) {
-      if (r < m_ifi_rclip)         { r = m_ifi_rclip;    ++m_ifi_clipped; }
-      else if (r > 1./m_ifi_rclip) { r = 1./m_ifi_rclip; ++m_ifi_clipped; }
-    }
-    w *= r;
+    w *= coh/crude;
   }
   if (IsBad(w)) return 1.;
   return w;

@@ -493,25 +493,6 @@ void YFS_Handler::GenerateLeptonHadronWeight()
       const double c(m_rescale_alpha * r * m_lh.realflux[i]
                      / (m_lh.realeik[i] * m_born));
       if (!IsBad(c)) { corr += c - 1.; m_lh.realc[i] = c; }
-      // YFS: LH_PROBE_C x: the inputs of every c_i > x (stderr; diagnostic)
-      static const double probec(Settings::GetMainSettings()["YFS"]["LH_PROBE_C"]
-                                 .SetDefault(0.).Get<double>());
-      if (probec > 0. && !(c <= probec)) {
-        const Vec4D_Vector &cf(m_lh.realconf[i]);
-        const size_t lep(LeptonBeam()), out(OutgoingLepton());
-        const Vec4D &k(cf.back());
-        const bool isrset(cf[lep] != m_lh.ptin);
-        const double q2c(-(cf[lep] - cf[out] - k).Abs2());
-        const double q2b(-(m_lh.born[lep] - m_lh.born[out]).Abs2());
-        std::cerr << std::setprecision(5) << "@@@ LHPROBE c " << c << " set " << (isrset ? "ISR" : "FSR")
-                  << " Ek " << k[0] << " th(k,beam) " << k.Theta(m_lh.beam) * 180. / M_PI
-                  << " th(k,eout) " << k.Theta(cf[out]) * 180. / M_PI
-                  << " Q2conf " << q2c << " Q2born " << q2b
-                  << " Ein_conf " << cf[lep][0] << " Ein_born " << m_lh.ptin[0]
-                  << " Eout_conf " << cf[out][0] << " Eout_born " << m_lh.born[out][0]
-                  << " r " << r << " eik " << m_lh.realeik[i] << " flux " << m_lh.realflux[i]
-                  << " born " << m_born << " nphot " << m_lh.nphot << std::endl;
-      }
     }
     if (IsBad(corr)) corr = 1.;
     m_ev.m_yfsweight *= corr;

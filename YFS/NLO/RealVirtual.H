@@ -18,17 +18,13 @@ namespace YFS{
     public:
         RealVirtual(const PHASIC::Process_Info& pi);
         ~RealVirtual();
-        double Calc(const ATOOLS::Vec4D_Vector &momenta, double b);    
         std::unique_ptr<PHASIC::Virtual_ME2_Base> p_loop_me;
         //! YFS: VIRTUAL_MASSIFICATION (null when off); LoopOverTree only
         std::unique_ptr<Massification> p_massif;
         //! the provider's 1/eps coefficient (ME_E1 units) of the last call
         double E1() const;
-        double Calc_V(const ATOOLS::Vec4D_Vector& p,
-                    const double B,
-                    const double mur);
         /*!
-          YFS: RV_MODE remainder_own_legs. The provider's IR-finite one-loop over its own tree,
+          The real-virtual remainder: the provider's IR-finite one-loop over its own tree,
           lt = (alpha/2pi) V_fin/T, at the (n+1)-body point with renormalisation
           scale mur2. False when the point fails the NLO cuts, the tree
           vanishes, or the provider's finite part is not tree-normalised.

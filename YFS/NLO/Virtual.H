@@ -34,7 +34,7 @@ namespace YFS{
         std::unique_ptr<PHASIC::Virtual_ME2_Base> p_ewho_me;
         inline bool HasEWHigherOrder() const { return p_ewho_me != nullptr; }
         double EWHigherOrder(const ATOOLS::Vec4D_Vector &momenta);
-        //! peval (optional): the frame the loop is evaluated in (YFS: VIRTUAL_CANONICAL_FRAME)
+        //! peval (optional): the frame the loop is evaluated in (CanonicalBeamFrame)
         double Calc_V(const ATOOLS::Vec4D_Vector& p,
                     const double B,
                     const double mur,

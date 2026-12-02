@@ -25,7 +25,7 @@ using namespace YFS;
   Derive the emission stages: one per YFS final-state dipole group, leftover
   charged final legs as one more, the initial state last. Each must be
   charge-neutral, sum_{i in g} Q_i theta_i = 0, or the decomposition is refused.
-  Stage legs index m_stagemom (external legs, then W_STAGES resonances).
+  Stage legs index m_stagemom (external legs, then W-stage resonances).
 */
 bool Acraic_Base::BuildStages() {
   // theta = -1 incoming, +1 outgoing: w = Q*theta are Sfactor's weights
@@ -338,8 +338,7 @@ std::string Acraic_Base::NoIFIRefusal()
   if (legsmode == beta1legs::balanced)
     return "ACRAIC: BETA1_LEGS balanced evaluates M_1 without propagator "
            "shifts, which carry the placement vetoes";
-  if (m_hasvirtual && !AcraicOwnVirtual()
-      && m_acraicvirtsrc != acraicvirt::none)
+  if (m_hasvirtual && !AcraicOwnVirtual())
     msg_Error()<<"YFS: IFI false with an external virtual: its initial-final "
                <<"boxes (IR-subtracted) stay in both columns. For no IFI at "
                <<"all use YFS: ACRAIC_Virtual: acraic (vertices only)."<<std::endl;
@@ -350,18 +349,6 @@ std::string Acraic_Base::NoIFIRefusal()
 }
 
 // ACRAIC: PSEUDOFLUX_MASSIVE: beta(s_pre)/beta(s_Q) of a two-body final stage
-std::string Acraic_Base::ProbeN1Line() const
-{
-  std::ostringstream o; o << std::setprecision(17);
-  for (size_t i(0); i < m_pacraic.size(); ++i)
-    o << " p" << i << "=" << m_pacraic[i][0] << "," << m_pacraic[i][1] << "," << m_pacraic[i][2] << "," << m_pacraic[i][3];
-  for (size_t i(0); i < m_allphotons.size(); ++i)
-    o << " k" << i << "=" << m_allphotons[i][0] << "," << m_allphotons[i][1] << "," << m_allphotons[i][2] << "," << m_allphotons[i][3];
-  o << " rho0=" << m_result0 << " rho1=" << m_result1 << " rhocrude=" << m_rhocrud
-    << " pflux=" << m_pflux << " pfluxmass=" << m_pfluxmass << " svarQ=" << m_svarQ;
-  return o.str();
-}
-
 double Acraic_Base::StagePairFluxMass(int stage) const
 {
   if (!m_pfluxmassive) return 1.;
@@ -401,8 +388,7 @@ Vec4D Acraic_Base::StagePhotonSum(int stage, int iphot, int lphot) const
 }
 
 Acraic_Base::LegMomentum
-Acraic_Base::StageLegMomentum(const StageLeg &l, int iphot,
-                            const Vec4D_Vector &p) const
+Acraic_Base::StageLegMomentum(const StageLeg &l, const Vec4D_Vector &p) const
 {
   LegMomentum m;
   if (!IsResonanceLeg(l.leg)) {
@@ -413,12 +399,10 @@ Acraic_Base::StageLegMomentum(const StageLeg &l, int iphot,
   for (size_t k(0); k < r.daughters.size(); ++k)
     if (r.daughters[k] < (int)p.size()) m.num += p[r.daughters[k]];
   m.pole = m.num;
-  if (m_weikonal == weikonal::partition && r.decayStage >= 0)
-    m.pole += StagePhotonSum(r.decayStage, iphot);
   return m;
 }
 
-Complex Acraic_Base::StageCurrent(int stage, int iphot, const Vec4D &k, int hel,
+Complex Acraic_Base::StageCurrent(int stage, const Vec4D &k, int hel,
                                 const Vec4D_Vector &p)
 {
   Complex tot(0., 0.);
@@ -426,26 +410,11 @@ Complex Acraic_Base::StageCurrent(int stage, int iphot, const Vec4D &k, int hel,
   const std::vector<StageLeg> &L(m_stagelegs[stage]);
   for (size_t l(0); l < L.size(); ++l) {
     if (L[l].w == 0.) continue;
-    const LegMomentum m(StageLegMomentum(L[l], iphot, p));
+    const LegMomentum m(StageLegMomentum(L[l], p));
     tot += L[l].w * SfactorLeg(m.num, m.pole, k, hel);
   }
   return tot;
 }
-
-void Acraic_Base::RecomputeResonanceSfactors()
-{
-  if (!WStagesActive() || m_weikonal == weikonal::daughters) return;
-  if ((int)m_Sfac.size() != m_nstages) return;
-  for (int g(0); g < m_nstages; ++g) {
-    bool hasres(false);
-    for (size_t l(0); l < m_stagelegs[g].size(); ++l)
-      if (IsResonanceLeg(m_stagelegs[g][l].leg)) hasres = true;
-    if (!hasres) continue;
-    for (size_t i(0); i < m_allphotons.size() && i < m_Sfac[g].size(); ++i)
-      m_Sfac[g][i] = StageCurrent(g, (int)i, m_allphotons[i], m_PhoHel[i], m_pacraic);
-  }
-}
-
 
 void Acraic_Base::CalculateSfactors() {
   if (!BuildStages()) { m_Sfac.clear(); return; }
@@ -470,8 +439,7 @@ void Acraic_Base::CalculateSfactors() {
       m_Sfac[g].push_back(sg);
       if (line) m_Sfacflip[g].push_back(sgflip);
     }
-  // a resonance leg sits at its daughters here; under W_EIKONAL 1 the
-  // partition loop moves its pole per partition
+  // a resonance leg sits at its daughters here
 
   // closure: sum_g s_g(k) = sum_{all legs i} w_i S(p_i,k), every emitter once
   // (ISR only: the final legs carry weight 0 on purpose)
@@ -668,13 +636,12 @@ double Acraic_Base::Beta1Softness(const Vec4D &k, const Vec4D &S) const
 {
   const double S2(S.Abs2());
   if (!(S2 > 0.)) return 0.;
-  const double scale2(m_b1softscale2 > 0. && m_b1softscale2 < S2 ? m_b1softscale2 : S2);
-  return 2.*(k*S)/scale2;
+  return 2.*(k*S)/S2;
 }
 
 /*
   BETA1_BELOW_XCUT next_to_soft expands M_1 in the photon momentum against
-  every scale of the Born. With BETA1_SOFT_SCALE beams the cut measures
+  every scale of the Born. The beta_1 cut (Beta1Softness) measures
   2 k.S against S^2 only, and a photon below it can still move a small
   invariant of the Born by a factor (peripheral pairs, pairs near threshold:
   in mu e -> mu e e+ e- the eikonal misses M_1 by factors 1 to 14 at
@@ -707,11 +674,8 @@ double Acraic_Base::SmallestBornInvariant(const Vec4D_Vector &p) const
   return smallest;
 }
 
-void Acraic_Base::ResolveBeta1SoftScale()
+void Acraic_Base::ResolveBornScale()
 {
-  static const beta1softscale::code mode(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                                         ["BETA1_SOFT_SCALE"].Get<beta1softscale::code>());
-  m_b1softscale2 = -1.;
   // the physical legs and the Born point the event was generated from
   double inv(SmallestBornInvariant(m_pacraic));
   if (m_bornmomenta.size() == m_flavs.size()) {
@@ -719,13 +683,6 @@ void Acraic_Base::ResolveBeta1SoftScale()
     if (born > 0. && (inv < 0. || born < inv)) inv = born;
   }
   m_bornscale2 = inv;
-  if (mode != beta1softscale::born_invariant) return;
-  m_b1softscale2 = inv;
-  static bool shown(false);
-  if (!shown) { shown = true;
-    msg_Info()<<"ACRAIC: BETA1_SOFT_SCALE born_invariant - BETA1_XCUT is taken "
-              <<"against the smallest two-leg invariant of the Born (|t| of the "
-              <<"charged lines, final pair masses) where that is below s."<<std::endl; }
 }
 
 /*
@@ -757,11 +714,7 @@ double Acraic_Base::NextToSoftFlux(size_t j) const
 */
 double Acraic_Base::CrudeFromGenerator()
 {
-  static const bool crudeborn(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                             ["CRUDE_BORN"].SetDefault(true).Get<bool>());
-  static const pseudoflux::code pfmode(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                          ["NO_PSEUDOFLUX"].Get<pseudoflux::code>());
-  if (!crudeborn || !m_comixborn || !m_cxbalignok
+  if (!m_cxbalignok
       || m_pacraic.size() != m_flavs.size() || m_flavs.size() < 4) return -1.;
   if (m_flavs.size() > 4 && m_prefsr.size() != m_flavs.size()) return -1.;
   if (m_PhoHel.size() != m_allphotons.size()) return -1.;
@@ -800,14 +753,13 @@ double Acraic_Base::CrudeFromGenerator()
     const double X2(PX.Abs2());
     if (X2 > 0. && m_svarQ > 0.) {
       double pflux(1.);
-      if (pfmode != pseudoflux::neither)
-        for (int g(0); g < m_nstages; ++g) {
-          if (g == m_initstage || m_stagelegs[g].empty()) continue;
-          const Vec4D q(StageSystemMomentum(g)), K(StagePhotonSum(g, -1));
-          const double q2(q.Abs2());
-          if (q2 > 0.) pflux *= (q + K).Abs2()/q2;
-          pflux *= StagePairFluxMass(g);
-        }
+      for (int g(0); g < m_nstages; ++g) {
+        if (g == m_initstage || m_stagelegs[g].empty()) continue;
+        const Vec4D q(StageSystemMomentum(g)), K(StagePhotonSum(g, -1));
+        const double q2(q.Abs2());
+        if (q2 > 0.) pflux *= (q + K).Abs2()/q2;
+        pflux *= StagePairFluxMass(g);
+      }
       // the generator's Born at its own point, as InfraredSubtractedME_0_0
       Vec4D_Vector pb;
       Amplitude Cred;
@@ -818,7 +770,7 @@ double Acraic_Base::CrudeFromGenerator()
                       : cbl == crudebornlegs::stage ? StageBornAt(PX, pb)
                                                     : GeneratorBornAt(PX, pb));
       if (!legs || !ComixBornAmplitude(pb, Cred, NULL, -1., -1.)) return -1.;
-      const double crudered((pfmode == pseudoflux::neither ? 1. : pflux) * (m_s/X2)
+      const double crudered(pflux * (m_s/X2)
                             * (crudefixed ? crudeprod : std::norm(sProd)));
       double rc(0.);
       for (int f(0); f < nhel; ++f)
@@ -833,7 +785,7 @@ double Acraic_Base::CrudeFromGenerator()
   return rho;
 }
 
-// YFS: BORN_PHOTON_CHANNELS stage: the crude of another assignment of the Born photons
+// the Born-photon multichannel: the crude of another assignment of the Born photons
 double Acraic_Base::CrudeOfPhotonAssignment(const std::vector<size_t> &slot,
                                             const std::vector<size_t> &pick)
 {
@@ -932,13 +884,8 @@ void Acraic_Base::Calculate() {
   m_resexp.clear();
   m_resexpdv = 0.;
   m_resexpdh.clear();
-  // ACRAIC: IFI 0 sums the partitions incoherently, sum_p |A_p|^2 (KKMC
-  // KeyINT = 0), at ORDER 1; collapsed soft photons stay coherent.
-  static const bool coh(Settings::GetMainSettings()["ACRAIC"]["IFI"]
-                        .SetDefault(true).Get<bool>());
-  m_ifi_coherent = coh || m_order == 2;
   // YFS: IFI false: incoherent at every order, with placement vetoes in M_1, M_2
-  if (!m_ifi) m_ifi_coherent = false;
+  m_ifi_coherent = m_ifi;
   m_inc00 = m_inc11 = m_inc01 = 0.;
   m_inc22 = m_inc12 = m_inc02 = m_incbv = m_incbo = 0.;
   BuildAcraicMomenta();
@@ -979,9 +926,8 @@ void Acraic_Base::Calculate() {
     if (!HasFSR() || m_exchline.count(p_bornproc)) m_noifiok[p_bornproc] = true;
   }
   BuildResonanceBornDelta();   // after the alignment: it uses m_comixflip
-  // ACRAIC: TCHANNEL_REDUCED_BORN
   ResolveReducedBorn();
-  ResolveBeta1SoftScale();
+  ResolveBornScale();
 
   int last(0), nparts(0);
   PartitionStartCollapsed(last);
@@ -1032,28 +978,6 @@ void Acraic_Base::Calculate() {
     m_sactu = Sactu;
     m_crudeprod = crudeprod;
     m_crudefixed = crudefixed;
-    // W_EIKONAL 1: the W pole carries this partition's decay photons, so the
-    // resonance stages' soft factors and the products are redone
-    if (WStagesActive() && m_weikonal == weikonal::partition) {
-      RecomputeResonanceSfactors();
-      sProd = Complex(1., 0.); crudeprod = 1.;
-      for (size_t j(0); j < m_allphotons.size(); ++j) {
-        if (m_fixedstage.size() == m_allphotons.size() && m_fixedstage[j]) {
-          Sactu[j] = Complex(0., 0.);
-          double inc(0.);
-          for (int g(0); g < m_nstages; ++g) {
-            Sactu[j] += m_Sfac[g][j]; inc += std::norm(m_Sfac[g][j]); }
-          crudeprod *= inc;
-        } else {
-          Sactu[j] = m_Sfac[m_stage[j]][j];
-          crudeprod *= std::norm(Sactu[j]);
-        }
-        if (nextsoft[j]) Sactu[j] *= sqrt(NextToSoftFlux(j));
-        sProd *= Sactu[j];
-      }
-      m_sactu = Sactu;
-      m_crudeprod = crudeprod;
-    }
     // ACRAIC: TNP_IFI: this partition's flip of the soft product
     if (m_tnpifi) TnpIfiPartitionFlip();
     const double svarX(PX.Abs2());
@@ -1073,24 +997,18 @@ void Acraic_Base::Calculate() {
     m_svarY = svarY;          // the decay line's own partition-shifted scale
     m_PXvec = PX;             // and the momentum that realises m_sp
     
-    static const pseudoflux::code pfmode(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                            ["NO_PSEUDOFLUX"].Get<pseudoflux::code>());
-   
     m_pflux = 1.;
     m_pfluxmass = 1.;
-    if (pfmode != pseudoflux::neither)
-      for (int g(0); g < m_nstages; ++g) {
-        if (g == m_initstage || m_stagelegs[g].empty()) continue;
-        // for a W decay stage q is the W's daughters: (P_W + K)^2/P_W^2
-        const Vec4D q(StageSystemMomentum(g)), K(StagePhotonSum(g, -1));
-        const double q2(q.Abs2());
-        if (q2 > 0.) m_pflux *= (q + K).Abs2()/q2;
-        m_pfluxmass *= StagePairFluxMass(g);
-      }
-    m_cfac = sProd * Complex(pfmode == pseudoflux::rho0_and_rho1 ? m_pflux : 1., 0.);   // rho_1 side
+    for (int g(0); g < m_nstages; ++g) {
+      if (g == m_initstage || m_stagelegs[g].empty()) continue;
+      // for a W decay stage q is the W's daughters: (P_W + K)^2/P_W^2
+      const Vec4D q(StageSystemMomentum(g)), K(StagePhotonSum(g, -1));
+      const double q2(q.Abs2());
+      if (q2 > 0.) m_pflux *= (q + K).Abs2()/q2;
+      m_pfluxmass *= StagePairFluxMass(g);
+    }
+    m_cfac = sProd;   // rho_1 side
     MakeProp();
-    // ACRAIC: WEAK form factors at this partition's scale
-    MakeEWFF(m_sp, cos(m_pacraic[m_if1].Theta()));
     MakeBoxMandelstams(PX);
 
     if (dobeta2 || m_treeprobe) ResetBeta1Record();
@@ -1113,14 +1031,13 @@ void Acraic_Base::Calculate() {
         }
       }
     }
-    // ACRAIC: TCHANNEL_MULTIPHOTON 2: factorised remainder of the beta_1 terms
+    // ACRAIC: TCHANNEL_MULTIPHOTON factorised: factorised remainder of the beta_1 terms
     AddFactorisedRemainder();
     // ACRAIC: ORDER 2: tree residuals beta_m, 2 <= m <= TREE_BETA_MAX; after
     // this partition's beta_1 loop, whose M_1 and eikonals they subtract
     if (dobeta2 || m_treeprobe) AddTreeBetas(dobeta2);
     // ACRAIC: BETA2_BELOW_XCUT next_to_soft: pairs below BETA2_XCUT
     if (m_order == 2) AddSoftPairCorrelations();
-    EmulateKKMCFlux();
 
     if (!m_ifi_coherent)   // this partition's own contribution, squared
       for (int f(0); f < Amplitude::NHel(); ++f) {
@@ -1328,20 +1245,17 @@ void Acraic_Base::Calculate() {
 
 void Acraic_Base::ResolveReducedBorn()
 {
-  static const tristate::code rb(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                                 ["TCHANNEL_REDUCED_BORN"].Get<tristate::code>());
   int nrad(0);
   for (size_t g(0); g < m_stagelegs.size(); ++g)
     if (!m_stagelegs[g].empty()) ++nrad;
-  m_redborn = rb == tristate::on || (rb == tristate::automatic && m_comixborn && nrad == 1
-                         && BornHasExchangeLine());
-  // ACRAIC: MULTIPHOTON_SCHEME balanced: the real reduced points for any process
-  if (BalancedMultiphoton() && m_comixborn) m_redborn = true;
+  m_redborn = nrad == 1 && BornHasExchangeLine();
+  // ACRAIC: MULTIPHOTON_SCHEME balanced_factorised: the real reduced points for any process
+  if (BalancedMultiphoton()) m_redborn = true;
   // the reduced point is a 2 -> 2 construction: not with W stages
   if (WStagesActive() && m_redborn) {
     static bool warned(false);
     if (!warned) { warned = true;
-      msg_Error()<<METHOD<<"(): ACRAIC: TCHANNEL_REDUCED_BORN is not defined "
+      msg_Error()<<METHOD<<"(): ACRAIC: the reduced t-channel Born is not defined "
                  <<"with W stages; ignored."<<std::endl; }
     m_redborn = false;
   }

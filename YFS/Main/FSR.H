@@ -26,8 +26,7 @@ namespace YFS {
       // (taken in Initialize()), as opposed to YFS_Base's initial-initial ones.
       double m_beta, m_beta1, m_beta2, m_mu1, m_mu2, m_gammaFF, m_gammapFF, m_EQ, m_betaf, m_volmc, m_gpBar, m_gBar;
       double m_massW, m_hideW, m_expf, m_wt2, m_amc2, m_f, m_fbar, m_bvrA, m_yy, m_xfact;
-      //! YFS: FSR_SHELL_JACOBIAN and its value, dPhi_2(s_Q)/dPhi_2(s_pre), folded into m_wt2
-      bool m_shelljacobian = true;
+      //! the pair-shell Jacobian dPhi_2(s_Q)/dPhi_2(s_pre), folded into m_wt2
       double m_shellW = 1.;
       double  m_fsrform, m_nbar, m_betaBar,m_YFS_IR, m_btil, m_btilStar, m_volumc, m_delvol, m_DelYFS,m_delta1,m_cut;
       double m_BtiXcru, m_BtiQcru, m_fsrcutF, m_A4, m_A, m_betaBar1, m_betaBar2;
@@ -57,8 +56,6 @@ namespace YFS {
       double Eikonal(const Vec4D &k);
       double EikonalInterferance(const Vec4D &k);
       inline double GetWeight() {return m_fsrWeight;}
-      //! YFS: N1_PROBE - the FSR weight pieces of the last event as text
-      std::string ProbeLine() const;
       //! exp(YFS_IR + DelYFS) of the last event: the FSR dipole's soft exponent on the post-emission legs
       inline double YFSIR() const { return m_YFS_IR; }
       //! MakeFSR rejection code: 1 ok, 2 photon energy > 1, 3 pair below threshold, 4 rescale

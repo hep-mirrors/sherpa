@@ -60,7 +60,6 @@ public:
   double Calc_R(const ATOOLS::Vec4D_Vector &p);
   //! The external generator's matrix element, with the symmetry factor applied.
   double Calc_External(const ATOOLS::Vec4D_Vector &p);
-  void SoftScan(const ATOOLS::Vec4D_Vector &p);
   //! YFS: IFI false: sum over photon placements of |M|^2 over the coherent |M|^2, from Comix at p
   double NoIFIRatio(const ATOOLS::Vec4D_Vector &p);
 

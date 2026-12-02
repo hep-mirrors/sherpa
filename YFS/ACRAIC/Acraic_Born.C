@@ -176,20 +176,19 @@ void Acraic_Base::InfraredSubtractedME_0_0() {
   BornAmplitude(m_pacraic, AmpBorn, -1., -1., 0);
   bool realpoint(false);
   PropShifts bornsh;   // the shifts of the Comix Born, if it took them
-  if (m_comixborn && m_cxbalignok) {
+  if (m_cxbalignok) {
     Amplitude C;
     /*
-      beta_0(X_wp), ACRAIC: BORN_AT_SPRIME:
-        0  KKMC's: physical spinors, pole pinned to m_sp (decay line to
-           m_svarY), times the pseudo-flux svarY/svarQ;
-        1  the Born at the real point BornLegsAt(X_wp), no flux: what Comix's
-           M_1 reduces to as its photon goes soft.
+      beta_0(X_wp):
+        KKMC's: physical spinors, pole pinned to m_sp (decay line to
+          m_svarY), times the pseudo-flux svarY/svarQ;
+        with the reduced Born (m_redborn): the Born at the real point
+          BornLegsAt(X_wp), no flux, what Comix's M_1 reduces to as its
+          photon goes soft.
     */
-    static const bool sprime(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                             ["BORN_AT_SPRIME"].Get<bool>());
     bool ok(false);
     // BornLegsAt is a 2 -> 2 reduction (one pair at Y): not with W stages
-    if ((sprime || m_redborn) && !WStagesActive()) {   // m_redborn: ACRAIC: TCHANNEL_REDUCED_BORN
+    if (m_redborn && !WStagesActive()) {
       Vec4D_Vector pb;
       ok = BornLegsAt(m_PXvec, pb)
            && ComixBornAmplitude(pb, C, NULL, -1., -1.);
@@ -233,19 +232,16 @@ void Acraic_Base::InfraredSubtractedME_0_0() {
         AmpBornFlip.m_A[f] = m_cxbalign.m_A[f]*Cb.m_A[FlipLegs(f, ComixLegFlips(Amplitude::s_nlegs))]
                              /(m_e*m_e);
     }
-    else if (!(m_comixborn && m_cxbalignok)) ++m_tnpifievenres;
+    else if (!m_cxbalignok) ++m_tnpifievenres;
   }
-  static const pseudoflux::code pfmode(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                          ["NO_PSEUDOFLUX"].Get<pseudoflux::code>());
-  const Complex fac0(m_e * m_e * (realpoint ? 1. : (pfmode == pseudoflux::rho0_and_rho1 ? m_pflux : 1.)));
-  const Complex fac00(m_e * m_e * (realpoint ? 1. : (pfmode == pseudoflux::neither ? 1. : m_pflux)));
+  // the pseudo-flux sits on rho_0 alone
+  const Complex fac0(m_e * m_e);
+  const Complex fac00(m_e * m_e * (realpoint ? 1. : m_pflux));
   const Complex fac(fac0 * m_Sprod), facA0(fac00 * m_Sprod);
   // every helicity the container holds, not only the 16 of a 2 -> 2
   const int nhel(Amplitude::NHel());
   const double crudefac(std::norm(fac00) * m_crudeprod);
   
-  static const bool crudeborn(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                             ["CRUDE_BORN"].SetDefault(true).Get<bool>());
   static const crudebornlegs::code cbl(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
                                        ["CRUDE_BORN_LEGS"].Get<crudebornlegs::code>());
   // ACRAIC: CRUDE_BORN_LEGS stage: the partition's own channel point
@@ -253,10 +249,10 @@ void Acraic_Base::InfraredSubtractedME_0_0() {
   const bool stagelegs(cbl == crudebornlegs::stage && m_flavs.size() > 4);
   const bool genlegs(!stagelegs && (cbl == crudebornlegs::generator || m_flavs.size() > 4)
                      && m_prefsr.size() == m_flavs.size());
-  // ACRAIC: MULTIPHOTON_SCHEME balanced beyond 2 -> 2: the Born sits at the
+  // ACRAIC: MULTIPHOTON_SCHEME balanced_factorised beyond 2 -> 2: the Born sits at the
   // reduced point, the crude stays at the generator's
   const bool generatorcrude(BalancedMultiphoton() && m_flavs.size() > 4);
-  bool usered(crudeborn && m_flavs.size() >= 4
+  bool usered(m_flavs.size() >= 4
               && m_cxbalignok && (!realpoint || generatorcrude)
               && (m_flavs.size() == 4 || genlegs || stagelegs));
   Amplitude Cred;
@@ -270,7 +266,7 @@ void Acraic_Base::InfraredSubtractedME_0_0() {
     usered = legs && ComixBornAmplitude(pb, Cred, NULL, -1., -1.);
     if (usered) fluxred = m_s/X2;
   }
-  const double crudered((pfmode == pseudoflux::neither ? 1. : m_pflux * m_pfluxmass) * fluxred
+  const double crudered(m_pflux * m_pfluxmass * fluxred
                         * (m_crudefixed ? m_crudeprod : std::norm(m_Sprod)));
   double fluxreal(1.);
   if (realpoint) {
@@ -323,13 +319,13 @@ void Acraic_Base::BuildComixBornAlignment()
   if (!m_comixcalibrated) DeriveComixMap();
   if (m_comixflip < 0 || !(m_comixnorm > 0.)) return;
   // one Comix Born per event at the reference scale, for the alignment
-  // (COMIX_BORN) and/or the real's per-event normalisation
+  // and the real's per-event normalisation
 
   // m_cxbalign[f] = e^2 H[f]/C[f] at m_svarQ carries only the convention
   // difference: Comix supplies the partition dependence
   const double sp_save(m_sp);
   m_sp = m_svarQ;
-  MakeProp(false);   // like the unshifted Comix Born it is compared with
+  MakeProp();
   Amplitude H, C;
   BornAmplitude(m_pacraic, H, -1., -1., -1);
   const bool ok(ComixBornAmplitude(m_pacraic, C, NULL, m_svarQ, m_svarQ));

@@ -115,43 +115,22 @@ double NLO_Base::CalculateVirtual() {
   m_ghelok = false;
   if (AcraicSuppliesVirtual())
     return (m_acraicvirt - 1.) * m_born;
-  if (m_eex_virt) {
-    // subtract born to avoid double counting
-    // already present in eex!!
-    return p_dipoles->CalculateEEXVirtual() * m_born - m_born;
-  }
   if (!m_looptool)
     return 0;
   double virt;
   double sub;
   /*
-    YFS: VIRTUAL_SUB_LEGS (default own_if_exponent). The Born virtual's IR
-    subtraction has to cancel the loop's poles, so it is built on the loop's
-    own point m_plab, the post-ISR Born; own_if_exponent adds
-    IFExponentLegShift(), own leaves it out.
+    The Born virtual's IR subtraction has to cancel the loop's poles, so it is
+    built on the loop's own point m_plab, the post-ISR Born, and
+    IFExponentLegShift() is added.
   */
-  static const virtsublegs::code vsublegs(ATOOLS::Settings::GetMainSettings()["YFS"]
-      ["VIRTUAL_SUB_LEGS"].SetDefault(virtsublegs::own_if_exponent).Get<virtsublegs::code>());
-  const bool ownlegs(vsublegs != virtsublegs::event);
-  const bool iflegshift(vsublegs == virtsublegs::own_if_exponent);
-  Define_Dipoles *vsub(p_dipoles);
-  if (ownlegs) {
-    p_nlodipoles->MakeDipolesII(m_flavs, m_plab, m_plab);
-    p_nlodipoles->MakeDipoles(m_flavs, m_plab, m_plab);
-    p_nlodipoles->MakeDipolesIF(m_flavs, m_plab, m_plab);
-    vsub = p_nlodipoles.get();
-  }
+  p_nlodipoles->MakeDipolesII(m_flavs, m_plab, m_plab);
+  p_nlodipoles->MakeDipoles(m_flavs, m_plab, m_plab);
+  p_nlodipoles->MakeDipolesIF(m_flavs, m_plab, m_plab);
+  Define_Dipoles *vsub(p_nlodipoles.get());
   p_dipoles->p_yfsFormFact->p_virt = p_virt->p_loop_me.get();
   vsub->p_yfsFormFact->p_virt = p_virt->p_loop_me.get();
   CheckMassReg();
-  /*
-    YFS: VIRTUAL_CANONICAL_FRAME (default true): evaluate the Born's one-loop
-    in the beam rest frame with the beams on the z axis (CanonicalBeamFrame).
-    OpenLoops' 2 -> 2 virtual is unstable when both beams carry the same tiny
-    p_T. Not for ACRAIC_Virtual: helicity, whose labels are the lab's.
-  */
-  static const bool vcanon(ATOOLS::Settings::GetMainSettings()["YFS"]
-                           ["VIRTUAL_CANONICAL_FRAME"].SetDefault(true).Get<bool>());
   // ACRAIC: TNP_IFI: the loop at the mirrored Born point first, so the provider
   // is left as the call below leaves it (MirroredOneLoop)
   static const bool tnpifi(m_useacraic &&
@@ -172,9 +151,9 @@ double NLO_Base::CalculateVirtual() {
                          "ACRAIC: TNP_IFI (2 -> 2), ACRAIC_Virtual helicity or REAL_VIRTUAL helicity.");
     if (KinematicsHash(m_plab) >= vfrac) {
       ++m_vFracSkipped;
-      double sub((m_virt_sub && p_virt->p_loop_me->Mode() != 1)
+      double sub((p_virt->p_loop_me->Mode() != 1)
                  ? vsub->CalculateVirtualSub() : 0.);
-      if (iflegshift && m_virt_sub && p_virt->p_loop_me->Mode() != 1)
+      if (p_virt->p_loop_me->Mode() != 1)
         sub -= IFExponentLegShift()*m_rescale_alpha;
       m_virt_subval = sub * m_born / m_rescale_alpha;
       m_oneloop = VirtualFractionV0() * m_born;
@@ -191,9 +170,8 @@ double NLO_Base::CalculateVirtual() {
     }
   }
   if (tnpifi)
-    vifmirrorok = MirroredOneLoop(vcanon && !(m_useacraic && m_acraicvirtsrc == acraicvirt::helicity),
-                                  vsub, ownlegs, vifmirror);
-  if (vcanon && !(m_useacraic && m_acraicvirtsrc == acraicvirt::helicity))
+    vifmirrorok = MirroredOneLoop(vsub, vifmirror);
+  if (BornLoopInCanonicalFrame())
     virt = p_virt->CalcInFrame(m_plab, CanonicalBeamFrame(m_plab), m_born);
   else
     virt = p_virt->Calc(m_plab, m_born);
@@ -216,29 +194,20 @@ double NLO_Base::CalculateVirtual() {
   }
   if (p_virt->FailCut())
     return 0;
-  if (m_virt_sub && p_virt->p_loop_me->Mode() != 1)
+  if (p_virt->p_loop_me->Mode() != 1)
     sub = vsub->CalculateVirtualSub();
   else
     sub = 0;
-  // own_if_exponent: v = V/B - B(own legs) + Y_IF(own legs) - Y_IF(event legs);
-  // the poles are those of B(own legs), vb_ev = v + m_virt_subval/B stays V/B
-  if (iflegshift && m_virt_sub && p_virt->p_loop_me->Mode() != 1)
+  // v = V/B - B(own legs) + Y_IF(own legs) - Y_IF(event legs); the poles are
+  // those of B(own legs), v + m_virt_subval/B stays V/B
+  if (p_virt->p_loop_me->Mode() != 1)
     sub -= IFExponentLegShift()*m_rescale_alpha;
-  if (m_virt_sub && p_virt->p_loop_me->Mode() != 1)
+  if (p_virt->p_loop_me->Mode() != 1)
     virt += PhotonMassLoopShift(p_virt->p_loop_me.get(), p_virt->E1()*p_virt->m_factor*m_born, m_plab);
   m_virt_raw = virt; m_virt_subval = sub * m_born / m_rescale_alpha;
-  if (m_acraic_compare && m_virt_sub && p_virt->p_loop_me->Mode() != 1) {
-    double ii, ff, ifi;
-    vsub->VirtualSubParts(ii, ff, ifi);
-    m_virt_sub_ii = ii * m_born / m_rescale_alpha;
-    m_virt_sub_ff = ff * m_born / m_rescale_alpha;
-    m_virt_sub_if = ifi * m_born / m_rescale_alpha;
-  }
   m_oneloop = (virt - sub * m_born / m_rescale_alpha);
   // YFS: VIRTUAL_CHECK: drop the virtual of a numerically unstable loop
-  CheckVirtualStability(virt, sub, vcanon);
-  // YFS: VIRTUAL_PROBE_ABOVE (diagnostic, NLO_Checks.C)
-  ProbeLargeVirtual(virt, sub);
+  CheckVirtualStability(virt, sub);
   // YFS: ACRAIC_Virtual: helicity - the same loop call, resolved by helicity;
   // ACRAIC: REAL_VIRTUAL helicity needs the Born's per-helicity ratios too
   if (m_useacraic && (m_acraicvirtsrc == acraicvirt::helicity ||
@@ -259,8 +228,6 @@ double NLO_Base::CalculateVirtual() {
                 << m_plab << std::endl;
   }
   if (m_check_poles == 1) {
-    if (!m_virt_sub)
-      sub = vsub->CalculateVirtualSub();
     double p1 = p_virt->E1() * p_virt->m_factor;
     // in the loop's coupling, as m_oneloop subtracts it (USE_MODEL_ALPHA 0:
     // the dipoles are at alpha(0), the loop at the model's alpha)
@@ -308,7 +275,7 @@ double NLO_Base::CalculateVirtual() {
     }
     if (m_vifok) ++m_vifn; else ++m_viffail;
   }
-  // v of this event for the RV_MODE remainder_own_legs remainder v_{n+1} - v
+  // v of this event for the real-virtual remainder v_{n+1} - v
   if (m_born != 0. && !IsBad(m_oneloop)) {
     m_vborn = m_oneloop/m_born;
     m_vborn_ok = true;
@@ -320,18 +287,28 @@ double NLO_Base::CalculateVirtual() {
   return m_oneloop;
 }
 
+/*
+  YFS: the Born's one-loop is evaluated in the beam rest frame with the beams
+  on the z axis (CanonicalBeamFrame): OpenLoops' 2 -> 2 virtual is unstable
+  when both beams carry the same tiny p_T. Not for ACRAIC_Virtual: helicity,
+  whose labels are the lab's.
+*/
+bool NLO_Base::BornLoopInCanonicalFrame() const
+{
+  return !(m_useacraic && m_acraicvirtsrc == acraicvirt::helicity);
+}
+
 // ACRAIC: TNP_IFI: the IF virtual from one more loop call at the mirrored Born point
-bool NLO_Base::MirroredOneLoop(bool vcanon, Define_Dipoles *vsub, bool ownlegs,
-                               double &onem)
+bool NLO_Base::MirroredOneLoop(Define_Dipoles *vsub, double &onem)
 {
   onem = 0.;
   if (m_born == 0.) return false;
-  if (!ownlegs || m_plab.size() != 4 || m_flavs.size() != 4
+  if (m_plab.size() != 4 || m_flavs.size() != 4
       || m_flavs[2] != m_flavs[3].Bar() || !m_flavs[2].Charge()) return false;
   Vec4D_Vector pm(m_plab);
   std::swap(pm[2], pm[3]);
   double subm(0.);
-  if (m_virt_sub && p_virt->p_loop_me->Mode() != 1) {
+  if (p_virt->p_loop_me->Mode() != 1) {
     vsub->MakeDipolesII(m_flavs, pm, pm);
     vsub->MakeDipoles(m_flavs, pm, pm);
     vsub->MakeDipolesIF(m_flavs, pm, pm);
@@ -340,9 +317,10 @@ bool NLO_Base::MirroredOneLoop(bool vcanon, Define_Dipoles *vsub, bool ownlegs,
     vsub->MakeDipoles(m_flavs, m_plab, m_plab);
     vsub->MakeDipolesIF(m_flavs, m_plab, m_plab);
   }
-  double virtm(vcanon ? p_virt->CalcInFrame(pm, CanonicalBeamFrame(pm), m_born)
-                      : p_virt->Calc(pm, m_born));
-  if (m_virt_sub && p_virt->p_loop_me->Mode() != 1)
+  double virtm(BornLoopInCanonicalFrame()
+               ? p_virt->CalcInFrame(pm, CanonicalBeamFrame(pm), m_born)
+               : p_virt->Calc(pm, m_born));
+  if (p_virt->p_loop_me->Mode() != 1)
     virtm += PhotonMassLoopShift(p_virt->p_loop_me.get(), p_virt->E1()*p_virt->m_factor*m_born, pm);
   onem = virtm - subm*m_born/m_rescale_alpha;
   if (p_virt->p_loop_me->Mode() == 1) onem /= m_rescale_alpha;
@@ -358,14 +336,14 @@ void NLO_Base::ReportVirtualIFOdd() const
 #endif
   msg_Out()<<"ACRAIC: TNP_IFI: initial-final part of the virtual (mirrored Born point) on "
            <<(long)b[0]<<" events, not available on "<<(long)b[1]
-           <<" (v_IF = 0 there: needs a 2 -> 2 f fbar Born and VIRTUAL_SUB_LEGS own or own_if_exponent)"<<std::endl;
+           <<" (v_IF = 0 there: needs a 2 -> 2 f fbar Born)"<<std::endl;
 }
 
 /*
   YFS: EW_HIGHER_ORDER: the electroweak correction beyond the provider's NLO
   (GRIFFIN NNLO - NLO), on the Born-level virtual, so both columns carry it
   (ACRAIC reads this virtual as its external v). It is added AFTER m_vborn, the
-  v of the RV_MODE remainder v_{n+1} - v: GRIFFIN is 2->2 only, so there is no
+  v of the real-virtual remainder v_{n+1} - v: GRIFFIN is 2->2 only, so there is no
   (n+1)-point counterpart, and putting it into v would make a spurious
   remainder. GRIFFIN depends on s and cos(theta) only, so the frame does not
   matter; its value is normalised like the GRIFFIN-as-provider path (mode 1).
@@ -382,7 +360,7 @@ void NLO_Base::ReportVirtualIFOdd() const
     YFS: VIRTUAL_RMIN r (default 0: off) - drops the virtual the same way when a
     Born photon is within min(p1.k, p2.k)/p1.p2 < r of a beam.
 */
-void NLO_Base::CheckVirtualStability(double &virt, const double sub, const bool vcanon)
+void NLO_Base::CheckVirtualStability(double &virt, const double sub)
 {
   static const bool vchk(ATOOLS::Settings::GetMainSettings()["YFS"]
                          ["VIRTUAL_CHECK"].SetDefault(false).Get<bool>());
@@ -415,7 +393,7 @@ void NLO_Base::CheckVirtualStability(double &virt, const double sub, const bool 
         virt = m_virt_raw;
       }
       // leave the provider at the frame the event used (later calls read it)
-      if (vcanon && !(m_useacraic && m_acraicvirtsrc == acraicvirt::helicity))
+      if (BornLoopInCanonicalFrame())
         p_virt->CalcInFrame(m_plab, CanonicalBeamFrame(m_plab), m_born);
       else
         p_virt->Calc(m_plab, m_born);
@@ -442,7 +420,7 @@ void NLO_Base::AddEWHigherOrder() {
 }
 
 /*
-  RV_MODE remainder_own_legs: the Born's v with the subtraction on the Born point's OWN legs,
+  The Born's v with the subtraction on the Born point's OWN legs,
   v_B = V_fin(m_plab)/B - B~(m_plab legs)/kappa, from the loop CalculateVirtual
   already evaluated..
 */
@@ -459,7 +437,7 @@ bool NLO_Base::BornVirtualOnOwnLegs(double &vb) {
 }
 
 /*
-  YFS: VIRTUAL_SUB_LEGS own_if_exponent. The exponent's initial-final dipoles
+  The exponent's initial-final dipoles
   take the beams before initial-state radiation (YFS_Handler::CalculateFSR),
   the loop and its subtraction the post-ISR beams (p_nlodipoles, built on
   m_plab). Y_IF(own legs) - Y_IF(event legs), virtual plus real B at one soft
@@ -476,9 +454,7 @@ double NLO_Base::IFExponentLegShift()
 
 void NLO_Base::CheckVVPoles()
 {
-  static const bool on(ATOOLS::Settings::GetMainSettings()["YFS"]["VV_POLE_CHECK"]
-                       .SetDefault(true).Get<bool>());
-  if (!on || p_vv == NULL || p_virt == NULL) return;
+  if (p_vv == NULL || p_virt == NULL) return;
   EXTRAXS::ee_aa_QED_VV *aa(dynamic_cast<EXTRAXS::ee_aa_QED_VV*>(p_vv->p_loop_me.get()));
   if (aa == NULL) return;
   aa->Calc(m_plab);
@@ -491,7 +467,7 @@ void NLO_Base::CheckVVPoles()
   if (!m_dim_reg) {
     static bool warned(false);
     if (!warned) { warned = true;
-      msg_Error()<<METHOD<<"(): YFS: VV_POLE_CHECK needs YFS: Dim_Reg true;"
+      msg_Error()<<METHOD<<"(): the double virtual's pole check needs YFS: Dim_Reg true;"
                  <<" no check.\n"; }
     return;
   }
@@ -537,7 +513,7 @@ void NLO_Base::ReportVVPoles()
     if (mpi->Size() > 1) mpi->Allreduce(aa, 2, MPI_DOUBLE, MPI_SUM);
 #endif
     if (aa[0] > 0.)
-      msg_Out()<<"YFS: BETA0_2_DIPHOTON - two-loop hard function on "<<(long)aa[0]
+      msg_Out()<<"YFS: BETA0_2 two_loop - gamma gamma two-loop hard function on "<<(long)aa[0]
                <<" Born points, skipped on "<<(long)aa[1]<<" (m_e^2/min(|t|,|u|) >"
                <<" BETA0_2_DIPHOTON_POWER_CUT)\n";
   }
@@ -545,7 +521,7 @@ void NLO_Base::ReportVVPoles()
   const char *name[3] = {"one loop  eps^-1 = sigma_-1        ",
                          "two loop  eps^-2 = sigma_-1^2/2    ",
                          "two loop  eps^-1 = sigma_-1 m1m_0  "};
-  msg_Out()<<"YFS: VV_POLE_CHECK - two-loop soft poles of the double virtual"
+  msg_Out()<<"YFS: two-loop soft poles of the double virtual"
            <<" against YFS's subtraction, "<<(long)buf[0]<<" events ("
            <<(long)buf[1]<<" not checked):\n";
   for (int k(0); k < 3; ++k) {

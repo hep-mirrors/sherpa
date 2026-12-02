@@ -125,10 +125,8 @@ double Acraic_Base::InitialVertexShift(double s1, double s2) const
 void Acraic_Base::InfraredSubtractedME_0_1() {
   // m_Sc/m_Tc/m_Uc are set per partition by the caller from X = P - sum(ISR k).
   
-  static const bool useboxessetting(Settings::GetMainSettings()["ACRAIC"]["BOXES"]
-                                    .SetDefault(true).Get<bool>());
   // the boxes are the virtual IFI: none with YFS: IFI false or one side only
-  const bool useboxes(useboxessetting && m_ifi && !SingleSided());
+  const bool useboxes(m_ifi && !SingleSided());
   // ACRAIC: TNP_IFI cannot flip ACRAIC's own boxes (reported at the end)
   if (m_tnpifi && useboxes) ++m_tnpifievenbox;
 
@@ -249,7 +247,7 @@ bool Acraic_Base::OwnBoxVirtualIF(double &vif)
 
   const Vec4D_Vector &pb(m_prefsr);
   m_sp = (pb[2] + pb[3]).Abs2();
-  MakeProp(false);
+  MakeProp();
   Amplitude born;
   BornAmplitude(pb, born, -1., -1., -1);
   MakeBoxMandelstams(pb[0] + pb[1], pb);

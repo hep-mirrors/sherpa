@@ -44,7 +44,7 @@ bool Acraic_Base::CalibrateComixMap(ComixCalib &c)
   Amplitude cx, hand;
   const double sp_save(m_sp);
   m_sp = (bp[2] + bp[3]).Abs2();
-  MakeProp(false);
+  MakeProp();
   // MakePropT too: Comix's Born carries the t-channel at bp, so the hand Born
   // must as well (no-op except for Bhabha).
   MakePropT(bp);
@@ -52,7 +52,7 @@ bool Acraic_Base::CalibrateComixMap(ComixCalib &c)
   double cxme2(0.);
   const bool ok(ComixBornAmplitude(bp, cx, &cxme2));
   m_sp = sp_save;
-  MakeProp(false);
+  MakeProp();
   if (m_pacraic.size() >= 4) MakePropT(m_pacraic);
   if (!ok) return false;
 
@@ -377,19 +377,9 @@ bool Acraic_Base::LegsAt(const Vec4D &X, const Vec4D &Y, Vec4D_Vector &pb) const
   const double ma(m_flavs[0].Mass()), mb(m_flavs[1].Mass());
   if (X2 <= sqr(ma + mb)) return false;
   Poincare cmsX(X);
-  // ACRAIC: REDUCED_AXIS: beams along z in X's frame, as the generator
-  // builds its s' point (matters for space-like exchange lines); false uses
-  // the boosted-beam axis.
-  static const bool reducedaxis(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                                ["REDUCED_AXIS"].SetDefault(true).Get<bool>());
-  Vec3D da(0., 0., 1.);
-  if (!reducedaxis) {
-    Vec4D ra(m_pacraic[0]);
-    cmsX.Boost(ra);
-    const double rap(Vec3D(ra).Abs());
-    if (!(rap > 0.)) return false;
-    da = Vec3D(ra)/rap;
-  }
+  // beams along z in X's frame, as the generator builds its s' point
+  // (matters for space-like exchange lines)
+  const Vec3D da(0., 0., 1.);
   const double kala(sqr(X2 - ma*ma - mb*mb) - 4.*ma*ma*mb*mb);
   if (kala <= 0.) return false;
   const double pa(sqrt(kala)/(2.*sqrt(X2)));
@@ -531,8 +521,8 @@ tchmultiphoton::code Acraic_Base::TchannelMultiphotonMode() const
 }
 
 /*
-  TCHANNEL_MULTIPHOTON >= 1: the one-photon point of photon iphot as YFS.NLO's
-  REAL_MAP 2 (MapMomentaScaled), built in the P rest frame and carried back by
+  TCHANNEL_MULTIPHOTON factorised: the one-photon point of photon iphot as YFS.NLO's
+  MapMomentaScaled, built in the P rest frame and carried back by
   Poincare(Q), so its soft limit is BornLegsAt(Q). legs gets the Born legs,
   kpt the photon.
 */
@@ -558,7 +548,7 @@ bool Acraic_Base::OnePhotonScaledLegs(int iphot, Vec4D_Vector &legs,
   Vec4D k(m_allphotons[iphot]);
   toP.Boost(k);
   k *= x;
-  // leg 0 along +z, as LegsAt's reduced axis (REDUCED_AXIS 1) puts it
+  // leg 0 along +z, as LegsAt's reduced axis puts it
   const double pz(sqrt(kal)/(2.*sqrt(sx)));
   const Vec4D pa(sqrt(pz*pz + ma*ma), 0., 0.,  pz);
   const Vec4D pb(sqrt(pz*pz + mb*mb), 0., 0., -pz);
@@ -666,10 +656,10 @@ Complex Acraic_Base::TotalEikonal(const Vec4D_Vector &p, const Vec4D &k,
 }
 
 Complex Acraic_Base::StageEikonal(int stage, const Vec4D_Vector &p,
-                                const Vec4D &k, int hel, int iphot)
+                                const Vec4D &k, int hel)
 {
   // every leg of the stage, a resonance built from its daughters in p
-  return StageCurrent(stage, iphot, k, hel, p);
+  return StageCurrent(stage, k, hel, p);
 }
 
 /*
@@ -748,7 +738,7 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
   }
   /*
       Subtraction: m_partborn0 times the other photons' eikonals and this
-      photon's stage eikonal. TCHANNEL_MULTIPHOTON >= 1: M_1 at
+      photon's stage eikonal. TCHANNEL_MULTIPHOTON factorised: M_1 at
       OnePhotonScaledLegs as R_j = M_1/s_j(point) times the physical m_sactu[j].
     */
   Vec4D km(k);
@@ -790,9 +780,6 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
       if ((int)i != iphot && m_stage[i] == gF) { companions = true; break; }
     Vec4D_Vector pd;
     if (companions && DressedStageLegs(gF, iphot, pd)) {
-      static const pseudoflux::code pfmode(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                              ["NO_PSEUDOFLUX"].Get<pseudoflux::code>());
-      const double pf(pfmode == pseudoflux::rho0_and_rho1 ? m_pflux : 1.);
       const Vec4D rinit(StagePhotonSum(m_initstage, iphot));   // companions on I, not j
       const Vec4D rfin(StagePhotonSum(gF, iphot));             // the dressed-in ones
       // Born shifts: initial side by ri, final side by rf, space-like lines
@@ -822,12 +809,12 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
       Amplitude CI, CF, CF0;
       if (ComixBornShifted(pd, CI, shI) && ComixBornShifted(pd, CF, shF)
           && ComixBornShifted(m_pacraic, CF0, shF0)) {
-        const Complex sIpd(StageEikonal(m_initstage, pd, k, hel, iphot));
-        const Complex sFpd(StageEikonal(gF, pd, k, hel, iphot));
-        const Complex sFph(StageEikonal(gF, m_pacraic, k, hel, iphot));
+        const Complex sIpd(StageEikonal(m_initstage, pd, k, hel));
+        const Complex sFpd(StageEikonal(gF, pd, k, hel));
+        const Complex sFph(StageEikonal(gF, m_pacraic, k, hel));
         const auto fl(ComixLegFlips(Amplitude::s_nlegs));
         for (int f(0); f < Amplitude::NHel(); ++f) {
-          const Complex a(pf*m_cxbalign.m_A[f]);
+          const Complex a(m_cxbalign.m_A[f]);
           M1fix.m_A[f] = - sIpd*a*CI.m_A[FlipLegs(f, fl)] - sFpd*a*CF.m_A[FlipLegs(f, fl)]
                          + sFph*a*CF0.m_A[FlipLegs(f, fl)];
         }
@@ -861,23 +848,22 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
     const bool ok(rebuild ? ComixRealAt(pp, hel, M1, -1.)
                           : ComixRealShifted(pp, hel, M1, shifts));
     if (!ok) return false;
-    if (!dressed && !onept) ProbeNextToSoft(pb, rebuild ? NULL : &shifts, km, hel, M1);
     if (m_tnpifi) {
       const bool line(m_tnpifisplit == tnpifisplit::line);
       // the physical-leg, enumerated case only; elsewhere M_1 counts as even
       if (line && !rebuild && !fixed && !dressed && !onept) {
         // M_1^I here is M_1 on the kept line: the flipped M_1 is 2 M_1^I - M_1 again
-        tnpsplit = TnpIfiLineM1(iphot, pp, hel, shifts, M1, M1I);
+        tnpsplit = TnpIfiLineM1(iphot, pp, hel, shifts, M1I);
         M1b = M1; M1Ib = M1I;
       }
       else if (!line && !rebuild && !fixed && !dressed && !onept
                && m_stage[iphot] == m_initstage) {
-        tnpsplit = TnpIfiInitialM1(iphot, pp, hel, shifts, M1, M1I);
+        tnpsplit = TnpIfiInitialM1(iphot, pp, hel, shifts, M1I);
         M1b = M1; M1Ib = M1I;
         if (tnpsplit && !m_resexp.empty()) {
           const PropShifts shb(TnpIfiFlippedResonance(shifts));
           tnpsplit = ComixRealShifted(pp, hel, M1b, shb)
-                     && TnpIfiInitialM1(iphot, pp, hel, shb, M1b, M1Ib);
+                     && TnpIfiInitialM1(iphot, pp, hel, shb, M1Ib);
         }
       }
       if (!tnpsplit) ++m_tnpifiunsplit;
@@ -892,7 +878,7 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
     if ((int)i != iphot)
       w *= (m_sactu.size() == m_allphotons.size() ? m_sactu[i] : m_Sfac[m_stage[i]][i]);
   Complex sj(fixed ? TotalEikonal(pb, km, hel)
-                   : StageEikonal(m_stage[iphot], pb, km, hel, iphot));
+                   : StageEikonal(m_stage[iphot], pb, km, hel));
   Complex rescale(1., 0.);
   if (onept) {
     if (!(std::abs(sj) > 0.)) return true;   // no eikonal at the point
@@ -912,11 +898,10 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
         m_b2M1[iphot].m_A[f] = rescale * m_cxbalign.m_A[f] * M1.m_A[f]/rn
           + (dressed ? M1fix.m_A[f] + sj*m_partborn0.m_A[f] : Complex(0., 0.));
   }
-  // TCHANNEL_MULTIPHOTON 2: this photon's term, for AddFactorisedRemainder
+  // TCHANNEL_MULTIPHOTON factorised: this photon's term, for AddFactorisedRemainder
   // MULTIPHOTON_SCHEME balanced_factorised: every beta_1 term, also the bare
   // subtraction of a partition that carries no M_1 for this photon
-  const bool keepterm((onept && TchannelMultiphotonMode() == tchmultiphoton::factorised)
-                      || (rebuild && FactorisedMultiphoton()));
+  const bool keepterm(onept || (rebuild && FactorisedMultiphoton()));
   if (keepterm) { m_b1terms.push_back(Amplitude()); m_b1termphoton.push_back(iphot); }
   const int tnpclass(m_tnp ? TnpPhotonClass(iphot, fixed) : tnp_isr);
   for (int f(0); f < nh; ++f) {

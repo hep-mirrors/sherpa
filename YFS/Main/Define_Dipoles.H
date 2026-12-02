@@ -35,7 +35,6 @@ namespace YFS {
       Define_Dipoles();
       ~Define_Dipoles();
 
-      double m_N_born_Gamma;
 
     
       void AddRadiation();
@@ -53,10 +52,7 @@ namespace YFS {
       double CalculateRealSubIF(const Vec4D &k);
       double CalculateRealSubEEX(const Vec4D &k);
       double CalculateVirtualSub();
-      //! diagnostic (YFS: ACRAIC_Compare): CalculateVirtualSub's default branch
-      //! split by dipole type, initial / final / initial-final
-      void VirtualSubParts(double &ii, double &ff, double &ifi);
-      //! the dim.-reg. virtual B of an initial-final dipole (YFS: IF_VIRTUAL)
+      //! the dim.-reg. virtual B of an initial-final dipole
       DivArrD IFVirtualBEps(YFS::Dipole &D);
       //! The real-soft B-tilde of the dipoles CalculateVirtualSub sums, photon
       //! energies below K in the frame of the legs, in the IR regularisation
@@ -78,7 +74,7 @@ namespace YFS {
       double FormFactor(double form);
       double FormFactorSum();
       //! FormFactorSum() without its initial-state (II) term, on the legs the
-      //! dipoles were built with (RV_MODE remainder_own_legs)
+      //! dipoles were built with (the real-virtual remainder)
       double FormFactorSumFinalLegs();
       //! The initial-final term of FormFactorSum() alone (zero when IFI_Sub is off)
       double FormFactorSumIF();
@@ -135,21 +131,8 @@ namespace YFS {
       bool MakeDipolesPole(ATOOLS::Flavour_Vector const &fl,
                            ATOOLS::Vec4D_Vector const &mom,
                            ATOOLS::Vec4D_Vector const &born);
-      //! One-shot dump (first call only) of the constructed dipole set:
-      //! flavours, charges, radiating pairs, soft cutoffs. YFS: Dump_Dipoles.
-      void DumpDipoles();
-      /*!
-        YFS: N0_PROBE: per dipole of the current event, its type and legs, the
-        exponent term, its real part over the exponent region, the real B-tilde
-        over the generation region (beam rest frame, emin), the dim.-reg. virtual
-        subtraction (finite, IR pole) and the photon mass. One line per dipole.
-      */
-      void ProbeDipoles(std::ostream &out, double emin);
       double IFIOmega() const;
       double RealIFWeight(const ATOOLS::Vec4D_Vector &photons);
-      // YFS_Base is inherited privately, so expose what the handler reports.
-      inline long   IFIClipped() const { return m_ifi_clipped; }
-      inline double IFIRClip()   const { return m_ifi_rclip; }
       inline bool HasDipoleII() const { return m_set.HasII(); }
       inline Dipole & GetDipoleII() { return m_set.II(); }
       inline YFS::DipoleView GetDipoleFF() { return m_set.FF(); }

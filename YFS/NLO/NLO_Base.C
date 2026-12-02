@@ -44,7 +44,6 @@ NLO_Base::NLO_Base() {
   // p_realreal was the one the list here forgot, so m_rrtool read an
   // uninitialised pointer whenever SetProviders had not run yet.
   m_evts = 0;
-  m_recola_evts = 0;
   m_realtool = 0;
   m_realvirt = 0;
   m_looptool = 0;
@@ -61,16 +60,8 @@ NLO_Base::NLO_Base() {
   m_real_hard2 = 0.;
   m_rv_hard2 = 0.;
   m_zero_real_amp = 0;
-  m_acraic_done = false;
   m_softRV = 0;
   m_softRR = 0;
-  m_rvUnstable = 0;
-  m_rvHiC = 0;
-  m_rvBlowup = 0;
-  m_rvBlowupRtree0 = 0;
-  m_rvBlowupHiC = 0;
-  m_rvBlowupSoft = 0;
-  m_rvBlowupHardWide = 0;
   InitBeta02();
   if (m_check_poles == 1) {
     if (!ATOOLS::DirectoryExists(m_debugDIR_NLO))
@@ -78,21 +69,7 @@ NLO_Base::NLO_Base() {
     m_histograms1d["SinglePoleCD"] = std::make_unique<Histogram>(0, 0, 25, 25);
     m_histograms1d["OneLoopEpsLP"] = std::make_unique<Histogram>(0, -1.5, -0.5, 50);
     m_histograms1d["OneLoopEpsYFS"] = std::make_unique<Histogram>(0, -1.5, -0.5, 50);
-    m_histograms1d["RealLoopEpsLP"] = std::make_unique<Histogram>(0, -5, 0.0, 50);
-    m_histograms1d["RealLoopEpsYFS"] = std::make_unique<Histogram>(0, -5, 0.0, 50);
     m_histograms1d["relativediff"] = std::make_unique<Histogram>(0, -20., -5.0, 50);
-    m_histograms1d["RVSinglePoleCD"] = std::make_unique<Histogram>(0, 0, 25, 25);
-  }
-  if (m_rv_cancel_hist) {
-    if (!ATOOLS::DirectoryExists(m_debugDIR_NLO))
-      ATOOLS::MakeDir(m_debugDIR_NLO);
-    m_histograms1d["RV_tot_by_logC_w"] = std::make_unique<Histogram>(0, -16., 0., 80);
-    m_histograms1d["RV_tot_by_logC_n"] = std::make_unique<Histogram>(0, -16., 0., 80);
-    m_histograms1d["RV_tot_by_Efrac_w"] = std::make_unique<Histogram>(0, 0., 0.5, 100);
-    m_histograms1d["RV_tot_by_Efrac_n"] = std::make_unique<Histogram>(0, 0., 0.5, 100);
-    m_histograms1d["RV_MEstab_all"] = std::make_unique<Histogram>(0, -2., 40., 84);
-    m_histograms1d["RV_MEstab_hardwide"] = std::make_unique<Histogram>(0, -2., 40., 84);
-    m_histograms1d["RV_tot_by_MEstab_w"] = std::make_unique<Histogram>(0, -2., 40., 84);
   }
 }
 
@@ -115,16 +92,14 @@ NLO_Base::~NLO_Base() {
   msg_Debugging()<<"Total non-zero RV: "<<m_nonZeroRV<<std::endl;
 #ifdef USING__MPI
   if (mpi->Size() > 1) {
-    int gbuf[3] = {m_softRV, m_rvUnstable, m_softRR};
-    mpi->Allreduce(gbuf, 3, MPI_INT, MPI_SUM);
+    int gbuf[2] = {m_softRV, m_softRR};
+    mpi->Allreduce(gbuf, 2, MPI_INT, MPI_SUM);
     m_softRV = gbuf[0];
-    m_rvUnstable = gbuf[1];
-    m_softRR = gbuf[2];
+    m_softRR = gbuf[1];
   }
 #endif
   msg_Debugging()<<"Total soft RV skipped: "<<m_softRV<<std::endl;
-  msg_Debugging()<<"Total unstable-ME RV skipped (RV_ME_MAX_RATIO): "<<m_rvUnstable<<std::endl;
-  if (RVIsRemainder() && m_realvirt) {
+  if (m_realvirt) {
 #ifdef USING__MPI
     if (mpi->Size() > 1) {
       int rb[2] = {m_rvPoleFail, m_rvNoVirt};
@@ -133,13 +108,13 @@ NLO_Base::~NLO_Base() {
       m_rvNoVirt = rb[1];
     }
 #endif
-    msg_Debugging()<<"RV_MODE remainder_own_legs: pole mismatches > 1e-6: "<<m_rvPoleFail
+    msg_Debugging()<<"YFS real-virtual: pole mismatches > 1e-6: "<<m_rvPoleFail
              <<", photons without a Born virtual: "<<m_rvNoVirt<<std::endl;
-    msg_Debugging()<<"RV_MODE remainder_own_legs (this rank): loop frame "<<RVLoopFrame()
-             <<", two-frame checks "<<m_rvLoopChecked<<", dropped as unstable "
-             <<m_rvLoopUnstable<<", skipped in the beam cone (RV_BEAM_CONE) "
-             <<m_rvBeamCone<<", initial-state photons skipped (REAL_VIRTUAL hybrid) "
-             <<m_rvIsrSkipped<<", dropped by RV_POLE_VETO "<<m_rvPoleVeto<<std::endl;
+    msg_Debugging()<<"YFS real-virtual (this rank): two-frame checks "<<m_rvLoopChecked
+             <<", dropped as unstable "<<m_rvLoopUnstable
+             <<", skipped in the beam cone (RV_BEAM_CONE) "<<m_rvBeamCone
+             <<", initial-state photons skipped (REAL_VIRTUAL hybrid) "<<m_rvIsrSkipped
+             <<", dropped for unmatched poles "<<m_rvPoleVeto<<std::endl;
   }
   if (m_lnh_n + m_lnh_fail > 0)
     msg_Debugging()<<"ACRAIC: LOOP_BETA_MAX (this rank): photon-pair records "<<m_lnh_n
@@ -150,35 +125,6 @@ NLO_Base::~NLO_Base() {
              <<(m_lnh_n > 0 ? m_lnh_res_sum/m_lnh_n : 0.)<<" max "<<m_lnh_res_max<<std::endl;
   ReportVirtualCheck();
   msg_Debugging()<<"Total soft RR pairs skipped: "<<m_softRR<<std::endl;
-  if (m_rv_cancel_hist) {
-#ifdef USING__MPI
-    if (mpi->Size() > 1) {
-      int buf[6] = {m_rvHiC,      m_rvBlowup,    m_rvBlowupRtree0,
-                    m_rvBlowupHiC, m_rvBlowupSoft, m_rvBlowupHardWide};
-      mpi->Allreduce(buf, 6, MPI_INT, MPI_SUM);
-      m_rvHiC = buf[0];
-      m_rvBlowup = buf[1];
-      m_rvBlowupRtree0 = buf[2];
-      m_rvBlowupHiC = buf[3];
-      m_rvBlowupSoft = buf[4];
-      m_rvBlowupHardWide = buf[5];
-    }
-#endif
-    msg_Debugging()<<"RV photons with C>=1 (subtraction not cancelling): "<<m_rvHiC<<std::endl;
-    msg_Debugging()<<"RV blow-ups |tot|>1e3*|Born|: "<<m_rvBlowup
-             <<"  (of these: rtree==0: "<<m_rvBlowupRtree0
-             <<", C>=1: "<<m_rvBlowupHiC
-             <<", soft E/sqrt(s)<0.01: "<<m_rvBlowupSoft
-             <<", HARD WIDE-ANGLE: "<<m_rvBlowupHardWide<<")"<<std::endl;
-    if (m_rvBlowup>0)
-      msg_Debugging()<<"  -> hard wide-angle fraction of blow-ups: "
-               <<(100.*m_rvBlowupHardWide/m_rvBlowup)<<"%"
-               <<" (if >0, instability is NOT confined to soft/collinear)"<<std::endl;
-    if (m_rvBlowup>0)
-      msg_Debugging()<<"  -> rtree==0 fraction of blow-ups: "
-               <<(100.*m_rvBlowupRtree0/m_rvBlowup)<<"%"
-               <<" (mechanism confirmed if ~100%)"<<std::endl;
-  }
   msg_Debugging()<<"Total zero real amplitudes: "<<m_zero_real_amp<<std::endl;
   msg_Debugging()<<"Total events : "<<m_evts<<std::endl;
   ReportLoopHelicity();

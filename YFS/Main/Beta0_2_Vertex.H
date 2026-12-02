@@ -4,8 +4,7 @@
   \file Beta0_2_Vertex.H
   The exact photonic two-loop vertex of a line that passes through a 2 -> 2
   space-like scattering unchanged (the muon and the electron line of
-  mu e -> mu e), used by BETA0_2 two_loop with YFS: BETA0_2_CROSSED_VERTEX
-  exact (Beta0_2.C).
+  mu e -> mu e), used by BETA0_2 two_loop (Beta0_2.C).
 
   A line of mass m and momentum transfer q2 = -t/m^2 > 0 has the on-shell
   vertex F1 gamma^a + F2 i sigma^{ab} q_b/(2m). With rho = F2/F1, which is IR

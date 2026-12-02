@@ -29,7 +29,7 @@ public:
     //! real B-tilde over R plus the dipole's virtual (the FormFactorSum term)
     double BVR_full(YFS::Dipole &d, const SoftRegion &R);
     //! the exponent region of a II/FF dipole at cutoff omega: a final pair in
-    //! its own rest frame (FF_FORMFACTOR_REST_FRAME), everything else in P
+    //! its own rest frame, everything else in P
     SoftRegion ExponentRegion(const YFS::Dipole &d, double omega) const;
     double BVR_decay(double M, double ml, double ks);
 
@@ -53,20 +53,18 @@ public:
     double BVV_WW(const ATOOLS::Vec4D_Vector born, const ATOOLS::Vec4D_Vector k, const ATOOLS::Vec4D p1, const ATOOLS::Vec4D p2, double MasPhot, double Kmax);
     double WW_t(double t, double m, double M, double k);
     double WW_s(ATOOLS::Vec4D p1, ATOOLS::Vec4D p2);
-    //! KKMC's TBvirt; exactir: its IR coefficient replaced by the exact massive one
-    //! (YFS: IF_VIRTUAL tbvirt_exact_ir), finite part unchanged
+    //! KKMC's TBvirt; exactir: its IR coefficient replaced by the exact massive one,
+    //! finite part unchanged
     double BVirtT(Vec4D p1, Vec4D p2,  double kmax=0, bool exactir=false);
     //! the IR coefficient of TBvirt: ln(|t|/(m M)) + ln(1 + M^2/|t|) - 1 (one leg with
     //! m^2 << |t|), or exactly p1.p2 A(p1.p2) - 1 for any masses
     double TBvirtIRCoefficient(const Vec4D &p1, const Vec4D &p2, double m1, double m2,
                                bool exactir);
-    //! BVirtT in dim. reg., with BVV_full_eps's map of ln(lambda^2): the virtual B of an
-    //! initial-final (t-channel) dipole, the one the exponent's IFForFac carries
-    DivArrD BVirtT_eps(YFS::Dipole &d, bool exactir=false);
     //! the virtual B of one line, p1 in -> p2 out, exact for any masses and
-    //! t = (p1 - p2)^2 < (m1 - m2)^2 (YFS: IF_VIRTUAL tchannel_exact)
+    //! t = (p1 - p2)^2 < (m1 - m2)^2: the initial-final B of the exponent (IFForFac)
     double BVirtTExact(const Vec4D &p1, const Vec4D &p2, double m1, double m2);
-    //! BVirtTExact in dim. reg., ln(lambda^2) mapped as in BVirtT_eps
+    //! BVirtTExact in dim. reg., with BVV_full_eps's map of ln(lambda^2),
+    //! ln(lambda^2) -> massph + ln(4 pi mu_IR^2/eps_scheme)
     DivArrD BVirtTExact_eps(YFS::Dipole &d);
     //! the finite part of BVirtTExact, B/(alpha/pi) - (p1.p2 A - 1) ln(lambda^2/(m1 m2))
     double BVirtTExactFinite(double t, double m1, double m2);

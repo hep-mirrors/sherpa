@@ -19,7 +19,6 @@ set(YFSMain_SOURCES Beta0_2.C
                  YFS_Handler_LeptonHadron.C
                  YFS_Weight_Builder.C
                  YFS_Weight_Checks_LO.C
-                 YFS_Generation_Probe.C
                  YFS_Options.C)
 
 set(YFSMain_HEADERS Beta0_2.H
@@ -50,8 +49,7 @@ set(YFSMain_HEADERS Beta0_2.H
                  YFS_Form_Factor.H
                  YFS_Handler.H
                  YFS_Weight_Builder.H
-                 YFS_Options.H
-                 YFS_Generation_Probe.H)
+                 YFS_Options.H)
 
 
 sherpa_create_git_info(YFSMain ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})

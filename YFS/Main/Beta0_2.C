@@ -45,10 +45,6 @@ namespace {
              " the hadronic Delta alpha(t) of hadr5x \\cite{Jegerlehner:2017zsb}.");
   }
 
-  //! a crossed vertex gets C L + K only above this -t/m^2: the constant is
-  //! the leading power in m^2/Q^2 (the MUonE electron line, not its muon line)
-  const double s_crossed_min_q2m2(100.);
-
   //! one current producing or annihilating f fbar on one side
   bool SameSideVertex(const Flavour &a, const Flavour &b, double ma, double mb)
   { return a == b.Bar() && ma == mb; }
@@ -66,8 +62,8 @@ namespace {
   }
 
   /*!
-    The two-loop constant of the line i -> j through a space-like 2 -> 2
-    (BETA0_2_CROSSED_VERTEX exact), in (alpha/pi)^2 Q^4, net of the NLL term
+    The two-loop constant of the line i -> j through a space-like 2 -> 2,
+    the exact massive vertex at any -t, in (alpha/pi)^2 Q^4, net of the NLL term
     C (nu A - 1) that the line already carries: with it the line has exactly
     the massive vertex X of Beta0_2_Vertex.H.
   */
@@ -104,48 +100,29 @@ namespace {
     return true;
   }
 
-  //! (1/2) delta_f^2 (cross) or sum_d (1/2) f_d^2 (no cross)
-  Complex LeadingLog(const Photonic_Factors &f, bool cross)
-  {
-    if (cross) return 0.5*f.deltaf*f.deltaf;
-    Complex sum(0., 0.);
-    for (const Complex &fd : f.f) sum += 0.5*fd*fd;
-    return sum;
-  }
+  //! (1/2) delta_f^2
+  Complex LeadingLog(const Photonic_Factors &f)
+  { return 0.5*f.deltaf*f.deltaf; }
 
-  //! exp(delta_f)(1 + NLL) - 1 - delta_f, per pair without the cross products
-  Complex Exponentiated(const Photonic_Factors &f, bool cross)
-  {
-    if (cross) return exp(f.deltaf)*(1. + f.nll) - 1. - f.deltaf;
-    Complex sum(0., 0.);
-    for (size_t d(0); d < f.f.size(); ++d)
-      sum += exp(f.f[d])*(1. + f.n[d]) - 1. - f.f[d];
-    return sum;
-  }
-
-  //! the factor w multiplies in the delta_f w product
-  Complex WeakProductFactor(const Photonic_Factors &f, const Beta02_Config &cfg)
-  {
-    if (cfg.mode == beta02::exp && cfg.cross)
-      return exp(f.deltaf)*(1. + f.nll) - 1.;
-    return f.deltaf;
-  }
+  //! exp(delta_f)(1 + NLL) - 1 - delta_f
+  Complex Exponentiated(const Photonic_Factors &f)
+  { return exp(f.deltaf)*(1. + f.nll) - 1. - f.deltaf; }
 
   //! the two_loop delta^(2) before the w terms
   Complex TwoLoopDelta(const Photonic_Factors &f, const Beta02_Config &cfg)
   {
-    Complex d2(LeadingLog(f, cfg.cross) + f.nll + f.cst);
+    Complex d2(LeadingLog(f) + f.nll + f.cst);
     // BETA0_2_HIGHER exponentiated: the factorisable exponent beyond
     // O(alpha^2), exp(delta_f)(1 + NLL) - 1 - delta_f - [delta_f^2/2 + NLL]
     if (cfg.higher == beta02higher::exponentiated)
-      d2 += Exponentiated(f, cfg.cross) - LeadingLog(f, cfg.cross) - f.nll;
+      d2 += Exponentiated(f) - LeadingLog(f) - f.nll;
     return d2;
   }
 
   /*
     The factors without the NLL terms of the pairs across two lines (the mu-e
     pairs of l e -> l e). Those terms are mixed-class O(alpha^2), which the
-    BETA0_2_MUE_BOXES remainder D already holds in full.
+    l e -> l e remainder D (Beta0_2_Boxes.H) already holds in full.
   */
   Photonic_Factors WithoutTwoLineNLL(const Photonic_Factors &f)
   {
@@ -165,16 +142,14 @@ namespace {
     Complex d2(0., 0.);
     switch (cfg.mode) {
     case beta02::none:  return d2;
-    case beta02::ll:    d2 = LeadingLog(f, cfg.cross); break;
-    case beta02::llnll: d2 = LeadingLog(f, cfg.cross) + f.nll; break;
+    case beta02::llnll: d2 = LeadingLog(f) + f.nll; break;
     case beta02::two_loop:
       d2 = TwoLoopDelta(f.mueboxapplied ? WithoutTwoLineNLL(f) : f, cfg);
       break;
-    case beta02::exp:   d2 = Exponentiated(f, cfg.cross); break;
     }
-    if (cfg.weak) d2 += w*WeakProductFactor(f, cfg);
+    d2 += w*f.deltaf;
     // the O(alpha^2) term of exp(w): with it delta^(2) = delta^2/2 + log terms
-    if (cfg.weak && cfg.wsquare) d2 += 0.5*w*w;
+    d2 += 0.5*w*w;
     return d2;
   }
 
@@ -245,28 +220,25 @@ Photonic_Factors YFS::PhotonicFactors(const Flavour_Vector &fl,
       const double mj(fl[j].Mass());
       if (!(mj > 0.)) return Photonic_Factors();
       const bool same((i < nin) == (j < nin));
-      if (cfg.pairs == beta02pairs::same_side && !same) continue;
       const double eta(-SignedCharge(fl[i], i, nin)*SignedCharge(fl[j], j, nin));
       const double sij(same ? (p[i]+p[j]).Abs2() : (p[i]-p[j]).Abs2());
       const Complex cnuA(Beta02CnuA(sij, mi, mj));
       const Complex K(a2pi*eta*(cnuA - 1.));
       // the phase convention of B_V: Im delta shifts by -Im K (c - 1/2)
-      const Complex fij(K - Complex(0., K.imag()*(cfg.imc - 0.5)));
+      const Complex fij(K - Complex(0., K.imag()*(IR_IMAG_PHASE_C - 0.5)));
       const Complex nll(api*cnll*((Qi*Qi + Qj*Qj)*K
                                   + a2pi*eta*(Qi*Qi - Qj*Qj)*log(mj/mi)));
       // a vertex: one current, a same-side f fbar pair or, across, one line
       // in and out with Q^2 = -s_ij (Euclidean case, no continuation)
       const bool crossedline(!same && crossedlines && fl[i] == fl[j]);
-      const bool exactline(crossedline && cfg.crossedvertex == beta02vertex::exact
-                           && sij < 0.);
-      const bool vertex(same ? SameSideVertex(fl[i], fl[j], mi, mj)
-                        : exactline || (crossedline && -sij > s_crossed_min_q2m2*mi*mi));
+      const bool exactline(crossedline && sij < 0.);
+      const bool vertex(same ? SameSideVertex(fl[i], fl[j], mi, mj) : exactline);
       Complex cij(0., 0.);
       if (exactline) {
         cij = api*api*Qi*Qi*Qj*Qj
               *ExactCrossedLineConstant(fl, p, n, nin, i, j, cnuA.real());
         CiteOnce(s_cite_vertex, "The two-loop vertex of a space-like massive line (YFS:"
-                 " BETA0_2_CROSSED_VERTEX exact) uses the heavy-quark form factors of"
+                 " BETA0_2 two_loop) uses the heavy-quark form factors of"
                  " \\cite{Ablinger:2017hst}.");
       }
       else if (vertex)
@@ -340,9 +312,7 @@ Complex YFS::Beta02VertexFactor(const Complex &F1, double alpha, double Q2,
   const Complex nll(2.*Beta02NLLCoefficient()*(alpha/M_PI)*Q2*F1);
   switch (mode) {
   case beta02::none:  return F1;
-  case beta02::ll:    return F1 + 0.5*F1*F1;
   case beta02::llnll: return F1 + 0.5*F1*F1 + nll;
-  case beta02::exp:   return exp(F1)*(1. + nll) - 1.;
   case beta02::two_loop:
     return F1 + 0.5*F1*F1 + nll
       + sqr(alpha/M_PI)*Q2*Q2*Beta02TwoLoopConstant();
@@ -354,15 +324,11 @@ Complex YFS::Beta02VertexFactor(const Complex &F1, double alpha, double Q2,
 std::string YFS::Beta02Describe(const Beta02_Config &cfg)
 {
   std::ostringstream o;
-  o<<"mode "<<cfg.mode<<", pairs "<<cfg.pairs
-   <<", crossed-line vertex "<<cfg.crossedvertex
+  o<<"mode "<<cfg.mode
    <<", VP insertions "<<cfg.vpinsertions
    <<", hadronic VP insertions "<<cfg.vphadrons
-   <<", cross products "<<(cfg.cross ? "on" : "off")
-   <<", delta_f w "<<(cfg.weak ? "on" : "off")
-   <<", w^2/2 "<<(cfg.weak && cfg.wsquare ? "on" : "off")
    <<", beyond O(alpha^2) "<<cfg.higher
-   <<", 1/alpha "<<1./cfg.alpha<<", c "<<cfg.imc
+   <<", 1/alpha "<<1./cfg.alpha<<", c "<<IR_IMAG_PHASE_C
    <<", c_NLL "<<Beta02NLLCoefficient();
   return o.str();
 }

@@ -23,7 +23,6 @@
 #include "ATOOLS/Org/Scoped_Settings.H"
 #include "ATOOLS/Phys/Flavour.H"
 
-#include <chrono>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -115,10 +114,7 @@ bool NLO_Base::NextToSoftRealVirtualFactor(const Vec4D_Vector &p, double &v1)
   Vec4D_Vector pt;
   if (!NextToSoftShiftedLegs(p, pt)) return false;
   // the Born loop over its tree at p~, as the Born virtual (canonical frame)
-  static const bool vcanon(ATOOLS::Settings::GetMainSettings()["YFS"]
-                           ["VIRTUAL_CANONICAL_FRAME"].SetDefault(true).Get<bool>());
-  const double lt(vcanon ? p_virt->CalcInFrame(pt, CanonicalBeamFrame(pt), 1.)
-                         : p_virt->Calc(pt, 1.));
+  const double lt(p_virt->CalcInFrame(pt, CanonicalBeamFrame(pt), 1.));
   if (p_virt->FailCut() || IsBad(lt)) return false;
   double ltb(lt + PhotonMassLoopShift(p_virt->p_loop_me.get(),
                                       p_virt->E1()*p_virt->m_factor, pt));
@@ -140,69 +136,9 @@ bool NLO_Base::NextToSoftRealVirtualFactor(const Vec4D_Vector &p, double &v1)
   double deltas(0.);
   const double mu(p_virt->p_loop_me->IRscale());
   if (!NextToSoftSoftFunction(p, 2.*p_virt->m_factor, mu*mu, deltas)) return false;
-  m_ntsLastDeltaS = deltas;
   ltb += deltas;
-  m_ntsLastLtB = ltb;
-  m_ntsLastSub = sub/m_rescale_alpha;
-  m_ntsLastShifted = pt;
   v1 = ltb - sub/m_rescale_alpha - m_rvct;
   return !IsBad(v1);
-}
-
-/*
-  YFS: RV_NEXT_TO_SOFT_PROBE N: for the first N photons with an exact
-  (n+1)-point loop, v_{n+1} exact against the soft expansion without the
-  one-loop soft function, with x, the smallest r = 2 p.k/s_ab of each
-  radiating pair and the jet-regime candidate for the soft function,
-  -(alpha/pi) Q_a Q_b [r_a ln r_b + r_b ln r_a] per s-channel pair.
-*/
-void NLO_Base::ProbeNextToSoftRealVirtual(const Vec4D_Vector &p, double v1exact)
-{
-  static const int nmax(ATOOLS::Settings::GetMainSettings()["YFS"]
-                        ["RV_NEXT_TO_SOFT_PROBE"].SetDefault(0).Get<int>());
-  static int nprinted(0);
-  if (nprinted >= nmax || p.size() != m_flavs.size() + 1) return;
-  // the exact call's B~ is in p_nlodipoles; NextToSoftRealVirtualFactor redoes it
-  // the exact call's time was taken around it (a repeated call would hit the
-  // provider's cache)
-  const double texact(m_rvLastCallTime);
-  double v1nts(0.);
-  const auto t0(std::chrono::steady_clock::now());
-  if (!NextToSoftRealVirtualFactor(p, v1nts)) return;
-  ++nprinted;
-  // B~ on the shifted legs, for the probe only
-  p_nlodipoles->MakeDipolesII(m_flavs, m_ntsLastShifted, m_ntsLastShifted);
-  p_nlodipoles->MakeDipoles(m_flavs, m_ntsLastShifted, m_ntsLastShifted);
-  p_nlodipoles->MakeDipolesIF(m_flavs, m_ntsLastShifted, m_ntsLastShifted);
-  m_ntsLastSubShifted = p_nlodipoles->CalculateVirtualSub()/m_rescale_alpha;
-  const double tnts(std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
-  const Vec4D &k(p.back());
-  const double s((p[0] + p[1]).Abs2());
-  std::ostringstream o;
-  o<<std::setprecision(10)<<"@@@ RVNTS x= "<<2.*k[0]/sqrt(s)
-   <<" v1= "<<v1exact<<" v1nts= "<<v1nts<<" diff= "<<v1exact - v1nts
-   <<" dv= "<<v1exact + m_rvct - m_vborn_own<<" texact= "<<texact<<" tnts= "<<tnts
-   <<" ltexact= "<<m_rvLastLt<<" subexact= "<<m_rvLastSub<<" ltB= "<<m_ntsLastLtB
-   <<" subp= "<<m_ntsLastSub<<" subpt= "<<m_ntsLastSubShifted<<" rvct= "<<m_rvct
-   <<" vB= "<<m_vborn_own<<" dimreg= "<<m_dim_reg<<" dS= "<<m_ntsLastDeltaS;
-  // per pair of charged legs (a, b): r_a, r_b and the jet-regime log
-  for (size_t a(0); a < m_flavs.size(); ++a) {
-    if (m_flavs[a].Charge() == 0.) continue;
-    for (size_t b(a + 1); b < m_flavs.size(); ++b) {
-      if (m_flavs[b].Charge() == 0.) continue;
-      const double sab(2.*std::abs(p[a]*p[b]));
-      const double ra(2.*(p[a]*k)/sab), rb(2.*(p[b]*k)/sab);
-      const double jet(-m_alpha/M_PI*(ra*log(rb) + rb*log(ra)));
-      o<<" | "<<a<<b<<" ra= "<<ra<<" rb= "<<rb<<" jet= "<<jet;
-    }
-  }
-  // the point at full precision, for offline tests of the one-loop soft function
-  o<<" | P="<<std::setprecision(15);
-  for (const Vec4D &q : p) o<<q[0]<<","<<q[1]<<","<<q[2]<<","<<q[3]<<";";
-  o<<" | PT=";
-  for (const Vec4D &q : m_ntsLastShifted) o<<q[0]<<","<<q[1]<<","<<q[2]<<","<<q[3]<<";";
-  o<<"\n";
-  std::cerr<<o.str();
 }
 
 namespace {
@@ -231,16 +167,6 @@ namespace {
     (the Coulomb phase pole times the phase of an outgoing emitter), derived in
     REPORT-rv-soft-function-I2 (yfs-helpers/nlp-power-corrections).
   */
-  //! the soft-regime leg function 2 - 2 ln(rho), the theorem for rho << 1
-  double SoftFunctionLegSoft(double rho) { return 2. - 2.*log(rho); }
-
-  /*!
-    The partner weight of the wide-angle pair term, 1/(1 + rho_j): one for a
-    partner in its soft regime, zero for a partner in the jet regime. Chosen
-    among discrete alternatives, not derived (REPORT-rv-soft-function-wideangle).
-  */
-  double SoftFunctionPartnerWeight(double rhoj) { return 1./(1. + rhoj); }
-
   double SoftFunctionI2(double lmu, double rho, double v, bool bothin, bool bothout)
   {
     const double chi((1. - v)/(1. + v)), lc(log(chi));
@@ -290,27 +216,13 @@ bool NLO_Base::NextToSoftSoftFunction(const Vec4D_Vector &p, double alpha_over_p
   if (!(std::abs(eik) > 0.)) return false;
   const double rs(sqrt((p[0] + p[1]).Abs2()));
   const double x(2.*(k*(p[0] + p[1]))/(rs*rs));
-  static const bool withi2(ATOOLS::Settings::GetMainSettings()["YFS"]
-                           ["RV_NEXT_TO_SOFT_I2"].Get<bool>());
   static const double vmin(ATOOLS::Settings::GetMainSettings()["YFS"]
                            ["RV_NEXT_TO_SOFT_VMIN"].Get<double>());
-  /*
-    YFS: RV_NEXT_TO_SOFT_WIDE_ANGLE (default off): for an emitter on the jet
-    side with a partner in its soft regime only half of the pair term takes
-    the collinear correction g - g_soft. The half is read off probe data and
-    the partner weight is chosen, neither is derived
-    (REPORT-rv-soft-function-wideangle in yfs-helpers/nlp-power-corrections).
-  */
-  static const bool withwide(ATOOLS::Settings::GetMainSettings()["YFS"]
-                             ["RV_NEXT_TO_SOFT_WIDE_ANGLE"].Get<bool>());
-  std::vector<double> rhoall(n, 0.);
-  for (size_t l : charged) rhoall[l] = 2.*std::abs(p[l]*k)/sqr(m[l]);
-  double sum(0.), sumi2(0.), sumwide(0.), gmax(0.);
+  double sum(0.), sumi2(0.), gmax(0.);
   for (size_t i : charged) {
     const double theta(i < 2 ? -1. : 1.);
     const double rho(2.*std::abs(p[i]*k)/sqr(m[i]));
     const double lmu(log(mu2/sqr(m[i])));
-    const double dcoll(SoftFunctionLeg(rho, theta) - SoftFunctionLegSoft(rho));
     double G(0.);
     for (size_t j : charged) {
       if (j == i) continue;
@@ -320,8 +232,6 @@ bool NLO_Base::NextToSoftSoftFunction(const Vec4D_Vector &p, double alpha_over_p
       if (!(det > 0.)) return false;
       const double Gij(q[i]*q[i]*q[j]*T*pk[j]*pipj/det/eik);
       G += Gij;
-      if (withwide) sumwide -= 0.5*SoftFunctionPartnerWeight(rhoall[j])*Gij*dcoll;
-      if (!withi2) continue;
       // the I_2 term, weighted by (1 - v^2)/v, of order one for a heavy pair
       // near threshold, where fixed order fails (v < RV_NEXT_TO_SOFT_VMIN)
       const double v(sqrt(det)/std::abs(pipj)), w((1. - v*v)/v);
@@ -335,6 +245,6 @@ bool NLO_Base::NextToSoftSoftFunction(const Vec4D_Vector &p, double alpha_over_p
   }
   // near a zero of the eikonal factor the expansion relative to it fails
   if (x > 0. && gmax/x > 3.) return false;
-  deltas = alpha_over_pi*(sum + sumi2 + sumwide);
+  deltas = alpha_over_pi*(sum + sumi2);
   return !IsBad(deltas);
 }

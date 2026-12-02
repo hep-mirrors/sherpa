@@ -53,7 +53,6 @@ bool NLO_Base::LoopHelicityIR(const Flavour_Vector &flavs, const Vec4D_Vector &p
                               double alpha, double mu2,
                               Complex &K, double &imsh) const
 {
-  static const double c(Main()["ACRAIC"]["VIRT_HEL_IM_C"].SetDefault(0.5).Get<double>());
   K = Complex(0., 0.);
   imsh = 0.;
   // a neutral leg (the emitted photon of the (n+1)-point) has no pair term
@@ -75,7 +74,7 @@ bool NLO_Base::LoopHelicityIR(const Flavour_Vector &flavs, const Vec4D_Vector &p
       const Complex Kij(alpha/(2.*M_PI)*(-Zi*Zj)*(LoopCnuA(sij, mi, mj) - 1.));
       K += Kij;
       if (Kij.imag() != 0. && sij != 0.)
-        imsh += Kij.imag()*log(mu2*exp(c)/std::abs(sij));
+        imsh += Kij.imag()*log(mu2*exp(IR_IMAG_PHASE_C)/std::abs(sij));
     }
   }
   return true;

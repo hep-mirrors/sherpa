@@ -132,34 +132,21 @@ void YFS_Weight_Builder::CalculateBeta() {
   if (m_h.m_useacraic) {
     m_h.MakeACRAIC();
     m_h.m_bpmc_evtG = 1.; m_h.m_bpmc_evtn = 0;
-    static const bornphotonmc::code bpmc(ATOOLS::Settings::GetMainSettings()["YFS"]
-      ["REAL_BORN_PHOTON_MULTICHANNEL"].SetDefault(bornphotonmc::on)
-      .Get<bornphotonmc::code>());
-    // YFS: BORN_PHOTON_CHANNELS stage: the FSR photons are alternatives too, on
-    // the post-emission legs (NLO_Base::BornPhotonChannelSum)
-    static const bornphotonchannels::code bpch(ATOOLS::Settings::GetMainSettings()["YFS"]
-      ["BORN_PHOTON_CHANNELS"].SetDefault(bornphotonchannels::isr)
-      .Get<bornphotonchannels::code>());
-    const bool allchannels(bpch != bornphotonchannels::isr);
+    // the FSR photons are alternatives too, on the post-emission legs
+    // (NLO_Base::BornPhotonChannelSum)
     std::vector<Vec4D> photons(m_h.m_ev.m_ISRPhotons.begin(), m_h.m_ev.m_ISRPhotons.end());
-    if (allchannels)
-      photons.insert(photons.end(), m_h.m_ev.m_FSRPhotons.begin(), m_h.m_ev.m_FSRPhotons.end());
-    if (bpmc != bornphotonmc::off && m_h.p_acraic && m_h.p_nlo && m_h.p_dipoles->HasDipoleII()
-        && !photons.empty()) {
+    photons.insert(photons.end(), m_h.m_ev.m_FSRPhotons.begin(), m_h.m_ev.m_FSRPhotons.end());
+    if (m_h.p_acraic && m_h.p_nlo && m_h.p_dipoles->HasDipoleII() && !photons.empty()) {
       InitNLO();
       // each assignment weighed with ACRAIC's crude of the swapped event (the
       // photons above are in ACRAIC's order, ISR then FSR, as m_allphotons)
       const NLO_Base::ChannelDensity density(
           [this](const std::vector<size_t> &slot, const std::vector<size_t> &pick)
           { return m_h.p_acraic->CrudeOfPhotonAssignment(slot, pick); });
-      m_h.m_bpmc_evtG = m_h.p_nlo->BornPhotonChannelSum(allchannels ? m_h.m_ev.m_plab
-                                                                    : m_h.m_ev.m_reallab,
-                                                photons, m_h.p_dipoles->GetDipoleII(), -1,
-                                                &m_h.m_bpmc_evtn,
-                                                bpch == bornphotonchannels::stage
-                                                ? &density : nullptr);
-      if (bpmc == bornphotonmc::on && m_h.m_bpmc_evtG != 1.)
-        m_h.p_acraic->ScaleRhoCrude(m_h.m_bpmc_evtG);
+      m_h.m_bpmc_evtG = m_h.p_nlo->BornPhotonChannelSum(m_h.m_ev.m_plab, photons,
+                                                m_h.p_dipoles->GetDipoleII(), -1,
+                                                &m_h.m_bpmc_evtn, &density);
+      if (m_h.m_bpmc_evtG != 1.) m_h.p_acraic->ScaleRhoCrude(m_h.m_bpmc_evtG);
     }
     if (m_h.p_acraic) {
       // Denominator is the crude (incoherent) weight: the coherent rho can cancel to ~0.
@@ -175,163 +162,10 @@ void YFS_Weight_Builder::CalculateBeta() {
     if(m_h.m_no_born) m_h.m_ev.m_real=CalculateNLO()/m_h.m_born;
     else m_h.m_ev.m_real=(m_h.m_born+CalculateNLO())/m_h.m_born;
     m_h.m_ev.m_nlo_current = true;
-    if (m_h.m_acraic_compare && haveacraic) AcraicCompare();
   }
 
   if (haveacraic) {
     m_h.m_acraicstats.AddOverEex(m_h.m_ev.m_real != 0. ? acraicfac/m_h.m_ev.m_real : 0.);
-  }
-}
-/*!
-  ACRAIC against the external providers, event by event (diagnostic):
-      external virtual / Born   <->   rho(Born+virtual)/rho(Born) - 1
-      external real    / Born   <->   rho(Born+real)   /rho(Born) - 1
-  The total row is the meaningful one.
-*/
-void YFS_Weight_Builder::AcraicCompare() {
-  if (!m_h.p_acraic || !m_h.p_nlo || m_h.m_born == 0.) return;
-  const double rc(m_h.p_acraic->RealFactor() - 1.);
-  const double tc(m_h.m_ev.m_acraicfactor - 1.);
-  const double vc(tc - rc);
-  const double ve(m_h.m_ev.m_nlo_virtual/m_h.m_born);
-  const double re(m_h.m_ev.m_nlo_real   /m_h.m_born);
-  const double te(ve + re);
-  auto rel = [](double a, double b) {
-    const double s(std::abs(a)+std::abs(b));
-    return s > 0. ? std::abs(a-b)/s : 0.;
-  };
-  const double dv(rel(vc,ve)), dr(rel(rc,re)), dt(rel(tc,te));
-  m_h.m_acraicstats.AddCompare(dv, dr, dt);
-  const bool dumped(m_h.p_acraic->JustDumped());
-  if (m_h.m_acraicstats.m_cmp_n <= (long)m_h.m_acraic_compare || dumped) {
-    size_t ng(m_h.m_ev.m_ISRPhotons.size() + m_h.m_ev.m_FSRPhotons.size());
-    msg_Out()<<std::setprecision(8)
-             <<"@@@ ACRAICCMP"<<(dumped?"-DUMPED":"")<<" n="<<m_h.m_acraicstats.m_cmp_n<<" ngam="<<ng
-             <<" born="<<m_h.m_born<<"\n"
-             <<"    virtual  acraic="<<vc<<"  ext="<<ve<<"  reldiff="<<dv<<"\n"
-             <<"    real*    acraic="<<rc<<"  ext="<<re<<"  reldiff="<<dr<<"\n"
-             <<"    total    acraic="<<tc<<"  ext="<<te<<"  reldiff="<<dt<<"\n"
-             <<"      virt pieces: raw/born="<<(m_h.m_born!=0.?m_h.p_nlo->m_virt_raw/m_h.m_born:0.)
-             <<"  sub/born="<<(m_h.m_born!=0.?m_h.p_nlo->m_virt_subval/m_h.m_born:0.)
-             <<"  raw-sub="<<(m_h.m_born!=0.?(m_h.p_nlo->m_virt_raw-m_h.p_nlo->m_virt_subval)/m_h.m_born:0.)
-             <<"\n      formfactor="<<m_h.m_ev.m_formfactor<<"  log(FF)="<<(m_h.m_ev.m_formfactor>0.?log(m_h.m_ev.m_formfactor):0.)
-             <<"\n";
-    // Born point of the virtual: cos theta of the first final-state leg in the
-    // beam CM, and the virtual subtraction split by dipole type.
-    if (m_h.p_nlo->m_plab.size() > 2) {
-      const Vec4D P(m_h.p_nlo->m_plab[0] + m_h.p_nlo->m_plab[1]);
-      Poincare cms(P);
-      Vec4D pa(m_h.p_nlo->m_plab[0]), pf(m_h.p_nlo->m_plab[2]);
-      cms.Boost(pa); cms.Boost(pf);
-      double xmax(0.);
-      // hardest photon: 1 - |cos| to the beam axis and 1 - cos to the nearest
-      // final-state charged leg, in the beam CM
-      double th1c(2.), thf(2.);
-      auto hardest = [&](const Vec4D &k) {
-        if (!(2.*k.E()/P.Mass() > xmax)) return;
-        xmax = 2.*k.E()/P.Mass();
-        Vec4D kc(k); cms.Boost(kc); th1c = 1. - dabs(kc.CosTheta());
-        thf = 2.;
-        for (size_t i(2); i < m_h.m_ev.m_plab.size(); ++i) {
-          if (m_h.m_flavs.size() > i && m_h.m_flavs[i].Charge() == 0.) continue;
-          Vec4D pc(m_h.m_ev.m_plab[i]); cms.Boost(pc);
-          thf = Min(thf, 1. - kc.CosTheta(pc));
-        }
-      };
-      for (const Vec4D &k : m_h.m_ev.m_ISRPhotons) hardest(k);
-      for (const Vec4D &k : m_h.m_ev.m_FSRPhotons) hardest(k);
-      msg_Out()<<"      @@@ VPT cos="<<pf.CosTheta(pa)
-               <<" sqrts="<<P.Mass()<<" raw/born="<<m_h.p_nlo->m_virt_raw/m_h.m_born
-               <<" sub/born="<<m_h.p_nlo->m_virt_subval/m_h.m_born
-               <<" subII="<<m_h.p_nlo->m_virt_sub_ii/m_h.m_born<<" subFF="<<m_h.p_nlo->m_virt_sub_ff/m_h.m_born
-               <<" subIF="<<m_h.p_nlo->m_virt_sub_if/m_h.m_born
-               <<" v_used="<<ve<<" dIB="<<m_h.p_acraic->ResonanceBornDeltaV()<<" ngam="<<ng<<" xmax="<<xmax<<" th1c="<<th1c<<" thf="<<thf
-               <<" nISR="<<m_h.m_ev.m_ISRPhotons.size()<<" nFSR="<<m_h.m_ev.m_FSRPhotons.size()
-               <<" xisr="<<[&]{ double x(0.); for (const Vec4D &k : m_h.m_ev.m_ISRPhotons) x = Max(x, 2.*k.E()/P.Mass()); return x; }()
-               <<" xfsr="<<[&]{ double x(0.); for (const Vec4D &k : m_h.m_ev.m_FSRPhotons) x = Max(x, 2.*k.E()/P.Mass()); return x; }()
-               <<" mff="<<(m_h.m_ev.m_plab.size() > 3 ? (m_h.m_ev.m_plab[2] + m_h.m_ev.m_plab[3]).Mass() : -1.)
-               // the pair plus one photon (any label), the mass closest to M_Z: an
-               // ISR-labelled photon that would be resonant FSR off the Z return
-               <<" mffk="<<[&]{ double best(-1.), mz(Flavour(kf_Z).Mass());
-                   if (m_h.m_ev.m_plab.size() < 4) return best;
-                   const Vec4D q(m_h.m_ev.m_plab[2] + m_h.m_ev.m_plab[3]);
-                   for (const auto *ks : {&m_h.m_ev.m_ISRPhotons, &m_h.m_ev.m_FSRPhotons})
-                     for (const Vec4D &k : *ks) {
-                       const double mk((q + k).Mass());
-                       if (best < 0. || std::abs(mk - mz) < std::abs(best - mz)) best = mk;
-                     }
-                   return best; }()
-               <<" acraicfac="<<m_h.m_ev.m_acraicfactor<<" eexfac="<<m_h.m_ev.m_real
-               <<" re="<<re<<" rho0crude="<<(m_h.p_acraic->GetRhoCrude() > 0. ?
-                                            m_h.p_acraic->GetResult0()/m_h.p_acraic->GetRhoCrude() : 0.)
-               <<" rho01crude="<<(m_h.p_acraic->GetRhoCrude() > 0. ?
-                                  m_h.p_acraic->GetResult01()/m_h.p_acraic->GetRhoCrude() : 0.)
-               <<" rho1="<<m_h.p_acraic->GetResult()<<" rho0="<<m_h.p_acraic->GetResult0()
-               <<" rhocrude="<<m_h.p_acraic->GetRhoCrude()<<" born="<<m_h.m_born
-               <<" y_r="<<m_h.p_nlo->m_dbg_r<<" y_flux="<<m_h.p_nlo->m_dbg_flux
-               <<" y_subloc="<<m_h.p_nlo->m_dbg_subloc<<" y_subb="<<m_h.p_nlo->m_dbg_subb
-               <<" y_tot="<<m_h.p_nlo->m_dbg_tot<<" y_dk="<<m_h.p_nlo->m_dbg_dk
-               <<" y_dp="<<m_h.p_nlo->m_dbg_dp
-               <<" x2pt="<<m_h.p_nlo->m_dbg_x2pt<<" x2gen="<<m_h.p_nlo->m_dbg_x2gen
-               <<" x2isr="<<m_h.p_nlo->m_dbg_x2isr<<" facisr="<<m_h.p_nlo->m_dbg_facisr
-               <<" facfsr="<<m_h.p_nlo->m_dbg_facfsr<<"\n";
-      m_h.p_nlo->m_dbg_x2pt = m_h.p_nlo->m_dbg_x2gen = m_h.p_nlo->m_dbg_x2isr = 0.;
-      m_h.p_nlo->m_dbg_facisr = m_h.p_nlo->m_dbg_facfsr = 0.;
-      // one-photon events: the momenta, for an offline soft-factor check
-      if (ng == 1) {
-        const Vec4D k(m_h.m_ev.m_ISRPhotons.size() ? m_h.m_ev.m_ISRPhotons[0] : m_h.m_ev.m_FSRPhotons[0]);
-        msg_Out()<<std::setprecision(16)<<"      @@@ VPTMOM k="<<k[0]<<","<<k[1]<<","<<k[2]<<","<<k[3];
-        for (size_t i(0); i < m_h.m_ev.m_plab.size(); ++i)
-          msg_Out()<<" lab"<<i<<"="<<m_h.m_ev.m_plab[i][0]<<","<<m_h.m_ev.m_plab[i][1]<<","<<m_h.m_ev.m_plab[i][2]<<","<<m_h.m_ev.m_plab[i][3];
-        for (size_t i(0); i < m_h.p_nlo->m_plab.size(); ++i)
-          msg_Out()<<" nlo"<<i<<"="<<m_h.p_nlo->m_plab[i][0]<<","<<m_h.p_nlo->m_plab[i][1]<<","<<m_h.p_nlo->m_plab[i][2]<<","<<m_h.p_nlo->m_plab[i][3];
-        msg_Out()<<std::setprecision(8)<<"\n";
-      }
-    }
-    // Photon by photon, matched by momentum (the two lists are built independently).
-    // The columns do not sum to the total: cross terms belong to no single photon.
-    const Vec4D_Vector &cph(m_h.p_acraic->AllPhotonsLab());
-    const std::vector<std::pair<Vec4D,double> > &eph(m_h.m_ev.m_extrealphot);
-    // The sides can get different photons: ACRAIC takes ISR + FSR photons, the
-    // external ISR + ME photons (final-state halves from different dipole getters).
-    msg_Out()<<"      photons: acraic="<<cph.size()<<"  ext="<<eph.size()
-             <<(cph.size()!=eph.size() ? "   <-- DIFFERENT LISTS" : "")<<"\n";
-    msg_Out()<<"        acraic list:";
-    for (size_t a(0); a < cph.size(); ++a) msg_Out()<<" "<<cph[a].E();
-    msg_Out()<<"\n        ext  list:";
-    for (size_t b(0); b < eph.size(); ++b) msg_Out()<<" "<<eph[b].first.E();
-    msg_Out()<<"\n        nISR="<<m_h.m_ev.m_ISRPhotons.size()
-             <<" nFSR="<<m_h.m_ev.m_FSRPhotons.size()
-             <<" nFSRforME="<<m_h.m_ev.m_fsrphotonsforME.size()<<"\n";
-    // Momentum balance p_a + p_b - q_c - q_d - sum k must vanish for the right list.
-    auto bal = [&](const Vec4D &sum) {
-      Vec4D b(m_h.m_ev.m_plab[0] + m_h.m_ev.m_plab[1] - sum);
-      for (size_t i(2); i < m_h.m_ev.m_plab.size(); ++i) b -= m_h.m_ev.m_plab[i];
-      return Max(Max(dabs(b[0]),dabs(b[1])),Max(dabs(b[2]),dabs(b[3])));
-    };
-    Vec4D sc, se;
-    for (size_t a(0); a < cph.size(); ++a) sc += cph[a];
-    for (size_t b(0); b < eph.size(); ++b) se += eph[b].first;
-    msg_Out()<<"        momentum balance:  acraic list "<<bal(sc)
-             <<"   ext list "<<bal(se)<<"\n";
-    for (size_t a(0); a < cph.size(); ++a) {
-      long match(-1); double best(1e30);
-      for (size_t b(0); b < eph.size(); ++b) {
-        const Vec4D d(cph[a]-eph[b].first);
-        const double m(Max(Max(dabs(d[0]),dabs(d[1])),Max(dabs(d[2]),dabs(d[3]))));
-        if (m < best) { best = m; match = (long)b; }
-      }
-      const bool ok(match >= 0 && best < 1e-6*Max(cph[a].E(),1e-30));
-      const double rce(m_h.p_acraic->RealFactorPhoton(a));
-      const double rex(ok && m_h.m_born != 0. ? eph[match].second/m_h.m_born : 0.);
-      msg_Out()<<"      gam["<<a<<"] E="<<cph[a].E()
-               <<(a < m_h.m_ev.m_ISRPhotons.size() ? " ISR" : " FSR")
-               <<"  acraic="<<rce
-               <<(ok ? "  ext=" : "  ext=(no match) ")<<rex
-               <<"  reldiff="<<(ok && std::abs(rce)+std::abs(rex) > 0. ?
-                                std::abs(rce-rex)/(std::abs(rce)+std::abs(rex)) : -1.)
-               <<"\n";
-    }
   }
 }
 void YFS_Weight_Builder::InitNLO(){
@@ -342,24 +176,15 @@ void YFS_Weight_Builder::InitNLO(){
   m_h.p_nlo->SetBorn(m_h.m_born);
   m_h.p_nlo->SetFSR(m_h.p_fsr.get());
   m_h.p_nlo->m_ISRPhotons = m_h.m_ev.m_ISRPhotons;
-  if (m_h.m_nlo_fsr_photons)
-    m_h.p_nlo->m_FSRPhotons = m_h.m_nlo_fsr_from_event ? m_h.m_ev.m_FSRPhotons : m_h.m_ev.m_fsrphotonsforME;
-  else
-    m_h.p_nlo->m_FSRPhotons.clear();
+  m_h.p_nlo->m_FSRPhotons = m_h.m_ev.m_FSRPhotons;
   m_h.p_nlo->m_photons.clear();
   if (m_h.p_dipoles->HasDipoleII())
     for (const Vec4D &k : m_h.m_ev.m_ISRPhotons)
       m_h.p_nlo->m_photons.push_back(YFS::Photon(k, &m_h.p_dipoles->GetDipoleII()));
-  if (m_h.m_nlo_fsr_photons) {
-    // m_ev.m_photons: ISR first, then FF; skip the ISR head.
-    if (m_h.m_nlo_fsr_from_event) {
-      const size_t skip(m_h.p_dipoles->HasDipoleII() ? m_h.m_ev.m_ISRPhotons.size() : 0);
-      for (size_t i(skip); i < m_h.m_ev.m_photons.size(); ++i)
-        m_h.p_nlo->m_photons.push_back(m_h.m_ev.m_photons[i]);
-    } else {
-      for (const YFS::Photon &k : m_h.m_ev.m_me_photons) m_h.p_nlo->m_photons.push_back(k);
-    }
-  }
+  // m_ev.m_photons: ISR first, then FF; skip the ISR head.
+  const size_t skip(m_h.p_dipoles->HasDipoleII() ? m_h.m_ev.m_ISRPhotons.size() : 0);
+  for (size_t i(skip); i < m_h.m_ev.m_photons.size(); ++i)
+    m_h.p_nlo->m_photons.push_back(m_h.m_ev.m_photons[i]);
 }
 /*
   ACRAIC: REAL_VIRTUAL isr_nll. Non-soft part V_2 of the one-loop ISR photon
@@ -433,16 +258,7 @@ double YFS_Weight_Builder::TnpVirtualIF() const
   // TNP_IFI_SPLIT line: the one-loop virtual is taken as even
   if (m_h.p_acraic->TnpIfiLine()) return 0.;
   double vown(0.);
-  const bool own(mode != tnpifivirtual::mirrored && m_h.p_acraic->OwnBoxVirtualIF(vown));
-  if (mode == tnpifivirtual::own_boxes && !own)
-    THROW(fatal_error, "ACRAIC: TNP_IFI_VIRTUAL own_boxes needs e+e- -> f fbar (no Bhabha).");
-  static const int nprobe(ATOOLS::Settings::GetMainSettings()["ACRAIC"]["TNP_IFI_CHECK"].Get<int>());
-  static int nprinted(0);
-  if (nprinted < (nprobe > 0 ? 20 : 0)) {
-    ++nprinted;
-    std::cerr<<std::setprecision(10)<<"@@@ VIFCMP own="<<(own ? vown : 0.)
-             <<" mirrored="<<m_h.p_nlo->VirtualIFOdd()<<" dI="<<m_h.p_acraic->ResonanceBornDeltaV()<<"\n";
-  }
+  const bool own(m_h.p_acraic->OwnBoxVirtualIF(vown));
   const double dI(m_h.p_acraic->ResonanceBornDeltaV());
   if (own) return vown - dI;
   if (!m_h.p_nlo->VirtualIFOddOk()) return 0.;
@@ -451,9 +267,7 @@ double YFS_Weight_Builder::TnpVirtualIF() const
 
 double YFS_Weight_Builder::IsrVertexShift(double spt) const
 {
-  static const bool isrvs(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                          ["ISR_VERTEX_AT_S"].Get<bool>());
-  if (!isrvs || m_h.m_ev.m_plab.size() < 2) return 0.;
+  if (m_h.m_ev.m_plab.size() < 2) return 0.;
   return m_h.p_acraic->InitialVertexShift(spt, (m_h.m_ev.m_plab[0] + m_h.m_ev.m_plab[1]).Abs2());
 }
 
@@ -481,87 +295,23 @@ double YFS_Weight_Builder::AcraicHybridRemainder()
   MatchRealVirtualDV(dv, rc < 0. ? nisr : 0);
   m_lastdv = dv;
   ++m_h.m_acrv_n;
-  const double r(m_h.p_acraic->RealVirtualRemainderRho(dv));
-  // YFS: RV_PROBE 1: per event the addition over rho_crude and per photon
-  // I/F, x, the smallest angle to a beam and the dv it carries
-  static const bool probe(ATOOLS::Settings::GetMainSettings()["YFS"]["RV_PROBE"]
-                          .SetDefault(0).Get<int>() != 0);
-  if (probe) {
-    const double rcr(m_h.p_acraic->GetRhoCrude());
-    std::ostringstream o;
-    // rho: event weight, sh: relative effect of one unit of dv
-    const double rho(m_h.p_acraic->GetResult());
-    o<<std::setprecision(8)<<"@@@ ACRVH acrv="<<(rcr > 0. ? r/rcr : 0.)<<" nph="<<cph.size()
-     <<" nisr="<<nisr<<" rho="<<(rcr > 0. ? rho/rcr : 0.);
-    for (size_t c(0); c < cph.size(); ++c) {
-      const double tb(Min(cph[c].Theta(beams[0]), cph[c].Theta(beams[1])));
-      std::vector<double> e(cph.size(), 0.);
-      e[c] = 1.;
-      o<<" | "<<(c < nisr ? "I" : "F")<<" x="<<2.*cph[c].E()/sqrt(m_h.m_s)<<" thb="<<tb
-       <<" dv="<<dv[c]<<" sh="<<(rho > 0. ? m_h.p_acraic->RealVirtualRemainderRho(e)/rho : 0.);
-    }
-    o<<"\n";
-    std::cerr<<o.str();
-  }
-  return r;
+  return m_h.p_acraic->RealVirtualRemainderRho(dv);
 }
 
 /*
   ACRAIC: REAL_VIRTUAL 2. Each ACRAIC photon takes the dv of the NLO photon with
   the same lab momentum (1e-6 of its energy); unmatched or sub-RV_SOFT_CUT photons
-  keep dv = 0 and are counted. YFS: RV_PROBE 1 prints "@@@ ACRV" per event.
+  keep dv = 0 and are counted.
 */
 double YFS_Weight_Builder::AcraicRealVirtualRemainder()
 {
   if (!m_h.p_acraic || !m_h.p_nlo || !m_h.p_nlo->RVRemainder()) return 0.;
   const Vec4D_Vector &cph(m_h.p_acraic->AllPhotonsLab());
-  const std::vector<std::pair<Vec4D,double> > &nd(m_h.p_nlo->m_rvdv);
   std::vector<double> dv(cph.size(), 0.);
-  const int nmatch(MatchRealVirtualDV(dv, 0));
+  MatchRealVirtualDV(dv, 0);
   m_lastdv = dv;
   ++m_h.m_acrv_n;
-  const double r(m_h.p_acraic->RealVirtualRemainderRho(dv));
-  static const bool probe(ATOOLS::Settings::GetMainSettings()["YFS"]["RV_PROBE"]
-                          .SetDefault(0).Get<int>() != 0);
-  // YFS: RV_PROBE_MIN: print only events with |acrv| above it, per photon x, angles, dv
-  // (parsed by yfs-helpers/pion-virtual/isr-rv-vs-v2/compare.py)
-  static const double probemin(ATOOLS::Settings::GetMainSettings()["YFS"]["RV_PROBE_MIN"]
-                               .SetDefault(0.).Get<double>());
-  const double rcr0(m_h.p_acraic->GetRhoCrude());
-  if (probe && probemin > 0. && rcr0 > 0. && std::abs(r/rcr0) > probemin) {
-    const Vec4D_Vector pl(m_h.GetMomenta());
-    auto ang = [](const Vec4D &a, const Vec4D &b) {
-      const double c(Vec3D(a)*Vec3D(b)/(Vec3D(a).Abs()*Vec3D(b).Abs()));
-      return acos(Max(-1., Min(1., c)));
-    };
-    std::ostringstream o;
-    o<<std::setprecision(6)<<"@@@ ACRVBIG acrv="<<r/rcr0<<" nph="<<cph.size()
-     <<" nnlo="<<nd.size()<<" matched="<<nmatch;
-    for (size_t c(0); c < cph.size(); ++c) {
-      double tb(1e9), tf(1e9);
-      for (size_t i(0); i < pl.size(); ++i) {
-        if (i < 2) tb = Min(tb, ang(cph[c], pl[i]));
-        else if (m_h.m_flavs.size() > i && m_h.m_flavs[i].Charge() != 0.) tf = Min(tf, ang(cph[c], pl[i]));
-      }
-      o<<" | x="<<2.*cph[c].E()/sqrt(m_h.m_s)<<" thb="<<tb<<" thf="<<tf<<" dv="<<dv[c];
-    }
-    o<<"\n";
-    std::cerr<<o.str();
-  }
-  if (probe && !(probemin > 0.)) {
-    const double rcr(m_h.p_acraic->GetRhoCrude());
-    std::ostringstream o;
-    o<<std::setprecision(10)<<"@@@ ACRV nph="<<cph.size()<<" nnlo="<<nd.size()
-     <<" matched="<<nmatch<<" acrv="<<(rcr > 0. ? r/rcr : 0.)
-     <<" nlorv="<<(m_h.m_born != 0. ? m_h.m_ev.m_nlo_rv/m_h.m_born : 0.)
-     <<" rho1/rcr="<<(rcr > 0. ? m_h.p_acraic->GetResult()/rcr : 0.)
-     <<" nloreal="<<(m_h.m_born != 0. ? 1. + m_h.m_ev.m_nlo_real/m_h.m_born : 0.)
-     <<" dv="<<(nd.size() == 1 ? nd[0].second : 0.)
-     <<" x="<<(nd.size() == 1 ? 2.*nd[0].first.E()/sqrt(m_h.m_s) : 0.)
-     <<" nisr="<<m_h.m_ev.m_ISRPhotons.size()<<"\n";
-    std::cerr<<o.str();
-  }
-  return r;
+  return m_h.p_acraic->RealVirtualRemainderRho(dv);
 }
 /*
   ACRAIC: REAL_VIRTUAL helicity. As AcraicRealVirtualRemainder with photon j's
@@ -605,30 +355,11 @@ double YFS_Weight_Builder::AcraicRealVirtualHelicityRemainder()
   const double ravg(m_h.p_acraic->RealVirtualRemainderRho(dv));
   const double rcr(m_h.p_acraic->GetRhoCrude());
   if (rcr > 0.) m_h.p_acraic->AccumulateRealVirtualHelicity(anyhel, rhel/rcr, ravg/rcr);
-  static const bool probe(ATOOLS::Settings::GetMainSettings()["YFS"]["RV_PROBE"]
-                          .SetDefault(0).Get<int>() != 0);
-  if (probe) {
-    std::ostringstream o;
-    o<<std::setprecision(12)<<"@@@ ACRVH nph="<<cph.size()<<" nnlo="<<nd.size()
-     <<" anyhel="<<anyhel<<" hel="<<(rcr > 0. ? rhel/rcr : 0.)
-     <<" avg="<<(rcr > 0. ? ravg/rcr : 0.)
-     <<" nlorv="<<(m_h.m_born != 0. ? m_h.m_ev.m_nlo_rv/m_h.m_born : 0.)
-     <<" rho1/rcr="<<(rcr > 0. ? m_h.p_acraic->GetResult()/rcr : 0.)<<"\n";
-    std::cerr<<o.str();
-  }
   return rhel;
 }
 double YFS_Weight_Builder::CalculateNLO(){
   InitNLO();
-  // one-shot fixed-point dump for the KKMC CEEX comparison (YFS: ACRAIC_Compare)
-  m_h.p_nlo->ACRAICComparePoint();
-  InitNLO();
   m_h.m_ev.m_nlo_real = m_h.p_nlo->CalculateReal();
-  if (m_h.m_acraic_compare) {
-    m_h.m_ev.m_extrealphot.clear();
-    for (const YFS::Photon &g : m_h.p_nlo->m_photons)
-      m_h.m_ev.m_extrealphot.push_back(std::make_pair(g.K(), g.beta10()));
-  }
   // Hardest-photon-only contributions are captured as a side effect of the
   // nominal sums above (see NLO_Base::CalculateReal/CalculateRealVirtual/
   // CalculateRealReal) - no extra ME evaluation needed here.
@@ -638,7 +369,7 @@ double YFS_Weight_Builder::CalculateNLO(){
   m_h.m_ev.m_nlo_real_ifisoft = m_h.p_nlo->m_real_ifi_soft;
   InitNLO();
   m_h.m_ev.m_nlo_virtual = m_h.p_nlo->CalculateVirtual();
-  // YFS: VV_POLE_CHECK with a double-virtual provider (diagnostic)
+  // the two-loop pole check of a double-virtual provider (diagnostic)
   if (m_h.p_nlo->HasVV()) m_h.p_nlo->CheckVVPoles();
   InitNLO();
   m_h.m_ev.m_nlo_rv = m_h.p_nlo->CalculateRealVirtual();
@@ -661,9 +392,9 @@ double YFS_Weight_Builder::CalculateNLO(){
     YFS: VIRTUAL_COMBINE. Where v = V/B enters the squared-level weight.
     sum: 1 + v + sum_j delta_j. product (default): (1 + v)(1 + sum_j delta_j),
     the placement ACRAIC has (virtual inside sum_h |A_1 + (v/2) A_0|^2).
-    Stands aside when a real-virtual is requested (legacy RV supplies v x real),
-    except the RV_MODE remainder_own_legs remainder, which is defined beyond (1 + v) x real.
-    v x RR and v x R_n are O(alpha^3), left out with RR_MODE singles_product.
+    Stands aside when a real-virtual is requested, except the real-virtual
+    remainder, which is defined beyond (1 + v) x real.
+    v x RR and v x R_n are O(alpha^3), left out with the singles-product double real.
   */
   static const virtualcombine::code vcomb(ATOOLS::Settings::GetMainSettings()["YFS"]
       ["VIRTUAL_COMBINE"].SetDefault(virtualcombine::product).Get<virtualcombine::code>());
@@ -804,7 +535,6 @@ double YFS_Weight_Builder::AcraicFixedOrder3(size_t nphot, double y, double v, d
   return 0.;
 }
 void YFS_Weight_Builder::GenerateWeight() {
-  if (m_h.m_dump_dipoles) m_h.p_dipoles->DumpDipoles();
   m_h.AddFormFactor();
   if (m_h.m_mode == yfsmode::isrfsr) m_h.m_ev.m_yfsweight = m_h.m_isrWeight * m_h.m_fsrWeight;
   else if (m_h.m_mode == yfsmode::fsr) m_h.m_ev.m_yfsweight = m_h.m_fsrWeight;
@@ -815,7 +545,7 @@ void YFS_Weight_Builder::GenerateWeight() {
   CalculateBeta();
 
   double wif = 1.;
-  if (m_h.m_ifireal && m_h.m_mode == yfsmode::isrfsr && m_h.m_nlotype == nlo_type::born &&
+  if (m_h.m_ifi && m_h.m_mode == yfsmode::isrfsr && m_h.m_nlotype == nlo_type::born &&
       m_h.p_nlo && m_h.p_nlo->HasReal()) {
     Vec4D_Vector allphotons(m_h.m_ev.m_ISRPhotons);
     allphotons.insert(allphotons.end(), m_h.m_ev.m_FSRPhotons.begin(), m_h.m_ev.m_FSRPhotons.end());
@@ -823,9 +553,7 @@ void YFS_Weight_Builder::GenerateWeight() {
     // NLO_Base::m_wifterms); the event-dipole ratio only when the fixed-order
     // side did not see every photon.
     const std::vector<double> &wt(m_h.p_nlo->WIFTerms());
-    static const bool wifnlo(ATOOLS::Settings::GetMainSettings()["YFS"]
-                             ["IFI_REAL_FROM_NLO"].SetDefault(true).Get<bool>());
-    if (wifnlo && wt.size() == allphotons.size() && !wt.empty()) {
+    if (wt.size() == allphotons.size() && !wt.empty()) {
       wif = 1.; for (double t : wt) wif *= t;
     } else
       wif = m_h.p_dipoles->RealIFWeight(allphotons);
@@ -833,31 +561,29 @@ void YFS_Weight_Builder::GenerateWeight() {
   // Born-level YFS weight (crude x form factor, no NLO correction), what YFS.LO reproduces.
   double w_lo = m_h.m_ev.m_yfsweight * m_h.m_ev.m_formfactor * (1.-m_h.m_v);
   /*
-    YFS.LO without IFI_Real: with IFI_Real on the IF exponent stops at IFIOmega()
-    and wif (absent from LO) restores the rest, so LO takes the IF form factor at
-    sqrt(s)/2, the LO of an IFI_Real 0 run. Same conditions as the ACRAIC IF cut.
+    YFS.LO without the IF real restoration: with IFI on the IF exponent stops at
+    IFIOmega() and wif (absent from LO) restores the rest, so LO takes the IF form
+    factor at sqrt(s)/2. Same conditions as the ACRAIC IF cut.
   */
-  static const bool lonoifi(ATOOLS::Settings::GetMainSettings()["YFS"]
-                            ["LO_WITHOUT_IFI"].SetDefault(true).Get<bool>());
-  if (lonoifi && m_h.m_ifireal && m_h.m_ifisub && m_h.m_fullform >= 1 &&
+  if (m_h.m_ifisub && m_h.m_fullform >= 1 &&
       m_h.p_dipoles) {
     const double dy(m_h.p_dipoles->FormFactorSumIF(0.5*sqrt(m_h.m_s))
                     - m_h.p_dipoles->FormFactorSumIF());
     if (!IsBad(dy)) w_lo *= exp(dy);
   }
   /*
-    IFI_Real (wif) is EEX-only and must not reach the ACRAIC weight: ACRAIC's
+    The IF real restoration (wif) is EEX-only and must not reach the ACRAIC weight: ACRAIC's
     coherent partition sum already is the real IFI, so wif would double count.
   */
   /*
     Final-final pairs that do not radiate (four or more charged final legs): with
-    IFI_Real every photon above IFIOmega() carries their interference through
+    IFI every photon above IFIOmega() carries their interference through
     its eikonal ratio (NLO_Base::IFIRealRatio, Define_Dipoles::RealIFWeight), so
     their real exponent stops at IFIOmega() as the initial-final one does.
     Zero when every final-final dipole radiates.
   */
   double dycross_eex(0.);
-  if (m_h.m_ifireal && m_h.m_fullform >= 1 && m_h.p_dipoles && m_h.HasFSR())
+  if (m_h.m_ifi && m_h.m_fullform >= 1 && m_h.p_dipoles && m_h.HasFSR())
     dycross_eex = m_h.p_dipoles->FormFactorShiftNonRadiating(m_h.p_dipoles->IFIOmega());
   if (IsBad(dycross_eex)) dycross_eex = 0.;
   const double corr_eex ((m_h.m_ev.m_real + (wif - 1.))*exp(dycross_eex));
@@ -866,7 +592,7 @@ void YFS_Weight_Builder::GenerateWeight() {
   c.corr_acraic = m_h.m_ev.m_acraicfactor;            // 0 if ACRAIC produced nothing
   // ORDER 2 also keeps the O(alpha) column of the same event (ACRAIC_O1).
   // GetResultVV() is |A_v|^2, A_v the amplitude (v/2) multiplies (A_0 unless
-  // ORDER2_VIRTUAL_ON_BETA1).
+  // the real-virtual puts v on beta_1).
   c.acraico2 = (m_h.p_acraic && m_h.p_acraic->Order() == 2);
   c.corr_acraic_o0 = AcraicO0Stream() && m_h.p_acraic && c.corr_acraic != 0.
                      && m_h.p_acraic->GetRhoCrude() > 0.
@@ -900,10 +626,9 @@ void YFS_Weight_Builder::GenerateWeight() {
       m_h.p_nlo && m_h.p_nlo->HasVirtual() && m_h.m_ev.m_nlo_current && m_h.m_born != 0.)
     ApplyHelicityVirtual(c);
   /*
-    IF form factor cut where ACRAIC needs it: with IFI_Real off the exponent holds
-    the whole soft IF integral, but ACRAIC's coherent sum carries it above the
-    generation cutoff, so the ACRAIC column swaps exp(Y_IF(IFIOmega)) for
-    exp(Y_IF(omega_gen)) (1 with IFI_Real on).
+    IF form factor cut where ACRAIC needs it: ACRAIC's coherent sum carries the
+    IF interference above the generation cutoff, so the ACRAIC column swaps
+    exp(Y_IF(IFIOmega)) for exp(Y_IF(omega_gen)) (1 at the default IFI_Omega).
   */
   FinalizeAcraicBeta02VP(c);
   ApplyIFFormFactorCut(c);
@@ -911,7 +636,6 @@ void YFS_Weight_Builder::GenerateWeight() {
     ACRAIC: FIXED_ORDER_STREAM - ACRAIC truncated to O(alpha), as ACRAIC_FixedOrder.
     See ComputeFixedOrderColumn.
   */
-  c.corr_eex = corr_eex;
   ComputeFixedOrderColumn(c);
 
   // NLO_Part: B is beta_0 only: neither ACRAIC nor the EEX beta_1 may correct
@@ -924,7 +648,7 @@ void YFS_Weight_Builder::GenerateWeight() {
                 <<"weight (beta_0 only); its correction is kept in the named "
                 <<"weights only. Add R (and V) to NLO_Part to use it."<<std::endl; }
   }
-  const bool   acraic_nom (!bornonly && m_h.m_acraic_weight && c.corr_acraic != 0.);
+  const bool   acraic_nom (!bornonly && m_h.m_useacraic && c.corr_acraic != 0.);
   const double corr_nom   (bornonly ? 1. : acraic_nom ? c.corr_acraic : corr_eex);
   m_h.m_ev.m_yfsweight *= corr_nom;
   m_h.m_ev.m_yfsweight *= m_h.m_ev.m_formfactor*(1.-m_h.m_v);
@@ -981,12 +705,6 @@ void YFS_Weight_Builder::GenerateWeight() {
     m_h.m_ev.m_yfsweight = 0;
     ++m_h.m_nonfinite;
   }
-  if(m_h.m_ev.m_yfsweight < 0 && m_h.m_skipNegWeights){
-    msg_Debugging()<<"Skipping negative Weight in YFS"<<std::endl;
-    m_h.m_ev.m_yfsweight=0;
-    m_h.m_negskip++;
-  }
-
   ProbeSign(w_full);
   BuildNamedWeights(w_lo, w_full);
 }
@@ -1002,8 +720,8 @@ void YFS_Weight_Builder::GenerateWeight() {
 void YFS_Weight_Builder::ApplyExternalVirtual(AcraicColumns &c)
 {
   const double rcr(m_h.p_acraic->GetRhoCrude());
-  // ACRAIC: ISR_VERTEX_AT_S - the initial vertex from the post-ISR Born point
-  // (m_plab, where the provider's virtual was taken) to the full s
+  // the initial vertex from the post-ISR Born point (m_plab, where the
+  // provider's virtual was taken) to the full s, as ACRAIC's own virtual and CEEX
   const double dvisr(IsrVertexShift());
   /*
     ACRAIC: RESONANCE_EXPONENTIATION greco: the resonant IF log is in the
@@ -1185,7 +903,7 @@ void YFS_Weight_Builder::ApplyHelicityVirtual(AcraicColumns &c)
         (m_h.p_nlo->Beta02Factors().boxhel, m_h.p_nlo->Beta02Factors().boxd2, Complex(0., 0.)));
       for (size_t f(0); f < db.size() && f < bx.size(); ++f) db[f] += bx[f];
     }
-    // l e -> l e (BETA0_2_MUE_BOXES): D less the helicity spread of delta^h
+    // l e -> l e (BETA0_2 two_loop): D less the helicity spread of delta^h
     if (ok && m_h.p_nlo->Beta02Acraic().mode == beta02::two_loop &&
         m_h.p_nlo->Beta02Factors().muebox != 0.) {
       const double mue(MuEBoxHelicityShare(m_h.p_nlo->Beta02Factors(),
@@ -1197,12 +915,11 @@ void YFS_Weight_Builder::ApplyHelicityVirtual(AcraicColumns &c)
   }
   /*
     ACRAIC: EW_HIGHER_ORDER_HELICITY - EW_HIGHER_ORDER is otherwise missing from
-    delta^h: averaged puts v_HO/2 on every helicity, helicity uses the provider's
-    per-helicity factor. Applied after delta^(2).
+    delta^h: averaged (default) puts v_HO/2 on every helicity, helicity uses the
+    provider's per-helicity factor. Applied after delta^(2).
   */
   double gho_acraic(0.);
-  if (ok && rcr > 0. && m_h.p_nlo->EWHOHelicityMode() != ewhohel::none &&
-      m_h.p_nlo->VEWHigherOrder() != 0.) {
+  if (ok && rcr > 0. && m_h.p_nlo->VEWHigherOrder() != 0.) {
     const Complex half(0.5*m_h.p_nlo->VEWHigherOrder(), 0.);
     std::vector<Complex> g(Amplitude::NHel(), half);
     if (m_h.p_nlo->EWHOHelicityMode() == ewhohel::helicity && m_h.p_nlo->m_ghelok)
@@ -1323,17 +1040,14 @@ void YFS_Weight_Builder::FinalizeAcraicBeta02VP(AcraicColumns &c)
   if (m_h.p_acraic && m_h.p_acraic->TnpIfiOn() && c.corr_acraic != 0. && m_h.p_acraic->GetRhoCrude() > 0.) {
     const double rcr(m_h.p_acraic->GetRhoCrude());
     double yif(0.);
-    static const bool ifcutyif(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                               ["IF_FORMFACTOR_CUT"].SetDefault(true).Get<bool>());
     if (m_h.p_acraic->TnpIfiLine() && m_h.p_dipoles) {
       // TNP_IFI_SPLIT line: every cross-line dipole, II and FF included
-      const double om(ifcutyif && m_h.m_ifisub && m_h.m_fullform >= 1
+      const double om(m_h.m_ifisub && m_h.m_fullform >= 1
                       ? 0.5*sqrt(m_h.m_s)*m_h.m_isrcut : m_h.p_dipoles->IFIOmega());
       yif = m_h.p_dipoles->FormFactorSumCrossLine(om);
     }
     else if (m_h.m_ifisub && m_h.m_fullform >= 1 && m_h.p_dipoles) {
-      yif = ifcutyif ? m_h.p_dipoles->FormFactorSumIF(0.5*sqrt(m_h.m_s)*m_h.m_isrcut)
-                     : m_h.p_dipoles->FormFactorSumIF();
+      yif = m_h.p_dipoles->FormFactorSumIF(0.5*sqrt(m_h.m_s)*m_h.m_isrcut);
     }
     const double eflip(IsBad(yif) ? 1. : exp(-2.*yif));
     double t1(0.), t2(0.), o1(0.);
@@ -1399,12 +1113,9 @@ void YFS_Weight_Builder::ComputeFixedOrderColumn(AcraicColumns &c)
             "no Coulomb factor, no W decay stages and ACRAIC_Virtual other than "
             "helicity.");
     // ORDER 2 needs the external virtual
-    static const bool kkflux(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                             ["KKMC_FLUX_EMULATION"].Get<int>() != 0);
-    if (c.acraico2 && (m_h.m_acraicvirtsrc == acraicvirt::acraic || c.acraicvp || kkflux))
+    if (c.acraico2 && (m_h.m_acraicvirtsrc == acraicvirt::acraic || c.acraicvp))
       THROW(not_implemented, "ACRAIC: FIXED_ORDER_STREAM at ORDER 2 needs an external "
-            "virtual (YFS: ACRAIC_Virtual external), no YFS: DYSON_VP and no "
-            "ACRAIC: KKMC_FLUX_EMULATION.");
+            "virtual (YFS: ACRAIC_Virtual external) and no YFS: DYSON_VP.");
     const size_t nphot(m_h.p_acraic->NPhot());
     double yfo(m_h.m_ev.m_formfactor_sum + c.dyif_fo
                + m_h.p_dipoles->FormFactorShiftToRegion(0.5*sqrt(m_h.m_s)*m_h.m_isrcut));
@@ -1424,8 +1135,6 @@ void YFS_Weight_Builder::ComputeFixedOrderColumn(AcraicColumns &c)
     // dycross_fo: the generator's Poisson mean holds the radiating dipoles only
     c.corr_acraic_fo = exp(c.dyif_fo + c.dycross_fo - yfo)*rhofo/m_h.p_acraic->GetRhoCrude();
     if (IsBad(c.corr_acraic_fo)) c.corr_acraic_fo = 0.;
-    ProbeN1(c, nphot, yfo);
-    ProbeN0(c, nphot, yfo);
     if (c.acraico2) {
       const double norm(exp(c.dyif_fo + c.dycross_fo - yfo_born)/m_h.p_acraic->GetRhoCrude());
       c.corr_acraic_fo2 = AcraicFixedOrder2(nphot, yfo_born, c.vext_fo, c.d2_fo, c.rvrem_fo)*norm;
@@ -1436,52 +1145,6 @@ void YFS_Weight_Builder::ComputeFixedOrderColumn(AcraicColumns &c)
   }
 }
 
-/*
-  YFS: N0_PROBE (number of events, 0 = off): per zero-photon event of the
-  ACRAIC fixed-order stream, the soft + virtual factor 1 + vext + yfo it carries
-  and its parts, with the momenta (beam rest frame). A slicing referee at the
-  photon energy cut emin compares to it point by point.
-*/
-void YFS_Weight_Builder::ProbeN0(const AcraicColumns &c, size_t nphot, double yfo)
-{
-  static const int n0probe(ATOOLS::Settings::GetMainSettings()["YFS"]["N0_PROBE"].SetDefault(0).Get<int>());
-  static int nprobe(0);
-  if (!(n0probe > 0 && nphot == 0 && nprobe < n0probe)) return;
-  ++nprobe;
-  const double emin(0.5*sqrt(m_h.m_s)*m_h.m_isrcut);
-  std::cerr << std::setprecision(17) << "@@@ N0PROBE";
-  for (const Vec4D &p : m_h.m_ev.m_plab)
-    std::cerr << " p=" << p[0] << "," << p[1] << "," << p[2] << "," << p[3];
-  std::cerr << " emin=" << emin << " yfo=" << yfo << " vext=" << c.vext_fo
-            << " dyif=" << c.dyif_fo << " dycross=" << c.dycross_fo << " ffsum=" << m_h.m_ev.m_formfactor_sum
-            << " shift=" << m_h.p_dipoles->FormFactorShiftToRegion(emin)
-            << " corrfo=" << c.corr_acraic_fo << std::endl;
-  m_h.p_dipoles->ProbeDipoles(std::cerr, emin);
-}
-
-// YFS: N1_PROBE: per-event dump of the one-photon weight pieces
-void YFS_Weight_Builder::ProbeN1(const AcraicColumns &c, size_t nphot, double yfo)
-{
-  static const int n1probe(ATOOLS::Settings::GetMainSettings()["YFS"]["N1_PROBE"].SetDefault(0).Get<int>());
-  static const double n1emin(ATOOLS::Settings::GetMainSettings()["YFS"]["N1_PROBE_EMIN"].SetDefault(0.02).Get<double>());
-  static int nprobe(0);
-  if (!(n1probe > 0 && nphot == 1 && nprobe < n1probe && m_h.p_fsr && m_h.m_mode == yfsmode::fsr)) return;
-  const bool acraic_nom_probe(m_h.m_acraic_weight && c.corr_acraic != 0.);
-  const std::string pl(m_h.p_acraic->ProbeN1Line());
-  const size_t kp(pl.find(" k0="));
-  double e0(0.);
-  if (kp != std::string::npos) e0 = atof(pl.c_str() + kp + 4);
-  if (e0 <= n1emin) return;
-  ++nprobe;
-  std::cerr << std::setprecision(17) << "@@@ N1PROBE" << pl << m_h.p_fsr->ProbeLine()
-            << " yfo=" << yfo << " dyif=" << c.dyif_fo << " expfo=" << exp(c.dyif_fo - yfo)
-            << " vext=" << c.vext_fo << " corrfo=" << c.corr_acraic_fo
-            << " mformfactor=" << m_h.m_ev.m_formfactor << " yfsweight_in=" << m_h.m_ev.m_yfsweight
-            << " mv=" << m_h.m_v << " ffsum=" << m_h.m_ev.m_formfactor_sum
-            << " shift=" << m_h.p_dipoles->FormFactorShiftToRegion(0.5*sqrt(m_h.m_s)*m_h.m_isrcut)
-            << " corrnom=" << c.corr_acraic << " mcorrnom=" << (acraic_nom_probe ? c.corr_acraic : c.corr_eex)
-            << " fsrW=" << m_h.m_fsrWeight << std::endl;
-}
 // The YFS.* named weights: ratios turning the nominal weight into truncated or
 // reordered matchings.
 // w_lo   : Born-level YFS weight, before any NLO correction
@@ -1576,9 +1239,9 @@ void YFS_Weight_Builder::RegisterColumnNames(std::vector<std::string> &names,
     names above: it is defined at Born level too, where none of those exist.
   */
   if (m_h.m_useacraic) names.push_back("ACRAIC");
-  // ACRAIC nominal (YFS: ACRAIC_WEIGHT, default with ACRAIC on): the squared-level
+  // ACRAIC nominal: the squared-level
   // YFS.NLO weight the event would otherwise carry, as a named column
-  if (m_h.m_useacraic && m_h.m_acraic_weight && m_h.m_nlo_columns)
+  if (m_h.m_useacraic && m_h.m_nlo_columns)
     names.push_back("NLO_EW");
   // YFS: DIFF_BUDGET_STREAMS: the per-event ingredients (filled further down)
   if (DiffBudgetStreamsOn())
@@ -1900,13 +1563,13 @@ bool YFS_Weight_Builder::FillNLOBreakdownColumns(ATOOLS::Weights &wyfs, double w
   };
 
   /*
-    YFS: IFI_Real true cuts the IF part of the exponent at IFIOmega()
+    YFS: IFI cuts the IF part of the exponent at IFIOmega()
     instead of sqrt(s)/2 and gives every photon above it the IF eikonal
     ratio r_j; the soft (beta_0) level paired with that exponent is
     B prod_j r_j. m_nlo_real carries B (prod_j r_j - 1); every column NOT
     built from m_nlo_real adds it back, or its exponent has lost the IF
-    interference above omega (A_FB +0.15 at the Z pole). 0 with IFI_Real
-    false, where all columns are unchanged.
+    interference above omega (A_FB +0.15 at the Z pole). 0 with IFI false,
+    where all columns are unchanged.
   */
   const double ifisoft = m_h.m_ev.m_nlo_real_ifisoft;
 
@@ -1970,21 +1633,19 @@ bool YFS_Weight_Builder::FillNLOBreakdownColumns(ATOOLS::Weights &wyfs, double w
 
       // Approximate double virtual: the O(alpha^2) term of the EEX virtual series,
       //     VV_EEX = prod(1 + 0.5g + 0.125g^2) - prod(1 + 0.5g)  (II and FF dipoles),
-      // a leading-log estimate, not a calculation. Shipped as an envelope
-      // 1 +/- VV_Approx_Uncertainty; the nominal NNLO stays VV-free, NNLO_VV includes it.
+      // a leading-log estimate, not a calculation. Shipped as the envelope
+      // 0..2 x VV_EEX; the nominal NNLO stays VV-free, NNLO_VV includes it.
       // p_nlo's flag: the handler's own m_vvtool is a YFS_Base member that
       // nothing on the handler side ever sets (see YFS_Base.H)
       if (!m_h.p_nlo->HasVV()) {
         const double vv = m_h.p_dipoles->CalculateEEXVirtual(2)
                         - m_h.p_dipoles->CalculateEEXVirtual(1);
         if (!IsBad(vv)) {
-          // Flat envelope (1 +/- d) x estimate: d > 1 would flip the sign of VV.
           // Not the dominant NNLO uncertainty (VV_EEX is far below RR).
-          const double d = m_h.m_vv_approx_unc;
           emit("VV_EEX", ratio(vv, nomden));
           emit("NNLO_VV", ratio(nnlo_total + vv, nomden));
-          emit("NNLO_VV_up", ratio(nnlo_total + (1.+d)*vv, nomden));
-          emit("NNLO_VV_down", ratio(nnlo_total + (1.-d)*vv, nomden));
+          emit("NNLO_VV_up", ratio(nnlo_total + 2.*vv, nomden));
+          emit("NNLO_VV_down", ratio(nnlo_total, nomden));
         } else {
           msg_Error() << METHOD << ": EEX double-virtual estimate is "
                       << vv << ", skipping the VV weights\n";

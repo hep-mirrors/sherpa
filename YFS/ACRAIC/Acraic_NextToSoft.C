@@ -260,7 +260,7 @@ bool Acraic_Base::LegRadiates(size_t l) const
 
 bool Acraic_Base::NextToSoftAvailable() const
 {
-  if (p_bornproc == NULL || !m_comixborn || !m_cxbalignok || WStagesActive())
+  if (p_bornproc == NULL || !m_cxbalignok || WStagesActive())
     return false;
   for (size_t l(0); l < m_flavs.size(); ++l) {
     if (!LegRadiates(l)) continue;

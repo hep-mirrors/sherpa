@@ -45,48 +45,6 @@ RealVirtual::RealVirtual(const PHASIC::Process_Info &pi) {
 RealVirtual::~RealVirtual() {
 }
 
-double RealVirtual::Calc(const ATOOLS::Vec4D_Vector &momenta, double born) {\
-  return Calc_V(momenta, born, sqr(rpa->gen.Ecms()));
-}
-
-double RealVirtual::Calc_V(const ATOOLS::Vec4D_Vector &p, const double B,
-                           const double mur) {
-  double V(0.0);
-  m_failcut = false;
-  if (m_nlocuts && !p_rvproc->Trigger(p)) {
-    m_failcut = true;
-    return 0;
-  }
-  // (the unused running-coupling term run_corr is removed: see Virtual.C)
-  // absolute value: needs the provider's massive tree, which a massless
-  // provider does not have
-  if (p_massif) THROW(not_implemented, "YFS: VIRTUAL_MASSIFICATION needs RV_MODE remainder_own_legs"
-                      " (the real-virtual as a ratio V/T)");
-  p_loop_me->Calc(p);
-  const double gammaborn = p_loop_me->ME_Born();
-  switch (p_loop_me->Mode()) {
-  case 0:
-    // gammaborn is the provider's own Born, i.e. pointlike - unlike
-    // Virtual::Calc_V, which inherits the dressing through Sherpa's B. Dress
-    // it here so RV matches the S~*V it is subtracted against.
-    V = m_factor * p_loop_me->ME_Finite() * gammaborn
-        * ExternalFormFactor(p,m_flavs);
-    break;
-
-  case 1:
-    THROW(not_implemented, "No Real-Virtuals implemented for this mode");
-    break;
-  case 2:
-    // For Griffin
-    THROW(not_implemented, "No Real-Virtuals implemented for this mode");
-    break;
-  default:
-    THROW(not_implemented, "Loop ME mode not implemented: " +
-                               ATOOLS::ToString(p_loop_me->Mode()));
-  }
-  return V;
-}
-
 bool RealVirtual::LoopOverTree(const ATOOLS::Vec4D_Vector &p,
                                const ATOOLS::Vec4D_Vector &peval,
                                const double mur2, double &lt) {

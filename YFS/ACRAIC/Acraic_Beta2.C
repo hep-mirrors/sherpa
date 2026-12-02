@@ -123,7 +123,6 @@ static std::string TreeProviderRefusal(YFS::Real_Correction *prov,
 /*
   Per event: whether beta_m (m >= 2) runs, the eligible photons (not on a
   fixed stage, x = 2E/sqrt(s) > ACRAIC: BETA2_XCUT) and m_treebetacap.
-  Refused for Borns with final-state photons (helicity slots unvalidated).
 */
 bool Acraic_Base::PrepareBeta2()
 {
@@ -140,14 +139,7 @@ bool Acraic_Base::PrepareBeta2()
   static int state(0);   // 0 unchecked, 1 ok, -1 refused
   static int provcap(2);
   if (state == 0) {
-    std::string why(TreeProviderRefusal(RealProvider(2), m_flavs, 2));
-    static const bool bornphotons(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                                  ["BETA2_BORN_PHOTONS"].SetDefault(false).Get<bool>()
-                                  || TchannelMultiphotonMode() == tchmultiphoton::factorised);
-    for (size_t i(2); i < m_flavs.size() && why.empty() && !bornphotons; ++i)
-      if (m_flavs[i].Kfcode() == kf_photon)
-        why = "the Born has final-state photons (identical-photon helicity "
-              "slots not validated; ACRAIC: BETA2_BORN_PHOTONS true to try)";
+    const std::string why(TreeProviderRefusal(RealProvider(2), m_flavs, 2));
     if (!why.empty()) {
       msg_Error()<<METHOD<<"(): ACRAIC: ORDER 2 requested but beta_2 is OFF for "
                  <<"this run: "<<why<<". The ACRAIC column is O(alpha^1)."<<std::endl;
@@ -363,7 +355,7 @@ bool Acraic_Base::ComixInfraredSubtracted_N_0(const PhotonSet &S)
   if (!m_cxbalignok || m < 2 || m_stage.size() != n
       || m_sactu.size() != n || m_b2on.size() != n) return false;
   /*
-    MULTIPHOTON_SCHEME balanced: M_|S| sits on its own balanced point, where a
+    MULTIPHOTON_SCHEME balanced_factorised: M_|S| sits on its own balanced point, where a
     photon of S going soft leaves its eikonal on that point's legs. The lower
     terms are subtracted with those eikonals (as beta_1 is, in
     ComixInfraredSubtracted_1_0), not with the physical-leg ones, which differ
@@ -378,7 +370,7 @@ bool Acraic_Base::ComixInfraredSubtracted_N_0(const PhotonSet &S)
       const int i(R[q]);
       const bool fixed(m_fixedstage.size() == n && m_fixedstage[i]);
       prod *= fixed ? TotalEikonal(pointlegs, m_allphotons[i], m_PhoHel[i])
-                    : StageEikonal(m_stage[i], pointlegs, m_allphotons[i], m_PhoHel[i], i);
+                    : StageEikonal(m_stage[i], pointlegs, m_allphotons[i], m_PhoHel[i]);
     }
     return prod; };
   std::vector<const Amplitude*> lower;
@@ -500,8 +492,7 @@ void Acraic_Base::AddTreeBetas(bool dobetan)
   }
   if (m_treeprobe) AddProbeLowOrders();
   if (!dobetan) return;
-  if (TchannelMultiphotonActive()
-      && TchannelMultiphotonMode() == tchmultiphoton::factorised) {
+  if (TchannelMultiphotonActive()) {
     AddFactorisedBeta2();
     return;
   }
@@ -513,10 +504,6 @@ void Acraic_Base::AddTreeBetas(bool dobetan)
     if (!shown) { shown = true;
       msg_Info()<<"ACRAIC: MULTIPHOTON_SCHEME balanced_factorised builds the "
                 <<"pair terms only; beta_m, m >= 3, are left out."<<std::endl; }
-  }
-  if (top >= 2) {
-    const std::vector<PhotonSet> pairs(SubsetsOfSize(elig, 2));
-    for (size_t a(0); a < pairs.size(); ++a) ProbeSoftPair(pairs[a]);
   }
   for (int m(2); m <= top; ++m) {
     const std::vector<PhotonSet> sets(SubsetsOfSize(elig, (size_t)m));
@@ -642,8 +629,8 @@ void Acraic_Base::AddFactorisedBeta2()
         pp.push_back(kp[1]);
         good = ComixRealNHel(pp, std::vector<int>{m_PhoHel[j], m_PhoHel[l]}, M2, none, true);
         if (good) {
-          sj = StageEikonal(m_stage[j], legs, kp[0], m_PhoHel[j], (int)j);
-          sl = StageEikonal(m_stage[l], legs, kp[1], m_PhoHel[l], (int)l);
+          sj = StageEikonal(m_stage[j], legs, kp[0], m_PhoHel[j]);
+          sl = StageEikonal(m_stage[l], legs, kp[1], m_PhoHel[l]);
           good = std::abs(sj) > 0. && std::abs(sl) > 0.;
         }
       }

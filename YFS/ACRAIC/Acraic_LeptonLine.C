@@ -64,9 +64,6 @@ bool Acraic_Base::LeptonLine(const Vec4D_Vector &born,
 
   const double rn(RealNorm());
   const double q(m_flavs[lep].Charge());
-  static const int probe(Settings::GetMainSettings()["ACRAIC"]["LEPTON_LINE_PROBE"]
-                         .SetDefault(0).Get<int>());
-  static int nprobe(0);
   static const double stabtol(Settings::GetMainSettings()["ACRAIC"]["LEPTON_LINE_STABILITY"]
                               .SetDefault(1e-2).Get<double>());
   // per fermion helicity: sum_j <D_j> and sum_j (<|D_j|^2> - |<D_j>|^2)
@@ -126,15 +123,6 @@ bool Acraic_Base::LeptonLine(const Vec4D_Vector &born,
       tnpvar.push_back(vj);
     }
     res.ratio.push_back(r2 / res.born);
-    if (probe > 0 && nprobe < probe) {
-      ++nprobe;
-      // the soft limit: R_j -> B in modulus and phase, per helicity
-      int fmax(0);
-      for (int f(1); f < nh; ++f) if (std::abs(B[f]) > std::abs(B[fmax])) fmax = f;
-      std::cerr << "@@@ LEPTONLINE E_k " << k[0] << " ratio " << r2 / res.born
-                << " R+/B " << R[0][fmax] / B[fmax] << " R-/B " << R[1][fmax] / B[fmax]
-                << std::endl;
-    }
   }
   for (int f(0); f < nh; ++f) {
     const Complex a(B[f] + dsum[f]);

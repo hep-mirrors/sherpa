@@ -101,25 +101,12 @@ double Coulomb::FirstOrder(double s, double s1, double s2) const
   return m_alpha*sqrt(s)/(4.*p)*(M_PI - 2.*atan((std::norm(kappa) - sqr(p))/(2.*p*kappa.real())));
 }
 
-double Coulomb::HigherOrderWeight(double s, double s1, double s2, int order) const
+double Coulomb::HigherOrderWeight(double s, double s1, double s2) const
 {
   double p; cplx kappa;
   if (!Kin(s, s1, s2, m_MW, m_GW, p, kappa)) return 1.;
-  const cplx I(0., 1.);
   const double rs(sqrt(s)), d1(FirstOrder(s, s1, s2));
   const GL &g(Gauss());
-  if (order == 1) {
-    // eq. (7): f = 1 + f1 + f2, |f|^2 - 1 - 2 Re f1 = 2 Re f2 + |f1|^2
-    const cplx D((kappa + I*p)/(kappa - I*p));
-    const cplx f1(m_alpha*rs/(4.*I*p)*std::log(D));
-    cplx J(0.);
-    for (size_t i(0); i < g.x.size(); ++i) {
-      const double x(g.x[i]);
-      J += g.w[i]*std::log((1. + x*D)/(1. + x/D))/x;
-    }
-    const cplx f2(sqr(m_alpha)*s/(16.*I*p*kappa)*J);
-    return 1. + 2.*f2.real() + std::norm(f1);
-  }
   // eq. (2), all orders: f = 1 + alpha sqrt(s) kappa int_0^1 dx x^(-a) /
   // (kappa^2 (1+x)^2 + p^2 (1-x)^2), a = alpha sqrt(s)/(4 kappa); x = t^2
   // tames the integrable x^(-a) at x -> 0 (Re a > 0, |a| << 1)

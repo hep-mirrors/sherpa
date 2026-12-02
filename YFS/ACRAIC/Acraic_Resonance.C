@@ -9,7 +9,7 @@
 
   Pairs between two decay stages take the log with each stage's own
   off-shellness; the mixed non-factorisable terms are not reproduced (an
-  ansatz). Charged resonance stages (ACRAIC: W_STAGES) are refused.
+  ansatz). Charged resonance stages (W stages) are refused.
 */
 
 #include "YFS/ACRAIC/Acraic_Base.H"
@@ -61,10 +61,9 @@ void Acraic_Base::BuildResonanceExponents()
   }
   if (WStagesActive())
     THROW(fatal_error, "ACRAIC: RESONANCE_EXPONENTIATION: greco is not defined "
-          "for charged resonance stages, and this event activated ACRAIC: "
-          "W_STAGES (auto): the W radiates itself and its terms in the "
-          "resonant log are not derived. Set ACRAIC: W_STAGES off or "
-          "RESONANCE_EXPONENTIATION none.");
+          "for charged resonance stages, and this event has W stages: the W "
+          "radiates itself and its terms in the resonant log are not derived. "
+          "Set ACRAIC: RESONANCE_EXPONENTIATION none.");
   for (int g(0); g < m_nstages; ++g) {
     if (g == m_initstage || m_stagelegs[g].empty()) continue;
     const size_t legs(StageShiftMask(g));
@@ -74,7 +73,7 @@ void Acraic_Base::BuildResonanceExponents()
   if (m_redborn && !m_resexp.empty()) {
     static bool warned(false);
     if (!warned) { warned = true;
-      msg_Error()<<METHOD<<"(): ACRAIC: TCHANNEL_REDUCED_BORN evaluates the "
+      msg_Error()<<METHOD<<"(): ACRAIC: the reduced t-channel Born evaluates the "
                  <<"partition Born without propagator shifts, so it does not "
                  <<"carry the resonance factor that M_1 carries. Reported "
                  <<"once."<<std::endl; }

@@ -57,14 +57,13 @@ namespace YFS {
 
           // -- photons --------------------------------------------------
           YFS::Photon_Vector m_photons;
-          YFS::Photon_Vector m_me_photons;
           Vec4D_Vector m_ISRPhotons, m_FSRPhotons;
           Vec4D_Vector m_fsrphotonsforME;
           ATOOLS::Vec4D m_photonSumISR, m_photonSumFSR;
 
           // -- weights and form factors ---------------------------------
           double m_yfsweight = 0.;
-          //! the weight of this phase-space point is made (YFS: WEIGHT_PER_POINT)
+          //! the weight of this phase-space point is made (YFS_Handler::GenerateWeight)
           bool m_weightmade = false;
           double m_formfactor = 1.;
           double m_formfactor_sum = 0.;
@@ -86,18 +85,17 @@ namespace YFS {
           //! YFS: DYSON_VP: the squared-level VP resummation of YFS.NLO, placed as v2
           double m_nlo_vp = 0.;
           double m_nlo_real_hardest = 0., m_nlo_rv_hardest = 0.;
-          //! YFS: IFI_Real: B (prod_j r_IF(k_j) - 1), the per-photon IF
-          //! restoration inside m_nlo_real (0 without IFI_Real)
+          //! YFS: IFI: B (prod_j r_IF(k_j) - 1), the per-photon IF
+          //! restoration inside m_nlo_real (0 without IFI)
           double m_nlo_real_ifisoft = 0.;
           double m_nlo_rr_2hardest = 0., m_nlo_real_2hardest = 0.;
           double m_nlo_rv_2hardest = 0.;
           ATOOLS::Weights_Map m_nlo_weightsmap;
           bool m_nlo_current = false;
-          std::vector<std::pair<ATOOLS::Vec4D,double> > m_extrealphot;
 
           // -- ACRAIC, per event ------------------------------------------
           double m_acraicfactor = 0.;
-          //! named-weight ratio. Set in GenerateWeight once IFI_Real is known.
+          //! named-weight ratio. Set in GenerateWeight once the IF real restoration is known.
           double m_corr_nominal = 1., m_corr_acraic = 0., m_corr_eex = 1.;
           //! ACRAIC: ORDER 2 only - the O(alpha^1) ACRAIC correction of the
           //! same event (named weight ACRAIC_O1), composed exactly as ORDER 1
@@ -140,11 +138,7 @@ namespace YFS {
         void StartEvent() { m_ev = YFS_Event(); }
 
         bool   m_setparticles, m_asymbeams;
-        int m_negskip;
         long m_nonfinite = 0;
-        long m_regcheck_n[2] = {0, 0}, m_regcheck_bad[2] = {0, 0};   //!< [ISR, FSR]
-        double m_regcheck_min[2] = {1e300, 1e300};
-        long m_regcheck_zero = 0;
         std::unique_ptr<YFS::Coulomb> p_coulomb;
         ATOOLS::Particle_Vector m_particles;
         std::vector<std::unique_ptr<ATOOLS::Particle> > m_particle_store;
@@ -242,30 +236,14 @@ namespace YFS {
         std::unique_ptr<YFS::YFS_Weight_Builder> p_weights;
 
         struct Acraic_Stats {
-          //! ACRAIC vs the external providers, per point: running mean and worst.
-          long   m_cmp_n = 0;
-          double m_vsum = 0., m_vworst = 0.;   //!< virtual
-          double m_rsum = 0., m_rworst = 0.;   //!< real
-          double m_tsum = 0., m_tworst = 0.;   //!< total
           //! (ACRAIC factor)/(EEX factor) over the events where ACRAIC supplied one.
           double m_oesum = 0.;
           long   m_oen = 0;
           //! Events where the ACRAIC weight was unusable and EEX was used instead.
           long   m_bad = 0;
-          void AddCompare(double dv, double dr, double dt) {
-            m_vsum += dv; m_vworst = std::max(m_vworst, dv);
-            m_rsum += dr; m_rworst = std::max(m_rworst, dr);
-            m_tsum += dt; m_tworst = std::max(m_tworst, dt);
-            ++m_cmp_n;
-          }
           void AddOverEex(double ratio) { m_oesum += ratio; ++m_oen; }
         };
         Acraic_Stats m_acraicstats;
-        std::map<std::string, long> m_fsrfail;
-        long m_fsrtrials = 0;
-        void CountFSRFailure(const std::string &what);
-        bool ExchangeLinesPassTMin(const ATOOLS::Vec4D_Vector &p) const
-        { return ExchangeLinesPassTMin(p, m_exchange_tmin); }
         bool ExchangeLinesPassTMin(const ATOOLS::Vec4D_Vector &p, double tmin) const;
         bool BornPhotonsPassReducedBeamAngle(const ATOOLS::Vec4D_Vector &p) const;
         bool PhotonResolutionPasses() const;
@@ -280,7 +258,7 @@ namespace YFS {
         //! the process group each n-photon real provider was built with, the
         //! channels of a container being drawn from it
         std::map<YFS::Real_Correction*, PHASIC::Process_Base*> m_realprovgroups;
-        //! YFS: REAL_BORN_PHOTON_MULTICHANNEL: this event's G (ACRAIC crude)
+        //! the Born-photon multichannel: this event's G (ACRAIC crude)
         double m_bpmc_evtG = 1.;  int m_bpmc_evtn = 0;
 
     public:
@@ -456,7 +434,7 @@ namespace YFS {
           wp is BVV_WW's p1.
         */
         bool WPairMomenta(const Vec4D_Vector &p, Vec4D &wp, Vec4D &wm) const;
-        //! hand ACRAIC its W decay groups (ACRAIC: W_STAGES); false = flat groups
+        //! hand ACRAIC its W decay groups when FindWW finds them; false = flat groups
         bool SetACRAICWStageGroups();
         void CalculateCoulomb();
         void CalculateWWForm();

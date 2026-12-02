@@ -30,7 +30,7 @@ namespace YFS {
     ATOOLS::Vec4D m_frame;      //!< rest_of: the vector whose rest frame it is
     double      m_s = 0.;       //!< pair_rest: the pair's invariant mass^2
     bool        m_threshold_fallback = false;  //!< pair_rest: E = sqrt(s)/2 below threshold
-    std::string m_tag;          //!< for the ledger (DumpDipoles)
+    std::string m_tag;          //!< for Describe()
 
     static SoftRegion Lab(double emin, const std::string &tag = "P") {
       SoftRegion r; r.m_kind = kind::lab; r.m_emin = emin; r.m_tag = tag; return r;

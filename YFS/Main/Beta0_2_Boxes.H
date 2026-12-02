@@ -55,8 +55,8 @@ namespace YFS {
   Complex Beta02BoxFor(const Photonic_Factors &f, const std::vector<int> &l);
 
   /*!
-    l e -> l e (l = mu or tau, e massless at leading power; BETA0_2_MUE_BOXES
-    photonic): the photonic two-loop remainder beyond the vertex form factors,
+    l e -> l e (l = mu or tau, e massless at leading power; BETA0_2
+    two_loop): the photonic two-loop remainder beyond the vertex form factors,
 
       D = (1/2) M2/B - (M1/(2B))^2     on the three mixed charge classes
                                         (Q_e^3 Q_l, Q_e^2 Q_l^2, Q_e Q_l^3),
@@ -68,8 +68,8 @@ namespace YFS {
     (ancillary matrix-element.m, parsed as data, GPLs with handyG), tabulated
     in Beta0_2_Boxes_MuE_Table.H; the vertex classes stay with Beta0_2_Vertex.
     With the Born-weighted delta^(2) the missing O(alpha^2) is 2 D, so
-    f.muebox = (alpha/pi)^2 D is added to f.boxavg. This needs BETA0_2_W_SQUARE
-    (the full delta^2/2), and two_loop then leaves out the NLL terms of the
+    f.muebox = (alpha/pi)^2 D is added to f.boxavg. This needs the full
+    delta^2/2 (with (1/2) w^2), and two_loop then leaves out the NLL terms of the
     four mu-e pairs, which are mixed-class and inside D.
 
     Applied only where the table holds (otherwise f.muebox = 0 and the status
@@ -105,7 +105,7 @@ namespace YFS {
     (VV_Generator: Internal), massified, as a helicity-independent correction
     to the BETA0_2 two_loop delta^(2):
       f.cst += (1/2) (alpha/2pi)^2 Delta(x),   x = -t/s.
-    Assumes BETA0_2_WEAK_PRODUCT true. Returns the added term; provided: vv is
+    The photonic delta_f w is in delta^(2). Returns the added term; provided: vv is
     the gamma gamma provider; skipped: m_e^2/min(|t|,|u|) > powercut, nothing added.
   */
   double AddPhotonicTwoLoopDiphoton(Photonic_Factors &f,

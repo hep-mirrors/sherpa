@@ -152,7 +152,6 @@ namespace YFS {
     //! per-helicity factor turning Comix's Born into ACRAIC's (once per event)
     Amplitude m_cxbalign;
     bool      m_cxbalignok = false;
-    bool      m_comixborn = false;
     //! m_comixnorm is the exact 2 -> 2 constant; else RealNorm uses m_cxrnorm
     bool      m_normexact = false;
 
@@ -182,18 +181,17 @@ namespace YFS {
     //! M[1]: -1) from ONE evaluation with the momentum projection
     //! (Real_Correction::ComixAmplitudesProjected), for momentum-conserving sets
     bool ComixRealProjected(const ATOOLS::Vec4D_Vector &pp, Amplitude M[2]);
-    //! ACRAIC: TCHANNEL_REDUCED_BORN: whether this event uses the reduced Born
+    //! whether this event uses the reduced Born (m_redborn): a single radiating
+    //! stage and a space-like exchange line, or MULTIPHOTON_SCHEME balanced_factorised
     void ResolveReducedBorn();
-    //! ACRAIC: BETA1_SOFT_SCALE: sets m_b1softscale2 for this event
-    void ResolveBeta1SoftScale();
+    //! sets m_bornscale2 for this event
+    void ResolveBornScale();
     //! the smallest two-leg invariant of the Born on the legs p: |t| of a
     //! charged line running from a beam to a final leg of its flavour, and the
     //! mass^2 of a final particle-antiparticle pair; < 0 if there is none
     double SmallestBornInvariant(const ATOOLS::Vec4D_Vector &p) const;
-    //! a photon's softness 2 k.S over the scale BETA1_SOFT_SCALE selects
+    //! a photon's softness 2 k.S/S^2
     double Beta1Softness(const ATOOLS::Vec4D &k, const ATOOLS::Vec4D &S) const;
-    //! ACRAIC: KKMC_FLUX_EMULATION: KKMC flux streams (diagnostic)
-    void EmulateKKMCFlux();
     //! the partition count against m_nstages^(enumerated photons)
     void CheckPartitionCount(const long nparts);
     bool BornLegsAt(const ATOOLS::Vec4D &X,
@@ -207,9 +205,9 @@ namespace YFS {
                          const ATOOLS::Vec4D &k, int hel);
     //! the polarisation vector Comix's current carries for photon k at hel
     ATOOLS::Vec4C ComixPolarisation(const ATOOLS::Vec4D &k, int hel) const;
-    //! one stage's eikonal current for photon k (iphot) on the legs p
+    //! one stage's eikonal current for photon k on the legs p
     Complex StageEikonal(int stage, const ATOOLS::Vec4D_Vector &p,
-                         const ATOOLS::Vec4D &k, int hel, int iphot = -1);
+                         const ATOOLS::Vec4D &k, int hel);
     bool ComixInfraredSubtracted_1_0(const ATOOLS::Vec4D &k, int hel,
                                     int iphot);
     //! Comix at the physical legs with shifted propagator momenta (as KKMC)
@@ -260,13 +258,11 @@ namespace YFS {
                                const ATOOLS::Vec4D_Vector *base = NULL) const;
     //! ACRAIC: TCHANNEL_SHIFT: 1 on, 0 off, -1 (default) on for 2 -> 2 only
     bool ExchangeLineShiftsOn() const;
-    //! whether the Born has a space-like exchange line (TCHANNEL_REDUCED_BORN -1)
+    //! whether the Born has a space-like exchange line (ResolveReducedBorn)
     bool BornHasExchangeLine();
     std::map<const PHASIC::Process_Base*, int> m_exchline;
     //! this event: reduced-point beta_0 and balanced-point M_1 (see above)
     bool m_redborn = false;
-    //! the invariant BETA1_XCUT is taken against, <= 0: the radiating system's S^2
-    double m_b1softscale2 = -1.;
     //! the smallest two-leg invariant of the Born this event (SmallestBornInvariant,
     //! < 0 if none), for the softness test of BETA1_BELOW_XCUT next_to_soft
     double m_bornscale2 = -1.;
@@ -287,7 +283,7 @@ namespace YFS {
     tchmultiphoton::code TchannelMultiphotonMode() const;
     bool TchannelMultiphotonActive() const
     { return m_redborn && m_allphotons.size() >= 2
-             && TchannelMultiphotonMode() != tchmultiphoton::partition_legs; }
+             && TchannelMultiphotonMode() == tchmultiphoton::factorised; }
     //! ACRAIC: BETA1_DRESSED_FSR: the final stage's two legs with that
     //! stage's photons other than iphot absorbed (iphot < 0: all of them)
     bool DressedStageLegs(int stage, int iphot, ATOOLS::Vec4D_Vector &legs) const;
@@ -297,7 +293,7 @@ namespace YFS {
                                   const ATOOLS::Vec4D_Vector &base) const;
     bool Beta1DressedFsr() const;
     long m_dressfail = 0;
-    //! photon iphot's one-photon point (TCHANNEL_MULTIPHOTON >= 1)
+    //! photon iphot's one-photon point (TCHANNEL_MULTIPHOTON factorised)
     bool OnePhotonScaledLegs(int iphot, ATOOLS::Vec4D_Vector &legs,
                              ATOOLS::Vec4D &kpt) const;
     //! ACRAIC: MULTIPHOTON_SCHEME (RegisterDefaults)
@@ -308,7 +304,7 @@ namespace YFS {
     //! and the beta_1 terms of a partition combined along its Born
     inline bool FactorisedMultiphoton() const
     { return m_multiphoton == multiphotonscheme::balanced_factorised; }
-    //! TCHANNEL_MULTIPHOTON 2 and MULTIPHOTON_SCHEME balanced_factorised: this
+    //! TCHANNEL_MULTIPHOTON factorised and MULTIPHOTON_SCHEME balanced_factorised: this
     //! partition's beta_1 terms v_j and the photon each belongs to
     std::vector<Amplitude> m_b1terms;
     std::vector<int>       m_b1termphoton;
@@ -338,7 +334,7 @@ namespace YFS {
     int m_initstage = 1;
     inline void SetStageGroups(const std::vector<std::vector<int> > &g)
     { m_groups = g; m_wgroups.clear(); }
-    //! a final-state radiating group, with its W for a decay stage (W_STAGES)
+    //! a final-state radiating group, with its W for a decay stage
     struct StageGroup {
       std::vector<int> externalLegs;
       std::vector<int> resonanceDaughters;
@@ -356,12 +352,6 @@ namespace YFS {
       int              decayStage = -1; //!< the stage it is incoming in
     };
     std::vector<Resonance> m_resonances;
-    //! ACRAIC: W_STAGES (off, on, auto: on inside the pole window)
-    tristate::code m_wstages = tristate::off;
-    //! ACRAIC: W_EIKONAL: W pole at its daughters, or plus decay photons
-    weikonal::code m_weikonal = weikonal::daughters;
-    inline bool WStagesRequested() const { return m_wstages != tristate::off; }
-    inline tristate::code WStagesMode() const { return m_wstages; }
     //! true once BuildStages has put a resonance into the stage table
     inline bool WStagesActive() const { return !m_resonances.empty(); }
     bool IsResonanceLeg(int leg) const;
@@ -374,15 +364,13 @@ namespace YFS {
     ATOOLS::Vec4D StageSystemMomentum(int stage) const;
     //! photons this partition assigns to stage g, leaving iphot and lphot out
     ATOOLS::Vec4D StagePhotonSum(int stage, int iphot, int lphot = -1) const;
-    //! numerator and pole momentum of a stage leg's eikonal for photon iphot
+    //! numerator and pole momentum of a stage leg's eikonal, a W at its daughters
     struct LegMomentum { ATOOLS::Vec4D num, pole; };
     struct StageLeg;   // defined below with m_stagelegs
-    LegMomentum StageLegMomentum(const StageLeg &l, int iphot,
+    LegMomentum StageLegMomentum(const StageLeg &l,
                                  const ATOOLS::Vec4D_Vector &p) const;
-    //! recompute m_Sfac of resonance stages for this partition (W_EIKONAL 1)
-    void RecomputeResonanceSfactors();
-    //! the eikonal of a whole stage for photon iphot on legs p
-    Complex StageCurrent(int stage, int iphot, const ATOOLS::Vec4D &k, int hel,
+    //! the eikonal of a whole stage for photon k on legs p
+    Complex StageCurrent(int stage, const ATOOLS::Vec4D &k, int hel,
                          const ATOOLS::Vec4D_Vector &p);
     //! this partition's photons except iphot on the reducing stages, or the rest
     ATOOLS::Vec4D PartitionShift(int iphot, bool reducing) const;
@@ -392,7 +380,7 @@ namespace YFS {
     Amplitude  m_snapBorn, m_snapVirt, m_snapReal;
     //! this partition's Born without its soft-factor product (beta_1 subtracts it)
     Amplitude  m_partborn0;
-    //! this partition's pseudo-flux svarY/svarQ (1 under NO_PSEUDOFLUX)
+    //! this partition's pseudo-flux svarY/svarQ, on rho_0 only
     double     m_pflux = 1.;
     //! ACRAIC: PSEUDOFLUX_MASSIVE: massive-pair correction of the crude's pseudo-flux
     double     m_pfluxmass = 1.;
@@ -444,11 +432,8 @@ namespace YFS {
     //! TNP_IFI_SPLIT line: M_1 with photon iphot on the kept line only (its
     //! couplings to the reversed line's legs vetoed); false if unavailable
     bool TnpIfiLineM1(int iphot, const Vec4D_Vector &pp, int hel,
-                      const PropShifts &shifts, const Amplitude &M1, Amplitude &M1keep);
-    //! ACRAIC: TNP_IFI_CHECK: photons left on which M_1^I + M_1^F = M_1 is checked
-    int        m_tnpifichk = 0;
-    mutable double m_tnpifichkworst = 0.;
-    mutable long   m_tnpifin = 0, m_tnpifiunsplit = 0, m_tnpifichkn = 0,
+                      const PropShifts &shifts, Amplitude &M1keep);
+    mutable long   m_tnpifin = 0, m_tnpifiunsplit = 0,
                    m_tnpifievenbox = 0, m_tnpifievenres = 0;
     //! m_partborn0 with every greco exponent a_g -> -a_g (= m_partborn0 without greco)
     Amplitude  m_partborn0flip;
@@ -460,7 +445,7 @@ namespace YFS {
     { if (m_tnpifi) { m_tnpflip0.m_A[f] += a0; m_tnpflip1.m_A[f] += a1; } }
     //! M_1^I of photon iphot (final placement vetoed); false if unavailable
     bool TnpIfiInitialM1(int iphot, const Vec4D_Vector &pp, int hel,
-                         const PropShifts &shifts, const Amplitude &M1, Amplitude &M1I);
+                         const PropShifts &shifts, Amplitude &M1I);
 
     std::vector<Amplitude> m_realphot;
     //! ACRAIC: REAL_VIRTUAL 2: photon j's M_1 terms, partition summed
@@ -479,7 +464,7 @@ namespace YFS {
     //! the crude's (incoherent) soft-factor product; whether a collapsed photon enters it
     double m_crudeprod = 1.;
     bool   m_crudefixed = false;
-    //! ACRAIC: IFI; false sums the partitions incoherently (KKMC KeyINT = 0)
+    //! YFS: IFI; false sums the partitions incoherently (KKMC KeyINT = 0)
     bool   m_ifi_coherent = true;
     double m_inc00 = 0., m_inc11 = 0., m_inc01 = 0.;
     //! the same at ORDER 2 and for Born+virtual (YFS: IFI false)
@@ -534,12 +519,6 @@ namespace YFS {
     Complex m_TC[2], m_UC[2], m_ae, m_af, m_ve, m_vf, m_norm;
     //! Bhabha t-channel coupling x propagator factors
     Complex m_propGt, m_propZt, m_TCt[2], m_UCt[2];
-    //! electroweak form factors (KKMC GPS_EWFFact); tree values 1
-    Complex m_kapE{1.,0.}, m_kapF{1.,0.}, m_kapEF{1.,0.};
-    Complex m_vvcor{1.,0.};
-    //! 2 T3 and 4 Q sin^2(theta_W) apart, so kappa multiplies the sin^2 piece
-    Complex m_t3e2, m_t3f2, m_qesw, m_qfsw;
-    bool    m_weak = false;
     //! t-channel spinor structures, (2,1)x(3,4) and (2,3)x(1,4)
     Complex m_Tampt[2][2][2][2], m_Uampt[2][2][2][2];
     double  m_tinv = 0.;
@@ -578,7 +557,7 @@ namespace YFS {
     void PartitionStartCollapsed(int &last);
     //! ACRAIC: CRUDE_FROM_GENERATOR: the crude on the generator's stages (< 0: none)
     double CrudeFromGenerator();
-    //! YFS: BORN_PHOTON_CHANNELS stage: CrudeFromGenerator with the Born photon
+    //! the Born-photon multichannel: CrudeFromGenerator with the Born photon
     //! legs slot holding the candidates pick (Acraic_Partitions.C; < 0: none)
     double CrudeOfPhotonAssignment(const std::vector<size_t> &slot,
                                    const std::vector<size_t> &pick);
@@ -633,16 +612,10 @@ namespace YFS {
                                 const ATOOLS::Vec4D &kj, int helj);
     //! ACRAIC: BETA2_BELOW_XCUT next_to_soft: this partition's soft pair terms
     void AddSoftPairCorrelations();
-    //! ACRAIC: NEXT_TO_SOFT_PROBE at ORDER 2: Comix M_2 of a pair against its
-    //! expansion through the next-to-soft order
-    void ProbeSoftPair(const std::vector<int> &S);
-    //! ACRAIC: NEXT_TO_SOFT_PROBE: exact M_1 against its soft expansion
-    void ProbeNextToSoft(const ATOOLS::Vec4D_Vector &pb, const PropShifts *shifts,
-                         const ATOOLS::Vec4D &k, int hel, const Amplitude &M1);
     std::vector<std::vector<int> > m_crudegroups;
     inline void SetCrudeStageGroups(const std::vector<std::vector<int> > &g)
     { m_crudegroups = g; }
-    //! ACRAIC: CRUDE_FROM_GENERATOR: off, on, compare, auto (on with W stages)
+    //! ACRAIC: CRUDE_FROM_GENERATOR: off, on, auto (on with W stages)
     crudegen::code m_crudegen = crudegen::off;
     //! saves the stage tables, restores them on destruction
     struct StageTableSwap {
@@ -663,8 +636,6 @@ namespace YFS {
     int m_order = 1;
     Amplitude m_AmpBeta2;     //!< the beta_2 increments alone (partition summed)
     Amplitude m_AmpExpo2;     //!< m_AmpExpo1 + m_AmpBeta2, built in MakeRho
-    //! ACRAIC: KKMC_FLUX_EMULATION: sum_{i<j in F} 2 k_i.k_j/Q^2 sProd B (all, < vcut2)
-    Amplitude m_AmpFluxAll, m_AmpFluxSoft;
     std::vector<Amplitude> m_b2M1;    //!< aligned M_1(k_j) of this partition
     std::vector<char>      m_b2hasM1; //!< this partition carried M_1(k_j)
     std::vector<char>      m_b2on;    //!< beta_1(k_j) active in this partition
@@ -739,12 +710,10 @@ namespace YFS {
     double m_result0v = 0.;    //!< Re<A_0,A_v>/4
     inline int Order() const { return m_order; }
     inline double GetResult1() const { return m_result1; }
-    //! YFS: N1_PROBE - one diagnostic line (legs, photons, rho_1 / rho_crude pieces)
-    std::string ProbeN1Line() const;
     inline double GetResult01Order1() const { return m_result01o1; }
     inline double GetResult02() const { return m_result02; }
     inline double GetResult12() const { return m_result12; }
-    //! |A_v|^2/4, A_v = A_0, or A_1 under ACRAIC: ORDER2_VIRTUAL_ON_BETA1
+    //! |A_v|^2/4, A_v = A_0, or A_1 when the real-virtual puts v on beta_1
     inline double GetResultVV() const { return m_resultV; }
     //! Re<A_0, A_X>/4 and Re<A_0, A_v>/4 (ACRAIC: BETA0_2)
     inline double GetResult0X() const { return m_result0x; }
@@ -837,7 +806,7 @@ namespace YFS {
     void MakeBoxMandelstams(const ATOOLS::Vec4D &PX, const ATOOLS::Vec4D_Vector &p);
     Complex CnuA(double svar, double m1, double m2) const;
     //! 2 Re[delta_I(s1) - delta_I(s2)]: change of the IR-subtracted initial-state
-    //! vertex factor when its scale moves from s2 to s1 (ACRAIC: ISR_VERTEX_AT_S)
+    //! vertex factor when its scale moves from s2 to s1
     double InitialVertexShift(double s1, double s2) const;
     //! whether the beams are a particle and its antiparticle, so that an
     //! s-channel initial-state vertex exists
@@ -878,12 +847,9 @@ namespace YFS {
     Complex Sminus(const Vec4D &p1, const Vec4D &p2);
     Complex CouplingZ(double i, int mode);
     Complex CouplingG();
-    //! resonance: ACRAIC: RESONANCE_EXPONENTIATION on the hand-coded Born
-    void MakeProp(bool resonance = true);
+    void MakeProp();
     //! t-channel propagators for Bhabha. Spacelike, so no Z width.
     void MakePropT(const ATOOLS::Vec4D_Vector &p);
-    //! electroweak form factors at this partition's scale (ACRAIC: WEAK)
-    void MakeEWFF(double svar, double costhd);
     void Reset();
     
     inline double GetResult()  {return m_result;}
@@ -939,22 +905,15 @@ namespace YFS {
     void   ReportLoopHelicity();
     //! KKMC's RhoCrud: the incoherent partition sum. See m_rhocrud.
     inline double GetRhoCrude() const { return m_rhocrud; }
-    //! YFS: REAL_BORN_PHOTON_MULTICHANNEL: G = sum of channel crudes/generated
+    //! the Born-photon multichannel: G = sum of channel crudes/generated
     inline void ScaleRhoCrude(const double g) { m_rhocrud *= g; }
-    //! true on the event whose momenta were written to acraic_point.dat
-    inline bool JustDumped() const { return m_justdumped; }
     //! rho(Born+virtual)/rho(Born), 1 if the Born vanished
     inline double VirtualFactor() const
     { return m_resultbo > 0. ? m_resultbv/m_resultbo : 1.; }
-    //! rho(Born+real)/rho(Born): the O(alpha) real factor, virtual excluded.
-    inline double RealFactor() const
-    { return m_result0 > 0. ? m_resultbr/m_result0 : 1.; }
     //! the photons in the lab, before the boost into the ACRAIC frame
     inline const ATOOLS::Vec4D_Vector &AllPhotonsLab() const { return m_allphotons_lab; }
     //! the initial-state photons lead AllPhotonsLab()
     inline size_t NISRPhotons() const { return m_isrphotons.size(); }
-    //! rho(Born + photon j's real)/rho(Born) - 1, for that photon alone.
-    double RealFactorPhoton(size_t j) const;
     inline void SetISRPhotons(Vec4D_Vector &k) {m_isrphotons=k;}
     inline void SetFSRPhotons(Vec4D_Vector &k) {m_fsrphotons=k;}
     inline void SetBornMomenta (Vec4D_Vector &p) {m_bornmomenta =p;}

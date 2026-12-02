@@ -49,24 +49,6 @@ FSR::FSR()
   // with the photon mass); t-channel dipoles use BVirtT either way
   s["FSR_CRU"].SetDefault(true);
   s["FSR_NGAMMA"].SetDefault(-1);
-  /*
-    FSR_SHELL_JACOBIAN (default true): the two-body phase-space factor of
-    moving the pair from the shell it was generated on (the pre-emission
-    dipole mass, m_dip_sp) to the one it ends up on after the photons took
-    their energy (m_sprim = s_Q):
-
-      dPhi_2(s_Q) / dPhi_2(s_pre) = [lambda^1/2(s_Q,m1^2,m2^2)/s_Q]
-                                  / [lambda^1/2(s_pre,m1^2,m2^2)/s_pre],
-
-    i.e. beta(s_Q)/beta(s_pre) for equal masses. The Born event was sampled
-    with dPhi_2 on the pre-emission shell, the physical event lives on the
-    s_Q shell; without this factor the generator's density carried
-    beta(s_pre)/beta(s_Q) relative to the crude Born x eikonals x flux that
-    ACRAIC and YFS.NLO divide by. Invisible for light fermions (1 + O(m^2/s_Q)),
-    up to 1.4 for pi+ pi- (gamma) at 0.7 GeV, where it was the hard-photon
-    excess over the exact O(alpha) tree. false: the old weight.
-  */
-  s["FSR_SHELL_JACOBIAN"].SetDefault(true);
   // FSR_CUT is in GeV, like IR_CUTOFF; m_fsrcut is it over the nominal sqrt(s).
   // The default 1e-2*m_isrcut, read as GeV, is 1e-2*IR_CUTOFF/sqrt(s) GeV.
   const double fsrcutdefault(1e-2*m_isrcut);
@@ -92,7 +74,6 @@ FSR::FSR()
   m_nbar = s["FSR_NBAR"].Get<double>();
   m_use_massive_nbar = s["MASSIVE_NBAR"].Get<bool>();
   m_use_crude = s["FSR_CRU"].Get<bool>();
-  m_shelljacobian = s["FSR_SHELL_JACOBIAN"].Get<bool>();
   m_eikonal_mode = s["FSR_EIK"].Get<bool>();
   m_fixed_ngamma = s["FSR_NGAMMA"].Get<int>();
   p_fsrFormFact = std::make_unique<YFS::YFS_Form_Factor>();
@@ -374,9 +355,22 @@ bool FSR::MakeFSR() {
     msg_Error() << METHOD << "Incorrect jacobian in YFS FSR" << std::endl;
   }
   m_u = 1 - m_sprim / m_dip_sp;
-  // the pair-shell Jacobian (FSR_SHELL_JACOBIAN), part of the photon-scale
-  // weight m_wt2 so WEIGHT_MODE jacob carries it too; 1 without photons
-  m_shellW = m_shelljacobian ? PairPhaseSpace(m_sprim)/PairPhaseSpace(m_dip_sp) : 1.;
+  /*
+    The two-body phase-space factor of moving the pair from the shell it was
+    generated on (the pre-emission dipole mass, m_dip_sp) to the one it ends up
+    on after the photons took their energy (m_sprim = s_Q):
+
+      dPhi_2(s_Q) / dPhi_2(s_pre) = [lambda^1/2(s_Q,m1^2,m2^2)/s_Q]
+                                  / [lambda^1/2(s_pre,m1^2,m2^2)/s_pre],
+
+    i.e. beta(s_Q)/beta(s_pre) for equal masses. The Born event was sampled
+    with dPhi_2 on the pre-emission shell, the physical event lives on the
+    s_Q shell, and ACRAIC and YFS.NLO divide by the crude Born x eikonals x
+    flux. Invisible for light fermions (1 + O(m^2/s_Q)), up to 1.4 for
+    pi+ pi- (gamma) at 0.7 GeV. Part of the photon-scale weight m_wt2 so
+    WEIGHT_MODE jacob carries it too; 1 without photons.
+  */
+  m_shellW = PairPhaseSpace(m_sprim)/PairPhaseSpace(m_dip_sp);
   m_wt2 *= m_shellW;
   MakePair(sqrt(m_sprim), m_dipole[0], m_dipole[1]);
   m_px = m_dipole[0] + m_dipole[1] + m_photonSum;
@@ -830,13 +824,3 @@ double SqLam(double x,double y,double z)
   return abs(x*x+y*y+z*z-2.*x*y-2.*x*z-2.*y*z);
 }
 
-// YFS: N1_PROBE (diagnostic): the pieces of the FSR weight of the last event
-std::string FSR::ProbeLine() const
-{
-  std::ostringstream o; o << std::setprecision(17);
-  o << " massW=" << m_massW << " hideW=" << m_hideW << " wt2=" << m_wt2 << " shellW=" << m_shellW
-    << " yy=" << m_yy << " xfact=" << m_xfact << " sprim=" << m_sprim << " dipsp=" << m_dip_sp
-    << " fsrWeight=" << m_fsrWeight << " nbar=" << m_nbar << " volmc=" << m_volmc
-    << " DelYFS=" << m_DelYFS << " delvol=" << m_delvol << " YFSIR=" << m_YFS_IR;
-  return o.str();
-}

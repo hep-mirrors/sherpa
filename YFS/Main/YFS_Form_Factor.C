@@ -93,7 +93,8 @@ DivArrD YFS_Form_Factor::BVR_full_eps(YFS::Dipole &d,  double Kmax, int mode) {
   const double beta1 = sqrt(1. - sqr(Mas1 / E1));
   const double beta2 = sqrt(1. - sqr(Mas2 / E2));
   const double rho = sqrt(1 - sqr(m12 / p1p2));
-  const double irloop = m_irscale;//p_virt->IRscale();
+  // mu_IR in GeV; BVR_full_eps only feeds printed checks
+  const double irloop(100.);
   const double epsloop = (p_virt?p_virt->Eps_Scheme_Factor({p1,p2}):4*M_PI);
   DivArrD massph(0,-1,0,0,0,0);
   t1 = (p1p2 * A(p1p2, Mas1, Mas2) - 1) * (massph-log(4.*M_PI*sqr(irloop)/4./Kmax/epsloop));
@@ -182,13 +183,11 @@ double YFS_Form_Factor::BVR_full(YFS::Dipole &d, double omega) {
   The exponent region of a dipole at cutoff omega. A final pair's omega is
   sqrt(s')/2 in its own rest frame, where the FSR weight (FSR::YFS_FORM)
   sits on top of B~, so B~ is evaluated there too, not in the post-ISR P
-  frame. YFS: FF_FORMFACTOR_REST_FRAME: false keeps the P frame.
+  frame.
 */
 SoftRegion YFS_Form_Factor::ExponentRegion(const YFS::Dipole &d, double omega) const
 {
-  static const bool ffrest(Settings::GetMainSettings()["YFS"]
-                           ["FF_FORMFACTOR_REST_FRAME"].SetDefault(true).Get<bool>());
-  if (ffrest && d.Type() == dipoletype::final) {
+  if (d.Type() == dipoletype::final) {
     Vec4D p1, p2;
     d.LegsBeforeRadiation(p1, p2);
     return SoftRegion::RestOf(p1 + p2, omega, "pair-X");
@@ -647,36 +646,6 @@ double YFS_Form_Factor::BVirtT(Vec4D p1, Vec4D p2,  double kmax, bool exactir){
 }
 
 
-DivArrD YFS_Form_Factor::BVirtT_eps(YFS::Dipole &d, bool exactir){
-  /*
-    The virtual B of an initial-final dipole in dim. reg.: BVirtT (KKMC's TBvirt, the
-    t-channel form the exponent's IFForFac uses) with its ln(lambda^2) mapped as in
-    BVV_full_eps, ln(lambda^2) -> massph + ln(4 pi mu_IR^2/eps_scheme). BVV_full_eps
-    itself is the s-channel form: its IR coefficient agrees, but its finite part does
-    not, by an amount odd under exchanging the final legs' charges (e+e- -> pi+pi- at
-    0.7 GeV: d sigma/d cos(e-,pi+) tilted by +0.0029, measured 0.0027-0.0028 against
-    KKMC, which uses TBvirt).
-  */
-  Vec4D p1, p2;
-  d.LegsBeforeRadiation(p1, p2);
-  const double m1(d.GetMass(0)), m2(d.GetMass(1));
-  const double M(m1 >= m2 ? m1 : m2), m(m1 >= m2 ? m2 : m1);
-  const double ta(fabs((p1 - p2).Abs2()));
-  const double zeta(1. + M*M/ta);
-  const double irloop(p_virt->IRscale());
-  const double epsloop(p_virt->Eps_Scheme_Factor({p1, p2}));
-  DivArrD massph(0,-1,0,0,0,0);
-  const DivArrD t1(TBvirtIRCoefficient(p1, p2, m1, m2, exactir)
-                   *(massph + log(4.*M_PI*sqr(irloop)/(m*M)/epsloop)));
-  const double rest(0.5*zeta*log(ta*zeta/(m1*m2))
-                    - 0.5*log(ta/m1/m1)*log(ta/m2/m2)
-                    + 0.5*(zeta - 1.0)*log(m/M)
-                    - log(zeta)*(log(ta/(m1*m2)) + 0.5*log(zeta))
-                    + DiLog(1./zeta) - 1.0);
-  return m_alpi*(t1 + rest);
-}
-
-
 double YFS_Form_Factor::BVirtTExactFinite(double t, double m1, double m2) {
   if (m1 < m2) std::swap(m1, m2);
   const double q(sqr(m1 - m2) - t);
@@ -702,8 +671,8 @@ double YFS_Form_Factor::BVirtTExact(const Vec4D &p1, const Vec4D &p2, double m1,
   static bool cited(false);
   if (!cited) {
     cited = true;
-    rpa->gen.AddCitation(1, "The initial-final virtual YFS form factor (YFS: IF_VIRTUAL"
-                         " tchannel_exact) is the closed form of the integral of"
+    rpa->gen.AddCitation(1, "The initial-final virtual YFS form factor"
+                         " is the closed form of the integral of"
                          " \\cite{Yennie:1961ad}, exact for any masses.");
   }
   const double t((p1 - p2).Abs2());
@@ -713,7 +682,7 @@ double YFS_Form_Factor::BVirtTExact(const Vec4D &p1, const Vec4D &p2, double m1,
 
 
 DivArrD YFS_Form_Factor::BVirtTExact_eps(YFS::Dipole &d) {
-  // Same momenta and masses as BVirtT_eps, so the subtraction matches IFForFac.
+  // Same momenta and masses as IFForFac, so the subtraction matches the exponent.
   Vec4D p1, p2;
   d.LegsBeforeRadiation(p1, p2);
   const double m1(d.GetMass(0)), m2(d.GetMass(1));
@@ -735,12 +704,7 @@ double YFS_Form_Factor::IFForFac(YFS::Dipole &d, const SoftRegion &reg){
   ATOOLS::Vec4D p2 = d.GetBornMomenta(0);
   d.SetExpRegion(reg);
   double Breal = BVR_full(reg, p1, p2, p1.Mass(), p2.Mass(), m_photonMass, 0);
-  double Bvirt(0.);
-  switch (m_ifvirtual) {
-  case ifvirtual::tchannel_exact:  Bvirt = BVirtTExact(p1, p2, p1.Mass(), p2.Mass()); break;
-  case ifvirtual::tbvirt_exact_ir: Bvirt = BVirtT(p1, p2, reg.Emin(), true); break;
-  case ifvirtual::tbvirt:          Bvirt = BVirtT(p1, p2, reg.Emin(), false); break;
-  }
+  const double Bvirt(BVirtTExact(p1, p2, p1.Mass(), p2.Mass()));
   return Breal + Bvirt;
 }
 

@@ -254,17 +254,6 @@ double Real_Correction::Calc_R(const ATOOLS::Vec4D_Vector& p)
                <<" cancel="<<METOOLS::Cancel_Probe::s_worst
                <<" gauge="<<gaugedev<<std::endl;
     }
-    static const double softscan(ATOOLS::Settings::GetMainSettings()["YFS"]["SOFT_SCAN"].Get<double>());
-    if (softscan>0.0) {
-      static bool done(false);
-      // only scan points that disagree
-      if (!done && external_real!=0.0 &&
-          std::abs(iR.Nominal()/external_real-1.0)>softscan) {
-        done=true;
-        SoftScan(p);
-        THROW(normal_exit,"SoftScan done.");
-      }
-    }
     if(m_check) p_cmp->CheckAgreement(p, iR.Nominal(), external_real,
                                        m_flavs, p_proc->NIn());
     return m_ifi ? iR.Nominal() : iR.Nominal()*NoIFIRatio(p);
@@ -532,88 +521,3 @@ Cluster_Amplitude *Real_Correction::CreateAmplitude(const ATOOLS::Vec4D_Vector &
   return ampl;
 }
 
-// the largest component change between a point and the amplitude built from it
-static double MaxMomentumChange(const Vec4D_Vector &pn, Cluster_Amplitude *a,
-                                const size_t nin)
-{
-  double dmax(0.0);
-  for (size_t j(0);j<pn.size();++j) {
-    const Vec4D back(j<nin?-a->Leg(j)->Mom():a->Leg(j)->Mom());
-    for (int c(0);c<4;++c)
-      dmax=Max(dmax,std::abs(back[c]-pn[j][c]));
-  }
-  return dmax;
-}
-
-void Real_Correction::SoftScan(const ATOOLS::Vec4D_Vector &p)
-{
-  using namespace ATOOLS;
-  const size_t n(p.size());
-  size_t ig(n-1);
-  for (size_t i(0);i<n;++i) if (m_flavs[i].Kfcode()==22) ig=i;
-  const Vec4D p1(p[0]), p2(p[1]), k0(p[ig]);
-  const double me(m_flavs[0].Mass()), Eb(p1[0]), Eg(k0[0]);
-  if (me<=0.0 || Eg<=0.0) { msg_Error()<<"SoftScan: bad point\n"; return; }
-
-  // hard system: everything outgoing except the photon, held fixed in its own
-  // rest frame so only the photon direction varies.
-  std::vector<Vec4D> hrest;
-  std::vector<size_t> hidx;
-  for (size_t i(2);i<n;++i) if (i!=ig) { hrest.push_back(p[i]); hidx.push_back(i); }
-  const Vec4D Q0(p1+p2-k0);
-  const double sQ0(Q0.Abs2());
-  Poincare cms0(Q0);
-  for (size_t j(0);j<hrest.size();++j) cms0.Boost(hrest[j]);
-
-  const double mth(me/Eb);
-  std::cerr<<"@@@ SCANHEAD Eg="<<Eg<<" me="<<me<<" Eb="<<Eb
-           <<" m/E="<<mth<<" sqrtQ0="<<sqrt(sQ0)<<" nhard="<<hrest.size()
-           <<std::endl;
-  for (int it(0);it<25;++it) {
-    const double th(mth*pow(10.0,-1.0+7.0*it/24.0));  // 0.1 .. 1e6 x m/E
-    const Vec4D k(Eg,Eg*sin(th),0.0,Eg*cos(th));
-    const Vec4D Q(p1+p2-k);
-    const double sQ(Q.Abs2());
-    if (sQ<=0.0) continue;
-    const double sc(sqrt(sQ/sQ0));
-    Vec4D_Vector pn(p);
-    pn[ig]=k;
-    Poincare cms(Q);
-    for (size_t j(0);j<hrest.size();++j) {
-      Vec4D q(hrest[j]*sc);
-      cms.BoostBack(q);
-      pn[hidx[j]]=q;
-    }
-    // eikonal of the two charged initial-state legs, mass terms included
-    const double pk1(p1*k), pk2(p2*k), p12(p1*p2);
-    const double S(2.0*p12/(pk1*pk2)-me*me/(pk1*pk1)-me*me/(pk2*pk2));
-    const double ext(p_real_me?Calc_External(pn):0.0);
-    Cluster_Amplitude *a(CreateAmplitude(pn));
-    const double cx(p_proc->Differential
-                    (*a,Variations_Mode::nominal_only,128+2+1).Nominal());
-    const double dmax(MaxMomentumChange(ToProcessOrder(pn), a, p_proc->NIn()));
-    if (dmax>0.0)
-      std::cerr<<"@@@ MOMCHANGE thr="<<th/mth<<" max|dp|="<<dmax<<std::endl;
-    a->Delete();
-    // Same event rigidly rotated off the beam axis: the physics is invariant, so a
-    // failure that survives is structural, not an axis-aligned numerics artefact.
-    const double ca(cos(0.6)), sa(sin(0.6));
-    Vec4D_Vector pr(pn);
-    for (size_t j(0);j<pr.size();++j)
-      pr[j]=Vec4D(pn[j][0],ca*pn[j][1]+sa*pn[j][3],pn[j][2],
-                  -sa*pn[j][1]+ca*pn[j][3]);
-    const double extr(p_real_me?Calc_External(pr):0.0);
-    Cluster_Amplitude *ar(CreateAmplitude(pr));
-    const double cxr(p_proc->Differential
-                     (*ar,Variations_Mode::nominal_only,128+2+1).Nominal());
-    ar->Delete();
-    std::cerr<<std::setprecision(12)<<"@@@ ROT thr="<<th/mth
-             <<" int="<<cx<<" introt="<<cxr<<" extrot/ext="<<(ext?extr/ext:0.0)
-             <<std::setprecision(6)<<std::endl;
-    std::cerr<<std::setprecision(12)
-             <<"@@@ SCAN thr="<<th/mth<<" th="<<th<<" S="<<S
-             <<" int="<<cx<<" ext="<<ext
-             <<" int/S="<<cx/S<<" ext/S="<<ext/S
-             <<std::setprecision(6)<<std::endl;
-  }
-}

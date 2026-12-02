@@ -16,7 +16,6 @@
 #include "ATOOLS/Org/Scoped_Settings.H"
 #include "ATOOLS/Math/MathTools.H"
 #include "ATOOLS/Org/Run_Parameter.H"
-#include "MODEL/Main/Model_Base.H"
 
 #include <iomanip>
 #include <iostream>
@@ -29,11 +28,9 @@ namespace {
 
   Settings &Main() { return Settings::GetMainSettings(); }
 
-  //! the coupling of delta_f: alpha(0) as YFS reads it, or the model's
-  double Beta02Alpha(beta02alpha::code which)
+  //! the coupling of delta_f: alpha(0) as YFS reads it
+  double Beta02Alpha()
   {
-    if (which == beta02alpha::loop)
-      return MODEL::s_model->ScalarConstant("alpha_QED");
     return 1./Main()["YFS"]["1/ALPHAQED(0)"].SetDefault(137.03599976).Get<double>();
   }
 
@@ -43,16 +40,10 @@ namespace {
 void NLO_Base::InitBeta02()
 {
   Beta02_Config shared;
-  shared.pairs = Main()["YFS"]["BETA0_2_PAIRS"].Get<beta02pairs::code>();
-  shared.crossedvertex = Main()["YFS"]["BETA0_2_CROSSED_VERTEX"].Get<beta02vertex::code>();
-  shared.cross = Main()["YFS"]["BETA0_2_CROSS"].Get<bool>();
-  shared.weak  = Main()["YFS"]["BETA0_2_WEAK_PRODUCT"].Get<bool>();
-  shared.wsquare = Main()["YFS"]["BETA0_2_W_SQUARE"].Get<bool>();
   shared.vpinsertions = Main()["YFS"]["BETA0_2_VP_INSERTIONS"].Get<beta02vp::code>();
   shared.vphadrons = Main()["YFS"]["BETA0_2_VP_HADRONS"].Get<beta02vphad::code>();
   shared.higher = Main()["YFS"]["BETA0_2_HIGHER"].Get<beta02higher::code>();
-  shared.alpha = Beta02Alpha(Main()["YFS"]["BETA0_2_ALPHA"].Get<beta02alpha::code>());
-  shared.imc   = Main()["ACRAIC"]["VIRT_HEL_IM_C"].SetDefault(0.5).Get<double>();
+  shared.alpha = Beta02Alpha();
   m_b02acraic = m_b02nlo = shared;
   m_b02acraic.mode = Main()["ACRAIC"]["BETA0_2"].Get<beta02::code>();
   m_b02nlo.mode  = Main()["YFS"]["BETA0_2"].Get<beta02::code>();
@@ -79,9 +70,9 @@ void NLO_Base::InitBeta02()
                        " two-loop massive form factor of \\cite{Penin:2005eh}.");
   msg_Info()<<"YFS: BETA0_2 (YFS.NLO): "<<Beta02Describe(m_b02nlo)<<"\n"
             <<"ACRAIC: BETA0_2 (ACRAIC): "<<Beta02Describe(m_b02acraic)<<std::endl;
-  if (Main()["YFS"]["BETA0_2_MUE_BOXES"].Get<beta02mueboxes::code>() == beta02mueboxes::photonic)
-    msg_Info()<<"YFS: BETA0_2_MUE_BOXES photonic: l e -> l e two-loop remainder D(s, t),"
-              <<" tabulated from the matrix element of arXiv:2212.06481 (two_loop only)"<<std::endl;
+  if (m_b02acraic.mode == beta02::two_loop || m_b02nlo.mode == beta02::two_loop)
+    msg_Info()<<"YFS: BETA0_2 two_loop: l e -> l e two-loop remainder D(s, t),"
+              <<" tabulated from the matrix element of arXiv:2212.06481"<<std::endl;
 }
 
 
@@ -91,22 +82,19 @@ void NLO_Base::BuildBeta02()
   if (!(m_b02acraic.On() || m_b02nlo.On()) || m_born == 0. || IsBad(m_oneloop))
     return;
   m_b02 = PhotonicFactors(m_flavs, m_plab, m_b02acraic, 2);
-  static const bool boxes(Main()["YFS"]["BETA0_2_BOXES"].Get<bool>());
-  if (boxes && m_b02.ok && (m_b02acraic.mode == beta02::two_loop ||
-                            m_b02nlo.mode == beta02::two_loop))
+  const bool twoloop(m_b02acraic.mode == beta02::two_loop
+                     || m_b02nlo.mode == beta02::two_loop);
+  if (m_b02.ok && twoloop)
     AddPhotonicTwoLoopBoxes(m_b02, m_flavs, m_plab, m_b02acraic.alpha);
   // l e -> l e: the photonic two-loop remainder beyond the vertices (into boxavg)
-  static const beta02mueboxes::code mue(Main()["YFS"]["BETA0_2_MUE_BOXES"]
-                                        .Get<beta02mueboxes::code>());
-  if (mue == beta02mueboxes::photonic && m_b02.ok &&
-      (m_b02acraic.mode == beta02::two_loop || m_b02nlo.mode == beta02::two_loop)) {
+  if (m_b02.ok && twoloop) {
     switch (AddMuEPhotonicTwoLoop(m_b02, m_flavs, m_plab, m_b02acraic.alpha)) {
     case MuEBox::not_mue: break;
     case MuEBox::applied: ++m_mue_applied; break;
     case MuEBox::below_power: ++m_mue_power; break;
     case MuEBox::outside_s:
       if (m_mue_outside_s++ == 0)
-        msg_Error()<<"YFS: BETA0_2_MUE_BOXES: s = "<<(m_plab[0] + m_plab[1]).Abs2()
+        msg_Error()<<"YFS: BETA0_2 two_loop, l e -> l e remainder: s = "<<(m_plab[0] + m_plab[1]).Abs2()
                    <<" GeV^2 for "<<m_flavs[0]<<" "<<m_flavs[1]<<" is outside the"
                    <<" table's s/M^2 range (Beta0_2_Boxes_MuE_Table.H): not applied"
                    <<" there, counted in the end-of-run report."<<std::endl;
@@ -114,30 +102,22 @@ void NLO_Base::BuildBeta02()
     }
   }
   // e+e- -> gamma gamma: the AGT two-loop hard function on top of two_loop
-  static const bool diphoton(Main()["YFS"]["BETA0_2_DIPHOTON"].Get<bool>());
-  double daa(0.);
-  static long aawarn(0);
-  if (diphoton && m_b02.ok && (m_b02acraic.mode == beta02::two_loop ||
-                               m_b02nlo.mode == beta02::two_loop)) {
+  if (m_b02.ok && twoloop) {
     // the hard function comes from the double-virtual provider
     // (NLO_Part with M, VV_Generator: Internal)
     PHASIC::Virtual_ME2_Base *vv(p_vv != NULL ? p_vv->p_loop_me.get() : NULL);
     static const double powercut(Main()["YFS"]["BETA0_2_DIPHOTON_POWER_CUT"]
                                  .SetDefault(1e-3).Get<double>());
     bool provided(false), skipped(false);
-    daa = AddPhotonicTwoLoopDiphoton(m_b02, vv, m_plab, m_b02acraic.alpha,
-                                     m_flavs[0].Mass(), powercut, provided, skipped);
+    AddPhotonicTwoLoopDiphoton(m_b02, vv, m_plab, m_b02acraic.alpha,
+                               m_flavs[0].Mass(), powercut, provided, skipped);
     if (provided) { ++m_b02aa_n; if (skipped) ++m_b02aa_skip; }
-    if (daa != 0. && !(m_b02acraic.weak && m_b02nlo.weak) && aawarn++ == 0)
-      msg_Error()<<METHOD<<"(): YFS: BETA0_2_DIPHOTON assumes"
-                 <<" BETA0_2_WEAK_PRODUCT true; the photonic delta_f w of"
-                 <<" e+e- -> gamma gamma is missing.\n";
     static long novv(0);
     if (!provided && m_flavs.size() == 4 && m_flavs[2].IsPhoton()
         && m_flavs[3].IsPhoton() && novv++ == 0)
       msg_Error()<<METHOD<<"(): e+e- -> gamma gamma with BETA0_2 two_loop but"
                  <<" no VV_Generator: Internal double virtual (NLO_Part with M):"
-                 <<" the two-loop hard function (BETA0_2_DIPHOTON) is not added.\n";
+                 <<" the two-loop hard function is not added.\n";
   }
   if (!m_b02.ok) {
     if (m_b02_fail++ == 0)
@@ -274,7 +254,7 @@ void NLO_Base::ReportBeta02()
   if (mpi->Size() > 1) mpi->Allreduce(mb, 3, MPI_DOUBLE, MPI_SUM);
 #endif
   if (mb[0] + mb[1] + mb[2] > 0.)
-    msg_Out()<<"BETA0_2_MUE_BOXES: l e -> l e remainder applied on "<<(long)mb[0]
+    msg_Out()<<"BETA0_2 two_loop: l e -> l e remainder applied on "<<(long)mb[0]
              <<" events; not applied on "<<(long)mb[1]<<" outside the table's s range and "
              <<(long)mb[2]<<" below -t = 100 m_e^2.\n";
 }

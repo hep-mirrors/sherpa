@@ -37,7 +37,7 @@ namespace YFS {
     double beta11() const { return m_beta11; }
 
     // The soft / unstable / zero-amplitude flags belong here, but the
-    // counters they would feed (m_softRV, m_rvUnstable, m_zero_real_amp)
+    // counters they would feed (m_softRV, m_zero_real_amp)
     // still live on NLO_Base. Added when those move, not before.
 
   private:

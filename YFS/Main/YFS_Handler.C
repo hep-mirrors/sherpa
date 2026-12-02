@@ -8,7 +8,6 @@
 #include "ATOOLS/Org/MyStrStream.H"
 #include <set>
 #include "YFS/Main/YFS_Weight_Builder.H"
-#include "YFS/Main/YFS_Generation_Probe.H"
 #include "BEAM/Main/Beam_Base.H"
 #include "YFS/Main/ISR.H"
 
@@ -38,7 +37,6 @@ YFS_Handler::YFS_Handler()
             " which the photon splitter does not handle.");
     RefuseUnweightedWithoutIntegratedNLO();
     m_rmode = 0;
-    m_negskip = 0;
     rpa->gen.AddCitation(1,"The automation of YFS ISR is published in  \\cite{Krauss:2022ajk}. Which is based on \\cite{Jadach:1988gb}");
   }
 }
@@ -70,18 +68,6 @@ YFS_Handler::~YFS_Handler()
                <<m_acrv_nom1<<", matched to an initial-state photon (hybrid: not used) "
                <<m_acrv_isr<<std::endl;
     const Acraic_Stats &cs(m_acraicstats);
-    if (cs.m_cmp_n > 0)
-      msg_Out()<<"YFS ACRAIC_Compare over "<<cs.m_cmp_n<<" points, ACRAIC vs the "
-               <<"external providers (relative difference, mean / worst):\n"
-               <<"    virtual  "<<cs.m_vsum/cs.m_cmp_n<<" / "<<cs.m_vworst<<"\n"
-               <<"    real     "<<cs.m_rsum/cs.m_cmp_n<<" / "<<cs.m_rworst<<"\n"
-               <<"    total    "<<cs.m_tsum/cs.m_cmp_n<<" / "<<cs.m_tworst<<std::endl;
-    if (!m_fsrfail.empty()) {
-      msg_Out()<<"YFS FSR failure statistics (YFS: FSR_FAILURE_STATS), "
-               <<m_fsrtrials<<" CalculateFSR trials:\n";
-      for (const auto &f : m_fsrfail)
-        msg_Out()<<"    "<<f.second<<"  "<<f.first<<"\n";
-    }
     if (cs.m_oen > 0)
       msg_Debugging()<<"YFS: ACRAIC supplied the O(alpha) weight on "
                <<cs.m_oen<<" events; mean (ACRAIC factor)/(EEX factor) = "
@@ -89,27 +75,10 @@ YFS_Handler::~YFS_Handler()
                <<(cs.m_bad ? " ("+ATOOLS::ToString(cs.m_bad)
                              +" events fell back to EEX)" : "")
                <<std::endl;
-    if(m_negskip!=0){
-      msg_Debugging()<<"Total Events Skipped: "<<m_negskip<<std::endl;
-    }
-    if(m_regcheck_zero > 0)
-      msg_Out()<<"YFS: SOFT_REGION_CHECK (this rank): "<<m_regcheck_zero
-               <<" events skipped, ISR photon below K_min (weight zero)"<<std::endl;
-    for (int w(0); w < 2; ++w)
-      if(m_regcheck_n[w] > 0)
-        msg_Out()<<"YFS: SOFT_REGION_CHECK (this rank, "<<(w ? "FSR" : "ISR")<<"): "
-                 <<m_regcheck_bad[w]<<" of "<<m_regcheck_n[w]
-                 <<" photons handed to ACRAIC lie inside the common soft region (E_P < IR_CUTOFF/2);"
-                 <<" smallest E_P/Emin = "<<m_regcheck_min[w]<<std::endl;
     if(m_nonfinite!=0)
       msg_Debugging()<<"YFS (this rank): "<<m_nonfinite<<" events with a non-finite weight, "
                <<"set to zero"<<std::endl;
-    if(m_ifireal && p_dipoles && p_dipoles->IFIClipped()!=0){
-      msg_Debugging()<<"IFI real reweight: "<<p_dipoles->IFIClipped()
-               <<" photon factors clamped to ["<<p_dipoles->IFIRClip()
-               <<", "<<1./p_dipoles->IFIRClip()<<"]"<<std::endl;
-    }
-    if(m_ifireal && p_nlo && p_nlo->m_ifi_n>0){
+    if(m_ifi && p_nlo && p_nlo->m_ifi_n>0){
       const double mean = p_nlo->m_ifi_sum/p_nlo->m_ifi_n;
       const double var  = p_nlo->m_ifi_sum2/p_nlo->m_ifi_n - mean*mean;
       msg_Debugging()<<"IFI real restoration: n="<<p_nlo->m_ifi_n
@@ -128,7 +97,7 @@ YFS_Handler::~YFS_Handler()
                  <<"  residue="<<(rr-ee)<<std::endl;
       }
     }
-    if(m_ifireal && p_nlo && p_nlo->m_ifi_eligible>0){
+    if(m_ifi && p_nlo && p_nlo->m_ifi_eligible>0){
       msg_Debugging()<<"IFI real restoration skipped on "
                <<(p_nlo->m_ifi_skip_emin+p_nlo->m_ifi_skip_momcons
                   +p_nlo->m_ifi_skip_unusable+p_nlo->m_ifi_skip_other)
@@ -490,17 +459,6 @@ bool YFS_Handler::IIDipoleIsCurrent() {
 bool YFS_Handler::MakeYFS(ATOOLS::Vec4D_Vector &p)
 {
   Reset();
-  Generation_Probe &probe(Generation_Probe::Get());
-  const Vec4D beam_a(p[0]), beam_b(p[1]);
-  if (probe.On()) {
-    probe.SetKinematics(1. - m_sp/(p[0] + p[1]).Abs2(), beam_a, beam_b, Vec4D());
-    probe.Record(Generation_Probe::Stage::make_yfs);
-  }
-  if (!ExchangeLinesPassTMin(m_ev.m_bornMomenta)) {
-    CountFSRFailure("MakeYFS: reduced Born |t| < EXCHANGE_T_MIN");
-    m_ev.m_yfsweight = 0.0;
-    return false;
-  }
   SetEventS((p[0] + p[1]).Abs2());
   if (m_isrinital || !IIDipoleIsCurrent()) {
     p_dipoles->MakeDipolesII(m_flavs, m_ev.m_plab, m_ev.m_bornMomenta);
@@ -518,7 +476,6 @@ bool YFS_Handler::MakeYFS(ATOOLS::Vec4D_Vector &p)
     m_sp = m_s;
   }
   if ( m_v > m_vmax ) {
-    CountFSRFailure("MakeYFS: v > vmax");
     m_ev.m_yfsweight = 0.0;
     return false;
   }
@@ -526,17 +483,10 @@ bool YFS_Handler::MakeYFS(ATOOLS::Vec4D_Vector &p)
   // NO_PHOTON_REGION point: v = 0 exactly is the no-photon point, not a rejection
   if (m_v <= m_deltacut && m_mode!=yfsmode::fsr &&
       !(m_nophoton == nophotonregion::point && m_v == 0.)) { // correction weight included in Generate photon
-    CountFSRFailure("MakeYFS: v <= deltacut");
     Reset();
     return false;
   }
-  if (!CalculateISR()) { CountFSRFailure("CalculateISR false"); return 0; }
-  if (probe.On()) {
-    // total photon momentum from the lab beams before and after the emissions
-    const Vec4D ksum(beam_a + beam_b - m_ev.m_plab[0] - m_ev.m_plab[1]);
-    probe.SetKinematics(m_v, beam_a, beam_b, ksum);
-    probe.Record(Generation_Probe::Stage::isr_done);
-  }
+  if (!CalculateISR()) return 0;
   m_ev.m_FSRPhotons.clear();
   CalculateWWForm();
   CalculateCoulomb();
@@ -591,24 +541,6 @@ void YFS_Handler::MakeACRAIC() {
     p_acraic->SetISRPhotons(m_ev.m_ISRPhotons);
     if (HasFSR()) p_acraic->SetFSRPhotons(m_ev.m_FSRPhotons);
 
-    static const bool regcheck(Settings::GetMainSettings()["YFS"]["SOFT_REGION_CHECK"]
-                               .SetDefault(false).Get<bool>());
-    
-    if (regcheck && p_isr && p_isr->GetCut() == 0) ++m_regcheck_zero;
-    else if (regcheck && m_ev.m_bornMomenta.size() >= 2) {
-      const SoftRegion common(SoftRegion::RestOf(m_ev.m_bornMomenta[0] + m_ev.m_bornMomenta[1],
-                                                 0.5*sqrt(m_s)*m_isrcut, "P"));
-      auto check = [&](const Vec4D_Vector &ks, int w) {
-        for (const Vec4D &k : ks) {
-          const double r(common.PhotonEnergy(k)/common.Emin());
-          ++m_regcheck_n[w];
-          m_regcheck_min[w] = std::min(m_regcheck_min[w], r);
-          if (r < 1. - 1e-9) ++m_regcheck_bad[w];
-        }
-      };
-      check(m_ev.m_ISRPhotons, 0);
-      if (HasFSR()) check(m_ev.m_FSRPhotons, 1);
-    }
     p_acraic->SetBornMomenta(m_ev.m_bornMomenta);
     p_acraic->SetISRFormFactor(m_ev.m_formfactor);
 
@@ -624,15 +556,9 @@ void YFS_Handler::MakeACRAIC() {
 }
 
 bool YFS_Handler::SetACRAICWStageGroups() {
-  if (!p_acraic || !p_acraic->WStagesRequested()) return false;
+  if (!p_acraic) return false;
   const DipoleSet::WWLegs w(DipoleSet::FindWW(m_flavs, m_ev.m_plab));
   if (!w.ok) return false;
-  if (p_acraic->WStagesMode() == tristate::automatic) {
-    // auto: the pole scheme's own window, both W's near the pole
-    const double MW(Flavour(kf_Wplus).Mass()), GW(Flavour(kf_Wplus).Width());
-    if (GW > 0. && (fabs(w.wm.Mass() - MW)/GW > m_resonace_max
-                    || fabs(w.wp.Mass() - MW)/GW > m_resonace_max)) return false;
-  }
   std::vector<Acraic_Base::StageGroup> groups(2);
   groups[0].externalLegs       = {(int)w.lp};
   groups[0].resonanceDaughters = {(int)w.lp, (int)w.np};
@@ -742,7 +668,6 @@ bool YFS_Handler::CalculateFSR(Vec4D_Vector & p) {
   m_ev.m_plab=p;
   CreatMomentumMap();
   if (m_mode != yfsmode::fsr && !BornPhotonsPassReducedBeamAngle(p)) {
-    CountFSRFailure("CalculateFSR: Born photon inside BORN_PHOTON_REDUCED_ANGLE");
     m_ev.m_yfsweight = 0.0;
     Reset();
     return false;
@@ -755,12 +680,6 @@ bool YFS_Handler::CalculateFSR(Vec4D_Vector & p) {
     Vec4D_Vector ifmom(m_ev.m_plab);
     ifmom[0] = m_ev.m_bornMomenta[0];
     ifmom[1] = m_ev.m_bornMomenta[1];
-    if (!ExchangeLinesPassTMin(ifmom)) {
-      CountFSRFailure("CalculateFSR: initial-final |t| < EXCHANGE_T_MIN");
-      m_ev.m_yfsweight = 0.0;
-      Reset();
-      return false;
-    }
     p_dipoles->MakeDipolesIF(m_flavs, ifmom, ifmom);
   }
   Vec4D_Vector polemom(m_ev.m_plab);
@@ -770,33 +689,26 @@ bool YFS_Handler::CalculateFSR(Vec4D_Vector & p) {
   }
   p_dipoles->MakeDipolesPole(m_flavs, polemom, polemom);
   YFS::DipoleView ffdip(p_dipoles->GetDipoleFF());
-  ++m_fsrtrials;
   std::map<size_t, Vec4D> recordonly;
   for (auto Dip = ffdip.begin(); Dip != ffdip.end(); ++Dip) {
     if(!Dip->IsResonance()) continue;
     const YFS::EmissionResult res(
         Dip->GenerateEmissions(p_isr.get(), p_fsr.get(), m_born, m_v, m_ev.m_fsrphotonsforME));
-    const std::string dname(Dip->GetFlav(0).IDName()+","+Dip->GetFlav(1).IDName());
     switch (res.fail) {
     case YFS::EmissionResult::Failure::initialize:
-      CountFSRFailure("initialize ("+dname+")");
       Reset();
       return false;
     case YFS::EmissionResult::Failure::makefsr:
-      CountFSRFailure("makefsr cut "+ToString((int)p_fsr->Cut())+" ("+dname+")");
       Reset();
       if (m_fsr_debug) p_debug->FillHist(m_ev.m_plab, p_isr.get(), p_fsr.get());
       return false;
     case YFS::EmissionResult::Failure::masswgt:
-      CountFSRFailure("mass weight ("+dname+")");
       m_fsrWeight = 0;
       if (m_fsr_debug) p_debug->FillHist(m_ev.m_plab, p_isr.get(), p_fsr.get());
       return false;
     case YFS::EmissionResult::Failure::formfactor:
-      CountFSRFailure("form factor ("+dname+")");
       return false;
     case YFS::EmissionResult::Failure::none:
-      if (res.weight == 0.) CountFSRFailure("zero weight ("+dname+")");
       break;
     }
     m_ev.m_photonSumFSR = res.photon_sum;
@@ -807,7 +719,6 @@ bool YFS_Handler::CalculateFSR(Vec4D_Vector & p) {
       // the radiating dipole is the W pair, which is not in the event record
       // (Left()/Right() are the decay leptons): carry the recoil to the four fermions
       if (!p_dipoles->ApplyPoleRecoil(m_ev.m_plab)) {
-        CountFSRFailure("pole recoil");
         Reset();
         return false;
       }
@@ -857,7 +768,6 @@ bool YFS_Handler::CalculateFSR(Vec4D_Vector & p) {
     phys[0] = m_ev.m_bornMomenta[0];
     phys[1] = m_ev.m_bornMomenta[1];
     if (!ExchangeLinesPassTMin(phys, m_exchange_tmin_final)) {
-      CountFSRFailure("CalculateFSR: physical |t| < EXCHANGE_T_MIN_FINAL");
       m_ev.m_yfsweight = 0.0;
       Reset();
       return false;
@@ -865,11 +775,9 @@ bool YFS_Handler::CalculateFSR(Vec4D_Vector & p) {
   }
   // get all photons
   m_ev.m_FSRPhotons.clear();
-  m_ev.m_fsrphotonsforME.clear();
   // Rebuilt in full here rather than appended to, so a re-entered
   // CalculateFSR cannot leave last trial's photons behind.
   m_ev.m_photons.clear();
-  m_ev.m_me_photons.clear();
   if (p_dipoles->HasDipoleII())
     for (const Vec4D &k : m_ev.m_ISRPhotons)
       m_ev.m_photons.push_back(YFS::Photon(k, &p_dipoles->GetDipoleII()));
@@ -879,19 +787,12 @@ bool YFS_Handler::CalculateFSR(Vec4D_Vector & p) {
       m_ev.m_FSRPhotons.push_back(k);
       m_ev.m_photons.push_back(YFS::Photon(k, &*Dip));
     }
-    for(auto &k: Dip->GetMEPhotons()) {
-      m_ev.m_fsrphotonsforME.push_back(k);
-      m_ev.m_me_photons.push_back(YFS::Photon(k, &*Dip));
-    }
   }
   if (!PhotonResolutionPasses()) {
-    CountFSRFailure("CalculateFSR: photon resolution (RESOLVED_PHOTON_E/ANGLE)");
     m_ev.m_yfsweight = 0.0;
     Reset();
     return false;
   }
-  CountFSRFailure("CalculateFSR completed");
-  Generation_Probe::Get().Record(Generation_Probe::Stage::fsr_done);
   return true;
 }
 
@@ -952,12 +853,6 @@ bool YFS_Handler::PhotonResolutionPasses() const {
   return true;
 }
 
-void YFS_Handler::CountFSRFailure(const std::string &what) {
-  static const bool on(ATOOLS::Settings::GetMainSettings()["YFS"]
-                       ["FSR_FAILURE_STATS"].SetDefault(0).Get<int>() != 0);
-  if (on) ++m_fsrfail[what];
-}
-
 bool YFS_Handler::WPairMomenta(const Vec4D_Vector &p, Vec4D &wp, Vec4D &wm) const {
   auto partner = [](const Flavour &a, const Flavour &b) {
     if (a.IsAnti() == b.IsAnti()) return false;
@@ -998,8 +893,7 @@ void YFS_Handler::CalculateCoulomb() {
   if (m_coulombho != coulombho::none) {
     Vec4D wp, wm;
     if (WPairMomenta(m_ev.m_plab, wp, wm))
-      m_ev.m_coulho = p_coulomb->HigherOrderWeight((wp + wm).Abs2(), wp.Abs2(), wm.Abs2(),
-                                                   m_coulombho == coulombho::second ? 1 : 2);
+      m_ev.m_coulho = p_coulomb->HigherOrderWeight((wp + wm).Abs2(), wp.Abs2(), wm.Abs2());
     if (IsBad(m_ev.m_coulho)) m_ev.m_coulho = 1.;
   }
   if (!m_coulomb) return;
@@ -1054,8 +948,14 @@ namespace {
 
 void YFS_Handler::GenerateWeight() {
   if (LeptonHadron()) { GenerateLeptonHadronWeight(); return; }
-  // YFS: WEIGHT_PER_POINT: once per phase-space point (m_ev is renewed in SetBornMomenta)
-  if (m_weightperpoint && m_ev.m_weightmade) return;
+  /*
+    Once per phase-space point (m_ev is renewed in SetBornMomenta): later calls at
+    the same point (the subevents of an MC@NLO real, the DADS terms, the local K
+    factor) reuse it. ACRAIC samples the photon helicities, so a weight made again
+    per subevent gives the real and its subtraction terms different weights and
+    R - D no longer cancels.
+  */
+  if (m_ev.m_weightmade) return;
   if (p_underlying) GenerateWeightOnUnderlyingBorn();
   else p_weights->GenerateWeight();
   m_ev.m_weightmade = true;

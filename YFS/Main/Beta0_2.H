@@ -8,7 +8,7 @@
   for ACRAIC). With the IR-finite one-loop factor split as delta = delta_f + w
   (delta_f photonic, w the rest),
 
-    delta^(2) = (1/2) delta_f^2 + delta_f w + NLL  [+ C L + K per vertex pair]
+    delta^(2) = (1/2) delta_f^2 + delta_f w + (1/2) w^2 + NLL  [+ C L + K per vertex pair]
 
     delta_f = sum_{i<j} f_ij ,   f_ij = K_ij - i Im K_ij (c - 1/2) ,
     K_ij    = (alpha/2pi) (-Z_i Z_j) [C^A_nu(s_ij) - 1] ,
@@ -17,13 +17,14 @@
     c_NLL   = 3/32 - (3/4) zeta_2 + (3/2) zeta_3 ,
 
   Z_i = theta_i Q_i (+1 incoming, -1 outgoing), s_ij = (p_i +- p_j)^2 and
-  c = ACRAIC: VIRT_HEL_IM_C; the c dependence cancels in |delta|^2 +
+  c = IR_IMAG_PHASE_C; the c dependence cancels in |delta|^2 +
   2 Re delta^(2). The bracket is BETA0_2 two_loop, the rest of the massive
   form factor at leading power (hep-ph/0508127 eq. 21), L = ln(Q^2/m^2),
   C = c_NLL, K = 11/8 + 17 pi^2/32 - 9/4 zeta_3 - 2 pi^4/45 - pi^2 ln2/2.
-  A vertex pair is a same-side f fbar pair, or one flavour in and out with
-  Q^2 = -t > 100 m^2 when there is no same-side pair. The two-loop boxes are
-  in Beta0_2_Boxes.H. Photonic only; alpha is YFS: BETA0_2_ALPHA.
+  A vertex pair is a same-side f fbar pair, or one flavour in and out through
+  a space-like 2 -> 2 when there is no same-side pair (the exact massive
+  vertex of Beta0_2_Vertex.H at any -t). The two-loop boxes are in
+  Beta0_2_Boxes.H. Photonic only, at alpha(0).
 */
 
 #include "ATOOLS/Math/MyComplex.H"
@@ -36,6 +37,13 @@
 
 namespace YFS {
 
+  /*!
+    The phase-convention constant c of the imaginary IR term of the one-loop
+    factors, delta_f and the helicity virtual alike (NLO_LoopHelicity.C).
+    Physical results do not depend on it at O(alpha^2).
+  */
+  constexpr double IR_IMAG_PHASE_C = 0.5;
+
   //! c_NLL = 3/32 - (3/4) zeta_2 + (3/2) zeta_3
   double Beta02NLLCoefficient();
   //! C + K, in (alpha/pi)^2 Q^4
@@ -47,16 +55,6 @@ namespace YFS {
   //! The settings of one column's beta_0^(2).
   struct Beta02_Config {
     beta02::code      mode  = beta02::none;
-    beta02pairs::code pairs = beta02pairs::all;
-    //! the two-loop vertex constant of a line through a space-like 2 -> 2
-    beta02vertex::code crossedvertex = beta02vertex::exact;
-    //! (1/2)(sum_d f_d)^2 (true) or sum_d (1/2) f_d^2 (false, as KKMC's CEEX2)
-    bool   cross = true;
-    //! the delta_f w product
-    bool   weak  = true;
-    //! (1/2) w^2: w exponentiated together with delta_f, so that
-    //! delta^(2) = delta^2/2 + the logarithmic two-loop terms (BETA0_2_W_SQUARE)
-    bool   wsquare = true;
     //! lepton-loop insertions in the internal photons (BETA0_2_VP_INSERTIONS)
     beta02vp::code vpinsertions = beta02vp::none;
     //! the hadronic loop in the same internal photons (BETA0_2_VP_HADRONS)
@@ -64,10 +62,8 @@ namespace YFS {
     //! two_loop beyond O(alpha^2): the higher orders of exp(delta_f)(1 + NLL)
     //! (BETA0_2_HIGHER)
     beta02higher::code higher = beta02higher::none;
-    //! the coupling of f_ij and the NLL
+    //! the coupling of f_ij and the NLL, alpha(0)
     double alpha = 0.;
-    //! ACRAIC: VIRT_HEL_IM_C
-    double imc   = 0.5;
     inline bool On() const { return mode != beta02::none; }
   };
 
@@ -86,7 +82,7 @@ namespace YFS {
     std::vector<std::vector<int> > boxhel;
     std::vector<Complex> boxd2;
     double boxavg = 0.;
-    //! l e -> l e photonic two-loop remainder D (BETA0_2_MUE_BOXES), also in boxavg
+    //! l e -> l e photonic two-loop remainder D (BETA0_2 two_loop), also in boxavg
     double muebox = 0.;
     //! D was applied: it holds the whole mixed-class two loop, so two_loop leaves
     //! out the NLL terms of the pairs across the two lines
@@ -109,9 +105,7 @@ namespace YFS {
 
   /*!
     KKMC's two-loop vertex factor from F1 = (alpha/pi) Q^2 cL/2:
-      ll:       F1 + F1^2/2
-      llnll:    ll + 2 c_NLL (alpha/pi) Q^2 F1
-      exp:      exp(F1) (1 + 2 c_NLL (alpha/pi) Q^2 F1) - 1
+      llnll:    F1 + F1^2/2 + 2 c_NLL (alpha/pi) Q^2 F1
       two_loop: llnll + (alpha/pi)^2 Q^4 (C + K)
   */
   Complex Beta02VertexFactor(const Complex &F1, double alpha, double Q2,

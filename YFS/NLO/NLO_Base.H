@@ -37,7 +37,7 @@ typedef std::map<std::string, std::unique_ptr<ATOOLS::Histogram> > histograms1d;
 
 /*!
   ACRAIC: REAL_VIRTUAL helicity - one RV photon's per-helicity remainder,
-  from the (n+1)-point loop call of RV_MODE remainder
+  from the (n+1)-point loop call of the real-virtual remainder
   (NLO_Base::BuildRealVirtualHelicityFactors), read by ACRAIC
   (Acraic_Base::RealVirtualHelicityToAcraic).
 */
@@ -69,13 +69,13 @@ class NLO_Base : YFS_Base {
 public:
   //! This event's s, forwarded to the dipoles and form factor NLO_Base owns.
   void SetS(const double s) override;
-  // subloc/subb seen by the IFI_Real restoration (diagnostic sums).
+  // subloc/subb seen by the IF real restoration (diagnostic sums).
   long   m_ifi_n = 0;
   double m_ifi_sum = 0., m_ifi_min = 1e300, m_ifi_max = -1e300, m_ifi_sum2 = 0.;
   // prod_i subloc(k_i)/subb(k_i) over one event's photons.
   double m_ifi_prod = 1.;
   // B (m_ifi_prod - 1) of the last CalculateReal(): what the IF ratios add to the
-  // real sum (0 without IFI_Real); see YFS_Handler.
+  // real sum (0 without IFI); see YFS_Handler.
   double m_real_ifi_soft = 0.;
   // Photons of the real sum above IFIOmega(), and those whose IF factor stayed 1, by reason.
   long m_ifi_eligible = 0, m_ifi_skip_emin = 0, m_ifi_skip_momcons = 0,
@@ -118,35 +118,23 @@ public:
   histograms1d m_histograms1d;
   ATOOLS::Momenta_Stretcher m_stretcher;
 
-  double m_evts, m_recola_evts, m_real,m_ravg, m_rv, m_rvsub, m_eikeex, m_subloc;
+  double m_evts, m_real,m_ravg, m_eikeex, m_subloc;
   // Contributions of the hardest photon (*_hard1) and of the two hardest (*_hard2),
   // captured while the real, RV and RR sums run, to report the matching truncated
   // to 1 or 2 photons.
   double m_real_hard1, m_rv_hard1, m_rr_hard2;
   /*
-    The last CalculateReal(k, raw)'s per-photon conventions: flux, subtraction
-    eikonal and denominator (the crude) of tot = (r flux - subloc B/resc)/denominator,
-    read by the double real's beta_2 subtraction.
+    The last CalculateReal(k, raw)'s subtraction eikonal and denominator (the
+    crude) of tot = (r flux - subloc B/resc)/denominator, read by the double
+    real (RRPhotonInfo).
   */
-  double m_lastflux = 1., m_lastsubloc = 0., m_lastdenom = 0.;
-  //! the same two before any REAL_SUB_EIK / REAL_FSR_FLUX modification
-  double m_lastsubloc0 = 0., m_lastdenom0 = 0.;
+  double m_lastsubloc = 0., m_lastdenom = 0.;
   double m_real_hard2, m_rv_hard2;
-  // Product of the two crude eikonals S~(k1) S~(k2) the last CalculateRealReal(k1,k2) divided by.
-  double m_rr_eik;
   int m_zeroV, m_zeroRV, m_zeroRR, m_nonZeroRR, m_nonZeroRV;
-  // RV beta_1^1 skipped as unreliable: softer than RV_SOFT_CUT or failing RV_CANCEL_EPS.
+  // RV beta_1^1 skipped as unreliable: softer than RV_SOFT_CUT.
   int m_softRV;
   // Double-real pairs skipped by the RR_SOFT_CUT energy pre-filter.
   int m_softRR;
-  // RV photons skipped by the RV_ME_MAX_RATIO stability guard (|rv| far above its subtraction's scale).
-  int m_rvUnstable;
-  // RV_CANCEL_HIST diagnostics: m_rvHiC photons with cancellation C >= 1,
-  // m_rvBlowup with |tot| > 1e3 |Born|; m_rvBlowup{Rtree0,HiC,Soft} those of them
-  // with rtree == 0, C >= 1 or E/sqrt(s) < 0.01, m_rvBlowupHardWide with
-  // E/sqrt(s) > 0.1 and no charged leg within ~26 deg.
-  int m_rvHiC, m_rvBlowup, m_rvBlowupRtree0, m_rvBlowupHiC, m_rvBlowupSoft,
-      m_rvBlowupHardWide;
   // CalculateReal(k,raw) calls where the raw amplitude p_real->Calc_R(p) was zero.
   int m_zero_real_amp;
   bool m_failcut;
@@ -170,15 +158,14 @@ public:
   std::map<const PHASIC::Process_Base *, long> m_alignment_checks;
   /*!
     Whether a loop-ME provider has to be built. The O(alpha) virtual can come
-    from an external provider (Loop_Generator), the EEX collinear virtual
-    (YFS: Collinear_Virtual) or ACRAIC's internal beta_0^1, which needs no
-    lookup.
+    from an external provider (Loop_Generator) or ACRAIC's internal beta_0^1,
+    which needs no lookup.
 
     \param ext true if the card named an external loop generator; the provider
     is then built even with ACRAIC on, and ACRAIC goes out as its own weight.
   */
   inline bool NeedsVirtualProvider(bool ext=true) const
-  { return !m_eex_virt && (ext || !m_useacraic ||
+  { return (ext || !m_useacraic ||
                            // ACRAIC_Virtual external names the provider even for Loop_Generator Internal
                            m_acraicvirtsrc == acraicvirt::external); }
   /*!
@@ -186,7 +173,7 @@ public:
     by YFS: ACRAIC_Virtual; `acraic` also needs no provider to be present.
   */
   inline bool AcraicSuppliesVirtual() const
-  { return m_useacraic && !m_eex_virt && !m_looptool
+  { return m_useacraic && !m_looptool
            && (m_acraicvirtsrc == acraicvirt::acraic ||
                // auto: ACRAIC's own when V is requested and no external provider exists
                (m_acraicvirtsrc == acraicvirt::automatic && m_virtrequested)); }
@@ -197,24 +184,10 @@ public:
   */
   inline void SetAcraicVirtual(double f) { m_acraicvirt = f; }
   /*!
-    The two halves of the external virtual, for ACRAIC_Compare's scheme check
-    virt/Born - sub == 2 Re(deltI + deltF): virt is the raw one-loop, sub the
+    The two halves of the external virtual: virt is the raw one-loop, sub the
     YFS virtual form factor B subtracted from it.
   */
-  //! Not m_virt_sub, which is the Virtual_Sub setting of YFS_Base.
   double m_virt_raw = 0., m_virt_subval = 0.;
-  //! diagnostic (YFS: ACRAIC_Compare): m_virt_subval split by dipole type,
-  //! evaluated in CalculateVirtual on the same dipoles as sub
-  double m_virt_sub_ii = 0., m_virt_sub_ff = 0., m_virt_sub_if = 0.;
-  //! diagnostic (YFS: ACRAIC_Compare): the last photon's real terms, from
-  //! CalculateReal - |M_1|^2 in the Born's normalisation, flux, subtraction
-  //! eikonal, crude density, beta_1/S~
-  double m_dbg_r = 0., m_dbg_flux = 0., m_dbg_subloc = 0., m_dbg_subb = 0., m_dbg_tot = 0.;
-  double m_dbg_dk = 0., m_dbg_dp = 0.;   //!< how far the point moved the photon / the legs
-  //! FSR photon (ACRAIC_Compare): X^2 of its M_1 point (final legs + photon) and of the generator (pre-FSR system)
-  double m_dbg_x2pt = 0., m_dbg_x2gen = 0.;
-  //! ISR photon (ACRAIC_Compare): invariant mass^2 of the final legs at its M_1 point, and its factor
-  double m_dbg_x2isr = 0., m_dbg_facisr = 0., m_dbg_facfsr = 0.;
   /*!
     YFS: ACRAIC_Virtual: helicity. The IR-finite complex virtual factor per
     helicity of the loop provider at the Born point m_plab:
@@ -264,7 +237,6 @@ public:
   double CalculateRealReal();
   // raw: return the unsubtracted value (real-real subtracts for itself).
   double CalculateReal(Vec4D k, bool raw=false);
-  double CalculateRealReal(Vec4D k1, Vec4D k2);
 
   // ---- general-n real corrections: beta_n by the YFS subset recursion
   //
@@ -330,9 +302,8 @@ public:
   //! only a three-photon ME provider.
   double CalculateRealMultiplicity(size_t n);
   double CalculateRealVirtual();
-  double CalculateRealVirtual(Vec4D k);
   /*
-    YFS: RV_MODE remainder_own_legs (CalculateRealVirtualRemainder): the real-virtual as the
+    CalculateRealVirtualRemainder: the real-virtual as the
     non-factorisable remainder on the real's own (n+1)-body point, density, flux
     and coupling. CalculateReal(k) leaves the point and the photon's exact-over-
     crude ratio in m_lastrvinfo; CalculateReal() stores one per photon in m_rvinfo.
@@ -357,13 +328,13 @@ public:
   YFS::Photonic_Factors m_b02;
   YFS::Beta02_Config m_b02acraic, m_b02nlo;
   long m_b02_n = 0, m_b02_fail = 0;
-  //! BETA0_2_MUE_BOXES: l e -> l e events with D applied, outside the table's s
+  //! BETA0_2 two_loop: l e -> l e events with the remainder D applied, outside the table's s
   //! range, below its leading-power |t|
   long m_mue_applied = 0, m_mue_outside_s = 0, m_mue_power = 0;
   std::unique_ptr<YFS::Dyson_VP> p_dysonvp;
   YFS::VP_Factors m_vp;
   long m_vp_n = 0, m_vp_fail = 0;
-  YFS::ewhohel::code  m_ewhohel = YFS::ewhohel::none;
+  YFS::ewhohel::code  m_ewhohel = YFS::ewhohel::averaged;
   YFS::m1square::code m_m1sq = YFS::m1square::averaged;
   long m_ghel_n = 0, m_ghel_fail = 0;
   mutable long m_m1sq_hel = 0, m_m1sq_avg = 0;
@@ -398,12 +369,12 @@ public:
   //! ACRAIC: RV_FRACTION in (0, 1], default 1
   static double RealVirtualFraction();
   inline bool RealVirtualSkipped() const { return m_rvSkipped; }
-  //! v with the subtraction on the Born point's own legs (RV_MODE remainder_own_legs), and
+  //! v with the subtraction on the Born point's own legs, and
   //! that subtraction itself (loop coupling units)
   bool m_vborn_own_ok = false;
   double m_vborn_own = 0., m_vborn_own_sub = 0.;
   bool BornVirtualOnOwnLegs(double &vb);
-  //! VIRTUAL_SUB_LEGS own_if_exponent: Y_IF(own legs) - Y_IF(event legs)
+  //! Y_IF(own legs) - Y_IF(event legs), added to the Born virtual's v
   double IFExponentLegShift();
   //! RV_PHOTON_CT: the external photon's alpha(0) counterterm on v_{n+1}
   bool m_rvct_done = false;
@@ -415,9 +386,9 @@ public:
   //! amplitude-level imaginary part (2 Im c_amp/2), used only per helicity
   double AnalyticPhotonCounterterm(double &cim) const;
   double m_rvct_im = 0.;
-  //! RV_MODE remainder_own_legs with a real-virtual provider (YFS_Handler keeps v x real)
+  //! a real-virtual provider: the remainder is on (YFS_Handler keeps v x real)
   bool RVRemainder() const;
-  //! RV_MODE remainder_own_legs: (lab photon, v_{n+1} - v_B) for every photon whose RV was
+  //! (lab photon, v_{n+1} - v_B) for every photon whose RV was
   //! evaluated this event - read by ACRAIC: REAL_VIRTUAL 2
   std::vector<std::pair<ATOOLS::Vec4D, double> > m_rvdv;
   //! the beams' invariant mass squared at each m_rvdv entry's (n+1)-point: below s
@@ -455,7 +426,7 @@ public:
 
   double CalculateRealVirtualRemainder(size_t i, const Vec4D &k);
   /*
-    YFS: RR_MODE 1 (RealRealRemainder): the double real as the exact two-photon
+    RealRealRemainder: the double real as the exact two-photon
     remainder beyond REAL_COMBINE's product, from the per-photon product factor,
     flux and density CalculateReal() keeps.
   */
@@ -472,7 +443,7 @@ public:
   std::vector<RRPhotonInfo> m_rrphot;
   RRPhotonInfo m_lastrrinfo;
   double RealRealRemainder(size_t i, size_t j);
-  //! YFS: RR_MODE singles_product (v x RR is then left out of the weight)
+  //! a double-real provider (v x RR is then left out of the weight)
   bool RRSinglesProduct() const;
   //! the pair's (n+2)-body point from the event, the other photons reduced
   bool EventPairPoint(size_t i, size_t j, ATOOLS::Vec4D_Vector &P);
@@ -485,11 +456,6 @@ public:
   bool RealVirtualFactor(const ATOOLS::Vec4D_Vector &p, double &v1);
   //! photons whose v_{n+1} came from NextToSoftRealVirtualFactor
   long m_rvNextToSoft = 0;
-  //! wall time of the last v_{n+1} evaluation (RV_NEXT_TO_SOFT_PROBE)
-  double m_rvLastCallTime = 0.;
-  //! pieces of the last NextToSoftRealVirtualFactor (RV_NEXT_TO_SOFT_PROBE)
-  double m_ntsLastLtB = 0., m_ntsLastSub = 0., m_ntsLastSubShifted = 0.;
-  ATOOLS::Vec4D_Vector m_ntsLastShifted;
   /*!
     YFS: RV_NEXT_TO_SOFT (NLO_NextToSoftRV.C). v_{n+1} of RealVirtualFactor from
     the soft expansion through O(x): the Born one-loop over the tree at the
@@ -516,15 +482,8 @@ public:
   */
   bool NextToSoftSoftFunction(const ATOOLS::Vec4D_Vector &p, double alpha_over_pi,
                               double mu2, double &deltas) const;
-  //! the last Delta_S of NextToSoftRealVirtualFactor (RV_NEXT_TO_SOFT_PROBE)
-  double m_ntsLastDeltaS = 0.;
-  //! YFS: RV_NEXT_TO_SOFT_PROBE: the exact v_{n+1} against its soft expansion
-  void ProbeNextToSoftRealVirtual(const ATOOLS::Vec4D_Vector &p, double v1exact);
-  void ProbeRealVirtual(const Vec4D &kk, const ATOOLS::Vec4D_Vector &p,
-                        double r, double rtree, double subloc, double eikloc,
-                        double flux, double subb, double tot);
   /*!
-    YFS: VV_POLE_CHECK (default true). With a double-virtual provider that
+    The double virtual's pole check. With a double-virtual provider that
     reports its massive Laurent series (VV_Generator: Internal, e.g.
     EXTRA_XS/NNLO/ee_aa_QED_VV.H), check per event that YFS's subtraction
     cancels the two-loop soft poles:
@@ -534,8 +493,8 @@ public:
   */
   void CheckVVPoles();
   void ReportVVPoles();
-  //! YFS: BETA0_2_DIPHOTON: Born points with the provider, and those skipped
-  //! for BETA0_2_DIPHOTON_POWER_CUT
+  //! BETA0_2 two_loop gamma gamma hard function: Born points with the provider,
+  //! and those skipped for BETA0_2_DIPHOTON_POWER_CUT
   long m_b02aa_n = 0, m_b02aa_skip = 0;
   long   m_vvp_n = 0, m_vvp_fail = 0;
   double m_vvp_max[3] = {0., 0., 0.};
@@ -545,30 +504,25 @@ public:
   void MapMomenta(ATOOLS::Vec4D_Vector &p, ATOOLS::Vec4D_Vector &k);
   /*
     The (n+1)-body point for beta_1(k_j) when the event has other photons, for
-    initial-state photons (YFS: REAL_MAP). All keep k_j's direction and the
-    beam directions in the lab and boost the final state rigidly; they differ in
-    how the other photons are removed. Each returns false when it does not
-    apply, and MapMomenta then uses the rest-frame construction (REAL_MAP: 0).
-      1: beams reduced by the others' longitudinal momentum, photon as is.
-      2: beams and photon scaled by one x (KKMC's beta_1 convention). Default.
-      3: as 2, but with (final state + k_j)^2 kept as in the event.
+    initial-state photons: k_j's direction and the beam directions kept in the
+    lab, the final state boosted rigidly, beams and photon scaled by one x
+    (KKMC's beta_1 convention). False when it does not apply, and MapMomenta
+    then uses the rest-frame construction.
   */
-  bool MapMomentaBeamAxis(ATOOLS::Vec4D_Vector &p, const ATOOLS::Vec4D_Vector &k);
   bool MapMomentaScaled(ATOOLS::Vec4D_Vector &p, ATOOLS::Vec4D_Vector &k,
                         bool anylabel = false);
   /*
     The Born process (Comix), for the Born at momenta other than the event's.
-    Needed by REAL_SUB_EIK 6, whose crude carries the Born of each photon
-    assignment, as ACRAIC's rho_crude does.
+    Needed by the Born-photon multichannel, whose crude carries the Born of
+    each photon assignment, as ACRAIC's rho_crude does.
   */
   PHASIC::Process_Base *p_bornproc = nullptr;
-  double m_me2born = -1.;     // Comix |M_0|^2 at m_bornMomenta, cached per event
   double BornME2At(const ATOOLS::Vec4D_Vector &p);
   //! (N+n)!/N! for n extra photons over N photons in the Born; 1 without
-  //! Born photons or with YFS: REAL_BORN_PHOTON_SYM: 0.
+  //! Born photons.
   double BornPhotonSym(size_t nextra) const;
   /*
-    Born-photon multichannel (YFS: REAL_BORN_PHOTON_MULTICHANNEL). With photons
+    Born-photon multichannel. With photons
     in the Born final state, an initial-state photon passing the generation cuts
     is itself Born-eligible, so one final state arises from every assignment of
     photons to "Born pair" and "ISR". BornPhotonChannelSum returns
@@ -576,12 +530,12 @@ public:
     over the assignments b passing the Born selector and the generator's v_max
     (so G >= 1); B is the Born |M|^2 at the pair's reduced point.
       lab   : the Born final legs in the lab, pre-FSR (beams unused)
-      isr   : the ISR photons of the event
+      isr   : the photons of the event
       jswap : >= 0 only the assignments exchanging ISR photon jswap with one
               Born photon; < 0 every choice of Born photons
     nalt, if given, receives the number of other assignments that passed.
-    With a non-default YFS: BORN_PHOTON_CHANNELS stage, isr holds every YFS
-    photon and h carries S~_II + sum_FF S~_FF per photon (NLO_Real.C).
+    isr holds every YFS photon, and h carries S~_II + sum_FF S~_FF of the
+    resonant dipoles per photon (NLO_Real.C).
     density, if given, replaces h: the generator's density of the assignment
     (slot, pick), slot the Born photon legs and pick[a] the candidate on
     slot[a] (Acraic_Base::CrudeOfPhotonAssignment).
@@ -593,24 +547,15 @@ public:
                               YFS::Dipole &dII, int jswap,
                               int *nalt = nullptr,
                               const ChannelDensity *density = nullptr);
-  //! 1/G for the ISR photon k of this event (1 when the switch is off or k
-  //! is not an ISR photon of the event); used on the one-photon real.
+  //! 1/G for the photon k of this event (1 when k is not a photon of the
+  //! event); used on the one-photon real.
   double BornPhotonChannelWeight(const ATOOLS::Vec4D &k);
   //! the generator's v_max and s for the channel check, set by YFS_Handler
   double m_bpmc_vmax = 1., m_bpmc_s = -1.;
-  //! diagnostics of the last BornPhotonChannelWeight call (WEIGHT_PROBE)
+  //! number of other assignments of the last BornPhotonChannelWeight call
   int m_bpmc_lastn = 0;
-  bool   ReducedBornISR(const ATOOLS::Vec4D &k, double &bratio);
   /*
-    The Born of the event with photon k moved to the other channel, relative to
-    the event's Born: sign = -1 takes k out of the Born beams (invariant
-    (P - k)^2), sign = +1 puts it back into beams and pair ((P + k)^2).
-    s2ratio = new invariant / P^2.
-  */
-  bool   ReducedBornAlt(const ATOOLS::Vec4D &k, int sign, double &bratio,
-                        double &s2ratio);
-  /*
-    REAL_SUB_EIK 8. The Born at invariant R^2 relative to the event's Born, both
+    The Born at invariant R^2 relative to the event's Born, both
     built from the event's pre-FSR final state Q_pre (m_plab): beams back to
     back along the lab axis in R's rest frame, final legs along their
     directions in Q_pre's rest frame, rescaled to R^2. R = Q_pre gives the
@@ -621,11 +566,11 @@ public:
   bool   GeneratorReaches(const ATOOLS::Vec4D_Vector &p);
   bool   PreFSRBornPoint(const ATOOLS::Vec4D &R, ATOOLS::Vec4D_Vector &p) const;
   ATOOLS::Vec4D PreFSRSystem() const;
-  //! Final-state photons: Q fixed, the final legs recoil (YFS: REAL_FSR_MAP).
-  //! 1: every final leg rescaled in the common rest frame (one resonant pair).
+  //! Final-state photons: Q fixed, the final legs recoil. MapMomentaFSR:
+  //! every final leg rescaled in the common rest frame (one resonant pair).
   bool MapMomentaFSR(ATOOLS::Vec4D_Vector &p, ATOOLS::Vec4D_Vector &k);
-  //! 2 (default): only the legs of the photon's OWN dipole recoil, the other
-  //! pairs sit at their pre-emission momenta. Reduces to 1 for one pair.
+  //! only the legs of the photon's OWN dipole recoil, the other pairs sit at
+  //! their pre-emission momenta. Reduces to MapMomentaFSR for one pair.
   bool MapMomentaFSRDipole(ATOOLS::Vec4D_Vector &p, ATOOLS::Vec4D_Vector &k);
   //! the same point for photons the pole scheme's W-pair dipole radiated
   bool MapMomentaFSRPole(ATOOLS::Vec4D_Vector &p, ATOOLS::Vec4D_Vector &k);
@@ -640,13 +585,12 @@ public:
   /*!
     Per photon of the last CalculateReal(): the ratio of the coherent eikonal
     beta_1 subtracted to the crude it was divided by. YFS_Handler builds the
-    IFI_Real weight from these, so that the Born term and the subtraction
+    IF real weight from these, so that the Born term and the subtraction
     telescope to r flux/(S~ B) per photon.
   */
   std::vector<double> m_wifterms;
   inline const std::vector<double> &WIFTerms() const { return m_wifterms; }
   inline void SetPostEmissionMomenta(const ATOOLS::Vec4D_Vector &p) { m_postlab = p; }
-  bool MapMomentaInvariant(ATOOLS::Vec4D_Vector &p, ATOOLS::Vec4D_Vector &k);
   bool PhotonIsFSR(const ATOOLS::Vec4D &k) const;
   // Set by MapMomenta: true when a new reduction ran and the event had other
   // photons, so the mapped point is not the event; CalculateReal then divides
@@ -666,10 +610,11 @@ public:
   void WriteHistograms();
   void CheckMassReg();
   //! YFS: VIRTUAL_CHECK: the loop in a second frame; unstable -> no virtual
-  void CheckVirtualStability(double &virt, const double sub, const bool vcanon);
+  void CheckVirtualStability(double &virt, const double sub);
+  //! the Born's one-loop in CanonicalBeamFrame (all but ACRAIC_Virtual helicity)
+  bool BornLoopInCanonicalFrame() const;
   //! is a Born photon within r < rmin of a beam?
   bool BornPhotonNearBeam(const double rmin) const;
-  void ProbeLargeVirtual(const double virt, const double sub);
   //! YFS: VIRTUAL_CHECK: end-of-run counts
   void ReportVirtualCheck();
   //! B~(K) and the final-leg form factor on the point's and the generation legs
@@ -682,13 +627,11 @@ public:
   //! Collinear-limit counterpart of CheckRealSub: fixed photon energy, swept
   //! angle, checked against the closed-form eikonal (Check_Real_Sub: 3).
   void CheckRealCollinearSub(Vec4D k, int mode);
-  void CheckRealVirtualSub(Vec4D k);
-  void CheckRealRealSub(Vec4D k1, Vec4D k2);
   // Accumulating sub-check scatter: each real photon's energy, pT, angle to the
-  // nearest charged particle and subtracted residual (m_check_real_sub / m_check_rr_sub == 2).
+  // nearest charged particle and subtracted residual (m_check_real_sub == 2).
   void RecordSubScatter(const ATOOLS::Vec4D &k, double residual,
                         const std::string &tag, double eik = 1.0);
-  inline void SetBorn(double b) { m_born = b; m_me2born = -1.; m_me2pre = -1.; }
+  inline void SetBorn(double b) { m_born = b; m_me2pre = -1.; }
   inline void SetBornProc(PHASIC::Process_Base *p) { p_bornproc = p; }
   inline void SetMomentum(Vec4D_Vector &p) { m_plab = p;}
   inline void SetFSR(YFS::FSR *p) {p_fsr = p;}
@@ -724,7 +667,7 @@ public:
   inline double VirtualIFOdd() const { return m_vifok ? m_vifodd : 0.; }
   inline bool VirtualIFOddOk() const { return m_vifok; }
   //! the one-loop V_sub of the Born point with the two final momenta exchanged
-  bool MirroredOneLoop(bool vcanon, YFS::Define_Dipoles *vsub, bool ownlegs, double &onem);
+  bool MirroredOneLoop(YFS::Define_Dipoles *vsub, double &onem);
   void ReportVirtualIFOdd() const;
   inline bool Beta02Ok() const { return m_b02.ok; }
   inline const YFS::Photonic_Factors &Beta02Factors() const { return m_b02; }
@@ -757,13 +700,6 @@ public:
   inline bool HasRealVirtual() {return m_realvirt;}
   inline bool HasNLO()  {return m_realtool || m_looptool;}
   inline bool HasNNLO() {return m_rrtool   || m_realvirt;}
-  Vec4D MostEnergeticPhoton() const;
-  Vec4D FixedTestPhoton() const;
-  // One-shot dump of beta_0 and beta_1 on a fully specified phase-space point for
-  // comparison with KKMC's CEEX (YFS: ACRAIC_Compare: 1); the momenta printed are
-  // fed to Test/SherpaCompare/kkmc_acraic_crosscheck.cxx in the KKMC repo.
-  void ACRAICComparePoint();
-  bool m_acraic_done;
 
 private:
   /*
@@ -780,26 +716,18 @@ private:
     double flux = 0.;           //!< the flux r is multiplied by
     double subloc = 0.;         //!< the eikonal beta_1 subtracts
     double subb = 0.;           //!< the event's density (crude)
-    double flux0 = 0., subloc0 = 0., subb0 = 0.;   //!< the three before REAL_SUB_EIK
     double subb_loc = 0.;       //!< the density at the point (Sub_Mode global)
-    double denom0 = 0.;         //!< subb_loc without REAL_SUB_EIK
     double tot;                 //!< beta_1/S~; an unknown Sub_Mode leaves it unset
   };
   void   MapRealPoint(RealTerms &rt);
   void   RealME(RealTerms &rt);
   void   RealFlux(RealTerms &rt);
   void   RealSubtraction(RealTerms &rt);
-  void   SubEikPostEmissionFSR(RealTerms &rt);
-  void   SubEikCoherentBornFSR(RealTerms &rt);
-  void   SubEikAssignmentBornFSR(RealTerms &rt);
-  void   SubEikMultichannelFSR(RealTerms &rt);
   void   SubEikPreFSRMultichannelFSR(RealTerms &rt);
   double Sub8FSRChannelDensity(const RealTerms &rt, sub8fsrlegs::code fsrlegs,
                                double sFFgen);
-  void   FluxOnFSRCrude(RealTerms &rt);
   bool   RealMEUsable(const RealTerms &rt);
   void   PointDenominator(RealTerms &rt);
-  void   MultichannelISRPhoton(RealTerms &rt);
   void   PreFSRMultichannelISRPhoton(RealTerms &rt);
   void   AssembleBeta1(RealTerms &rt);
   void   IFIRealRatio(const RealTerms &rt);
@@ -808,7 +736,7 @@ private:
   enum class real_exit { completed, momentum_conservation, unusable_me };
   real_exit m_real_exit = real_exit::completed;
   bool   m_ifi_applied = false;
-  //! IFI_Real bookkeeping for a photon whose IF ratio was not applied
+  //! IF real restoration bookkeeping for a photon whose IF ratio was not applied
   void   CountIFISkip();
   void   ReportBadReal(const RealTerms &rt);
   void   TrackRealAverage(double tot);

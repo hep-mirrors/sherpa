@@ -24,8 +24,9 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
   RegisterDefaults();
   Scoped_Settings s{ Settings::GetMainSettings()["ACRAIC"] };
   Settings& ss = Settings::GetMainSettings();
-  m_onlyz = s["ONLYZ"].Get<bool>();
-  m_onlyg = s["ONLYG"].Get<bool>();
+  m_onlyz = false;
+  // with the Z off in the model, the hand-coded amplitudes carry no Z either, as Comix
+  m_onlyg = !Flavour(kf_Z).IsOn();
   m_checkxs = s["CHECK_XS"].Get<int>();
   m_comixflip = s["COMIX_REAL_FLIP"].Get<int>();
   m_comixnorm = s["COMIX_REAL_NORM"].Get<double>();
@@ -37,10 +38,6 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
                          " \\cite{Tackmann:2024kci}.");
   m_tnpifi       = m_tnp && s["TNP_IFI"].Get<bool>();
   m_tnpifisplit  = s["TNP_IFI_SPLIT"].Get<tnpifisplit::code>();
-  m_tnpifichk    = s["TNP_IFI_CHECK"].Get<int>();
-  m_comixborn    = s["COMIX_BORN"].Get<bool>();
-  m_wstages      = s["W_STAGES"].Get<tristate::code>();
-  m_weikonal     = s["W_EIKONAL"].Get<weikonal::code>();
   m_crudegen     = s["CRUDE_FROM_GENERATOR"].Get<crudegen::code>();
   m_pfluxmassive = s["PSEUDOFLUX_MASSIVE"].Get<bool>();
   m_order        = s["ORDER"].Get<int>();
@@ -48,15 +45,13 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
   if (BalancedMultiphoton())
     msg_Info()<<"ACRAIC: MULTIPHOTON_SCHEME "<<m_multiphoton<<" - the Born, M_1 "
               <<"and M_2 of an event with further photons are taken on real "
-              <<"phase-space points without those photons"
-              <<(FactorisedMultiphoton() ? ", and the beta_1 terms of several "
-                 "photons are combined along the Born." : ".")<<std::endl;
+              <<"phase-space points without those photons, and the beta_1 "
+              <<"terms of several photons are combined along the Born."<<std::endl;
   m_resexpmode   = s["RESONANCE_EXPONENTIATION"].Get<acraicresexp::code>();
   if (m_resexpmode == acraicresexp::automatic &&
-      (s["BETA1_LEGS"].Get<beta1legs::code>() == beta1legs::balanced ||
-       s["BORN_AT_SPRIME"].Get<bool>())) {
+      s["BETA1_LEGS"].Get<beta1legs::code>() == beta1legs::balanced) {
     msg_Info()<<"ACRAIC: RESONANCE_EXPONENTIATION auto - none: BETA1_LEGS "
-              <<"balanced or BORN_AT_SPRIME carry no propagator shifts."<<std::endl;
+              <<"balanced carries no propagator shifts."<<std::endl;
     m_resexpmode = acraicresexp::none;
   }
   if (ResonanceExponentiation()) {
@@ -64,10 +59,6 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
       THROW(fatal_error, "ACRAIC: RESONANCE_EXPONENTIATION: greco needs "
             "ACRAIC: BETA1_LEGS physical; the balanced legs evaluate M_1 "
             "without propagator shifts, which carry the factor.");
-    if (s["BORN_AT_SPRIME"].Get<bool>())
-      THROW(fatal_error, "ACRAIC: RESONANCE_EXPONENTIATION: greco needs "
-            "ACRAIC: BORN_AT_SPRIME false; the real-point Born carries no "
-            "propagator shifts, which carry the factor.");
     msg_Info()<<"ACRAIC: RESONANCE_EXPONENTIATION greco - the resonant "
               <<"initial-final log of each final stage's resonance is "
               <<"exponentiated into its propagator in every amplitude and "
@@ -118,18 +109,11 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
   m_fixedwidth = (widthscheme == "Fixed" || widthscheme == "CMS");
   m_flavs = flavs;
 
-  static const bool devmultileg(s["DEV_MULTILEG"].SetDefault(false).Get<bool>());
   /* The 2 -> 2 special path (hand-coded Born, own virtual, m_if1/m_if2) describes
      e+e- -> f fbar. */
   m_ffbar = (flavs.size() == 4 && flavs[2].IsFermion()
              && flavs[3] == flavs[2].Bar());
   if (!m_ffbar) {
-    /* The throw concerns the Born: it applies only to the hand-coded one.
-       DEV_MULTILEG overrides it. */
-    if (!m_comixborn && !devmultileg)
-      THROW(fatal_error, "ACRAIC past 2 -> 2 needs the Comix Born. Either leave"
-            " ACRAIC: COMIX_BORN at its default, or set ACRAIC: DEV_MULTILEG to"
-            " use the hand-coded 2 -> 2 spinor structure anyway.");
     msg_Info()<<"ACRAIC: this process has "<<flavs.size()<<" legs. Born and"
               <<" beta_1 (Comix's one-photon amplitude less the stage eikonals"
               <<" times the Comix Born, for every photon) are general; ACRAIC's"
@@ -162,9 +146,6 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
   m_I   = Complex(0., 1.);
 
   m_sin2tw = MODEL::s_model->ComplexConstant("csin2_thetaW");
-  if (Settings::GetMainSettings()["ACRAIC"]["REAL_SIN2THETAW"]
-      .SetDefault(false).Get<bool>())
-    m_sin2tw = Complex(m_sin2tw.real(), 0.);
   m_sW = m_sin2tw;
   m_e = sqrt(4.*M_PI * m_alpha);
   m_cW = 1. - m_sW;
@@ -173,15 +154,10 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
   m_qf       = m_flavs[m_if1].Charge();
   m_ae       = 2.*m_flavs[0].IsoWeak();
   m_af       = 2.*m_flavs[m_if1].IsoWeak();
-  m_t3e2 = m_ae;
-  m_t3f2 = m_af;
-  m_qesw = 4.*m_qe * m_sin2tw;
-  m_qfsw = 4.*m_qf * m_sin2tw;
   m_ve       = (m_ae - 4.*m_qe * m_sin2tw) / m_norm;
   m_vf       = (m_af - 4.*m_qf * m_sin2tw) / m_norm;
   m_ae /= m_norm;
   m_af /= m_norm;
-  m_weak = s["WEAK"].Get<bool>();
   m_mass_I = flavs[0].Mass();
   m_mass_F = flavs[m_if1].Mass();
   m_zeta = {1, 1, 0, 0};
@@ -193,10 +169,7 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
 void Acraic_Base::RegisterDefaults()
 {
   Scoped_Settings s{ Settings::GetMainSettings()["ACRAIC"] };
-  s["ONLYZ"].SetDefault(false);
-  s["ONLYG"].SetDefault(false);
   s["CHECK_XS"].SetDefault(0);
-  s["WEAK"].SetDefault(false);
   /*
     COMIX_REAL_FLIP < 0: derive the fermion bits from the Born, set the photon bit.
     COMIX_REAL_NORM <= 0: derive from sum|A_comix|^2 / sum|e^2 A_hand|^2.
@@ -207,7 +180,6 @@ void Acraic_Base::RegisterDefaults()
   s["TNP_STREAMS"].SetDefault(false);
   // ACRAIC: TNP_IFI: IF template T_IFI = Odd[w_k] - Odd[w_0], 2 -> 2 only
   s["TNP_IFI"].SetDefault(true);
-  s["TNP_IFI_CHECK"].SetDefault(0);
   s["BETA1_XCUT"].SetDefault(1e-3);          // beta_1 soft threshold
   /*
     What a photon below BETA1_XCUT carries in place of beta_1:
@@ -220,9 +192,6 @@ void Acraic_Base::RegisterDefaults()
         Spin 0 and 1/2 charged legs, Comix Born, no W stages (else flux).
   */
   s["BETA1_BELOW_XCUT"].SetDefault(beta1belowxcut::flux);
-  /* NEXT_TO_SOFT_PROBE N: for the first N photons above BETA1_XCUT print the
-     exact M_1 against its eikonal and its next-to-soft expansion (@@@ NTSPROBE). */
-  s["NEXT_TO_SOFT_PROBE"].SetDefault(0);
   /* Photons with x_gamma = 2E/sqrt(s) below this are fixed to the stage with the
      largest eikonal instead of being enumerated. */
   s["SOFT_PARTITION_CUT"].SetDefault(0.);
@@ -234,73 +203,24 @@ void Acraic_Base::RegisterDefaults()
   */
   s["BETA1_LEGS"].SetDefault(beta1legs::physical);
   /*
-    The scale of BETA1_XCUT. A photon is soft for the Born when 2 k.p of the
-    legs is small against every invariant the Born depends on, not only
-    against s.
-      beams (0): y = 2 k.S/S^2, S the beams less the other initial-stage
-        photons. Enough when the Born's invariants are of order s.
-      born_invariant (1): y = 2 k.S/min(S^2, smallest two-leg invariant of the
-        Born), see SmallestBornInvariant. For peripheral exchange and pairs
-        near threshold, where a photon far below BETA1_XCUT sqrt(s) still
-        moves t or the pair mass by a factor.
-    beams is the default: with born_invariant nearly every photon of a
-    peripheral multi-leg event gets its M_1, on legs that miss the other
-    photons' momenta, and the weights of events with two or more such photons
-    broaden (mu e -> mu e e e: N_eff down by 3 to 4 at IR_CUTOFF 1e-8).
-  */
-  s["BETA1_SOFT_SCALE"].SetDefault(beta1softscale::beams);
-  /*
     Evaluate space-like exchange lines (t-channel bosons or fermions) of the
     partition Born and M_1 at the partition's reduced invariant (see
     AddExchangeLineShifts). on (1), off (0), auto (-1, default): on for 2 -> 2.
   */
   s["TCHANNEL_SHIFT"].SetDefault(tristate::automatic);
   /*
-    W stages for e+e- -> W+W- -> 4f: each W decay is its own charge-neutral stage
-    (W incoming, charged daughter outgoing) and the W's are outgoing legs of the
-    production stage, so a decay-stage photon shifts only its W propagator.
-      off (0): no W stages.  on (1): when DipoleSet::FindWW recognises the state.
-      auto (-1): on when both W's are within CLUSTERING_THRESHOLD widths of the pole.
-  */
-  s["W_STAGES"].SetDefault(tristate::on);
-  /*
-    W momentum in a decay- or production-stage eikonal:
-      daughters (0, default): W at its daughters (per event, soft-factor table
-        computed once; misses Comix's soft limit by O(K_decay/M_W)).
-      partition (1): the pole follows the partition's decay photons, as Comix's
-        shifted propagator does; soft factors recomputed per partition.
-  */
-  s["W_EIKONAL"].SetDefault(weikonal::daughters);
-  /*
     Crude built on the generator's stages instead of ACRAIC's (see
-    CrudeFromGenerator): off (0), on (1), compare only (2), auto (-1, default):
-    on exactly when W stages are active.
+    CrudeFromGenerator): off (0), on (1), auto (-1, default): on exactly when
+    W stages are active.
   */
   s["CRUDE_FROM_GENERATOR"].SetDefault(crudegen::automatic);
-  /* beta_0(X_wp) on the real phase-space point of invariant X_wp^2 (beams at
-     X_wp, radiating pair at X_wp minus the spectators), per partition. */
-  s["BORN_AT_SPRIME"].SetDefault(false);
-  /*
-    Born with a space-like exchange line: the physical-spinor partition Born with
-    only its poles moved is not the reduced-point Born times a flux, since the
-    numerators do not scale with the poles.
-      on (1): beta_0 is the Born at the real reduced point (BornLegsAt(X_wp)),
-        the crude is that Born times s/X_wp^2, and M_1 is evaluated on the
-        balanced point (BETA1_LEGS 1), so soft cancellations hold between like
-        objects.
-      off (0): the physical-spinor forms, as for s-channel Borns.
-      auto (-1, default): on when the Born has such a line (BornHasExchangeLine)
-        and there is a single radiating stage.
-  */
-  s["TCHANNEL_REDUCED_BORN"].SetDefault(tristate::automatic);
   /*
     TCHANNEL_MULTIPHOTON: beta_1 beyond one photon with the reduced t-channel
-    Born (TCHANNEL_REDUCED_BORN active).
+    Born (ResolveReducedBorn).
       partition_legs (0, default): M_1 on PartitionLegs, eikonal on those legs.
-      one_photon_point (1): M_1 at the one-photon point (OnePhotonScaledLegs) as
-        M_1/s(point) times the physical eikonal.
-      factorised (2): one_photon_point with the beta_1 terms combined along the
-        Born helicity vector (AddFactorisedRemainder).
+      factorised (2): M_1 at the one-photon point (OnePhotonScaledLegs) as
+        M_1/s(point) times the physical eikonal, the beta_1 terms combined along
+        the Born helicity vector (AddFactorisedRemainder).
   */
   s["TCHANNEL_MULTIPHOTON"].SetDefault(tchmultiphoton::partition_legs);
   /*
@@ -312,12 +232,11 @@ void Acraic_Base::RegisterDefaults()
         invariants of those lines once another photon is hard, and beta_1 of a
         soft photon does not vanish (mu e -> mu e e e: its term is as large as
         the amplitude for a companion with x > 0.1).
-      balanced (1): every such amplitude on a real point without the other
-        photons (TCHANNEL_REDUCED_BORN on for any number of radiating stages),
-        the crude staying the generator's. beta_1 of a soft photon vanishes
-        whatever the other photons do.
-      balanced_factorised (2): balanced, and the beta_1 terms of a partition
-        combined along its Born (AddFactorisedRemainder, on the balanced
+      balanced_factorised (2): every such amplitude on a real point without
+        the other photons (the reduced Born for any number of radiating
+        stages), the crude staying the generator's, so beta_1 of a soft photon
+        vanishes whatever the other photons do. The beta_1 terms of a partition
+        are combined along its Born (AddFactorisedRemainder, on the balanced
         points): with r_j s_j B the part of M_1(k_j) along the Born, two hard
         photons give r_1 r_2 where the sum gives r_1 + r_2 - 1. At ORDER 2 the
         pair term is taken against that product (FactorisedPairTerm) and
@@ -330,12 +249,10 @@ void Acraic_Base::RegisterDefaults()
      companions is taken at the pair dressed with them, with its own Born
      subtraction (ComixInfraredSubtracted_1_0). */
   s["BETA1_DRESSED_FSR"].SetDefault(false);
-
-  s["NO_PSEUDOFLUX"].SetDefault(pseudoflux::rho0_only);
   /*
     PSEUDOFLUX_MASSIVE: the final stage's pseudo-flux is s_pre/s_Q for massless
     legs; for massive legs it is (s_pre/s_Q) beta(s_pre)/beta(s_Q). Pairs with
-    FSR_SHELL_JACOBIAN.
+    the FSR pair-shell Jacobian (FSR::m_shellW).
   */
   s["PSEUDOFLUX_MASSIVE"].SetDefault(false);
   /*
@@ -345,17 +262,6 @@ void Acraic_Base::RegisterDefaults()
     hard final-state photon.
   */
   s["CRUDE_BORN_LEGS"].SetDefault(crudebornlegs::generator);
-  /* Partition Born from Comix instead of the hand-coded 2 -> 2 spinors.
-     Requires COMIX: MOMENTUM_PROJECTION: 0 (checked in the constructor). */
-  /* Default on: the hand-coded 2 -> 2 spinor Born is the fallback
-     (COMIX_BORN false). */
-  s["COMIX_BORN"].SetDefault(true);
-  /*
-    ISR_VERTEX_AT_S: put the external virtual's initial-state vertex at s as
-    ACRAIC's own virtual and KKMC's CEEX do, adding 2 Re[delta_I(s) - delta_I(s')]
-    to the virtual evaluated at the post-ISR s'.
-  */
-  s["ISR_VERTEX_AT_S"].SetDefault(true);
   /* Diagnostics, all off by default. */
   s["DUMP_XMIN"].SetDefault(0.0);      // min x_gamma for the point dump
   s["DUMP_NPHOT"].SetDefault(1);       // photon multiplicity to dump at
@@ -394,18 +300,13 @@ void Acraic_Base::RegisterDefaults()
      for the first N events (LoopLadderProbe). */
   s["LOOP_LADDER_PROBE"].SetDefault(0);
   /*
-    External virtual at ORDER 2: false (default) sum_h |A_2 + (v/2) A_0|^2;
-    true sum_h |A_2 + (v/2) A_1|^2.
-  */
-  s["ORDER2_VIRTUAL_ON_BETA1"].SetDefault(false);
-  /*
     REAL_VIRTUAL: the O(alpha^2) real-virtual on the one-photon residuals.
-      off (0): sum_h |A_1 + (v/2) A_0|^2 (at ORDER 2 per ORDER2_VIRTUAL_ON_BETA1).
+      off (0): sum_h |A_1 + (v/2) A_0|^2 (at ORDER 2 sum_h |A_2 + (v/2) A_0|^2).
       factorisable (1): sum_h |(1 + v/2) A_1|^2, v/2 on every beta_1 as on beta_0
         (as CEEX2's (1+d_I)(1+d_F)).
       averaged (2): factorisable plus the helicity-averaged non-factorisable
         remainder (v_{n+1,j} - v_B)/2 on photon j's M_1, taken from YFS.NLO
-        (needs NLO_Part with E and YFS: RV_MODE remainder); adds
+        (needs NLO_Part with E); adds
         sum_j dv_j Re<A_1, M_1j> (RealVirtualRemainderRho).
       isr_nll (5): factorisable plus, on initial-state photons, the LL+NLL
         single-emission one-loop term V_2 of KKMC's MakeVini (Phys. Rev. D65 (2002) 073030),
@@ -428,7 +329,6 @@ void Acraic_Base::RegisterDefaults()
      (mu e -> mu e); the eikonals, M_1 and the cross-line exponent flip, the
      one-loop virtual is taken as even. */
   s["TNP_IFI_SPLIT"].SetDefault(tnpifisplit::stage);
-  s["KKMC_FLUX_EMULATION"].SetDefault(0); // diagnostic, see Acraic_Base.H
 }
 
 
@@ -458,19 +358,13 @@ void Acraic_Base::Init(const Vec4D_Vector &p)
 
 
 
-void Acraic_Base::MakeProp(bool resonance)
+void Acraic_Base::MakeProp()
 {
   if (m_fixedwidth) {
     m_propZ =  1. / Complex(m_sp - sqr(m_MZ), m_gZ * m_MZ);
   }
   else {
     m_propZ =   1. / Complex(m_sp - sqr(m_MZ), m_gZ * m_sp / m_MZ);
-  }
-  // ACRAIC: RESONANCE_EXPONENTIATION on the hand-coded 2 -> 2 Born, where it
-  // is the Born (ACRAIC: COMIX_BORN false): KKMC's PropZet * exp(IntReson)
-  if (resonance && !m_comixborn && m_resexp.size() == 1) {
-    const Complex mb2(sqr(m_MZ), -m_MZ * m_gZ);
-    m_propZ *= exp(m_resexp[0].a * log((mb2 - m_sp) / mb2));
   }
   m_propG = 1. / Complex(m_sp,0);
   if (m_onlyz)  m_propG = 0;
@@ -492,35 +386,14 @@ void Acraic_Base::MakePropT(const Vec4D_Vector &p)
 }
 
 
-void Acraic_Base::MakeEWFF(double svar, double costhd)
-{
-  m_kapE = m_kapF = m_kapEF = Complex(1., 0.);
-  m_vvcor = Complex(1., 0.);
-  if (!m_weak) {           // tree couplings == KKMC with KeyElw = 0
-    m_ve = (m_t3e2 - m_qesw) / m_norm;
-    m_vf = (m_t3f2 - m_qfsw) / m_norm;
-    return;
-  }
-  // --- weak form factors go here; not yet implemented ---
-  m_ve = (m_t3e2 - m_qesw * m_kapE) / m_norm;
-  m_vf = (m_t3f2 - m_qfsw * m_kapF) / m_norm;
-  // Angle-dependent double-vector correction; kapEF carries the box content.
-  const Complex vvcef((m_t3e2*m_t3f2
-                       - m_qesw*m_t3f2*m_kapE
-                       - m_qfsw*m_t3e2*m_kapF
-                       + m_qesw*m_qfsw*m_kapEF) / (m_norm*m_norm));
-  m_vvcor = (std::abs(m_ve*m_vf) > 0.) ? vvcef/(m_ve*m_vf) : Complex(1., 0.);
-}
-
-
 Complex Acraic_Base::CouplingZ(double  j, int mode) {
   if (m_onlyg) return 0.;
   Complex zcpl;
   if (mode == 1) {
-    zcpl = m_ve * m_vf * m_vvcor - dcmplx(j) * m_ae * m_vf + dcmplx(j) * m_ve * m_af - m_ae * m_af;
+    zcpl = m_ve * m_vf - dcmplx(j) * m_ae * m_vf + dcmplx(j) * m_ve * m_af - m_ae * m_af;
   }
   else if (mode == 0) {
-    zcpl = m_ve * m_vf * m_vvcor - dcmplx(j) * m_ae * m_vf - dcmplx(j) * m_ve * m_af + m_af * m_ae;
+    zcpl = m_ve * m_vf - dcmplx(j) * m_ae * m_vf - dcmplx(j) * m_ve * m_af + m_af * m_ae;
   }
   else msg_Error() << METHOD << "\n wrong mode\n";
 
@@ -570,8 +443,6 @@ void Acraic_Base::ZerAmplit() {
     m_snapVirt.m_A[f]    = Complex(0., 0.);
     m_snapReal.m_A[f]    = Complex(0., 0.);
     m_AmpBeta2.m_A[f]    = Complex(0., 0.);
-    m_AmpFluxAll.m_A[f]  = Complex(0., 0.);
-    m_AmpFluxSoft.m_A[f] = Complex(0., 0.);
     m_AmpExpo2.m_A[f]    = Complex(0., 0.);
     for (int c(0); c < tnp_nclass; ++c) m_tnpamp[c].m_A[f] = Complex(0., 0.);
     m_tnpflip0.m_A[f] = m_tnpflip1.m_A[f] = Complex(0., 0.);
@@ -594,7 +465,7 @@ void Acraic_Base::MakeRho() {
   m_result   = sum1 / 4.;
   m_result01 = sum01 / 4.;
   m_result1    = m_result;
-  if (!m_ifi_coherent) {   // ACRAIC: IFI 0, the incoherent partition sum
+  if (!m_ifi_coherent) {   // YFS: IFI false, the incoherent partition sum
     m_result0  = m_inc00 / 4.;
     m_result   = m_inc11 / 4.;
     m_result01 = m_inc01 / 4.;
@@ -613,9 +484,7 @@ void Acraic_Base::MakeRho() {
     m_vonbeta1 = true;
   }
   if (m_order == 2) {
-    static const bool vb1(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                          ["ORDER2_VIRTUAL_ON_BETA1"].Get<bool>()
-                          || RealVirtualMode() != acraicrv::off);
+    static const bool vb1(RealVirtualMode() != acraicrv::off);
     double s2(0.), s12(0.), s02(0.);
     for (int f = 0; f < nh; ++f) {
       m_AmpExpo2.m_A[f] = m_AmpExpo1.m_A[f] + m_AmpBeta2.m_A[f];
@@ -624,18 +493,6 @@ void Acraic_Base::MakeRho() {
       s02 += std::real(conj(m_AmpExpo0.m_A[f]) * m_AmpExpo2.m_A[f]);
     }
     m_result2  = s2 / 4.;
-    static const int kkflux(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                            ["KKMC_FLUX_EMULATION"].Get<int>());
-    if (kkflux) {
-      // diagnostic: rho_1 and rho_2 as KKMC builds them (see Acraic_Base.H)
-      double k1(0.), k2(0.);
-      for (int f = 0; f < nh; ++f) {
-        k1 += std::norm(m_AmpExpo1.m_A[f] + m_AmpFluxAll.m_A[f]);
-        k2 += std::norm(m_AmpExpo2.m_A[f] + m_AmpFluxSoft.m_A[f]);
-      }
-      m_result1 = k1 / 4.;
-      m_result2 = k2 / 4.;
-    }
     m_result12 = s12 / 4.;
     m_result02 = s02 / 4.;
     if (!m_ifi_coherent) {   // YFS: IFI false, the incoherent partition sum
@@ -710,16 +567,6 @@ double Acraic_Base::RealVirtualRemainderRho(const std::vector<double> &dv) const
     sum += dv[j]*re;
   }
   return sum/4.;
-}
-
-double Acraic_Base::RealFactorPhoton(size_t j) const
-{
-  if (j >= m_realphot.size() || m_result0 <= 0.) return 0.;
-  double sum(0.);
-  const int nh(Amplitude::NHel());
-  for (int f = 0; f < nh; ++f)
-    sum += std::norm(m_AmpExpo0.m_A[f] + m_realphot[j].m_A[f]);
-  return sum/4./m_result0 - 1.;
 }
 
 void Acraic_Base::FindOutgoingFermionPair(const ATOOLS::Flavour_Vector &flavs)

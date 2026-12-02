@@ -73,7 +73,7 @@ bool Acraic_Base::TnpTemplates(int order, double vhalf, std::vector<double> &t) 
   if (!m_ifi_coherent) {
     // the incoherent sum squares each partition; the class amplitudes are summed
     THROW(fatal_error, "ACRAIC: TNP_STREAMS needs the coherent partition sum "
-          "(ACRAIC: IFI and YFS: IFI true).");
+          "(YFS: IFI true).");
   }
   if (order == 2 && m_order != 2) return false;
   const int nh(Amplitude::NHel());
@@ -152,8 +152,7 @@ double Acraic_Base::TnpIfiLineSign(int leg) const
 }
 
 bool Acraic_Base::TnpIfiLineM1(int iphot, const Vec4D_Vector &pp, int hel,
-                               const PropShifts &shifts, const Amplitude &M1,
-                               Amplitude &M1keep)
+                               const PropShifts &shifts, Amplitude &M1keep)
 {
   // the photon's Comix leg follows the Born legs
   const size_t photon(LegBit(m_flavs.size()));
@@ -166,22 +165,6 @@ bool Acraic_Base::TnpIfiLineM1(int iphot, const Vec4D_Vector &pp, int hel,
   PropShifts shkeep;
   lineveto(-1., shkeep);
   if (!ComixRealShifted(pp, hel, M1keep, shkeep)) return false;
-  if (m_tnpifichk > 0) {
-    // M_1 on the reversed line: the kept line vetoed instead
-    PropShifts shrev;
-    lineveto(1., shrev);
-    Amplitude M1rev;
-    if (ComixRealShifted(pp, hel, M1rev, shrev)) {
-      double d(0.), nm(0.);
-      for (int f(0); f < Amplitude::NHel(); ++f) {
-        d  += std::norm(M1keep.m_A[f] + M1rev.m_A[f] - M1.m_A[f]);
-        nm += std::norm(M1.m_A[f]);
-      }
-      if (nm > 0.) m_tnpifichkworst = Max(m_tnpifichkworst, sqrt(d/nm));
-      ++m_tnpifichkn;
-    }
-    --m_tnpifichk;
-  }
   (void)iphot;
   return true;
 }
@@ -256,8 +239,7 @@ Acraic_Base::PropShifts Acraic_Base::TnpIfiFlippedResonance(const PropShifts &sh
 }
 
 bool Acraic_Base::TnpIfiInitialM1(int iphot, const Vec4D_Vector &pp, int hel,
-                                  const PropShifts &shifts, const Amplitude &M1,
-                                  Amplitude &M1I)
+                                  const PropShifts &shifts, Amplitude &M1I)
 {
   if (!m_ifi || SingleSided()) return false;
   // with the photon on the production stage, the vetoes remove its final
@@ -265,25 +247,6 @@ bool Acraic_Base::TnpIfiInitialM1(int iphot, const Vec4D_Vector &pp, int hel,
   PropShifts shI(shifts);
   AddPlacementVetoes(std::vector<int>(1, iphot), shI);
   if (!ComixRealShifted(pp, hel, M1I, shI)) return false;
-  if (m_tnpifichk > 0) {
-    // M_1^F: the initial placement vetoed instead
-    const int keep(m_stage[iphot]);
-    m_stage[iphot] = 1 - m_initstage;
-    PropShifts shF(shifts);
-    AddPlacementVetoes(std::vector<int>(1, iphot), shF);
-    m_stage[iphot] = keep;
-    Amplitude M1F;
-    if (ComixRealShifted(pp, hel, M1F, shF)) {
-      double d(0.), nm(0.);
-      for (int f(0); f < Amplitude::NHel(); ++f) {
-        d  += std::norm(M1I.m_A[f] + M1F.m_A[f] - M1.m_A[f]);
-        nm += std::norm(M1.m_A[f]);
-      }
-      if (nm > 0.) m_tnpifichkworst = Max(m_tnpifichkworst, sqrt(d/nm));
-      ++m_tnpifichkn;
-    }
-    --m_tnpifichk;
-  }
   return true;
 }
 
@@ -321,24 +284,17 @@ void Acraic_Base::ReportTnp() const
 {
   if (!m_tnp) return;
   if (m_tnpifi) {
-    double b[5] = {(double)m_tnpifin, (double)m_tnpifiunsplit, (double)m_tnpifichkn,
+    double b[4] = {(double)m_tnpifin, (double)m_tnpifiunsplit,
                    (double)m_tnpifievenbox, (double)m_tnpifievenres};
-    double mx(m_tnpifichkworst);
 #ifdef USING__MPI
-    if (mpi->Size() > 1) {
-      mpi->Allreduce(b, 5, MPI_DOUBLE, MPI_SUM);
-      mpi->Allreduce(&mx, 1, MPI_DOUBLE, MPI_MAX);
-    }
+    if (mpi->Size() > 1) mpi->Allreduce(b, 4, MPI_DOUBLE, MPI_SUM);
 #endif
     msg_Out()<<"ACRAIC: TNP_IFI: template on "<<(long)b[0]<<" events; M_1 taken as "
              <<"charge even (not split) for "<<(long)b[1]<<" photon(s); own boxes taken as "
-             <<"even on "<<(long)b[3]<<" partition(s)"<<std::endl;
-    if (b[4] > 0.)
-      msg_Out()<<"ACRAIC: TNP_IFI: greco exponent taken as charge even on "<<(long)b[4]
+             <<"even on "<<(long)b[2]<<" partition(s)"<<std::endl;
+    if (b[3] > 0.)
+      msg_Out()<<"ACRAIC: TNP_IFI: greco exponent taken as charge even on "<<(long)b[3]
                <<" partition Born(s) (hand-coded Born)"<<std::endl;
-    if (b[2] > 0.)
-      msg_Out()<<"ACRAIC: TNP_IFI_CHECK: |M_1^I + M_1^F - M_1|/|M_1| worst "<<mx
-               <<" on "<<(long)b[2]<<" photon(s)"<<std::endl;
   }
   double buf[3] = {(double)m_tnpn, (double)m_tnpbad, (double)m_tnpbadterm};
   double mx[2] = {m_tnpworst, m_tnpworstterm};

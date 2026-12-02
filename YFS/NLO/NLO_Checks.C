@@ -25,14 +25,6 @@ std::ofstream out_virtual;
 struct SubCheckAccumulator {
   size_t n = 0;
   double e_first = 0, e_last = 0, r_first = 0, r_last = 0, r_min = 0, r_max = 0;
-  // Optional RV cancellation tracking: e_below[t] is the largest photon energy at
-  // which C = |d1|/max(|rv|,|rvsub|) has fallen below thr[t]. A cut there is a safe
-  // RV_CANCEL_EPS (=thr[t]) or RV_SOFT_CUT.
-  bool track_cancel = false;
-  static const int NTHR = 4;
-  double thr[NTHR] = {1e-8, 1e-10, 1e-12, 1e-14};
-  double e_below[NTHR] = {0, 0, 0, 0};
-  double c_first = 0, c_last = 0;
   void Add(double e, double r) {
     if (n == 0) {
       e_first = e;
@@ -45,13 +37,7 @@ struct SubCheckAccumulator {
     r_max = ATOOLS::Max(r_max, r);
     ++n;
   }
-  void AddCancel(double e, double C) {
-    if (!track_cancel) { c_first = C; track_cancel = true; }
-    c_last = C;
-    for (int t = 0; t < NTHR; ++t)
-      if (C < thr[t] && e > e_below[t]) e_below[t] = e;
-  }
-  void Print(const std::string &label, double roots = 0.) const {
+  void Print(const std::string &label) const {
     if (n == 0) {
       msg_Info() << om::brown << label << ": no points evaluated." << om::reset << "\n";
       return;
@@ -71,26 +57,12 @@ struct SubCheckAccumulator {
                        : "WARNING: residual does not appear to vanish in the "
                          "soft limit - check the subtraction!")
                << om::reset << "\n";
-    if (track_cancel) {
-      msg_Info() << "  cancellation C     : " << c_first << " -> " << c_last
-                 << "  (C = |d1|/max(|rv|,|rvsub|))\n"
-                 << "  suggested RV cut placement (keep ~-log10(eps) digits):\n";
-      for (int t = 0; t < NTHR; ++t) {
-        msg_Info() << "    RV_CANCEL_EPS=" << thr[t] << "  -> cut at E >= "
-                   << e_below[t];
-        if (roots > 0.)
-          msg_Info() << "  (RV_SOFT_CUT ~ " << e_below[t] / roots << ")";
-        if (e_below[t] == 0.)
-          msg_Info() << "  [C never fell below this in the scanned range]";
-        msg_Info() << "\n";
-      }
-    }
   }
 };
 
 
 void NLO_Base::WriteHistograms() {
-  if (!(m_check_real_sub || m_check_poles || m_rv_cancel_hist))
+  if (!(m_check_real_sub || m_check_poles))
     return;
     string name;
     for (auto &hit : m_histograms2d) {
@@ -214,121 +186,6 @@ void NLO_Base::CheckRealCollinearSub(Vec4D k, int mode) {
   exit(0);
 }
 
-void NLO_Base::CheckRealVirtualSub(Vec4D k) {
-  double real;
-  const std::string gen(p_realvirt?p_realvirt->ActiveGenName():"none");
-  std::string filename = "RealVirtual_subtracted_" + gen;
-  std::string filename1 = "SubRV_term_" + gen;
-  std::string filename2 = "RV_ME_" + gen;
-  for (auto f : m_flavs) {
-    filename += "_";
-    filename += f.IDName();
-    filename1 += "_";
-    filename1 += f.IDName();
-    filename2 += "_";
-    filename2 += f.IDName();
-  }
-  filename += ".txt";
-  filename1 += ".txt";
-  filename2 += ".txt";
-  if (ATOOLS::FileExists(filename))
-    ATOOLS::Remove(filename);
-  if (ATOOLS::FileExists(filename1))
-    ATOOLS::Remove(filename1);
-  if (ATOOLS::FileExists(filename2))
-    ATOOLS::Remove(filename2);
-  out_finite.open(filename, std::ios_base::app);
-  out_sub.open(filename1, std::ios_base::app);
-  out_real.open(filename2, std::ios_base::app);
-  SubCheckAccumulator acc;
-  for (double i = 1; i < 20; i += 0.01) {
-    k = k / i;
-    if (k.E() <= m_isrcut*sqrt(m_s))
-      break;
-    // Run with RV_CANCEL_EPS/RV_SOFT_CUT off: a guard would zero the returned residual.
-    real = CalculateRealVirtual(k);
-    if( IsBad(real) || IsBad(m_rv) || IsBad(m_rvsub) ) continue;
-    const double rvmax = ATOOLS::Max(fabs(m_rv), fabs(m_rvsub));
-    const double C = (rvmax > 0.) ? fabs(m_rv - m_rvsub) / rvmax : 0.;
-    out_finite << std::setprecision(16) << k.E() << "," << fabs(real) / m_born
-               << "," << C << std::endl;
-    out_real << std::setprecision(16) << k.E() << "," << m_rv << std::endl;
-    out_sub << std::setprecision(16) << k.E() << "," << m_rvsub << std::endl;
-    acc.Add(k.E(), fabs(real) / m_born);
-    if (C > 0.) acc.AddCancel(k.E(), C);
-  }
-  acc.Print("Real-Virtual subtraction check (" + filename + ")", sqrt(m_s));
-  out_finite.close();
-  out_sub.close();
-  out_real.close();
-  exit(0);
-}
-
-void NLO_Base::CheckRealRealSub(Vec4D k1, Vec4D k2) {
-  double real;
-  Vec4D _k1 = k1;
-  Vec4D _k2 = k2;
-  const std::string gen(p_realreal?p_realreal->ActiveGenName():"none");
-  std::string filename1 = "RealReal_k1_subtracted_" + gen + "_";
-  std::string filename2 = "RealReal_k2_subtracted_" + gen + "_";
-  std::string filename3 = "RealReal_k1_k2_subtracted_" + gen + "_";
-  for (auto f : m_flavs) {
-    filename1 += f.IDName();
-    filename2 += f.IDName();
-    filename3 += f.IDName();
-  }
-  filename1 += ".txt";
-  filename2 += ".txt";
-  filename3 += ".txt";
-  if (ATOOLS::FileExists(filename1))
-    ATOOLS::Remove(filename1);
-  if (ATOOLS::FileExists(filename2))
-    ATOOLS::Remove(filename2);
-  if (ATOOLS::FileExists(filename3))
-    ATOOLS::Remove(filename3);
-  out_sub.open(filename1, std::ios_base::app);
-  // Run with RR_SOFT_CUT off: the guard returns 0 for soft points, and the third
-  // loop (breaks on real==0) would stop immediately.
-  SubCheckAccumulator acc1, acc2, acc12;
-  for (double i = 1; i < 20; i += 0.02) {
-    k1 = k1 / i;
-    if(k1.E()< m_isrcut*sqrt(m_s)) break;
-    real = CalculateRealReal(k1, k2);
-    out_sub << k1.E() << "," << fabs(real) / m_born << std::endl;
-    acc1.Add(k1.E(), fabs(real) / m_born);
-  }
-  acc1.Print("RealReal subtraction check, k1 -> 0 (" + filename1 + ")");
-  out_sub.close();
-  out_sub.open(filename2, std::ios_base::app);
-  k2 = _k2;
-  k1 = _k1;
-  for (double i = 1; i < 20; i += 0.02) {
-    k2 = k2 / i;
-    if(k2.E()< m_isrcut*sqrt(m_s)) break;
-    real = CalculateRealReal(k1, k2);
-    out_sub << k2.E() << "," << fabs(real) / m_born << std::endl;
-    acc2.Add(k2.E(), fabs(real) / m_born);
-  }
-  acc2.Print("RealReal subtraction check, k2 -> 0 (" + filename2 + ")");
-  out_sub.close();
-  out_sub.open(filename3, std::ios_base::app);
-  k2 = _k2;
-  k1 = _k1;
-  for (double i = 1; i < 20; i += 0.02) {
-    k2 = k2 / i;
-    k1 = k1 / i;
-    if(k1.E()< m_isrcut*sqrt(m_s)) break;
-    real = CalculateRealReal(k1, k2);
-    out_sub << k1.E() << "," << fabs(real) / m_born << std::endl;
-    acc12.Add(k1.E(), fabs(real) / m_born);
-    if (k1.E() <= 1e-16 || real == 0 && !m_failcut)
-      break;
-  }
-  acc12.Print("RealReal subtraction check, k1&k2 -> 0 (" + filename3 + ")");
-  out_sub.close();
-  exit(0);
-}
-
 void NLO_Base::CheckMassReg() {
   double virt;
   if (m_check_mass_reg == 1 && !m_realvirt) {
@@ -399,162 +256,6 @@ void NLO_Base::RecordSubScatter(const Vec4D &k, double residual,
                << " " << residual << " " << eik << "\n";
 }
 
-void NLO_Base::ACRAICComparePoint() {
-  if (!m_acraic_compare || m_acraic_done) return;
-  if (!m_realtool || !m_looptool) {
-    msg_Error() << METHOD << ": ACRAIC_Compare needs both a real and a loop "
-                << "provider (NLO_Part: BVR); got real=" << m_realtool
-                << " loop=" << m_looptool << "\n";
-    m_acraic_done = true;
-    return;
-  }
-  m_acraic_done = true;
-
-  Vec4D k = FixedTestPhoton();
-  msg_Out() << std::setprecision(15)
-            << "\n=== Sherpa YFS NLO point for the KKMC CEEX comparison ===\n";
-  for (size_t i(0); i < m_bornMomenta.size(); ++i)
-    msg_Out() << "  born[" << i << "] (" << m_flavs[i] << ") = "
-              << m_bornMomenta[i] << "\n";
-
-  /*
-    The REAL-EMISSION configuration is what has to be handed to KKMC, not the
-    Born momenta plus a photon: born+k does not conserve momentum.
-
-    Note what this point IS. MapMomenta rebuilds the beams from
-    Q = sum(p_out) + k. In production k is one of the event's own photons and
-    m_plab already carries its recoil, so Q reconstructs the collider beams
-    (the "@@@ PHOT" check asserts photon energy + outgoing energy = sqrt(s)).
-    FixedTestPhoton() is SYNTHETIC and is not in m_plab, so here the beams come
-    out ABOVE the nominal collider energy - 45.6 GeV becomes 51.99 at x=0.3.
-    That is still a perfectly physical configuration: a collider at
-    sqrt(s)=103.98 radiating a photon down to a 91.2 hard system. It is simply
-    not the collider KKMC is initialised for, so the KKMC side must be told
-    CMSene = the sqrt(s) printed below, not the nominal beam energy.
-  */
-  Vec4D_Vector pmap(m_plab);
-  MapMomenta(pmap, k);
-  pmap.push_back(k);
-  msg_Out() << "  --- real-emission momenta actually used (feed THESE to KKMC) ---\n";
-  for (size_t i(0); i < pmap.size(); ++i)
-    msg_Out() << "  p[" << i << "] = " << pmap[i] << "\n";
-  Vec4D bal(pmap[0]+pmap[1]);
-  for (size_t i(2); i < pmap.size(); ++i) bal -= pmap[i];
-  msg_Out() << "  sqrt(s) of THIS point = " << (pmap[0]+pmap[1]).Mass()
-            << "   <-- set KKMC CMSene to this, not the beam energy\n";
-  msg_Out() << "  balance (in - out) = " << bal
-            << "   max|component| = "
-            << Max(Max(dabs(bal[0]),dabs(bal[1])),Max(dabs(bal[2]),dabs(bal[3])))
-            << "\n";
-  /*
-    Export every input KKMC needs in its ReaData format. KKee2f::Initialize
-    reads files with a negative imax as overrides, and the driver reads this
-    one last. sqrt(s) is that of this point (FixedTestPhoton() is synthetic,
-    so it can sit above the beam energy).
-  */
-  const double sqrtsPoint((pmap[0] + pmap[1]).Mass());
-  double sin2tw(0.23155);
-  if (MODEL::s_model)
-    sin2tw = MODEL::s_model->ComplexConstant("csin2_thetaW").real();
-  const long kffin(m_flavs[2].Kfcode());
-  std::ofstream kp("acraic_kkmc.input");
-  kp << std::setprecision(17) << std::scientific;
-  kp << "BeginX  <- written by NLO_Base::ACRAICComparePoint, do not edit\n";
-  kp << "*  Sherpa's inputs, overriding KKMCee_defaults and pro.input.\n";
-  kp << "    1  " << sqrtsPoint  << "  CMSene: sqrt(s) OF THIS POINT\n";
-  kp << "   30  " << 1./m_alpha  << "  Alfinv0 = 1/alpha(0)\n";
-  kp << "  502  " << Flavour(kf_Z).Mass()  << "  MZ\n";
-  kp << "  503  " << sin2tw                << "  swsq = sin^2(theta_W)\n";
-  kp << "  504  " << Flavour(kf_Z).Width() << "  GamZ\n";
-  kp << "   12  " << 0.0 << "  KeyELW: QED only, matching Sherpa's YFS\n";
-  kp << "   20  " << (HasISR() ? 1.0 : 0.0) << "  KeyISR\n";
-  kp << "   21  " << (HasFSR() ? 1.0 : 0.0) << "  KeyFSR\n";
-  kp << "   27  " << ((HasISR() && HasFSR()) ? 2.0 : 0.0) << "  KeyINT (IFI)\n";
-  // Final state: index 400+KF, one flag per channel, all others off.
-  for (long kf(1); kf <= 16; ++kf) {
-    if (kf > 6 && kf < 11) continue;             // no such channel
-    kp << "  " << (400 + kf) << "  " << (kf == kffin ? 1.0 : 0.0)
-       << "  KFfin " << kf << (kf == kffin ? "  <== selected" : "") << "\n";
-  }
-  kp << "EndX\n";
-  msg_Out() << "  wrote acraic_kkmc.input (KKMC ReaData format): sqrt(s)="
-            << sqrtsPoint << ", MZ=" << Flavour(kf_Z).Mass()
-            << ", GamZ=" << Flavour(kf_Z).Width() << ", swsq=" << sin2tw
-            << ", 1/alpha=" << 1./m_alpha << ", KFfin=" << kffin << "\n";
-
-  // Machine-readable copy for the KKMC driver.
-  std::ofstream pt("acraic_point.dat");
-  pt << std::setprecision(17);
-  for (size_t i(0); i < pmap.size(); ++i)
-    pt << pmap[i][0] << " " << pmap[i][1] << " "
-       << pmap[i][2] << " " << pmap[i][3] << "\n";
-
-  // beta_0 is the Born; beta_1 the O(alpha) real + virtual, as in the nominal weight.
-  const double b0    = m_born;
-  const double real  = CalculateReal(k);
-  const double virt  = CalculateVirtual();
-  const double beta1 = real + virt;
-
-  msg_Out() << "  beta_0  (Born)                = " << b0    << "\n"
-            << "  real    (CalculateReal)       = " << real  << "\n"
-            << "  virtual (CalculateVirtual)    = " << virt  << "\n"
-            << "  beta_1  = real + virtual      = " << beta1 << "\n"
-            << "  beta_0 + beta_1               = " << b0+beta1 << "\n"
-            << "\n  KKMC counterpart (kkmc_acraic_crosscheck):\n"
-            << "    beta_0        <-> RhoExp0\n"
-            << "    beta_0+beta_1 <-> RhoExp1\n"
-            << "    beta_1        <-> RhoExp1 - RhoExp0\n"
-            << "    real  only    <-> the 'Born+real' row minus its RhoExp0\n"
-            << "    virt  only    <-> the 'Born+virtual' row minus its RhoExp0\n"
-            << "  NB both sides carry their own overall normalisation (Sherpa's\n"
-            << "  beta_0 is the Born ME, KKMC's RhoExp0 the ACRAIC distribution),\n"
-            << "  so compare the RATIOS beta_1/beta_0 vs (RhoExp1-RhoExp0)/RhoExp0,\n"
-            << "  not the absolute numbers.\n";
-  msg_Out() << "  beta_1/beta_0 = " << (IsZero(b0) ? 0. : beta1/b0) << "\n\n";
-  pt << "# beta0 real virtual\n"
-     << b0 << " " << real << " " << virt << "\n";
-  pt.close();
-}
-
-void NLO_Base::ProbeRealVirtual(const Vec4D &kk, const Vec4D_Vector &p,
-                                double r, double rtree, double subloc,
-                                double eikloc, double flux, double subb,
-                                double tot) {
-  PHASIC::Virtual_ME2_Base *lme(p_realvirt->p_loop_me.get());
-  const double lt(lme->ME_Finite()*p_realvirt->m_factor);
-  const double e1lt(lme->ME_E1()*p_realvirt->m_factor);
-  const double kap(m_rescale_alpha);
-  const double e1ev(p_nlodipoles->Get_E1());
-  // the same subtraction on the (n+1)-body point's own legs
-  Vec4D_Vector pp(p);
-  pp.pop_back();
-  p_nlodipoles->MakeDipolesII(m_flavs, pp, pp);
-  p_nlodipoles->MakeDipoles(m_flavs, pp, pp);
-  p_nlodipoles->MakeDipolesIF(m_flavs, pp, pp);
-  const double subpp(p_nlodipoles->CalculateRealVirtualSubEps(p.back()));
-  const double e1pp(p_nlodipoles->Get_E1());
-  const double v(m_born != 0. ? m_oneloop/m_born : 0.);
-  std::ostringstream o;
-  o<<std::setprecision(10)<<"@@@ RVPROBE x="<<2.*kk.E()/sqrt(m_s)
-   <<" fsr="<<(PhotonIsFSR(kk)?1:0)<<" nph="<<m_photons.size()
-   <<" lt="<<lt<<" Trv/rtree="<<(rtree != 0. ? r/(lt*rtree) : 0.)
-   <<" sub_ev="<<subloc/kap<<" sub_pt="<<subpp/kap
-   <<" v="<<v<<" subB="<<(m_born != 0. ? m_virt_subval/m_born : 0.)
-   <<" vraw="<<(m_born != 0. ? m_virt_raw/m_born : 0.)
-   <<" dv_ev="<<lt - subloc/kap - v<<" dv_pt="<<lt - subpp/kap - v
-   <<" eikB/rtree="<<(rtree != 0. ? eikloc*m_born/(kap*rtree) : 0.)
-   <<" flux="<<flux<<" subb="<<subb<<" tot/B="<<(m_born != 0. ? tot/m_born : 0.)
-   <<" E1lt="<<e1lt<<" E1ev="<<e1ev/kap<<" E1pt="<<e1pp/kap
-   <<" irs="<<lme->IRscale()<<" kap="<<kap
-   <<" Tloop="<<lme->ME_Born()<<" rtree="<<rtree*2.*pow(2.*M_PI,3)
-   <<"\n   p=";
-  for (const Vec4D &q : p) o<<q<<" ";
-  o<<"\n   plab=";
-  for (const Vec4D &q : m_plab) o<<q<<" ";
-  o<<"\n";
-  std::cerr<<o.str();
-}
-
 void NLO_Base::CheckMasses(Vec4D_Vector &p, int realmode) {
   bool allonshell = true;
   std::vector<double> masses;
@@ -601,28 +302,6 @@ bool NLO_Base::CheckMomentumConservation(Vec4D_Vector p) {
 }
 
 
-Vec4D NLO_Base::MostEnergeticPhoton() const {
-  Vec4D hardest;
-  for (const auto &k : m_ISRPhotons)
-    if (k.E() > hardest.E()) hardest = k;
-  for (const auto &k : m_FSRPhotons)
-    if (k.E() > hardest.E()) hardest = k;
-  return hardest;
-}
-
-
-Vec4D NLO_Base::FixedTestPhoton() const {
-  double E = m_rv_test_x * sqrt(m_s) / 2.;
-  double st = sin(m_rv_test_theta), ct = cos(m_rv_test_theta);
-  Vec4D k(E, E * st * cos(m_rv_test_phi), E * st * sin(m_rv_test_phi),
-         E * ct);
-  Poincare pRot(m_bornMomenta[0], Vec4D(0., 0., 0., 1.));
-  Poincare boostLab(m_bornMomenta[0] + m_bornMomenta[1]);
-  pRot.Rotate(k);
-  boostLab.BoostBack(k);
-  return k;
-}
-
 // YFS: VIRTUAL_CHECK: the loops checked in a second frame and dropped
 void NLO_Base::ReportVirtualCheck()
 {
@@ -648,33 +327,3 @@ void NLO_Base::ReportVirtualCheck()
              <<m_rvFracEvaluated<<" events, skipped on "<<m_rvFracSkipped<<std::endl;
 }
 
-/*
-    YFS: VIRTUAL_PROBE_ABOVE x (diagnostic, 0 = off): for |v| = |V_sub/B| > x
-    print v, the provider's finite part, its Born against m_born, the
-    subtraction, the point, and the same loop re-evaluated in two other
-    frames (canonical beam frame; the point rotated about z by 1 rad) - a
-    stable loop gives the same number in all three.
-*/
-void NLO_Base::ProbeLargeVirtual(const double virt, const double sub)
-{
-  static const double vpa(ATOOLS::Settings::GetMainSettings()["YFS"]
-                          ["VIRTUAL_PROBE_ABOVE"].SetDefault(0.).Get<double>());
-  if (vpa > 0. && m_born != 0. && std::abs(m_oneloop/m_born) > vpa) {
-    const double fin(p_virt->p_loop_me->ME_Finite()), olb(p_virt->p_loop_me->ME_Born());
-    const double e1(p_virt->p_loop_me->ME_E1());
-    Vec4D_Vector rot(m_plab);
-    const double c(cos(1.)), s(sin(1.));
-    for (Vec4D &q : rot) { const double x(q[1]), y(q[2]); q[1] = c*x - s*y; q[2] = s*x + c*y; }
-    const double vcan(p_virt->CalcInFrame(m_plab, CanonicalBeamFrame(m_plab), m_born));
-    const double vrot(p_virt->CalcInFrame(m_plab, rot, m_born));
-    // restore the provider's state at the event point
-    p_virt->Calc(m_plab, m_born);
-    std::ostringstream o;
-    o<<std::setprecision(12)<<"@@@ VPROBE v="<<m_oneloop/m_born
-     <<" fin="<<fin<<" factor*fin="<<p_virt->m_factor*fin<<" sub="<<sub/m_rescale_alpha
-     <<" e1="<<e1<<" olborn/m_born="<<olb/m_born<<" m_born="<<m_born
-     <<" vcan/virt="<<vcan/virt<<" vrot/virt="<<vrot/virt;
-    for (size_t i(0); i < m_plab.size(); ++i) o<<" p"<<i<<"="<<m_plab[i];
-    std::cerr<<o.str()<<std::endl;
-  }
-}

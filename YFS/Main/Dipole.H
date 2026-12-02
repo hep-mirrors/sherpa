@@ -54,7 +54,7 @@ namespace YFS{
 
         // m_real_only and m_resonance are initialised as the constructor reads them.
         int m_Nphotons = 0, m_resonance = 0, m_leftfl, m_rightfl, m_real_only = 0;
-        double m_ranPhi, m_ranTheta, m_born, m_photonscale, m_u,m_irscale;
+        double m_ranPhi, m_ranTheta, m_born, m_photonscale, m_u;
         dipoletype::code m_type;
         // m_oldmomenta is the momenta as constructed, never rewritten.
         Vec4D_Vector m_momenta, m_bornmomenta, m_oldmomenta, m_newmomenta, m_ghost, m_eikmomentum,m_mephotons;

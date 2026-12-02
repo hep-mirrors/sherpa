@@ -3,8 +3,6 @@
 #include "PHASIC++/Main/Phase_Space_Handler.H"
 #include "PHASIC++/Main/Phase_Space_Point.H"
 #include "PHASIC++/Main/Process_Integrator.H"
-#include "YFS/Main/YFS_Generation_Probe.H"
-#include "PHASIC++/Channels/Single_Channel.H"
 
 using namespace PHASIC;
 using namespace ATOOLS;
@@ -256,20 +254,6 @@ bool Phase_Space_Point::DefineISRKinematics(Process_Integrator *const process) {
     if (m_yfsresonance) m_isrspkey[4] = 0.0;
     if (m_yfspoint) m_isrspkey[3] = m_sprime;
     else p_isrchannels->GeneratePoint();
-    {
-      YFS::Generation_Probe &probe(YFS::Generation_Probe::Get());
-      if (probe.On()) {
-        Single_Channel *last(p_isrchannels->LastChannel());
-        probe.StartPoint(p_isrchannels->LastDice(), last ? last->Name() : std::string("?"),
-                         1. - m_isrspkey[3]/m_sprime);
-        static bool limits_said(false);
-        if (!limits_said) {
-          limits_said = true;
-          msg_Out()<<"@@@ GENPROBE s' keys: smin "<<m_isrspkey[0]<<" smax "<<m_isrspkey[1]
-                   <<" pole "<<m_isrspkey[2]<<" m_smin "<<m_smin<<" s "<<m_sprime<<std::endl;
-        }
-      }
-    }
     p_yfshandler->SetLimits(m_smin, m_sprime);
     DefineFSRKinematics();
     p_yfshandler->SetBornMomenta(p_moms);
@@ -406,10 +390,6 @@ double Phase_Space_Point::CalculateWeight() {
     p_fsrchannels->GenerateWeight(p_moms.data(), p_cuts);
     m_weight *= p_fsrchannels->Weight();
     if (m_yfsresonance) m_weight *= YFSResonanceWeight();
-  }
-  if (p_yfshandler && p_yfshandler->HasISR()) {
-    YFS::Generation_Probe::Get().RecordPoint(p_moms.data(), m_nvec, m_weight);
-    YFS::Generation_Probe::Get().RecordPSWeight(m_weight);
   }
   return m_weight;
 }

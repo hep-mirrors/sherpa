@@ -151,7 +151,7 @@ namespace {
     static bool done(false);
     if (done || f.boxd2.empty()) return;
     done = true;
-    rpa->gen.AddCitation(1, "The photonic two-loop boxes of e+e- -> l+l- (YFS: BETA0_2_BOXES) use the"
+    rpa->gen.AddCitation(1, "The photonic two-loop boxes of e+e- -> l+l- (YFS: BETA0_2 two_loop) use the"
                          " massless QED helicity amplitudes of \\cite{Dave:2024ewl}.");
   }
 
@@ -279,7 +279,7 @@ YFS::MuEBox YFS::AddMuEPhotonicTwoLoop(Photonic_Factors &f, const Flavour_Vector
   static bool cited(false);
   if (!cited) {
     cited = true;
-    rpa->gen.AddCitation(1, "The photonic two-loop l e -> l e amplitude (YFS: BETA0_2_MUE_BOXES) is"
+    rpa->gen.AddCitation(1, "The photonic two-loop l e -> l e amplitude (YFS: BETA0_2 two_loop) is"
                          " tabulated from \\cite{Broggio:2022htr}, based on"
                          " \\cite{Bonciani:2021okt,Mastrolia:2017pfy,DiVita:2018nnh}.");
   }

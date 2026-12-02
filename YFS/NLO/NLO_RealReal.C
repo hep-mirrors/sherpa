@@ -34,7 +34,7 @@ using namespace ATOOLS;
 using namespace std;
 
 /*
-  RR_MODE exact / singles_product: the final-state pair (l, r) of ev rebuilt
+  The final-state pair (l, r) of ev rebuilt
   as the single real's point does (MapMomentaFSRDipole): at Q_D - K, Q_D the
   pair before it radiated (m_plab), K the kept photons, back to back along the
   event's decay axis. The dipole's other photons are absorbed by this.
@@ -71,7 +71,7 @@ static bool RebuildPairAlongDecayAxis(int l, int r, const Vec4D &K,
 }
 
 /*
-  RR_MODE 1: the beams of pt rebuilt on shell, back to back along their own
+  The beams of pt rebuilt on shell, back to back along their own
   axis in the rest frame of the outgoing momenta, so that pt balances exactly
   (the event balances only to ~1e-9 GeV, the scale of its softest photons).
 */
@@ -98,7 +98,7 @@ static bool BalanceOnBeams(Vec4D_Vector &pt, const ATOOLS::Flavour_Vector &fl)
 }
 
 /*
-  RR_MODE 1: the point pt with the initial-state photons in `drop` (indices
+  The point pt with the initial-state photons in `drop` (indices
   into pt) taken out as the single real's scaled point does (MapMomentaScaled):
   the final system F (isfsr[slot] for pt[nlegs + slot]) keeps its mass s', the
   kept ISR photons K and beams P are scaled by x = sqrt(s'/(P - K)^2) and F
@@ -151,7 +151,7 @@ static bool ScaleOutISR(const Vec4D_Vector &pt, size_t nlegs, const std::vector<
 }
 
 /*
-  RR_MODE exact / singles_product: the (n+2)-body point of the pair (i, j) on
+  The (n+2)-body point of the pair (i, j) on
   the single reals' chain. Other final-state photons are taken out by
   rebuilding their dipole's pair at Q_D minus the pair's own photons of that
   dipole along the event's decay axis (RebuildPairAlongDecayAxis), initial-
@@ -212,8 +212,12 @@ bool NLO_Base::EventSetPoint(const std::vector<size_t> &S, Vec4D_Vector &P)
 }
 
 /*
-  RR_MODE exact / singles_product: the pair (i, j)'s remainder, see RRMode
-  (NLO_Base_Internal.H). P is the event's pair point (EventPairPoint; the
+  The squared-level double real of the pair (i, j). With f_k photon k's factor
+  in REAL_COMBINE's product, rho_k = RRPhotonInfo::rho its exact over crude and
+  rho_ij = kappa^2 R_2(P) F_ij/(c_i c_j B) the pair's at its point P (F_ij the
+  pair's flux), it adds RR_ij = B (rho_ij - rho_i rho_j) prod_{k != i,j} f_k.
+  Taken over every generated pair above RR_SOFT_CUT. v x RR and v x R_n are
+  O(alpha^3) and left out of the squared-level weight. P is the event's pair point (EventPairPoint; the
   two-photon MapMomenta point when the event does not balance); R_2 is an
   RR_Generator tree call.
 */
@@ -259,12 +263,12 @@ double NLO_Base::RealRealRemainder(size_t i, size_t j)
   const double ci(carried(gi, P[nl])), cj(carried(gj, P[nl + 1]));
   /*
     The pair's flux: the singles' (Q - k)^2/Q^2 for an initial-state photon
-    (full beams Q, FSR photons 1 with REAL_FSR_FLUX 1) taken with both
-    initial-state photons of the pair, (Q - K_ISR)^2/Q^2, the event's s'/s
-    for two photons. Other flux conventions keep F_i F_j.
+    (full beams Q, FSR photons 1) taken with both initial-state photons of the
+    pair, (Q - K_ISR)^2/Q^2, the event's s'/s for two photons. Other flux
+    conventions keep F_i F_j.
   */
   double Fij(gi.flux*gj.flux);
-  if (m_flux_mode == fluxmode::event && RealFSRFlux() == realfsrflux::no_flux) {
+  if (m_flux_mode == fluxmode::event) {
     const Vec4D Q(P[0] + P[1]);
     Vec4D K;
     if (!m_photons[i].IsFSR()) K += P[nl];
@@ -272,15 +276,12 @@ double NLO_Base::RealRealRemainder(size_t i, size_t j)
     if (Q.Abs2() > 0.) Fij = (Q - K).Abs2()/Q.Abs2();
   }
   const double kap(m_rescale_alpha);
-  const double rhoij((RealAlpha0() ? kap*kap : 1.)*r2*Fij/(ci*cj*m_born));
+  const double rhoij(kap*kap*r2*Fij/(ci*cj*m_born));
   double others(1.);
   for (size_t k(0); k < m_rrphot.size(); ++k)
     if (k != i && k != j) others *= m_rrphot[k].factor;
-  // what the pair's exact over crude is taken beyond: the product's factors
-  // (exact) or the singles' own exact over crude (singles_product)
-  const bool singles(RRMode() == rrmode::singles_product);
-  const double rem(singles ? m_born*(rhoij - gi.rho*gj.rho)*others
-                           : m_born*(rhoij - gi.factor*gj.factor)*others);
+  // the pair's exact over crude is taken beyond the singles' own exact over crude
+  const double rem(m_born*(rhoij - gi.rho*gj.rho)*others);
   if (IsBad(rem)) { m_zeroRR++; return 0.; }
   if (!IsZero(rem)) m_nonZeroRR++;
   return rem;
@@ -288,34 +289,19 @@ double NLO_Base::RealRealRemainder(size_t i, size_t j)
 
 bool NLO_Base::RRSinglesProduct() const
 {
-  return m_rrtool && RRMode() == rrmode::singles_product;
+  return m_rrtool;
 }
 
 double NLO_Base::CalculateRealReal() {
   if (!m_rrtool)
     return 0;
-  if (RRMode() == rrmode::exact) {
-    static bool checked(false);
-    if (!checked) {
-      checked = true;
-      if (!(m_rr_soft_cut > 0.))
-        THROW(fatal_error, "YFS: RR_MODE exact needs RR_SOFT_CUT > 0 (the lower edge of "
-              "the soft x hard form-factor difference in the real-virtual).");
-      if (!m_realvirt || !RVIsRemainder())
-        msg_Error()<<"YFS: RR_MODE exact without RV_MODE remainder_own_legs: the double real's soft x "
-                   <<"hard log is not cancelled; the result depends on RR_SOFT_CUT."
-                   <<std::endl;
-    }
-  }
-  if (RRMode() == rrmode::singles_product) {
-    static bool checked(false);
-    if (!checked) {
-      checked = true;
-      if (m_rr_soft_cut > 0.)
-        msg_Info()<<"YFS: RR_MODE singles_product with RR_SOFT_CUT "<<m_rr_soft_cut
-                  <<": pairs below it keep the product's factorised double real; "
-                  <<"0 takes every generated pair."<<std::endl;
-    }
+  static bool checked(false);
+  if (!checked) {
+    checked = true;
+    if (m_rr_soft_cut > 0.)
+      msg_Info()<<"YFS: double real with RR_SOFT_CUT "<<m_rr_soft_cut
+                <<": pairs below it keep the product's factorised double real; "
+                <<"0 takes every generated pair."<<std::endl;
   }
   double rr(0);
   m_rr_hard2 = 0.;
@@ -327,211 +313,12 @@ double NLO_Base::CalculateRealReal() {
     if (!h1 || g.E() > h1->E())      { h2 = h1; h1 = &g; }
     else if (!h2 || g.E() > h2->E()) { h2 = &g; }
   }
-  if (RRFromSingles()) {
-    for (size_t i(0); i < photons.size(); ++i)
-      for (size_t j(i + 1); j < photons.size(); ++j) {
-        const double contrib(RealRealRemainder(i, j));
-        rr += contrib;
-        const YFS::Photon *pi(&photons[i]), *pj(&photons[j]);
-        if ((pi == h1 && pj == h2) || (pi == h2 && pj == h1)) m_rr_hard2 = contrib;
-      }
-    return rr;
-  }
-  for (int i = 0; i < photons.size(); ++i) {
-    for (int j = i + 1; j < photons.size(); ++j) {
-      Vec4D k = photons[i].K();
-      Vec4D kk = photons[j].K();
-      const double phemin(PhotonEminNLO());
-      if (phemin>0.0 && (k.E()<phemin || kk.E()<phemin)) continue;
-      double contrib = CalculateRealReal(k, kk);
+  for (size_t i(0); i < photons.size(); ++i)
+    for (size_t j(i + 1); j < photons.size(); ++j) {
+      const double contrib(RealRealRemainder(i, j));
       rr += contrib;
-      const YFS::Photon *pi = &photons[i], *pj = &photons[j];
-      if ((pi == h1 && pj == h2) || (pi == h2 && pj == h1))
-        m_rr_hard2 = contrib;
-      if (m_check_rr_sub == 2) {
-        // accumulating scatter: record each photon of the pair with the pair
-        // residual, so energetic collinear photons in large residuals show up
-        RecordSubScatter(k,  contrib, "rr", m_rr_eik);
-        RecordSubScatter(kk, contrib, "rr", m_rr_eik);
-      }
-      if (m_check_rr_sub == 1) {
-        if (k.E() < 0.2 * sqrt(m_s))
-          continue;
-        if (kk.E() < 0.2 * sqrt(m_s))
-          continue;
-        if (!m_failcut)
-          CheckRealRealSub(k, kk);
-      }
+      const YFS::Photon *pi(&photons[i]), *pj(&photons[j]);
+      if ((pi == h1 && pj == h2) || (pi == h2 && pj == h1)) m_rr_hard2 = contrib;
     }
-  }
   return rr;
-}
-
-double NLO_Base::CalculateRealReal(Vec4D k1, Vec4D k2) {
-  if (m_rr_soft_cut > 0.) {
-    const double emin = Min(k1.E(), k2.E());
-    if (emin < m_rr_soft_cut * sqrt(m_s)) {
-      m_softRR++;
-      msg_Debugging() << METHOD << " skipping soft photon pair: min(E1,E2)="
-                      << emin << " < RR_SOFT_CUT*sqrt(s)="
-                      << m_rr_soft_cut * sqrt(m_s) << "\n";
-      return 0;
-    }
-  }
-  const double norm = 2. * pow(2 * M_PI, 6);
-  m_rr_eik = 0.;  // reset; set once the crude eikonals are computed below
-  Vec4D_Vector p(m_plab);
-  Vec4D_Vector pp = p;
-  Vec4D kk1 = k1, kk2 = k2;
-
-  msg_Debugging() << METHOD
-                  << " k1=" << k1 << " E1=" << k1.E() << " pt1=" << k1.PPerp()
-                  << " k2=" << k2 << " E2=" << k2.E() << " pt2=" << k2.PPerp() << "\n";
-
-  MapMomenta(p, k1, k2);
-
-  p.push_back(k1);
-  p.push_back(k2);
-
-  Vec4D_Vector _p = p;
-  _p.pop_back();
-  _p.pop_back();
-  p_nlodipoles->MakeDipolesII(m_flavs, _p, m_plab);
-  p_nlodipoles->MakeDipoles(m_flavs, _p, m_plab);
-  p_nlodipoles->MakeDipolesIF(m_flavs, _p, m_plab);
-
-  const double subloc1 = p_nlodipoles->CalculateRealSub(k1);
-  const double subloc2 = p_nlodipoles->CalculateRealSub(k2);
-
-  double flux;
-  if (m_flux_mode == fluxmode::mapped)
-    flux = p_nlodipoles->CalculateFlux(k1 + k2);
-  else
-    flux = p_dipoles->CalculateFlux(k1) * p_dipoles->CalculateFlux(k2);
-
-  msg_Debugging() << METHOD << " subloc1=" << subloc1 << " subloc2=" << subloc2
-                  << " flux=" << flux << " (mode=" << m_flux_mode << ")\n";
-
-  if (!CheckMomentumConservation(p)) {
-    msg_Debugging() << METHOD << " momentum conservation failed, returning 0\n";
-    m_zeroRR++;
-    return 0;
-  }
-
-  double r = p_realreal->Calc_R(p) / norm * BornPhotonSym(2);
-  if (p_realreal->FailCut()) {
-    msg_Debugging() << METHOD << " FailCut triggered, returning 0\n";
-    m_failcut = true;
-    m_zeroRR++;
-    return 0;
-  }
-  if (IsBad(r) || IsBad(flux)) {
-    msg_Debugging() << METHOD << " bad point: r=" << r << " flux=" << flux << "\n";
-    m_zeroRR++;
-    return 0;
-  }
-
-  p_nlodipoles->MakeDipolesII(m_flavs, m_plab, m_plab);
-  p_nlodipoles->MakeDipolesIF(m_flavs, m_plab, m_plab);
-  p_nlodipoles->MakeDipoles(m_flavs, m_plab, m_plab);
-
-
-  const double sub1  = p_dipoles->CalculateRealSubEEX(kk1);
-  const double sub2  = p_dipoles->CalculateRealSubEEX(kk2);
-  m_rr_eik = sub1 * sub2;
-  const double real1 = CalculateReal(kk1, /*raw*/true);
-  const double F1(m_lastflux), SL1(m_lastsubloc), SB1(m_lastdenom);
-  const double SL01(m_lastsubloc0), SB01(m_lastdenom0);
-  // the eikonal of k2 on the legs of photon 1's one-photon point (the
-  // dipoles CalculateReal just built there), and vice versa below
-  const double A2raw(p_nlodipoles->CalculateRealSub(kk2));
-  const double real2 = CalculateReal(kk2, /*raw*/true);
-  const double F2(m_lastflux), SL2(m_lastsubloc), SB2(m_lastdenom);
-  const double SL02(m_lastsubloc0), SB02(m_lastdenom0);
-  const double A1raw(p_nlodipoles->CalculateRealSub(kk1));
-  // what REAL_SUB_EIK / REAL_FSR_FLUX did to each photon's eikonal and
-  // denominator in the single real, as a factor (exactly 1 in mode 0)
-  auto ratio = [](double a, double b) { return (b != 0. && !IsBad(a/b)) ? a/b : 1.; };
-  const double rs1(ratio(SL1, SL01)), rs2(ratio(SL2, SL02));
-  const double rd1(ratio(SB1, SB01)), rd2(ratio(SB2, SB02));
-  m_recola_evts += 1;
-  /*
-    YFS: RR_CONVENTIONS (default single_flux, single_subtraction), a list of
-    names (or an integer mask, the value in brackets), each taking one piece
-    from the single real's own calculation of each photon (m_last*). beta_2 =
-    R_2 F_1 F_2 - S_2 beta_1(k_1) - S_1 beta_1(k_2) - S_1 S_2 B over the crude
-    of each photon. A piece not named is the double real's own (flux product,
-    eikonal at the double-mapped point, EEX crude).
-      single_flux (1): the single real's flux;
-      single_subtraction (2): the double real's eikonal times the single real's
-        modification factor;
-      single_denominator (4): the same for the denominator;
-      soft_limit_legs (8): the soft-limit eikonals, below.
-    The coupling powers are per term: an eikonal is alpha(0), the reals the
-    model's, so S beta_1 carries one m_rescale_alpha and S S B two.
-  */
-  static const rrconventions rrconv(ReadRRConventions(
-      ATOOLS::Settings::GetMainSettings()["YFS"]["RR_CONVENTIONS"]
-      .SetDefault(std::vector<std::string>{"single_flux", "single_subtraction"})
-      .GetVector<std::string>()));
-  if (!rrconv.Legacy()) {
-    const double fF(rrconv.single_flux ? F1 * F2 : flux);
-    const double s1(rrconv.single_subtraction ? subloc1 * rs1 : subloc1);
-    const double s2(rrconv.single_subtraction ? subloc2 * rs2 : subloc2);
-    const double d1(rrconv.single_denominator ? sub1 * rd1 : sub1);
-    const double d2(rrconv.single_denominator ? sub2 * rd2 : sub2);
-    if (IsZero(real1) || IsZero(real2) || !(d1 > 0.) || !(d2 > 0.)) {
-      m_zeroRR++;
-      return 0;
-    }
-    const double ra(m_rescale_alpha);
-    double num(r * fF - (s2 * real1 + s1 * real2) / ra
-               - s1 * s2 * m_born / (ra * ra));
-    /*
-      soft_limit_legs (8): as k2 -> soft, R_2 -> S(k2; legs of photon 1's
-      point) R_1(k1), so the eikonal multiplying beta_1(k1) must be k2's on
-      THOSE legs (a2); for FSR the legs recoil against a hard k1 and the two
-      differ at O(1). beta_2 then vanishes in both single-soft limits with
-      c = a2 S_1 + a1 S_2 - S_1 S_2, S_i the single real's subtraction.
-    */
-    if (rrconv.soft_limit_legs) {
-      const double a1(A1raw * rs1), a2(A2raw * rs2);
-      num = r * fF - (a2 * real1 + a1 * real2) / ra
-            - (a2 * SL1 + a1 * SL2 - SL1 * SL2) * m_born / (ra * ra);
-    }
-    const double tot1(num / (d1 * d2));
-    m_rr_eik = d1 * d2;
-    if (IsBad(tot1)) {
-      msg_Error() << METHOD << " NNLO RR is NaN: r=" << r << " F1=" << F1 << " F2=" << F2
-                  << " SL1=" << SL1 << " SL2=" << SL2 << " SB1=" << SB1 << " SB2=" << SB2 << "\n";
-      return 0;
-    }
-    if (!IsZero(tot1)) m_nonZeroRR++;
-    return tot1;
-  }
-
-  msg_Debugging() << METHOD << " r=" << r
-                  << " sub1=" << sub1 << " sub2=" << sub2
-                  << " real1=" << real1 << " real2=" << real2
-                  << " born=" << m_born << "\n";
-
-  if (IsZero(real1) || IsZero(real2)) {
-    msg_Debugging() << METHOD << " real1 or real2 is zero, returning 0\n";
-    m_zeroRR++;
-    return 0;
-  }
-
-  const double fullsub = -subloc2 * real1 - subloc1 * real2 - subloc1 * subloc2 * m_born;
-  const double tot     = (r * flux + fullsub / m_rescale_alpha) / sub1 / sub2;
-
-  msg_Debugging() << METHOD << " fullsub=" << fullsub
-                  << " r*flux=" << r * flux
-                  << " tot=" << tot << "\n";
-
-  if (IsBad(tot))
-    msg_Error() << METHOD << " NNLO RR is NaN: r=" << r << " flux=" << flux
-                << " fullsub=" << fullsub << " sub1=" << sub1 << " sub2=" << sub2 << "\n";
-
-  if (!IsZero(tot)) m_nonZeroRR++;
-  return tot;
 }

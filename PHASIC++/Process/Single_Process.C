@@ -1,5 +1,4 @@
 #include "PHASIC++/Process/Single_Process.H"
-#include "YFS/Main/YFS_Generation_Probe.H"
 
 #include "PHASIC++/Process/ME_Generator_Base.H"
 #include "PHASIC++/Process/MCatNLO_Process.H"
@@ -323,7 +322,6 @@ void Single_Process::AddISR(ATOOLS::Cluster_Sequence_Info &csi,
         msg_Error()<<"YFS Weight is "<<yfsW<<std::endl;
       }
       m_lastyfsweight = yfsW;
-      YFS::Generation_Probe::Get().RecordYFSWeight(yfsW, m_lastxs);
     }
     csi.AddWeight(m_lastyfsweight);
   }

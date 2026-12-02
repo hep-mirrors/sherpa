@@ -66,44 +66,11 @@ namespace {
     {"auto", tristate::automatic}, {"off", tristate::off}, {"on", tristate::on},
     {"false", tristate::off}, {"true", tristate::on}};
 
-  const std::vector<Option_Name> s_realmap{
-    {"rest_frame", realmap::rest_frame}, {"beam_axis", realmap::beam_axis},
-    {"scaled", realmap::scaled}, {"invariant", realmap::invariant}};
-
-  // 4 was a separate value once; the code has treated it as 1 since the
-  // per-dipole map (2) became the default, and old cards still carry it.
-  const std::vector<Option_Name> s_realfsrmap{
-    {"rest_frame", realfsrmap::rest_frame},
-    {"rescale_all", realfsrmap::rescale_all},
-    {"dipole", realfsrmap::dipole},
-    {"pre_emission", realfsrmap::pre_emission},
-    {"4", realfsrmap::rescale_all}};
-
-  const std::vector<Option_Name> s_realsubeik{
-    {"coherent_point", realsubeik::coherent_point},
-    {"crude", realsubeik::crude},
-    {"coherent_born", realsubeik::coherent_born},
-    {"crude_fsr", realsubeik::crude_fsr},
-    {"post_emission_fsr", realsubeik::post_emission_fsr},
-    {"coherent_born_fsr", realsubeik::coherent_born_fsr},
-    {"assignment_born_fsr", realsubeik::assignment_born_fsr},
-    {"multichannel", realsubeik::multichannel},
-    {"multichannel_prefsr", realsubeik::multichannel_prefsr}};
-
   const std::vector<Option_Name> s_sub8fsrlegs{
     {"generation", sub8fsrlegs::generation},
     {"post_emission", sub8fsrlegs::post_emission},
     {"event_density", sub8fsrlegs::event_density},
     {"point_density", sub8fsrlegs::point_density}};
-
-  const std::vector<Option_Name> s_sub8fsrsub{
-    {"generation", sub8fsrsub::generation}, {"point", sub8fsrsub::point},
-    {"blend", sub8fsrsub::blend}};
-
-  const std::vector<Option_Name> s_realfsrflux{
-    {"event_flux", realfsrflux::event_flux}, {"no_flux", realfsrflux::no_flux},
-    {"flux_squared", realfsrflux::flux_squared},
-    {"on_crude", realfsrflux::on_crude}, {"own_dipole", realfsrflux::own_dipole}};
 
   const std::vector<Option_Name> s_realcombine{
     {"auto", realcombine::automatic}, {"sum", realcombine::sum},
@@ -112,36 +79,18 @@ namespace {
   const std::vector<Option_Name> s_virtualcombine{
     {"sum", virtualcombine::sum}, {"product", virtualcombine::product}};
 
-  const std::vector<Option_Name> s_bornphotonmc{
-    {"off", bornphotonmc::off}, {"on", bornphotonmc::on},
-    {"report", bornphotonmc::report}};
-
-  const std::vector<Option_Name> s_bornphotonchannels{
-    {"isr", bornphotonchannels::isr}, {"stage", bornphotonchannels::stage}};
-
   const std::vector<Option_Name> s_ewhigherorder{
     {"none", ewhigherorder::none}, {"griffin", ewhigherorder::griffin}};
 
-
   const std::vector<Option_Name> s_coulombho{
-    {"none", coulombho::none}, {"second", coulombho::second}, {"all", coulombho::all}};
+    {"none", coulombho::none}, {"all", coulombho::all}};
 
   const std::vector<Option_Name> s_beta02{
-    {"none", beta02::none}, {"ll", beta02::ll}, {"llnll", beta02::llnll},
-    {"exp", beta02::exp}, {"two_loop", beta02::two_loop}};
-
-  const std::vector<Option_Name> s_beta02pairs{
-    {"all", beta02pairs::all}, {"same_side", beta02pairs::same_side}};
-
-  const std::vector<Option_Name> s_ifvirtual{
-    {"tchannel_exact", ifvirtual::tchannel_exact},
-    {"tbvirt_exact_ir", ifvirtual::tbvirt_exact_ir}, {"tbvirt", ifvirtual::tbvirt}};
+    {"none", beta02::none}, {"llnll", beta02::llnll},
+    {"two_loop", beta02::two_loop}};
 
   const std::vector<Option_Name> s_isrsprimechannels{
     {"all", isrsprimechannels::all}, {"leading_log", isrsprimechannels::leading_log}};
-
-  const std::vector<Option_Name> s_beta02vertex{
-    {"high_energy", beta02vertex::high_energy}, {"exact", beta02vertex::exact}};
 
   const std::vector<Option_Name> s_beta02on{
     {"born", beta02on::born}, {"beta1", beta02on::beta1},
@@ -156,12 +105,6 @@ namespace {
   const std::vector<Option_Name> s_nophotonregion{
     {"smeared", nophotonregion::smeared}, {"point", nophotonregion::point}};
 
-  const std::vector<Option_Name> s_beta02mueboxes{
-    {"none", beta02mueboxes::none}, {"photonic", beta02mueboxes::photonic}};
-
-  const std::vector<Option_Name> s_beta02alpha{
-    {"alpha0", beta02alpha::alpha0}, {"loop", beta02alpha::loop}};
-
   const std::vector<Option_Name> s_dysonvp{
     {"none", dysonvp::none}, {"false", dysonvp::none},
     {"resummed", dysonvp::resummed}, {"true", dysonvp::resummed},
@@ -169,7 +112,7 @@ namespace {
   const std::vector<Option_Name> s_dysonvpleptons{
     {"one_loop", dysonvpleptons::one_loop}, {"two_loop", dysonvpleptons::two_loop}};
   const std::vector<Option_Name> s_beta02vp{
-    {"none", beta02vp::none}, {"vertex", beta02vp::vertex}, {"vertex_box", beta02vp::vertex_box}};
+    {"none", beta02vp::none}, {"vertex_box", beta02vp::vertex_box}};
   const std::vector<Option_Name> s_beta02vphad{
     {"none", beta02vphad::none}, {"vertex_box", beta02vphad::vertex_box}};
 
@@ -177,23 +120,7 @@ namespace {
     {"averaged", m1square::averaged}, {"helicity", m1square::helicity}};
 
   const std::vector<Option_Name> s_ewhohel{
-    {"none", ewhohel::none}, {"averaged", ewhohel::averaged},
-    {"helicity", ewhohel::helicity}};
-
-  const std::vector<Option_Name> s_rvmode{
-    {"remainder_own_legs", rvmode::remainder_own_legs}, {"legacy", rvmode::legacy}};
-
-  const std::vector<Option_Name> s_rrmode{
-    {"legacy", rrmode::legacy}, {"exact", rrmode::exact},
-    {"singles_product", rrmode::singles_product}};
-
-  const std::vector<Option_Name> s_rvloopframe{
-    {"lab", rvloopframe::lab}, {"canonical", rvloopframe::canonical},
-    {"tilted", rvloopframe::tilted}, {"beam_axis", rvloopframe::beam_axis}};
-
-  const std::vector<Option_Name> s_virtsublegs{
-    {"event", virtsublegs::event}, {"own", virtsublegs::own},
-    {"own_if_exponent", virtsublegs::own_if_exponent}};
+    {"averaged", ewhohel::averaged}, {"helicity", ewhohel::helicity}};
 
   const std::vector<Option_Name> s_virtmassif{
     {"off", virtmassif::off}, {"electrons", virtmassif::electrons},
@@ -202,33 +129,23 @@ namespace {
     {"false", virtmassif::off}, {"true", virtmassif::leptons}};
 
   const std::vector<Option_Name> s_rvphotonct{
-    {"none", rvphotonct::none}, {"calibrated", rvphotonct::calibrated},
-    {"analytic", rvphotonct::analytic}};
+    {"calibrated", rvphotonct::calibrated}, {"analytic", rvphotonct::analytic}};
 
   const std::vector<Option_Name> s_fluxmode{
     {"event", fluxmode::event}, {"mapped", fluxmode::mapped},
     {"average", fluxmode::average}};
 
-  const std::vector<Option_Name> s_genprobe{
-    {"none", genprobe::none}, {"collinear_isr", genprobe::collinear_isr}};
-
   const std::vector<Option_Name> s_crudegen{
     {"auto", crudegen::automatic}, {"off", crudegen::off},
-    {"on", crudegen::on}, {"compare", crudegen::compare}};
+    {"on", crudegen::on}};
 
   const std::vector<Option_Name> s_tchmultiphoton{
     {"partition_legs", tchmultiphoton::partition_legs},
-    {"one_photon_point", tchmultiphoton::one_photon_point},
     {"factorised", tchmultiphoton::factorised}};
 
   const std::vector<Option_Name> s_multiphotonscheme{
     {"partition_shifts", multiphotonscheme::partition_shifts},
-    {"balanced", multiphotonscheme::balanced},
     {"balanced_factorised", multiphotonscheme::balanced_factorised}};
-
-  const std::vector<Option_Name> s_pseudoflux{
-    {"rho0_and_rho1", pseudoflux::rho0_and_rho1},
-    {"neither", pseudoflux::neither}, {"rho0_only", pseudoflux::rho0_only}};
 
   const std::vector<Option_Name> s_crudebornlegs{
     {"reduced", crudebornlegs::reduced}, {"generator", crudebornlegs::generator},
@@ -247,31 +164,15 @@ namespace {
     {"flux", beta1belowxcut::flux}, {"next_to_soft", beta1belowxcut::next_to_soft}};
   const std::vector<Option_Name> s_beta2belowxcut{
     {"none", beta2belowxcut::none}, {"next_to_soft", beta2belowxcut::next_to_soft}};
-  const std::vector<Option_Name> s_beta1softscale{
-    {"beams", beta1softscale::beams},
-    {"born_invariant", beta1softscale::born_invariant}};
-
-  const std::vector<Option_Name> s_nonradiatingff{
-    {"inclusive", nonradiatingff::inclusive},
-    {"explicit", nonradiatingff::explicit_photons}};
-
-  const std::vector<Option_Name> s_weikonal{
-    {"daughters", weikonal::daughters}, {"partition", weikonal::partition}};
 
   const std::vector<Option_Name> s_acraicresexp{
     {"none", acraicresexp::none}, {"greco", acraicresexp::greco},
     {"auto", acraicresexp::automatic}};
 
   const std::vector<Option_Name> s_tnpifivirtual{
-    {"auto", tnpifivirtual::automatic}, {"own_boxes", tnpifivirtual::own_boxes},
-    {"mirrored", tnpifivirtual::mirrored}, {"none", tnpifivirtual::none}};
+    {"auto", tnpifivirtual::automatic}, {"none", tnpifivirtual::none}};
   const std::vector<Option_Name> s_tnpifisplit{
     {"stage", tnpifisplit::stage}, {"line", tnpifisplit::line}};
-
-  // RR_CONVENTIONS: the old integer mask's values of the four pieces
-  const std::vector<Option_Name> s_rrconventions{
-    {"single_flux", 1}, {"single_subtraction", 2}, {"single_denominator", 4},
-    {"soft_limit_legs", 8}};
 
 }
 
@@ -299,61 +200,15 @@ std::string YFS::OptionName(int value, const std::vector<Option_Name> &names)
   return std::to_string(value);
 }
 
-rrconventions YFS::ReadRRConventions(const std::vector<std::string> &tags)
-{
-  rrconventions c;
-  for (const std::string &tag : tags) {
-    int mask(0);
-    if (Lower(tag) == "legacy") continue;
-    if (!ParseInteger(tag, mask))
-      mask = ParseOptionName(tag, s_rrconventions, "YFS: RR_CONVENTIONS");
-    if (mask < 0 || mask > 15)
-      THROW(fatal_error, "YFS: RR_CONVENTIONS " + tag + " is not a mask of "
-                         + NameList(s_rrconventions) + ".");
-    // the old integer mask, decoded once here: bit value -> named piece
-    auto has = [mask](int bit) { return (mask & bit) != 0; };
-    c.single_flux        = c.single_flux        || has(1);
-    c.single_subtraction = c.single_subtraction || has(2);
-    c.single_denominator = c.single_denominator || has(4);
-    c.soft_limit_legs    = c.soft_limit_legs    || has(8);
-  }
-  return c;
-}
-
 std::istream &YFS::operator>>(std::istream &s, tristate::code &c)
 { return ReadOption(s, c, s_tristate, "a YFS/ACRAIC auto/off/on switch"); }
 std::ostream &YFS::operator<<(std::ostream &s, const tristate::code &c)
 { return WriteOption(s, c, s_tristate); }
 
-std::istream &YFS::operator>>(std::istream &s, realmap::code &c)
-{ return ReadOption(s, c, s_realmap, "YFS: REAL_MAP"); }
-std::ostream &YFS::operator<<(std::ostream &s, const realmap::code &c)
-{ return WriteOption(s, c, s_realmap); }
-
-std::istream &YFS::operator>>(std::istream &s, realfsrmap::code &c)
-{ return ReadOption(s, c, s_realfsrmap, "YFS: REAL_FSR_MAP"); }
-std::ostream &YFS::operator<<(std::ostream &s, const realfsrmap::code &c)
-{ return WriteOption(s, c, s_realfsrmap); }
-
-std::istream &YFS::operator>>(std::istream &s, realsubeik::code &c)
-{ return ReadOption(s, c, s_realsubeik, "YFS: REAL_SUB_EIK"); }
-std::ostream &YFS::operator<<(std::ostream &s, const realsubeik::code &c)
-{ return WriteOption(s, c, s_realsubeik); }
-
 std::istream &YFS::operator>>(std::istream &s, sub8fsrlegs::code &c)
 { return ReadOption(s, c, s_sub8fsrlegs, "YFS: SUB8_FSR_LEGS"); }
 std::ostream &YFS::operator<<(std::ostream &s, const sub8fsrlegs::code &c)
 { return WriteOption(s, c, s_sub8fsrlegs); }
-
-std::istream &YFS::operator>>(std::istream &s, sub8fsrsub::code &c)
-{ return ReadOption(s, c, s_sub8fsrsub, "YFS: SUB8_FSRSUB"); }
-std::ostream &YFS::operator<<(std::ostream &s, const sub8fsrsub::code &c)
-{ return WriteOption(s, c, s_sub8fsrsub); }
-
-std::istream &YFS::operator>>(std::istream &s, realfsrflux::code &c)
-{ return ReadOption(s, c, s_realfsrflux, "YFS: REAL_FSR_FLUX"); }
-std::ostream &YFS::operator<<(std::ostream &s, const realfsrflux::code &c)
-{ return WriteOption(s, c, s_realfsrflux); }
 
 std::istream &YFS::operator>>(std::istream &s, realcombine::code &c)
 { return ReadOption(s, c, s_realcombine, "YFS: REAL_COMBINE"); }
@@ -365,20 +220,10 @@ std::istream &YFS::operator>>(std::istream &s, virtualcombine::code &c)
 std::ostream &YFS::operator<<(std::ostream &s, const virtualcombine::code &c)
 { return WriteOption(s, c, s_virtualcombine); }
 
-std::istream &YFS::operator>>(std::istream &s, bornphotonmc::code &c)
-{ return ReadOption(s, c, s_bornphotonmc, "YFS: REAL_BORN_PHOTON_MULTICHANNEL"); }
-std::ostream &YFS::operator<<(std::ostream &s, const bornphotonmc::code &c)
-{ return WriteOption(s, c, s_bornphotonmc); }
-std::istream &YFS::operator>>(std::istream &s, bornphotonchannels::code &c)
-{ return ReadOption(s, c, s_bornphotonchannels, "YFS: BORN_PHOTON_CHANNELS"); }
-std::ostream &YFS::operator<<(std::ostream &s, const bornphotonchannels::code &c)
-{ return WriteOption(s, c, s_bornphotonchannels); }
-
 std::istream &YFS::operator>>(std::istream &s, ewhigherorder::code &c)
 { return ReadOption(s, c, s_ewhigherorder, "YFS: EW_HIGHER_ORDER"); }
 std::ostream &YFS::operator<<(std::ostream &s, const ewhigherorder::code &c)
 { return WriteOption(s, c, s_ewhigherorder); }
-
 
 std::istream &YFS::operator>>(std::istream &s, coulombho::code &c)
 { return ReadOption(s, c, s_coulombho, "YFS: COULOMB_HIGHER_ORDER"); }
@@ -390,25 +235,10 @@ std::istream &YFS::operator>>(std::istream &s, beta02::code &c)
 std::ostream &YFS::operator<<(std::ostream &s, const beta02::code &c)
 { return WriteOption(s, c, s_beta02); }
 
-std::istream &YFS::operator>>(std::istream &s, beta02pairs::code &c)
-{ return ReadOption(s, c, s_beta02pairs, "YFS: BETA0_2_PAIRS"); }
-std::ostream &YFS::operator<<(std::ostream &s, const beta02pairs::code &c)
-{ return WriteOption(s, c, s_beta02pairs); }
-
-std::istream &YFS::operator>>(std::istream &s, ifvirtual::code &c)
-{ return ReadOption(s, c, s_ifvirtual, "YFS: IF_VIRTUAL"); }
-std::ostream &YFS::operator<<(std::ostream &s, const ifvirtual::code &c)
-{ return WriteOption(s, c, s_ifvirtual); }
-
 std::istream &YFS::operator>>(std::istream &s, isrsprimechannels::code &c)
 { return ReadOption(s, c, s_isrsprimechannels, "YFS: ISR_SPRIME_CHANNELS"); }
 std::ostream &YFS::operator<<(std::ostream &s, const isrsprimechannels::code &c)
 { return WriteOption(s, c, s_isrsprimechannels); }
-
-std::istream &YFS::operator>>(std::istream &s, beta02vertex::code &c)
-{ return ReadOption(s, c, s_beta02vertex, "YFS: BETA0_2_CROSSED_VERTEX"); }
-std::ostream &YFS::operator<<(std::ostream &s, const beta02vertex::code &c)
-{ return WriteOption(s, c, s_beta02vertex); }
 
 std::istream &YFS::operator>>(std::istream &s, beta02on::code &c)
 { return ReadOption(s, c, s_beta02on, "ACRAIC: BETA0_2_ON"); }
@@ -429,16 +259,6 @@ std::istream &YFS::operator>>(std::istream &s, nophotonregion::code &c)
 { return ReadOption(s, c, s_nophotonregion, "YFS: NO_PHOTON_REGION"); }
 std::ostream &YFS::operator<<(std::ostream &s, const nophotonregion::code &c)
 { return WriteOption(s, c, s_nophotonregion); }
-
-std::istream &YFS::operator>>(std::istream &s, beta02mueboxes::code &c)
-{ return ReadOption(s, c, s_beta02mueboxes, "YFS: BETA0_2_MUE_BOXES"); }
-std::ostream &YFS::operator<<(std::ostream &s, const beta02mueboxes::code &c)
-{ return WriteOption(s, c, s_beta02mueboxes); }
-
-std::istream &YFS::operator>>(std::istream &s, beta02alpha::code &c)
-{ return ReadOption(s, c, s_beta02alpha, "YFS: BETA0_2_ALPHA"); }
-std::ostream &YFS::operator<<(std::ostream &s, const beta02alpha::code &c)
-{ return WriteOption(s, c, s_beta02alpha); }
 
 std::istream &YFS::operator>>(std::istream &s, dysonvp::code &c)
 { return ReadOption(s, c, s_dysonvp, "YFS: DYSON_VP"); }
@@ -467,26 +287,6 @@ std::istream &YFS::operator>>(std::istream &s, ewhohel::code &c)
 std::ostream &YFS::operator<<(std::ostream &s, const ewhohel::code &c)
 { return WriteOption(s, c, s_ewhohel); }
 
-std::istream &YFS::operator>>(std::istream &s, rvmode::code &c)
-{ return ReadOption(s, c, s_rvmode, "YFS: RV_MODE"); }
-std::ostream &YFS::operator<<(std::ostream &s, const rvmode::code &c)
-{ return WriteOption(s, c, s_rvmode); }
-
-std::istream &YFS::operator>>(std::istream &s, rrmode::code &c)
-{ return ReadOption(s, c, s_rrmode, "YFS: RR_MODE"); }
-std::ostream &YFS::operator<<(std::ostream &s, const rrmode::code &c)
-{ return WriteOption(s, c, s_rrmode); }
-
-std::istream &YFS::operator>>(std::istream &s, rvloopframe::code &c)
-{ return ReadOption(s, c, s_rvloopframe, "YFS: RV_LOOP_FRAME"); }
-std::ostream &YFS::operator<<(std::ostream &s, const rvloopframe::code &c)
-{ return WriteOption(s, c, s_rvloopframe); }
-
-std::istream &YFS::operator>>(std::istream &s, virtsublegs::code &c)
-{ return ReadOption(s, c, s_virtsublegs, "YFS: VIRTUAL_SUB_LEGS"); }
-std::ostream &YFS::operator<<(std::ostream &s, const virtsublegs::code &c)
-{ return WriteOption(s, c, s_virtsublegs); }
-
 std::istream &YFS::operator>>(std::istream &s, virtmassif::code &c)
 { return ReadOption(s, c, s_virtmassif, "YFS: VIRTUAL_MASSIFICATION"); }
 std::ostream &YFS::operator<<(std::ostream &s, const virtmassif::code &c)
@@ -502,11 +302,6 @@ std::istream &YFS::operator>>(std::istream &s, fluxmode::code &c)
 std::ostream &YFS::operator<<(std::ostream &s, const fluxmode::code &c)
 { return WriteOption(s, c, s_fluxmode); }
 
-std::istream &YFS::operator>>(std::istream &s, genprobe::code &c)
-{ return ReadOption(s, c, s_genprobe, "YFS: GENERATION_PROBE"); }
-std::ostream &YFS::operator<<(std::ostream &s, const genprobe::code &c)
-{ return WriteOption(s, c, s_genprobe); }
-
 std::istream &YFS::operator>>(std::istream &s, crudegen::code &c)
 { return ReadOption(s, c, s_crudegen, "ACRAIC: CRUDE_FROM_GENERATOR"); }
 std::ostream &YFS::operator<<(std::ostream &s, const crudegen::code &c)
@@ -521,11 +316,6 @@ std::istream &YFS::operator>>(std::istream &s, tchmultiphoton::code &c)
 { return ReadOption(s, c, s_tchmultiphoton, "ACRAIC: TCHANNEL_MULTIPHOTON"); }
 std::ostream &YFS::operator<<(std::ostream &s, const tchmultiphoton::code &c)
 { return WriteOption(s, c, s_tchmultiphoton); }
-
-std::istream &YFS::operator>>(std::istream &s, pseudoflux::code &c)
-{ return ReadOption(s, c, s_pseudoflux, "ACRAIC: NO_PSEUDOFLUX"); }
-std::ostream &YFS::operator<<(std::ostream &s, const pseudoflux::code &c)
-{ return WriteOption(s, c, s_pseudoflux); }
 
 std::istream &YFS::operator>>(std::istream &s, crudebornlegs::code &c)
 { return ReadOption(s, c, s_crudebornlegs, "ACRAIC: CRUDE_BORN_LEGS"); }
@@ -550,20 +340,6 @@ std::istream &YFS::operator>>(std::istream &s, beta2belowxcut::code &c)
 { return ReadOption(s, c, s_beta2belowxcut, "ACRAIC: BETA2_BELOW_XCUT"); }
 std::ostream &YFS::operator<<(std::ostream &s, const beta2belowxcut::code &c)
 { return WriteOption(s, c, s_beta2belowxcut); }
-std::istream &YFS::operator>>(std::istream &s, beta1softscale::code &c)
-{ return ReadOption(s, c, s_beta1softscale, "ACRAIC: BETA1_SOFT_SCALE"); }
-std::ostream &YFS::operator<<(std::ostream &s, const beta1softscale::code &c)
-{ return WriteOption(s, c, s_beta1softscale); }
-
-std::istream &YFS::operator>>(std::istream &s, nonradiatingff::code &c)
-{ return ReadOption(s, c, s_nonradiatingff, "YFS: NONRADIATING_FF"); }
-std::ostream &YFS::operator<<(std::ostream &s, const nonradiatingff::code &c)
-{ return WriteOption(s, c, s_nonradiatingff); }
-
-std::istream &YFS::operator>>(std::istream &s, weikonal::code &c)
-{ return ReadOption(s, c, s_weikonal, "ACRAIC: W_EIKONAL"); }
-std::ostream &YFS::operator<<(std::ostream &s, const weikonal::code &c)
-{ return WriteOption(s, c, s_weikonal); }
 
 std::istream &YFS::operator>>(std::istream &s, acraicresexp::code &c)
 { return ReadOption(s, c, s_acraicresexp, "ACRAIC: RESONANCE_EXPONENTIATION"); }
