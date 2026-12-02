@@ -394,6 +394,7 @@ namespace YFS {
         inline YFS::Photon_Vector       &Photons()       { return m_ev.m_photons; }
         inline const YFS::Photon_Vector &Photons() const { return m_ev.m_photons; }
         inline void SetNLOType(ATOOLS::nlo_type::code nlo_type) {m_nlotype = nlo_type;}
+        inline ATOOLS::nlo_type::code NLOType() const { return m_nlotype; }
         // Per-process request to drop the Born from the YFS weight (process
         // declared without 'B' in NLO_Part). The card setting No_Born is a
         // global override. YFS_Process re-applies this in MakeActive().

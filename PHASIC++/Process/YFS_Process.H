@@ -102,6 +102,9 @@ namespace PHASIC {
     //! n-photon process does not double count the real correction of the
     //! Born-level process.
     bool m_noborn = false;
+    //! this process's YFS NLO type (born, real, loop, ...), set on the shared
+    //! handler whenever the process becomes active: the handler holds one
+    ATOOLS::nlo_type::code m_yfsnlotype = ATOOLS::nlo_type::born;
 
     void MakeActive();
     //! The provider half of MakeActive: NLO providers and ACRAIC's processes

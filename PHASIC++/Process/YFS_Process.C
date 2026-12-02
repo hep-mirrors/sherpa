@@ -368,6 +368,8 @@ void YFS_Process::Init(const Process_Info &pi,
   // The handler is shared with every other process, so hand it this process's
   // providers now and again whenever this process becomes the selected one.
   // The underlying Born may not be set up yet: it is looked up on first use.
+  // the shared handler's NLO type is this process's from here on (ActivateProviders)
+  m_yfsnlotype = p_yfs->NLOType();
   ActivateProviders();
   p_yfs->resetparticles();
   p_yfs->SetFlavours(Flavours());
@@ -391,6 +393,7 @@ void YFS_Process::MakeActive()
 
 void YFS_Process::ActivateProviders()
 {
+  p_yfs->SetNLOType(m_yfsnlotype);
   p_yfs->EnsureNLO()->SetProviders(p_yfsvirt, p_yfsreal, p_yfsrealvirt,
                              p_yfsrealreal, p_yfsvv);
   for (size_t n(3); n < m_yfsrealn.size(); ++n)
