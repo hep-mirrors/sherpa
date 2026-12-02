@@ -520,7 +520,9 @@ NLO_Order
 Specifies the relative order of the NLO correction wrt. the considered
 Born process. For example, ``NLO_Order: {QCD: 1, EW: 0}`` specifies
 a QCD correction while ``NLO_Order: {QCD: 0, EW: 1}`` specifies an
-EW correction.
+EW correction. For MC@NLO QCD+EW, these can be entered in a list:
+``NLO_Order: [{QCD: 0, EW: 1},{QCD: 1, EW: 0}]``. Note: this
+format is only available for ``NLO_Mode: MC@NLO``.
 
 .. _Subdivide_Virtual:
 
