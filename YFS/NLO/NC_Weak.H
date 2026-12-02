@@ -12,7 +12,7 @@ namespace YFS {
   /*
     The purely weak one-loop correction to neutral-current l f -> l f
     (l = e-, e+; f = d u s c b and antiquarks) for electron-ion running:
-      delta = sum_hel 2 Re(M0^* M1_weak) / sum_hel |M0|^2,
+      delta = sum_hel 2 Re(M0^* M1_weak) / sum_hel |M0|^2.
   */
   class NC_Weak {
   public:

@@ -144,7 +144,6 @@ double YFS_Form_Factor::BVR_full(YFS::Dipole &d, double omega) {
     DivArrD Yv = BVirtMaster(d, omega);          // master-integral virtual B
     DivArrD Yr = BVR_full_eps(d, omega, 0);       // dim-reg real B-tilde
     DivArrD Yvref = BVirtEps(d);                  // closed-form virtual B
-    // One-time print comparing the master-integral and analytic virtuals.
     static bool once = true;
     if (once) {
       once = false;
@@ -359,9 +358,8 @@ double YFS_Form_Factor::A4_eq(double E, double M) {
 }
 
 
-// Shared implementation of the s-channel virtual B. The overloads differ only in
-// where the masses come from (momenta vs d.GetMass()), so they are passed in.
-// The soft cutoff enters only through the real Btilda (BVR_full).
+// The s-channel virtual B. The soft cutoff enters only through the real Btilda
+// (BVR_full).
 double YFS_Form_Factor::BVV_full_impl(const ATOOLS::Vec4D &p1, const ATOOLS::Vec4D &p2,
                                       double Mas1, double Mas2,
                                       double MasPhot, int mode) {

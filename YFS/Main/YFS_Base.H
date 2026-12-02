@@ -37,15 +37,10 @@ struct wwscheme {
 };
 
 /*!
-  Where ACRAIC's O(alpha) virtual comes from.
-    acraic    ACRAIC's own vertex and boxes, per helicity (2 -> 2 only)
-    external  the provider's helicity-summed virtual applied to |A|^2 (any
-              process; box helicity dependence is averaged)
-    helicity  the provider's virtual per helicity (Loop_Generator: Recola),
-              delta^h = A1^h/A0^h - alpha B_4; v/2 where unresolved
-              (NLO_LoopHelicity.C, Acraic_LoopHelicity.C)
-    auto      (default) external if a loop provider supplies the virtual, else
-              ACRAIC's own (e+e- -> f fbar only)
+  YFS: ACRAIC_Virtual - ACRAIC's O(alpha) virtual. acraic: its own vertex and boxes
+  (2 -> 2). external: the provider's helicity-summed v on |A|^2. helicity: per
+  helicity (Recola), delta^h = A1^h/A0^h - alpha B_4. auto: external if a loop
+  provider supplies the virtual, else acraic.
 */
 struct acraicvirt {
   enum code {
@@ -136,7 +131,7 @@ public:
   // The IF form factor's cutoff; with IFI on, photons above it are reweighted
   // by the IF radiation function.
   double m_ifiomega;
-  //! YFS: ISR_SPRIME_CHANNELS - the s' channels of the ISR multichannel
+  //! YFS: ISR_SPRIME_CHANNELS
   isrsprimechannels::code m_isrsprimechannels = isrsprimechannels::all;
   //! IFI_Omega at its default, FSR's m_Emin = sqrt(s)/2 * m_isrcut (follows s via SetS)
   bool   m_ifiomega_is_emin = false;
@@ -147,9 +142,7 @@ public:
   // m_no_born_setting: card value (YFS: No_Born), a global override.
   // m_no_born: effective flag, the override OR'd with the per-process SetNoBorn().
   bool m_no_born_setting;
-  // YFS: NLO_Weight_Breakdown: the named YFS.* weights (YFS_Options.H); none by
-  // default (nominal weight only), and a stream switched on without it is a
-  // fatal error.
+  // YFS: NLO_Weight_Breakdown (YFS_Options.H)
   namedweights::code m_nlo_weight_breakdown;
   // YFS: NLO_Columns: the YFS.NLO and YFS.NLO_EW named weights, off by default
   bool m_nlo_columns;

@@ -317,7 +317,6 @@ Complex YFS::Beta02BoxFor(const Photonic_Factors &f, const std::vector<int> &l)
     Delta(x) = Fin02(x) - f0/2 - 2 r_F Re r1(x) + r_F^2 ,   mu^2 = s,
   0 for a plain vertex (r1 -> r_F, Fin02 -> f0/2 + r_F^2). The one loop
   squared (Fin11) is ACRAIC's own |delta|^2 per helicity and is not added.
-  Derivation and checks: yfs-helpers/diphoton-two-loop.
 */
 double YFS::AddPhotonicTwoLoopDiphoton(Photonic_Factors &f,
                                        PHASIC::Virtual_ME2_Base *vv,

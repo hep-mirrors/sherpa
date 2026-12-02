@@ -49,7 +49,6 @@ namespace YFS{
         double m_QiQj, m_Qi, m_Qj, m_thetai, m_thetaj, m_thetaij, m_sp, m_b1, m_b2, m_gamma, m_gammap, m_alp, m_alpi,m_rescale_alpha;
         bool m_irfinite;
 
-        // m_real_only and m_resonance are initialised as the constructor reads them.
         int m_Nphotons = 0, m_resonance = 0, m_leftfl, m_rightfl, m_real_only = 0;
         // m_ranPhi and m_ranTheta are no longer read, but they are drawn from the
         // random stream: removing the draws would change the events of a seed.
@@ -59,8 +58,7 @@ namespace YFS{
         Vec4D_Vector m_momenta, m_bornmomenta, m_oldmomenta, m_newmomenta, m_ghost, m_eikmomentum;
         Flavour_Vector m_flavs;
         Vec4D m_photonSum, m_QFrame;
-        //! The boost into the dipole rest frame, rebuilt per emission and
-        //! cleared at its end (optional so Dipole stays copyable).
+        //! The boost into the dipole rest frame, rebuilt per emission.
         std::optional<Poincare> p_Pboost;
         Poincare p_rotate, p_boost;
         // Radiate, dispatching on m_type: initial-initial samples ISR, final-final

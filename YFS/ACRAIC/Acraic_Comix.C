@@ -224,8 +224,7 @@ Acraic_Base::PropShifts Acraic_Base::StageShifts(int iphot) const
 {
   PropShifts sh;
   if (m_stage.size() != m_allphotons.size()) return sh;
-  // One entry per stage: (Comix mask, its photons in this partition). A W
-  // decay stage's mask is the W's daughters (StageShiftMask).
+  // One entry per stage: (Comix mask, its photons in this partition).
   for (size_t g(0); g < m_stagelegs.size(); ++g) {
     const size_t mask(StageShiftMask((int)g));
     if (mask == 0) continue;
@@ -236,9 +235,9 @@ Acraic_Base::PropShifts Acraic_Base::StageShifts(int iphot) const
 }
 
 /*
-  ACRAIC: TCHANNEL_SHIFT. Automatic: on for 2 -> 2 only, since LegsAt's
-  "radiating pair" beyond 2 -> 2 is just the first two final fermions and
-  the shift then drags single-W t-channel photons towards t = 0.
+  ACRAIC: TCHANNEL_SHIFT auto is 2 -> 2 only: beyond it LegsAt's radiating pair
+  is just the first two final fermions, and the shift drags single-W t-channel
+  photons towards t = 0.
 */
 bool Acraic_Base::ExchangeLineShiftsOn() const
 {
@@ -612,7 +611,6 @@ void Acraic_Base::AddFactorisedRemainder()
     return p; };
   const Complex call(product_without(nt));
   if (IsBad(std::abs(call))) return;
-  // per photon, for the pair terms of ORDER 2 (FactorisedPairTerm)
   for (size_t j(0); j < nt && j < m_b1termphoton.size(); ++j)
     if (m_b1termphoton[j] >= 0 && m_b1termphoton[j] < (int)m_factorc.size())
       m_factorc[m_b1termphoton[j]] = c[j];
@@ -705,7 +703,7 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
   else {
     pb = m_pacraic;
     shifts = StageShifts(iphot);
-    AddExchangeLineShifts(iphot, shifts); // space-like exchange lines
+    AddExchangeLineShifts(iphot, shifts);
     // YFS: IFI false, or one radiating side (ISR or FSR only)
     if (!m_ifi || SingleSided()) AddPlacementVetoes(std::vector<int>(1, iphot), shifts);
     dI = PartitionShift(iphot, true);   // the initial stage's photons, for S
@@ -883,8 +881,7 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
     sj = m_sactu[iphot];
   }
   const int nh(Amplitude::NHel());
-  // ACRAIC: ORDER 2: store this beta_1's M_1 and eikonal for beta_2's
-  // subtraction (Acraic_Beta2.C).
+  // ACRAIC: ORDER 2: M_1 and eikonal kept for beta_2's subtraction
   if (m_order == 2 && iphot < (int)m_b2on.size()) {
     m_b2on[iphot] = 1;
     if (iphot < (int)m_b2onept.size()) m_b2onept[iphot] = onept ? 1 : 0;

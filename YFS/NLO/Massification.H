@@ -28,7 +28,7 @@ namespace YFS {
 
     Fails at a pair threshold (excluded at setup, 4 m^2/s), for |t| < ~100 m^2
     and for a photon inside the dead cone of a massless lepton in the
-    real-virtual (both counted per run and reported at the end).
+    real-virtual.
     The tau is never massified. Closed loops of the massless species are
     massless too, a power correction m^2/|q^2|.
   */

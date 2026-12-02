@@ -81,7 +81,7 @@ namespace {
   };
   const GL &Gauss() { static const GL g(48); return g; }
 
-  //! FKMS kinematics: p, kappa = p1 - i p2 (eqs. 3-6)
+  //! kinematics of hep-ph/9507422: p, kappa = p1 - i p2 (eqs. 3-6)
   bool Kin(double s, double s1, double s2, double MW, double GW, double &p, cplx &kappa)
   {
     const double pp((sqr(s) - 2.*s*(s1 + s2) + sqr(s1 - s2))/(4.*s));

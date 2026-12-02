@@ -10,8 +10,8 @@ namespace YFS {
 
   class YFS_Handler;
 
-  //! CalculateBeta through BuildNamedWeights and the ACRAIC/NLO weight pieces.
-  //! A friend of YFS_Handler, not a standalone calculation: it reads and writes YFS_Handler's own state directly.
+  //! The YFS event weight and its YFS.* named weights. A friend of YFS_Handler
+  //! that works on the handler's state.
   class YFS_Weight_Builder {
   public:
     explicit YFS_Weight_Builder(YFS_Handler &h) : m_h(h) {}
@@ -22,8 +22,7 @@ namespace YFS {
   private:
     YFS_Handler &m_h;
 
-    //! The ACRAIC named-column pieces GenerateWeight builds, threaded
-    //! through ApplyExternalVirtual/ApplyHelicityVirtual and friends.
+    //! The ACRAIC column pieces of one event
     struct AcraicColumns {
       double corr_acraic = 0.;
       double corr_acraic_o1 = 0., corr_acraic_o1v1 = 0., corr_acraic_o1s = 0.;
@@ -33,16 +32,14 @@ namespace YFS {
       double corr_acraic_nob02 = 0., corr_acraic_novp = 0.;
       //! ACRAIC: BETA2_VIRTUAL factorised: v on the beta_2 terms, |A_2 + (v/2) A_2|^2 - |A_2 + (v/2) A_1|^2
       double b2v_acraic = 0.;
-      //! the ACRAIC column without it (ACRAIC_NO_B2V)
       double corr_acraic_nob2v = 0.;
-      //! ACRAIC_RVNLL shift
       double rvnll_shift = 0.;
       //! ACRAIC_NO_LOOP2 shift: minus the two-photon one-loop residual (LOOP_BETA_MAX 2)
       double loop2_shift = 0.;
       //! ACRAIC_NO_RV2 shift: minus the photons' dv^2 terms (BETA0_2_ON beta1_rv_squared)
       double rv2_shift = 0.;
       double tnp_vhalf = 0., vext_fo = 0., dyif_fo = 0., dv2_acraic = 0.;
-      //! exponent shift of the final-final pairs that do not radiate (ApplyIFFormFactorCut)
+      //! exponent shift of the final-final pairs that do not radiate
       double dycross_fo = 0.;
       //! TNP_IFI: the charge-odd part of v; FIXED_ORDER_STREAM ORDER 2:
       //! delta^(2) of BETA0_2 and the real-virtual remainder beyond (1 + v/2)
@@ -58,7 +55,7 @@ namespace YFS {
     void ApplyHelicityVirtual(AcraicColumns &c);
     //! beta_0^(2) and Dyson VP, added after either virtual above; TNP templates
     void FinalizeAcraicBeta02VP(AcraicColumns &c);
-    //! exp(Y_IF) cut at the generation cutoff (see GenerateWeight)
+    //! exp(Y_IF) cut at the generation cutoff
     void ApplyIFFormFactorCut(AcraicColumns &c);
     //! ACRAIC: FIXED_ORDER_STREAM
     void ComputeFixedOrderColumn(AcraicColumns &c);
@@ -101,9 +98,7 @@ namespace YFS {
     void RefuseStreamsWithoutBreakdown() const;
     //! ACRAIC: TNP_IFI columns: name and index in m_ev.m_tnpifi
     typedef std::vector<std::pair<std::string, size_t> > TnpIfiColumns;
-    //! the run's YFS.* columns, made once at the first event: all names
-    //! (m_names, the templates included), the templates that default to 0
-    //! (m_tnpnames, m_tnpifi), and m_h.m_wnames
+    //! the run's YFS.* columns, made at the first event (templates default to 0)
     void RegisterColumnNames();
     bool m_columnsmade = false;
     std::vector<std::string> m_names, m_tnpnames;

@@ -62,7 +62,6 @@ namespace YFS {
 
           // -- weights and form factors ---------------------------------
           double m_yfsweight = 0.;
-          //! the weight of this phase-space point is made (YFS_Handler::GenerateWeight)
           bool m_weightmade = false;
           double m_formfactor = 1.;
           double m_formfactor_sum = 0.;
@@ -76,16 +75,15 @@ namespace YFS {
           double m_nlo_real = 0., m_nlo_virtual = 0., m_nlo_rv = 0., m_nlo_rr = 0.;
           //! Sum of the fixed-order real corrections above the double real
           double m_nlo_rn = 0.;
-          //! YFS: VIRTUAL_COMBINE 1: v times the real correction, (V/B)(R+RR+RN)
+          //! (V/B)(R+RR+RN) (YFS: VIRTUAL_COMBINE 1)
           double m_nlo_vxr = 0.;
-          //! YFS: BETA0_2: the squared-level beta_0^(2) of YFS.NLO, B v2 times
-          //! (1 + real/B) where v multiplies the real (VIRTUAL_COMBINE product)
+          //! squared-level beta_0^(2) of YFS.NLO, B v2 (1 + real/B) (YFS: BETA0_2)
           double m_nlo_beta02 = 0.;
-          //! YFS: DYSON_VP: the squared-level VP resummation of YFS.NLO, placed as v2
+          //! squared-level VP resummation of YFS.NLO, placed as v2 (YFS: DYSON_VP)
           double m_nlo_vp = 0.;
           double m_nlo_real_hardest = 0., m_nlo_rv_hardest = 0.;
-          //! YFS: IFI: B (prod_j r_IF(k_j) - 1), the per-photon IF
-          //! restoration inside m_nlo_real (0 without IFI)
+          //! B (prod_j r_IF(k_j) - 1), the per-photon IF restoration inside
+          //! m_nlo_real (0 without YFS: IFI)
           double m_nlo_real_ifisoft = 0.;
           double m_nlo_rr_2hardest = 0., m_nlo_real_2hardest = 0.;
           double m_nlo_rv_2hardest = 0.;
@@ -94,17 +92,17 @@ namespace YFS {
 
           // -- ACRAIC, per event ------------------------------------------
           double m_acraicfactor = 0.;
-          //! named-weight ratio. Set in GenerateWeight once the IF real restoration is known.
+          //! named-weight ratios
           double m_corr_nominal = 1., m_corr_acraic = 0., m_corr_eex = 1.;
-          //! ACRAIC: ORDER 2 only - the O(alpha^1) ACRAIC correction of the
-          //! same event (named weight ACRAIC_O1), composed exactly as ORDER 1
+          //! ORDER 2 only: the O(alpha) ACRAIC correction of the same event,
+          //! composed as at ORDER 1 (ACRAIC_O1)
           double m_corr_acraic_o1 = 0.;
           //! ACRAIC: STRICT_O1_STREAM, (rho_1 + v Re<C_0,C_1>)/rho_crude
           double m_corr_acraic_o1s = 0.;
           double m_corr_acraic_o0 = 0.;   //!< ACRAIC: WEIGHT_O0, rho_0/rho_crude
-          //! ACRAIC: FIXED_ORDER_STREAM, the O(alpha) truncation (see GenerateWeight)
+          //! O(alpha) truncation (ACRAIC: FIXED_ORDER_STREAM)
           double m_corr_acraic_fo = 0.;
-          //! ACRAIC: FIXED_ORDER_STREAM at ORDER 2, the O(alpha^2) truncation
+          //! O(alpha^2) truncation at ORDER 2
           double m_corr_acraic_fo2 = 0.;
           //! ... and with the column's own O(alpha^3) term (ACRAIC_FixedOrder3)
           double m_corr_acraic_fo3 = 0.;
@@ -114,22 +112,22 @@ namespace YFS {
           double m_corr_acraic_v0 = 0., m_corr_acraic_v1 = 0.;
           //! ... and (1+v/2) on the whole of A_2 (ACRAIC_O2V2)
           double m_corr_acraic_v2 = 0.;
-          //! ACRAIC: BETA0_2: the ACRAIC correction without beta_0^(2) (ACRAIC_NO_B02)
+          //! without beta_0^(2) (ACRAIC_NO_B02)
           double m_corr_acraic_nob02 = 0.;
-          //! YFS: DYSON_VP: the ACRAIC correction without the VP resummation (ACRAIC_NO_VP)
+          //! without the VP resummation (ACRAIC_NO_VP)
           double m_corr_acraic_novp = 0.;
-          //! ACRAIC correction with the isr_nll remainder (ACRAIC_RVNLL)
+          //! with the isr_nll remainder (ACRAIC_RVNLL)
           double m_corr_acraic_rvnll = 0.;
-          //! ACRAIC correction without the two-photon one-loop residual (ACRAIC_NO_LOOP2)
+          //! without the two-photon one-loop residual (ACRAIC_NO_LOOP2)
           double m_corr_acraic_noloop2 = 0.;
-          //! ACRAIC correction without the photons' dv^2 terms (ACRAIC_NO_RV2)
+          //! without the photons' dv^2 terms (ACRAIC_NO_RV2)
           double m_corr_acraic_norv2 = 0.;
-          //! ACRAIC correction without the factorised beta_2 virtual (ACRAIC_NO_B2V)
+          //! without the factorised beta_2 virtual (ACRAIC_NO_B2V)
           double m_corr_acraic_nob2v = 0.;
-          //! ACRAIC: TNP_STREAMS: the class templates T_c/rho_crude (with the IF
-          //! cut) at O(alpha) (ACRAIC_TNP1_*) and at ORDER 2 (ACRAIC_TNP2_*)
+          //! class templates T_c/rho_crude (with the IF cut) at O(alpha)
+          //! (ACRAIC_TNP1_*) and at ORDER 2 (ACRAIC_TNP2_*)
           std::vector<double> m_tnp1, m_tnp2;
-          //! ACRAIC: TNP_IFI: the IFI template at O(alpha) and at ORDER 2
+          //! IFI template at O(alpha) and at ORDER 2
           std::vector<double> m_tnpifi;
         };
         YFS_Event m_ev;
@@ -149,7 +147,7 @@ namespace YFS {
         ATOOLS::nlo_type::code m_nlotype{ATOOLS::nlo_type::born};
         Flavour_Vector m_inflav;
         int m_hadronbeam = -1;
-        // electron-ion running, per event (YFS_Handler_LeptonHadron.C)
+        // electron-ion running, per event
         struct LeptonHadron_State {
           ATOOLS::Vec4D beam, ptin;
           // the reduced Born: parton and outgoing electron (weak weight)
@@ -157,14 +155,14 @@ namespace YFS {
           double spdf = 0., v = 0., weight = 0., Y = 0.;
           double emin = 0.;     // IR_CUTOFF/2 in GeV
           bool ok = false;
-          // beta-bar_1 (NLO_Part R): one real configuration per photon (the
-          // Born legs with the beam electron and this photon alone, in YFS
-          // order), its eikonal S~, and the lepton-vertex virtual delta_V
+          // beta-bar_1 (NLO_Part R): one real configuration per photon (Born
+          // legs, beam electron and this photon alone, in YFS order), its
+          // eikonal S~, and the lepton-vertex virtual delta_V
           bool nlo = false;
           std::vector<ATOOLS::Vec4D_Vector> realconf;
           std::vector<double> realeik;
-          // flux of the real configuration over the Born's: Comix's real and
-          // the Born B carry the same (no) flux factor
+          // flux of the real configuration over the Born's (Comix's real
+          // and B carry no flux factor)
           std::vector<double> realflux;
           // per configuration R/(S~ B) from Comix's projected squared real
           // (YFS.NLO's c_i), -1 where it was not evaluated
@@ -172,13 +170,10 @@ namespace YFS {
           double deltav = 0.;
           size_t nphot = 0;     // ISR + FSR set photons in the record
           ATOOLS::Vec4D_Vector born;   // the reduced Born (p~, p_q -> p~', X)
-          // MC@NLO: the weight of this phase-space point is made once (see
-          // LeptonHadronProviderSet)
+          // MC@NLO: the weight is made once per phase-space point
           bool weightmade = false;
-          // what the photons were generated from, to rebuild the record on
-          // an S event's MC@NLO emission (RemapLeptonHadronRecord): the
-          // outgoing electron after the ISR set, whether that set has
-          // photons, and the FSR set's photons in the pair frame
+          // for RemapLeptonHadronRecord: outgoing electron after the ISR
+          // set, whether that set has photons, FSR photons in the pair frame
           ATOOLS::Vec4D pisr;
           bool isrphotons = false;
           ATOOLS::Vec4D_Vector fsryhat;
@@ -192,11 +187,9 @@ namespace YFS {
         //! ACRAIC: TNP_BAND_STREAMS on the lepton line (nominal +- N_t T_t per parameter)
         void AddLeptonHadronTnpBand(ATOOLS::Weights &wyfs, const std::vector<double> &tnpw);
         /*
-          MC@NLO with lepton-line QED: the lepton-line Born and real for one
-          parton multiplicity, S (e q -> e q) or H (e q -> e q g). MCatNLO_Process
-          builds both; the set whose multiplicity is that of the phase-space
-          point is active. Empty for NLO_Mode YFS, which hands its providers
-          over in YFS_Process::MakeActive.
+          MC@NLO with lepton-line QED: lepton-line Born and real for one parton
+          multiplicity, S (e q -> e q) or H (e q -> e q g). The set matching the
+          phase-space point's multiplicity is active. Empty for NLO_Mode YFS.
         */
         struct LeptonHadronProviderSet {
           size_t nlegs = 0;
@@ -231,14 +224,13 @@ namespace YFS {
         std::unique_ptr<YFS::Acraic_Base> p_acraic;
         std::map<std::string, std::unique_ptr<YFS::Acraic_Base> > m_acraicstore;
         std::string m_acraickey;
-        //! CalculateBeta through BuildNamedWeights and their probes (YFS_Weight_Builder.C)
         std::unique_ptr<YFS::YFS_Weight_Builder> p_weights;
 
         struct Acraic_Stats {
-          //! (ACRAIC factor)/(EEX factor) over the events where ACRAIC supplied one.
+          //! sum of (ACRAIC factor)/(EEX factor) where ACRAIC supplied one
           double m_oesum = 0.;
           long   m_oen = 0;
-          //! Events where the ACRAIC weight was unusable and EEX was used instead.
+          //! events where the ACRAIC weight was unusable and EEX was used
           long   m_bad = 0;
           void AddOverEex(double ratio) { m_oesum += ratio; ++m_oen; }
         };
@@ -246,16 +238,14 @@ namespace YFS {
         bool ExchangeLinesPassTMin(const ATOOLS::Vec4D_Vector &p, double tmin) const;
         bool BornPhotonsPassReducedBeamAngle(const ATOOLS::Vec4D_Vector &p) const;
         bool PhotonResolutionPasses() const;
-        //! This event's s, handed to every YFS object the handler owns.
         void SetEventS(const double s);
-        //! Whether the kept initial-initial dipole was built on this event's
-        //! beams (it is built once, and a beam spectrum moves the beams).
+        //! whether the kept II dipole was built on this event's beams (a beam
+        //! spectrum moves them)
         bool IIDipoleIsCurrent();
         PHASIC::Process_Base *m_acraicborn = nullptr, *m_acraicreal = nullptr;
         //! the Born and real process groups the channels above are drawn from
         PHASIC::Process_Base *m_borngroup = nullptr, *m_realgroup = nullptr;
-        //! the process group each n-photon real provider was built with, the
-        //! channels of a container being drawn from it
+        //! the process group each n-photon real provider was built with
         std::map<YFS::Real_Correction*, PHASIC::Process_Base*> m_realprovgroups;
         //! the Born-photon multichannel: this event's G (ACRAIC crude)
         double m_bpmc_evtG = 1.;  int m_bpmc_evtn = 0;
@@ -268,30 +258,25 @@ namespace YFS {
         bool MakeYFS();
         void SetLimits(const double &smin, const double &s);
         void SetFlavours(const Flavour_Vector &fl);
-        /*!
-         * The flavours of the channel of a process group being evaluated
-         * (e.g. one of the 93 93 children). Only the final-state flavours,
-         * masses and the ACRAIC object change; the momenta are kept. ISR mode only.
-         */
+        //! flavours of the evaluated channel of a process group (e.g. a 93 93
+        //! child): final-state flavours, masses and ACRAIC object change, the
+        //! momenta are kept. ISR mode only.
         void SetChannelFlavours(const Flavour_Vector &fl);
         void SetMomenta(const ATOOLS::Vec4D_Vector &plab);
         void SetBornMomenta(const ATOOLS::Vec4D_Vector &plab);
         void InitializeACRAIC(const ATOOLS::Flavour_Vector &fl);
         //! Point ACRAIC (and the NLO base) at the Born and real channels of fl
         void SetAcraicChannelProcs(const ATOOLS::Flavour_Vector &fl);
-        //! Hand ACRAIC the Born and one-photon real processes, so it can take
-        //! its spin amplitudes from Comix rather than hand-coded spinors.
+        //! Born and one-photon real processes ACRAIC takes its Comix spin
+        //! amplitudes from
         void SetAcraicProcs(PHASIC::Process_Base *born, PHASIC::Process_Base *real);
-        //! The handler is shared by every process block. Before a new block's
-        //! flavours are set, drop the previous block's Born and real groups,
-        //! which do not contain its channels; YFS_Process::MakeActive hands
-        //! the new block's own groups over once they exist.
+        //! drop the previous process block's Born and real groups before a new
+        //! block's flavours are set (the handler is shared by all blocks)
         void ReleaseActiveProcess();
         /*!
-          End of the run (Signal_Processes::Finish, every rank, while the
-          processes and the model still exist): destroy the ACRAIC objects,
-          whose run reports use collective MPI calls, the same way on every
-          rank (collective false: only what this rank holds, without MPI).
+          End of run, on every rank while processes and model still exist:
+          destroy the ACRAIC objects, whose run reports use collective MPI
+          calls (collective false: this rank only, without MPI).
         */
         void ReleaseAcraicObjects(bool collective = true);
         void GenerateWeight();
@@ -306,9 +291,8 @@ namespace YFS {
         //! The YFS.* column names this configuration emits, fixed from the
         //! configuration alone (HepMC binds the set from the first event).
         std::set<std::string> m_wnames;
-        //! whether any process of the run has YFS NLO / NNLO parts, so that the
-        //! YFS.* columns are those of the run (YFS_Process calls NoteProcessParts
-        //! for each process as it is built)
+        //! whether any process of the run has YFS NLO / NNLO parts (set by
+        //! NoteProcessParts as each process is built)
         bool m_runhasnlo = false, m_runhasnnlo = false;
         void NoteProcessParts();
 
@@ -333,7 +317,7 @@ namespace YFS {
         inline void SetBorn(double b) { m_born = b; }
 
         inline yfsmode::code  Mode()   const {return m_mode; }
-        //! YFS: Integrate_NLO - whether CalculateBeta() also runs while integrating
+        //! YFS: Integrate_NLO
         inline bool IntegrateNLO() const { return m_int_nlo != 0; }
 
         // Undo the rest-frame boost of SetBornMomenta (identity if none applied).
@@ -342,10 +326,9 @@ namespace YFS {
         inline Vec4D_Vector GetMomenta() { Vec4D_Vector p(m_ev.m_plab); ToLab(p); return p; }
         inline Vec4D GetMomenta(int i) { Vec4D q(m_ev.m_plab[i]); ToLab(q); return q; }
         inline Vec4D_Vector BornMomenta() { Vec4D_Vector p(m_ev.m_bornMomenta); ToLab(p); return p; }
-        //! the event before final-state radiation (after ISR), in the lab:
-        //! the momenta CalculateFSR started from
+        //! the event after ISR and before FSR, in the lab
         inline Vec4D_Vector PreFSRMomenta() const { Vec4D_Vector p(m_ev.m_reallab); ToLab(p); return p; }
-        // out-particle map for FSR event blobs, boosted back to the lab frame
+        // lab frame
         inline ATOOLS::ParticleMomMap GetOutParticles() const {
           ATOOLS::ParticleMomMap m(m_ev.m_outparticles);
           for (auto &kv : m) m_ev.m_cmsboost.BoostBack(kv.second);
@@ -358,14 +341,6 @@ namespace YFS {
         // QED is then on the lepton line only.
         void SetHadronBeam(int beam);
         inline bool LeptonHadron() const { return m_hadronbeam >= 0; }
-        /*!
-          MC@NLO with lepton-line QED: hand over the lepton-line Born process
-          group, its one-photon real group and the real provider for one
-          parton multiplicity (S or H events). Every call to GenerateWeight
-          for one phase-space point then gives the same weight, whichever
-          MC@NLO piece asks (BVI, its DADS terms, the RS subtraction terms,
-          the shower's local K-factor).
-        */
         /*!
           MC@NLO S event in electron-ion running: the first emission made the
           hard process e q -> e q g (or e g -> e q qbar) after the photons were
@@ -382,9 +357,12 @@ namespace YFS {
         bool KeepLeptonSide(const ATOOLS::Vec4D_Vector &p,
                             const std::vector<size_t> &hidx,
                             const ATOOLS::Vec4D_Vector &hadrons);
-        //! whether a lepton-line provider set for this many legs exists (MEPS@NLO: the H events of one
-        //! multiplicity and the S events of the next share it)
+        //! MEPS@NLO: the H events of one multiplicity and the S events of the
+        //! next share a provider set
         bool HasLeptonHadronProviderSet(size_t nlegs) const;
+        //! MC@NLO: one multiplicity's lepton-line Born, real group and real
+        //! provider, so that every MC@NLO piece (BVI, DADS, RS subtraction,
+        //! shower K-factor) gets the same weight for one phase-space point
         void AddLeptonHadronProviderSet(PHASIC::Process_Base *born,
                                         PHASIC::Process_Base *real,
                                         YFS::Real *realprov);
@@ -393,21 +371,17 @@ namespace YFS {
         inline ATOOLS::Flavour RealPhotonFlavour() const
         { return ATOOLS::Flavour(LeptonHadron() ? kf_ISR_photon : kf_photon); }
         // electron-ion running: p~ in place of the beam electron before the
-        // Born, then the photons, weight and real event after it
+        // Born, then photons, weight and real event after it
         bool MakeLeptonHadronISR(ATOOLS::Vec4D_Vector &p, double sphat);
         bool MakeLeptonHadronPhotons(const ATOOLS::Vec4D_Vector &p);
         inline YFS::Photon_Vector       &Photons()       { return m_ev.m_photons; }
         inline const YFS::Photon_Vector &Photons() const { return m_ev.m_photons; }
         inline void SetNLOType(ATOOLS::nlo_type::code nlo_type) {m_nlotype = nlo_type;}
         inline ATOOLS::nlo_type::code NLOType() const { return m_nlotype; }
-        // Per-process request to drop the Born from the YFS weight (process
-        // declared without 'B' in NLO_Part). The card setting No_Born is a
-        // global override. YFS_Process re-applies this in MakeActive().
+        // drop the Born from the YFS weight (process without 'B' in NLO_Part),
+        // the No_Born setting overrides globally
         inline void SetNoBorn(bool nb) {m_no_born = nb || m_no_born_setting;}
-        //! Raw observer: the handler keeps ownership.
         inline NLO_Base *NLO() {return p_nlo.get(); }
-        //! Accessors for the members reached from outside YFS. Dipoles() is
-        //! non-const as YFS_Process configures the resonance map through it.
         inline Define_Dipoles *Dipoles() { return p_dipoles.get(); }
         inline const ATOOLS::Particle_Vector &Particles() const { return m_particles; }
         NLO_Base *EnsureNLO();
@@ -415,7 +389,7 @@ namespace YFS {
 
         void SetBeam(BEAM::Beam_Spectra_Handler *beam);
         inline void SetSprime(double sp) { m_sp = sp; }
-        //! YFS: NO_PHOTON_REGION point (Phase_Space_Point samples v = 0 itself)
+        //! YFS: NO_PHOTON_REGION point
         inline bool NoPhotonPoint() const { return m_nophoton == nophotonregion::point; }
         //! eps = IR_CUTOFF/sqrt(s), the ISR no-photon bound in v
         inline double ISRCutV() const { return m_isrcut; }
@@ -434,11 +408,10 @@ namespace YFS {
           The W+ and W- momenta of the final state: an on-shell W+ W- pair, or
           the daughters of a four-fermion final state paired by flavour (CKM
           diagonal): W+ -> nu_l l+ or u-type quark + d-type antiquark of the
-          same generation, W- the charge conjugates. False if neither exists.
-          wp is BVV_WW's p1.
+          same generation, W- the charge conjugates. wp is BVV_WW's p1.
         */
         bool WPairMomenta(const Vec4D_Vector &p, Vec4D &wp, Vec4D &wm) const;
-        //! hand ACRAIC its W decay groups when FindWW finds them; false = flat groups
+        //! false: flat groups
         bool SetACRAICWStageGroups();
         void CalculateCoulomb();
         void CalculateWWForm();

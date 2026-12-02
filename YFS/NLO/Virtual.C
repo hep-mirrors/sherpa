@@ -40,9 +40,8 @@ Virtual::Virtual(const PHASIC::Process_Info& pi)
     m_factor = p_loop_me->AlphaQED()/2.0/M_PI;
     /*
       YFS: EW_HIGHER_ORDER griffin: GRIFFIN's NNLO - NLO on top of the loop
-      provider's full NLO. Not GRIFFIN as the provider: its IR-subtracted
-      matrix elements carry no photonic QED virtual, so Loop_Generator Griffin
-      loses the O(alpha) photonic virtual.
+      provider's full NLO. GRIFFIN as the provider would lose the O(alpha)
+      photonic virtual, which its IR-subtracted matrix elements lack.
     */
     const ewhigherorder::code ewho(ATOOLS::Settings::GetMainSettings()["YFS"]
         ["EW_HIGHER_ORDER"].SetDefault(ewhigherorder::none).Get<ewhigherorder::code>());

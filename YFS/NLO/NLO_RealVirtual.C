@@ -36,14 +36,6 @@ using namespace std;
 bool NLO_Base::RVRemainder() const { return m_realvirt; }
 
 /*
-  v_{n+1} at the (n+1)-body point p (photon last), in units of
-  v = V_sub/B: the provider's loop over its tree minus the Born virtual's
-  subtraction on the point's charged legs. The subtraction is built after
-  the loop call so a dim-reg B~ reads this call's IR scale. The 1/eps
-  coefficients of loop and subtraction must cancel (counted in m_rvPoleFail);
-  a point where they do not is dropped (counted in m_rvPoleVeto).
-*/
-/*
   The frame the (n+1)-point loop is handed to the provider in: beams exactly
   on z in their rest frame, tilted by 1e-3 rad. No single frame is stable for
   photons deep in the electron's dead cone, so near a leg the loop is compared
@@ -109,6 +101,13 @@ bool NLO_Base::InHybridIsrCone(const Vec4D &k) const
   return Min(k[0] - k[3], k[0] + k[3])/sqrt(m_s) < rc;
 }
 
+/*
+  v_{n+1} at the (n+1)-body point p (photon last), in units of
+  v = V_sub/B: the provider's loop over its tree minus the Born virtual's
+  subtraction on the point's charged legs. The subtraction is built after
+  the loop call so a dim-reg B~ reads this call's IR scale. A point where the
+  1/eps coefficients of loop and subtraction do not cancel is dropped.
+*/
 bool NLO_Base::RealVirtualFactor(const Vec4D_Vector &pin, double &v1) {
   if (pin.size() != m_flavs.size() + 1) return false;
   const Vec4D_Vector p(TiltedBeamFrame(pin));
@@ -210,18 +209,14 @@ static bool SoftPhotonPoint(const Vec4D_Vector &born, const double x,
 }
 
 /*
-  YFS: RV_PHOTON_CT (default analytic): the emitted photon's charge
-  renormalisation in the real-virtual. The real couples the photon with
-  alpha(0) but the loop provider renormalises it in the input scheme (G_mu),
-  so v_{n+1} - v does not vanish in the soft limit. The counterterm c is
-  added to every v_{n+1}.
-  calibrated (1): c = -(v_{n+1} - v_B) at two soft points (x = 1e-4, 2e-4)
-     added to the first event's Born (SoftPhotonPoint), extrapolated to
-     x = 0. Forces the soft limit to 0, so it is not a test of it.
-  analytic (2): AnalyticPhotonCounterterm (Photon_Counterterm.C), the
-     on-shell photon's 2 Re[dZe(alpha(0)) - dZe(scheme)] alpha/(4 pi) from the
-     model's masses and widths. Independent of the kinematics, so the soft
-     limit stays a test.
+  YFS: RV_PHOTON_CT, the emitted photon's charge renormalisation in the
+  real-virtual, a counterterm c added to every v_{n+1}: the real couples the
+  photon with alpha(0), the loop provider in the input scheme (G_mu), so
+  v_{n+1} - v would not vanish in the soft limit. calibrated (1):
+  c = -(v_{n+1} - v_B) at x = 1e-4, 2e-4 on the first event's Born,
+  extrapolated to x = 0 (forces the soft limit). analytic (2, default): the
+  on-shell photon's 2 Re[dZe(alpha(0)) - dZe(scheme)] alpha/(4 pi) from the
+  model's masses and widths (Photon_Counterterm.C), so the soft limit stays a test.
 */
 static rvphotonct::code PhotonCTMode() {
   static const rvphotonct::code m(ATOOLS::Settings::GetMainSettings()["YFS"]
@@ -306,7 +301,7 @@ void NLO_Base::CalibratePhotonCounterterm() {
 /*
   B~(K) and the final-leg form factor (the exponent's final-state and
   initial-final part) on the (n+1)-body point's own legs (pt) and on the
-  generation legs (gen), for the terms of the real-virtual remainder.
+  generation legs (gen).
 */
 void NLO_Base::SoftSumsOnBothLegs(const Vec4D_Vector &legs, const double K,
                                   double &bt_pt, double &bt_gen,
@@ -317,8 +312,6 @@ void NLO_Base::SoftSumsOnBothLegs(const Vec4D_Vector &legs, const double K,
   p_nlodipoles->MakeDipolesIF(m_flavs, legs, legs);
   p_nlodipoles->p_yfsFormFact->p_virt = p_realvirt->p_loop_me.get();
   bt_pt = p_nlodipoles->RealSoftSum(K);
-  // the final-state and initial-final form factor on the point's legs minus on
-  // the generation legs
   dY_pt = p_nlodipoles->FormFactorSumFinalLegs();
   p_dipoles->p_yfsFormFact->p_virt = p_virt->p_loop_me.get();
   bt_gen = p_dipoles->RealSoftSum(K);

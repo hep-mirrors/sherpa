@@ -1,10 +1,10 @@
 /*!
   \file NLO_LoopHelicity.C
 
-  YFS: ACRAIC_Virtual: helicity (ACRAIC in the paper). The one-loop virtual of
-  the ACRAIC column resolved by helicity, from the loop provider's
-  per-helicity amplitudes (Recola 2: get_amplitude_r1_rcl after the
-  compute_process_rcl call YFS.NLO already makes, so no extra loop call).
+  YFS: ACRAIC_Virtual: helicity. The one-loop virtual of the ACRAIC column
+  resolved by helicity, from the loop provider's per-helicity amplitudes
+  (Recola 2: get_amplitude_r1_rcl after the compute_process_rcl call YFS.NLO
+  already makes, so no extra loop call).
 */
 
 #include "YFS/NLO/NLO_Base.H"
@@ -229,10 +229,8 @@ void NLO_Base::ReportLoopHelicity()
 
 
 /*
-  ACRAIC: REAL_VIRTUAL helicity is requested when ACRAIC runs and the
-  setting says so; the remainder needs the Born point's per-helicity ratios
-  (BuildLoopHelicityFactors) whatever ACRAIC_Virtual places the Born
-  virtual with.
+  ACRAIC: REAL_VIRTUAL helicity. The remainder needs the Born point's
+  per-helicity ratios (BuildLoopHelicityFactors) whatever ACRAIC_Virtual is.
 */
 bool NLO_Base::RealVirtualHelicityRequested() const
 {

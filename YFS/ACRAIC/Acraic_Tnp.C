@@ -71,7 +71,7 @@ bool Acraic_Base::TnpTemplates(int order, double vhalf, std::vector<double> &t) 
   t.assign(tnp_nclass, 0.);
   if (!m_tnp) return false;
   if (!m_ifi_coherent) {
-    // the incoherent sum squares each partition; the class amplitudes are summed
+    // the incoherent sum squares each partition, but the class amplitudes are summed
     THROW(fatal_error, "ACRAIC: TNP_STREAMS needs the coherent partition sum "
           "(YFS: IFI true).");
   }
@@ -102,7 +102,7 @@ bool Acraic_Base::TnpTemplates(int order, double vhalf, std::vector<double> &t) 
   if (errterm > 1e-12) ++m_tnpbadterm;
   /*
     The composition F the nominal squares, and how much of it each class is.
-    order 1: ACRAIC_O1V1, the paper's O(alpha) column, F = (1 + vhalf) A_1;
+    order 1: ACRAIC_O1V1, the O(alpha) column, F = (1 + vhalf) A_1;
     at ORDER 1 with REAL_VIRTUAL off the nominal is A_1 + vhalf A_0 instead.
     order 2: F = A_2 + vhalf A_v, A_v = A_1 (VirtualOnBeta1) or A_0.
   */
@@ -173,7 +173,7 @@ void Acraic_Base::TnpIfiPartitionFlip()
 {
   if (m_tnpifisplit == tnpifisplit::line) {
     // per photon: its stage's current with the reversed line at -w over the
-    // current itself; a collapsed photon carries the total current
+    // current itself, a collapsed photon carries the total current
     const size_t n(m_allphotons.size());
     m_tnpflipph.assign(n, Complex(1., 0.));
     Complex prod(1., 0.);
@@ -308,7 +308,7 @@ void Acraic_Base::ReportTnp() const
   msg_Out()<<"ACRAIC: TNP_STREAMS: templates on "<<(long)buf[0]<<" events; "
            <<"class tagging closure |sum_c B_c - A|/|A_1| worst "<<mx[0]
            <<", above 1e-8 on "<<(long)buf[1]<<" events"<<std::endl;
-  // a separate line, so the gate's parse of the line above is unchanged
+  // a separate line, so the format of the line above stays fixed for parsers
   msg_Out()<<"ACRAIC: TNP_STREAMS: closure against sum|term| (rounding scale) worst "
            <<mx[1]<<", above 1e-12 on "<<(long)buf[2]<<" events"<<std::endl;
 }

@@ -64,6 +64,8 @@ bool Acraic_Base::LeptonLine(const Vec4D_Vector &born,
 
   const double rn(RealNorm());
   const double q(m_flavs[lep].Charge());
+  // ACRAIC: LEPTON_LINE_STABILITY: a photon whose |R_j|^2/|B|^2 differs from the
+  // YFS.NLO ratio c_j by more than this times max(c_j, 1) enters as R_j = sqrt(c_j) B
   static const double stabtol(Settings::GetMainSettings()["ACRAIC"]["LEPTON_LINE_STABILITY"]
                               .SetDefault(1e-2).Get<double>());
   // per fermion helicity: sum_j <D_j> and sum_j (<|D_j|^2> - |<D_j>|^2)
@@ -78,8 +80,7 @@ bool Acraic_Base::LeptonLine(const Vec4D_Vector &born,
     if (pp.size() != m_flavs.size() + 1) continue;
     const Vec4D &k(pp.back()), &pin(pp[lep]), &po(pp[out]);
     const double sf(std::sqrt(flux[j]));
-    // the configuration conserves momentum, so Comix may project it (see
-    // LeptonLine in Acraic_Base.H)
+    // the configuration conserves momentum, so Comix may project it
     std::vector<Complex> R[2];
     Amplitude M1[2];
     bool ok(ComixRealProjected(pp, M1));
@@ -100,7 +101,7 @@ bool Acraic_Base::LeptonLine(const Vec4D_Vector &born,
       vj[f] = 0.5 * (std::norm(d0) + std::norm(d1)) - std::norm(mj[f]);
       r2 += 0.5 * (std::norm(R[0][f]) + std::norm(R[1][f]));
     }
-    // the stability check against the projected squared real (see LeptonLine in Acraic_Base.H)
+    // LEPTON_LINE_STABILITY against the YFS.NLO ratio
     const double cstable(stable && j < stable->size() ? (*stable)[j] : -1.);
     if (cstable >= 0. && !(std::abs(r2 / res.born - cstable) <= stabtol * std::max(cstable, 1.))) {
       ++res.nunstable;

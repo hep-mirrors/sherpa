@@ -55,7 +55,7 @@ FSR::FSR()
   m_fsrcut = s["FSR_CUT"].Get<double>()/sqrt(m_s);
   /*
     The Q-frame generation cut EminQ = EQQ*Delta must lie below the hiding
-    scale Emin = IR_CUTOFF/2: the Piatek pieces m_DelYFS - m_delvol in
+    scale Emin = IR_CUTOFF/2: the hidden-photon pieces m_DelYFS - m_delvol in
     YFS_FORM() swap the crude density for the exact one on the photons that
     were generated and then hidden, (EminQ, Emin). With FSR_CUT >= IR_CUTOFF
     (both GeV) that interval is reversed, nothing is hidden, and the same
@@ -115,9 +115,8 @@ bool FSR::Initialize(YFS::Dipole &dipole) {
   m_dip_sp = (m_dipole[0]+m_dipole[1]).Abs2();
   if(IsBad(m_dip_sp)) return false;
   // KKMC: m_Emin = CMSene/2 * vvmin (KKarFin.cxx:56). m_isrcut is vvmin, so
-  // Emin = sqrt(s)/2 * m_isrcut = IR_CUTOFF/2, the photon energy the ISR cuts on.
-  // This is the nominal scale m_DelYFS translates the Q-frame bookkeeping onto,
-  // and the same Emin KKMC uses for Yisr, Yfsr and Yint (see Define_Dipoles::IFIOmega()).
+  // Emin = sqrt(s)/2 * m_isrcut = IR_CUTOFF/2, the photon energy the ISR cuts on
+  // and the scale m_DelYFS maps the Q-frame onto (KKMC's Emin of Yisr, Yfsr, Yint).
   m_Emin = 0.5 * sqrt(m_s) * m_isrcut;
   m_hideW = 1.;
   if (m_dipole.size() != 2) {
@@ -350,9 +349,8 @@ bool FSR::MakeFSR() {
     i.e. beta(s_Q)/beta(s_pre) for equal masses. The Born event was sampled
     with dPhi_2 on the pre-emission shell, the physical event lives on the
     s_Q shell, and ACRAIC and YFS.NLO divide by the crude Born x eikonals x
-    flux. Invisible for light fermions (1 + O(m^2/s_Q)), up to 1.4 for
-    pi+ pi- (gamma) at 0.7 GeV. Part of the photon-scale weight m_wt2 so
-    WEIGHT_MODE jacob carries it too; 1 without photons.
+    flux. 1 + O(m^2/s_Q) for light fermions. Part of the photon-scale weight
+    m_wt2, so WEIGHT_MODE jacob carries it too, 1 without photons.
   */
   m_shellW = PairPhaseSpace(m_sprim)/PairPhaseSpace(m_dip_sp);
   m_wt2 *= m_shellW;

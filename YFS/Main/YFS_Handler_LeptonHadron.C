@@ -1,6 +1,6 @@
 /*
   Electron-ion running (YFS_Handler::LeptonHadron()): QED on the lepton line
-  only, one spacelike dipole {e_in, e_out}. See ACRAIC-EIC-DESIGN.md.
+  only, one spacelike dipole {e_in, e_out}.
 
   Event flow (PHASIC::Phase_Space_Point::DefineLeptonHadronYFSKinematics):
   1. The PDF samples the parton, and the YFS channels sample s'_hat.
@@ -132,11 +132,9 @@ bool YFS_Handler::MakeLeptonHadronISR(Vec4D_Vector &p, double sphat)
   if (!HasFSR())
     THROW(fatal_error, "YFS electron-ion running radiates from the one dipole "
           "{e_in, e_out}, so it needs MODE: ISRFSR.");
-  // MC@NLO: the lepton-line providers of this point's multiplicity
   if (LeptonHadronSetsActive() && !SelectLeptonHadronSet(p.size()))
     THROW(fatal_error, "YFS electron-ion running with MC@NLO: no lepton-line "
           "Born and real for a " + ToString(p.size()) + "-leg phase-space point.");
-  // ACRAIC on the lepton line is built from the beta-bar_1 configurations
   if (m_useacraic && !LeptonHadronNLO())
     THROW(not_implemented, "YFS electron-ion running with ACRAIC needs the "
           "lepton-line real: NLO_Part: [B, R].");
@@ -144,7 +142,7 @@ bool YFS_Handler::MakeLeptonHadronISR(Vec4D_Vector &p, double sphat)
     THROW(not_implemented, "YFS electron-ion running: the lepton-line virtual "
           "is analytic and comes with NLO_Part R. Use NLO_Part: [B, R], no V.");
   Reset();
-  // a fresh event; the soft cut is fixed at initialisation
+  // the soft cut is fixed at initialisation
   const double emin(m_lh.emin);
   m_lh = LeptonHadron_State();
   m_lh.emin = emin;
@@ -285,9 +283,7 @@ bool YFS_Handler::MakeLeptonHadronPhotons(const Vec4D_Vector &p)
           r = 1 + k.p~' / (p~.(p~' - k)).
         Collinear, k = x p~, this is 1 + x; soft, 1. For an event with this
         photon alone it is the beam itself, so the configuration is the
-        generated event. (The lab energy, p_in = p~ + E_k, put p_in far above
-        the beam for wide-angle photons at large Q^2.) SinglePhoton below
-        re-solves the photon's scale with the massive p_in. Where the
+        generated event. SinglePhoton below re-solves the photon's scale with the massive p_in. Where the
         denominator is not positive, the photon's share of the pair energy in
         the frame of P^ = p + p~', where the set is generated, is used.
       */
@@ -456,11 +452,8 @@ bool YFS_Handler::KeepLeptonSide(const Vec4D_Vector &p,
 
 void YFS_Handler::GenerateLeptonHadronWeight()
 {
-  /*
-    MC@NLO: BVI with its DADS terms, every RS subtraction term and the
-    shower's local K-factor all ask for the weight of one phase-space point.
-    It is made once, with the Born and real of the point's multiplicity.
-  */
+  // MC@NLO: made once per phase-space point, with the Born and real of the
+  // point's multiplicity
   if (LeptonHadronSetsActive()) {
     if (m_lh.weightmade) return;
     m_lh.weightmade = true;
@@ -519,8 +512,8 @@ void YFS_Handler::GenerateLeptonHadronWeight()
 void YFS_Handler::AddLeptonHadronACRAIC(Weights &wyfs, const double corr)
 {
   double fac(1.), fo(0.);
-  // ACRAIC: TNP_STREAMS, O(alpha) templates relative to the nominal; the same
-  // names in every event (0 without an ACRAIC weight), as YFS_Weight_Builder
+  // ACRAIC: TNP_STREAMS, O(alpha) templates relative to the nominal, the same
+  // names in every event (0 without an ACRAIC weight)
   const bool tnp(p_acraic && p_acraic->TnpOn());
   std::vector<double> tnpw(Acraic_Base::tnp_multi + 1, 0.);
   if (m_lh.ok && m_born > 0. && p_acraic) {
@@ -576,11 +569,9 @@ void YFS_Handler::AddLeptonHadronACRAIC(Weights &wyfs, const double corr)
 
 /*
   ACRAIC: TNP_BAND_STREAMS on the lepton line: the O(alpha) TNP band as
-  shifted named weights, so rivet-mkhtml draws it with
-    BandComponentEnv=ACRAIC_TNPB_B0_UP,ACRAIC_TNPB_B0_DN ACRAIC_TNPB_ISR_UP,...
-  (one component per parameter, added in quadrature). Each weight is the
-  nominal times 1 +- N_t T_t, T_t the class template relative to the nominal.
-  The sizes are those of yfs-notes sec:tnp-norms for e p, with the spacelike
+  shifted named weights ACRAIC_TNPB_<par>_UP/DN, one band component per
+  parameter. Each is the nominal times 1 +- N_t T_t, T_t the class template
+  relative to the nominal. The sizes N_t for e p use the spacelike
     g = (alpha(0)/pi) [ln(|t|/m_e^2) - 1]
   at this event's reduced Born |t| (the hadronic Q^2), halved because T_c
   responds to an amplitude rescaling: B0 g^2/4 (beta_0 first misses

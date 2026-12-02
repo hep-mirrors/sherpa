@@ -19,7 +19,6 @@ ME_Compare::ME_Compare(bool check, const std::string &histdir,
 {
   if(m_check){
     if (!ATOOLS::DirectoryExists("./"+m_histdir)) ATOOLS::MakeDir("./"+m_histdir);
-    // per-photon scatter, one row per photon per point; per-rank file name
     int rank = 0;
 #ifdef USING__MPI
     if (mpi->Size() > 1) rank = mpi->Rank();
@@ -147,8 +146,6 @@ void ME_Compare::CheckAgreement(const ATOOLS::Vec4D_Vector &p, double test,
       m_histograms1d["photon_logThetaGG"+suffix]->Insert(log10(Max(ggtheta,1e-30)));
   }
 
-  // scatter file: every photon's energy and angle to the nearest charged
-  // particle; all bad points, a capped number of good ones
   if (m_scatter.is_open() && (bad || m_scatter_ok < m_scatter_max)) {
     if (!bad) ++m_scatter_ok;
     for(size_t i(0);i<flavs.size() && i<p.size();++i){

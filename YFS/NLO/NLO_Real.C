@@ -48,7 +48,7 @@ double NLO_Base::PhotonEminNLO() const
 /*
   Whether the Born has a space-like exchange line (a current with one initial
   leg and part of the final state), the only lines COMIX::Amplitude::
-  SetPropShifts moves. Cached per Born process. For YFS: REAL_COMBINE -1.
+  SetPropShifts moves. For YFS: REAL_COMBINE -1.
 */
 static bool BornHasExchangeLine(PHASIC::Process_Base *proc, const Vec4D_Vector &p)
 {
@@ -91,12 +91,10 @@ double NLO_Base::CalculateReal() {
   m_prodfac.assign(m_photons.size(), 1.);
   for (YFS::Photon &g : m_photons) {
     const Vec4D k(g.K());
-    // one entry per photon, filled below if the real is evaluated
     m_rvinfo.push_back(RVPointInfo());
     m_lastrvinfo = RVPointInfo();
-    m_rrphot.push_back(RRPhotonInfo());   // factor 1 if skipped
+    m_rrphot.push_back(RRPhotonInfo());
     m_lastrrinfo = RRPhotonInfo();
-    // the photons IFIRealRatio would reweight, if CalculateReal(k) reaches it
     const bool ifi_eligible(m_ifi && m_submode == submode::global
                             && k.E() > p_dipoles->IFIOmega());
     if (ifi_eligible) ++m_ifi_eligible;
@@ -124,8 +122,8 @@ double NLO_Base::CalculateReal() {
     m_rvinfo.back() = m_lastrvinfo;
     m_rrphot.back() = m_lastrrinfo;
     real += contrib;
-    // YFS: REAL_COMBINE 1: this photon's factor, its bracket plus the IF
-    // interference ratio m_ifi_prod picked up for it (1 without IFI)
+    // REAL_COMBINE product: this photon's factor is its bracket plus its IF
+    // interference ratio (1 without IFI)
     if (m_born != 0.) {
       const double rif(m_ifi && ifi_before != 0. && !IsBad(m_ifi_prod)
                        ? m_ifi_prod/ifi_before : 1.);
@@ -253,10 +251,9 @@ static double InterferenceEikonal(YFS::Define_Dipoles &dips, const Vec4D &k)
   return dips.CalculateRealSubIF(k) + dips.CalculateRealSubNonRadiating(k);
 }
 
-// sum of S~_FF of photon k on the legs the dipoles were last built on (for
-// the NLO dipoles: the (n+1)-body point's)
-// (event: the event's dipoles; under their pole scheme the flat pairs of the
-// point all count, as the W pair is the emitter there)
+// sum of S~_FF of photon k on the legs the dipoles were last built on (the
+// (n+1)-body point's for the NLO dipoles). Under the event's pole scheme every
+// flat pair of the point counts, as the W pair is the emitter there.
 static double PointEikonalFF(YFS::Define_Dipoles &dips, const Vec4D &k,
                              const YFS::Define_Dipoles &event)
 {
@@ -287,9 +284,7 @@ static double PointCrude(YFS::Define_Dipoles &dips, const Vec4D &k,
       tot = (r flux - subloc B/kappa)/density,
   r the real |M_1|^2 at the (n+1)-body point built for k, subloc the
   eikonal it is subtracted with, the density the one the photon was
-  generated with (RealSubtraction picks both, RealFlux the flux, Sub_Mode
-  which eikonal divides). raw returns the numerator only
-  (RawBeta). The helpers fill the RealTerms in this order.
+  generated with (Sub_Mode). raw returns the numerator only (RawBeta).
 */
 double NLO_Base::CalculateReal(Vec4D k, bool raw) {
   RealTerms rt;
@@ -357,11 +352,8 @@ double NLO_Base::CalculateReal(Vec4D k, bool raw) {
   return rt.tot;
 }
 
-/*
-  The (n+1)-body point for photon k: the NLO dipoles on the event, the
-  point from MapMomenta (which moves the photon, rt.k, and sets
-  m_map_reduced), the photon appended.
-*/
+// The (n+1)-body point for photon k. MapMomenta moves the photon (rt.k) and
+// sets m_map_reduced.
 void NLO_Base::MapRealPoint(RealTerms &rt)
 {
   p_nlodipoles->MakeDipolesII(m_flavs, m_plab, m_plab);
@@ -377,10 +369,8 @@ void NLO_Base::MapRealPoint(RealTerms &rt)
 }
 
 /*
-  The real matrix element at the point: masses restored (CheckMasses), the
-  NLO dipoles rebuilt on the point's Born legs, r = |M_1|^2 in the
-  normalisation of the Born, with the Born-photon symmetry factor and the
-  Born-photon multichannel share.
+  r = |M_1|^2 at the point in the normalisation of the Born, with the
+  Born-photon symmetry factor and the Born-photon multichannel share.
 */
 void NLO_Base::RealME(RealTerms &rt)
 {
@@ -439,15 +429,13 @@ void NLO_Base::RealFlux(RealTerms &rt)
 }
 
 /*
-  The subtraction eikonal subloc and the density subb for photon k, and
-  the per-photon terms read after CalculateReal() (m_wifterms, m_eikeex,
-  m_subloc). Starts from the coherent eikonal at the point and the crude of
-  the event; a final-state photon then takes the multichannel ones
-  (SubEikPreFSRMultichannelFSR).
+  The subtraction eikonal subloc and the density subb for photon k: the
+  coherent eikonal at the point and the crude of the event, or for a
+  final-state photon the multichannel ones (SubEikPreFSRMultichannelFSR).
 */
 void NLO_Base::RealSubtraction(RealTerms &rt)
 {
-  // CalculateRealSub is the plain eikonal; the symmetry factor is on r above
+  // the plain eikonal, the Born-photon symmetry factor is on r (RealME)
   rt.subloc = p_nlodipoles->CalculateRealSub(rt.k);
   rt.subb   = p_dipoles->CalculateRealSubEEX(rt.kk);
   // without a Born process the coherent point eikonal and the crude stay
@@ -482,26 +470,17 @@ void NLO_Base::SubEikPreFSRMultichannelFSR(RealTerms &rt)
   double &subloc(rt.subloc), &subb(rt.subb);
   const double sII(GenerationEikonalII(*p_dipoles, kk));
   /*
-    YFS: SUB8_FSR_LEGS (default point_density (3)). generation (0): the
-    pre-emission eikonal. post_emission (1): the FSR density on the
-    POST-emission legs times the pair flux, S~_FF(q_1', q_2'; k)
-    (q_D + k)^2/q_D^2, as the FSR generator produces and ACRAIC's rho_crude
-    uses. The pre-emission eikonal has a narrower dead cone (m/E_pre).
+    YFS: SUB8_FSR_LEGS, the FSR channel density. generation (0): the
+    pre-emission eikonal (narrower dead cone, m/E_pre). post_emission (1):
+    S~_FF(q_1', q_2'; k) (q_D + k)^2/q_D^2 on the post-emission legs, the FSR
+    generator's density and ACRAIC's rho_crude. event_density (2): the same on
+    the event's legs, F_D shared among the dipole's photons. point_density (3,
+    default): on the (n+1)-body point's legs with its own flux. 2 and 3 keep
+    the generation-leg scale for the soft half (gsoft), as a post/pre eikonal
+    ratio would spoil the coherent current for a lepton kicked by a companion.
   */
   static const sub8fsrlegs::code fsrlegs(ATOOLS::Settings::GetMainSettings()["YFS"]
       ["SUB8_FSR_LEGS"].SetDefault(sub8fsrlegs::point_density).Get<sub8fsrlegs::code>());
-  /*
-    event_density (2) and point_density (3): the FSR density the generator
-    really has, post-emission eikonal times pair flux, so the one-photon
-    weight is r/(g B). Unlike 1, the SOFT half keeps the generation-leg scale
-    (gsoft below), the point's coherent current, which a post/pre eikonal
-    ratio would spoil for a lepton kicked by a companion.
-    event_density: GeneratorFSRDensity, S~ on the event's post-emission legs
-       times the dipole's flux F_D shared among its photons. With companions
-       it describes a different emission from the one |M_1|^2 is evaluated for.
-    point_density: PointFSRDensity, S~ on the legs of the (n+1)-body point
-       times its own single-emission flux. Equal to event_density at one photon.
-  */
   const double sFFgen(GenerationEikonalFF(*p_dipoles, kk));
   const bool densityscale(fsrlegs == sub8fsrlegs::event_density
                           || fsrlegs == sub8fsrlegs::point_density);
@@ -513,8 +492,7 @@ void NLO_Base::SubEikPreFSRMultichannelFSR(RealTerms &rt)
   if (!(s2 > 0.) || !PreFSRBornRatio(R, bI)) bI = 0.;   // no ISR channel
   const double isrchannel(s2 > 0. ? sII*bI/s2 : 0.);
   const double g(sFF + isrchannel);
-  // the scale of the soft (point) subtraction: see SUB8_FSR_LEGS
-  // event_density, point_density
+  // the scale of the soft (point) subtraction, see SUB8_FSR_LEGS
   double gsoft(densityscale ? sFFgen + isrchannel : g);
   /*
     g carries each dipole's pair flux (q_D + k)^2/q_D^2 = 1 + O(x), which
@@ -555,11 +533,8 @@ void NLO_Base::SubEikPreFSRMultichannelFSR(RealTerms &rt)
   }
 }
 
-/*
-  The FSR channel density S~_FF of the Born-photon multichannel on the
-  legs SUB8_FSR_LEGS selects; sFFgen, the generation-leg eikonal, where
-  the chosen density is not available.
-*/
+// S~_FF of the Born-photon multichannel on the legs SUB8_FSR_LEGS selects,
+// sFFgen (generation legs) where that density is not available
 double NLO_Base::Sub8FSRChannelDensity(const RealTerms &rt,
                                        sub8fsrlegs::code fsrlegs, double sFFgen)
 {
@@ -588,7 +563,6 @@ double NLO_Base::Sub8FSRChannelDensity(const RealTerms &rt,
   return sFF;
 }
 
-// false (and CalculateReal returns 0) for a vanishing or non-finite real
 bool NLO_Base::RealMEUsable(const RealTerms &rt)
 {
   if (IsZero(rt.r)) {
@@ -677,8 +651,7 @@ void NLO_Base::PreFSRMultichannelISRPhoton(RealTerms &rt)
 /*
   beta_1/S~ = (r flux - subloc B/kappa)/density, the density by Sub_Mode:
   the subtraction eikonal (local), the crude at the point (global), or the
-  event's crude with nothing subtracted (off). The terms are kept for the
-  real-virtual and the double real (m_last*).
+  event's crude with nothing subtracted (off).
 */
 void NLO_Base::AssembleBeta1(RealTerms &rt)
 {
@@ -701,8 +674,7 @@ void NLO_Base::AssembleBeta1(RealTerms &rt)
 /*
   YFS: IFI, Sub_Mode global: the photon's initial-final interference
   as the factor 1 + S_IF/S~_crude on the generation legs, multiplied into
-  m_ifi_prod for photons above the IF dipoles' omega, with its statistics
-  (m_ifi_*).
+  m_ifi_prod for photons above the IF dipoles' omega.
 */
 void NLO_Base::IFIRealRatio(const RealTerms &rt)
 {
@@ -754,8 +726,6 @@ void NLO_Base::ReportBadReal(const RealTerms &rt)
               << "  Global S : " << rt.subb << "\n";
 }
 
-// the running average of beta_1/S~ over all photons, for the debug line on
-// jumps of more than 10% after the first 1000
 void NLO_Base::TrackRealAverage(double tot)
 {
   sumw += tot;
@@ -903,12 +873,10 @@ double NLO_Base::CalculateRealN(unsigned mask)
   const size_t n(LegCount(mask));
 
   /*
-    Cut against photons the resummation has ALREADY accounted for: a photon
-    below the YFS infrared cutoff belongs to the exponentiated form factor,
-    and beta_n for it is a numerically unstable cancellation with no physical
-    content. A set is dropped if ANY of its photons is unresolved. Applied
-    here as well as in the subset loop so that no caller bypasses it.
-    Controlled by NLO_PHOTON_EMIN (multiples of the cutoff energy, 0 = off).
+    YFS: NLO_PHOTON_EMIN (multiples of the cutoff energy, 0 = off). A photon
+    below it belongs to the exponentiated form factor, and beta_n for it is a
+    numerically unstable cancellation with no physical content. A set is
+    dropped if ANY of its photons is below it.
   */
   const double phemin(PhotonEminNLO());
   if (phemin > 0.) {
@@ -923,9 +891,8 @@ double NLO_Base::CalculateRealN(unsigned mask)
     }
   }
 
-  // The photons were GENERATED against the crude eikonal, so the weight the
-  // caller wants is the residual divided by that crude product - evaluated in
-  // the lab, from the dipoles as generated, not from any mapping.
+  // The photons were generated against the crude eikonal, so the weight is
+  // the residual over that crude product, in the lab on the generation dipoles.
   p_nlodipoles->MakeDipolesII(m_flavs, m_plab, m_plab);
   p_nlodipoles->MakeDipolesIF(m_flavs, m_plab, m_plab);
   p_nlodipoles->MakeDipoles  (m_flavs, m_plab, m_plab);
@@ -954,10 +921,8 @@ double NLO_Base::CalculateRealN(unsigned mask)
 /*!
   Sum beta_n over every n-photon subset of this event's photons (n=2 is the
   pair loop of CalculateRealReal()). A subset is dropped if ANY of its
-  photons is below the resummed threshold. Cost is C(m,n) subsets, but
-  m_rawbeta is keyed on a mask over m_photons and lives for the event, so
-  each residual is computed once. HardestBetas is the seed for a truncation
-  policy beyond the resummed-photon cut.
+  photons is below NLO_PHOTON_EMIN. The residuals are cached per event
+  (m_rawbeta), so each is computed once over the C(m,n) subsets.
 */
 double NLO_Base::CalculateRealMultiplicity(size_t n)
 {
@@ -971,9 +936,7 @@ double NLO_Base::CalculateRealMultiplicity(size_t n)
                <<std::endl;
     return 0.;
   }
-  // Photons already covered by the resummation get no fixed-order correction;
-  // see the note in CalculateRealN. Applied here too so the enumeration can
-  // skip the work, not only refuse the result.
+  // NLO_PHOTON_EMIN, as in CalculateRealN
   const double phemin(PhotonEminNLO());
   double sum(0.);
 
@@ -1169,17 +1132,17 @@ double NLO_Base::BornPhotonChannelSum(const Vec4D_Vector &lab,
   PHASIC::Combined_Selector *sel(p_bornproc->Selector());
   const int res0(sel ? sel->Result() : 1);
   Vec4D_Vector fin0(lab.begin() + 2, lab.end());
-  /*
-    h of the assignment "the photons 'pick' are the Born photons (in the order
-    of slot), everything else is ISR", relative factor only: the S~ of the
-    photons that leave the Born divided by those that enter it, times the
-    Born and the flux. Returns -1 when the assignment is not a channel.
-  */
   // candidates: Born photons first, then the ISR photons
   std::vector<Vec4D> cand;
   for (size_t i : slot) cand.push_back(lab[i]);
   const size_t nb(slot.size());
   for (const Vec4D &k : isr) cand.push_back(k);
+  /*
+    h of the assignment "the photons 'pick' are the Born photons (in the order
+    of slot), everything else is ISR", relative factor only: the S~ of the
+    photons that leave the Born divided by those that enter it, times the
+    Born and the flux. -1 when the assignment is not a channel.
+  */
   auto hof = [&](const std::vector<size_t> &pick, bool trig) -> double {
     Vec4D_Vector fin(fin0);
     for (size_t a(0); a < nb; ++a) fin[slot[a] - 2] = cand[pick[a]];
@@ -1213,8 +1176,6 @@ double NLO_Base::BornPhotonChannelSum(const Vec4D_Vector &lab,
   };
   std::vector<size_t> gen(nb);
   for (size_t a(0); a < nb; ++a) gen[a] = a;
-  // the generated assignment's density, taken only once another assignment
-  // is a channel (with a density it is one more crude per event)
   double hgen(-1.);
   bool hgenknown(false);
   auto gendensity = [&]() {

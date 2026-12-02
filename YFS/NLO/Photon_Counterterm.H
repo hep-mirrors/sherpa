@@ -6,16 +6,14 @@
 
 namespace YFS {
 
-  /*!
-    Input of OnShellPhotonCounterterm: the electroweak parameters as the loop
-    provider (OpenLoops through Sherpa's interface) sees them. Masses in GeV,
-    widths in GeV (complex-mass scheme when cms is true); fermion masses real,
-    0 for a massless fermion; u, d, s, c are massless (OpenLoops' libraries).
-  */
-  //! the loop provider whose external-photon renormalisation the
-  //! counterterm converts (see photon_ct_provider::recola below)
+  //! the loop provider whose external-photon renormalisation is converted
   enum class photon_ct_provider { openloops = 0, recola = 1 };
 
+  /*!
+    The electroweak parameters as the loop provider sees them. Masses and
+    widths in GeV (complex-mass scheme when cms is true), fermion masses real,
+    0 for a massless fermion. u, d, s, c are massless (OpenLoops' libraries).
+  */
   struct Photon_CT_Input {
     double MZ = 91.1876, WZ = 0., MW = 80.379, WW = 0., MH = 125., WH = 0.,
            MT = 172.5, WT = 0.;

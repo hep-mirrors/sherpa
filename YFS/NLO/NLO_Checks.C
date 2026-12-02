@@ -76,7 +76,6 @@ void NLO_Base::WriteHistograms() {
       hit.second->Finalize();
       hit.second->Output(name);
     }
-    // Owned by the maps; nothing to delete.
 }
 
 
@@ -117,13 +116,11 @@ void NLO_Base::CheckRealSub(Vec4D k, int mode) {
 }
 
 /*!
-  The soft-limit expectation (SubCheckAccumulator's "residual -> 0") does not
-  apply here: the electron mass regulates the collinear region rather than
-  removing it, so the subtracted residual approaches a FINITE value, not
-  zero, as theta -> 0. The meaningful test is the one used throughout the
-  Comix collinear-precision work this session: the eikonal theorem forces
-  the raw real ME, divided by the closed-form massive eikonal S, to be FLAT
-  in theta. That ratio is column 2 of the primary output file; a numerically
+  The soft-limit expectation (residual -> 0) does not apply here: the
+  electron mass regulates the collinear region rather than removing it, so
+  the subtracted residual tends to a finite value as theta -> 0. Instead, the
+  eikonal theorem makes the raw real ME over the closed-form massive eikonal
+  S flat in theta (column 2 of the primary output file). A numerically
   unstable generator shows up as a departure from flat, not as a blow-up.
 */
 void NLO_Base::CheckRealCollinearSub(Vec4D k, int mode) {
@@ -141,7 +138,7 @@ void NLO_Base::CheckRealCollinearSub(Vec4D k, int mode) {
   out_sub.open(filename1,    std::ios_base::app);
   out_real.open(filename2,   std::ios_base::app);
 
-  // p1, p2: the two beams. The eikonal S needs mass and energy from the same leg.
+  // p1, p2: the two beams
   const Vec4D p1(m_plab[0]), p2(m_plab[1]);
   const double me(m_flavs[0].Mass()), Eb(p1[0]), Eg(k.E());
   const double mth(me>0.0 && Eb>0.0 ? me/Eb : 1e-5);
@@ -174,7 +171,6 @@ void NLO_Base::CheckRealCollinearSub(Vec4D k, int mode) {
     out_sub    << th << "," << fabs(real)/m_born << std::endl;
     acc.Add(th, ratio);
   }
-  // Flat is the correct answer here, so report the spread of the ratio directly.
   if (firstratio!=0.0)
     msg_Info()<<om::bold<<"=== Real collinear-limit check ("<<filename<<") ===\n"
               <<om::reset<<"  eikonal ratio range over the scan : ["
@@ -226,7 +222,6 @@ void NLO_Base::RecordSubScatter(const Vec4D &k, double residual,
 #ifdef USING__MPI
     if (mpi->Size() > 1) rank = mpi->Rank();
 #endif
-    // tag == "rr": double-real record, otherwise single-real.
     const std::string gen(tag=="rr"
       ? (p_realreal?p_realreal->ActiveGenName():"none")
       : (p_real?p_real->ActiveGenName():"none"));

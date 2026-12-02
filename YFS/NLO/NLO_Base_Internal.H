@@ -34,7 +34,7 @@ using namespace std;
   the same convention (NLO_Base::m_rvdv). The double real is
   NLO_Base::RealRealRemainder.
 */
-// YFS: REAL_COMBINE, documented where CalculateNLO's real uses it
+// YFS: REAL_COMBINE, documented in NLO_Base::CalculateReal()
 inline realcombine::code RealCombineMode() {
   static const realcombine::code m(ATOOLS::Settings::GetMainSettings()["YFS"]["REAL_COMBINE"]
                                    .SetDefault(realcombine::product).Get<realcombine::code>());

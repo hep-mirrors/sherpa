@@ -217,9 +217,8 @@ void YFS_Handler::SetChannelFlavours(const ATOOLS::Flavour_Vector &flavs) {
   // the point's flavours and weight
   if (LeptonHadronSetsActive() && flavs.size() != m_flavs.size()) return;
   if (p_underlying) {
-    // MC@NLO's Born and real-emission subprocesses differ in legs; their QED
-    // weight is the underlying Born's (GenerateWeight), so only the event's
-    // flavours are needed here, for the projection onto it
+    // the QED weight is the underlying Born's, the event's flavours are only
+    // needed for the projection onto it
     m_flavs = flavs;
     m_mass.clear();
     for (const Flavour &f : flavs) m_mass.push_back(f.Mass());
@@ -245,14 +244,12 @@ void YFS_Handler::SetChannelFlavours(const ATOOLS::Flavour_Vector &flavs) {
     m_flavs[i] = flavs[i];
     m_mass[i] = flavs[i].Mass();
   }
-  // the channel's Born and real processes, which the YFS.NLO providers need
-  // with or without ACRAIC (InitializeACRAIC sets them as well)
+  // the YFS.NLO providers need the channel's Born and real with or without ACRAIC
   if (m_useacraic) InitializeACRAIC(m_flavs);
   else SetAcraicChannelProcs(m_flavs);
 }
 
 void YFS_Handler::SetFlavours(const ATOOLS::Flavour_Vector &flavs) {
-  // MC@NLO: the lepton-line providers of this multiplicity (S or H events)
   if (LeptonHadronSetsActive()) SelectLeptonHadronSet(flavs.size());
   if(m_setparticles && m_flavs == flavs) return;
   if (m_mode_from_acraic) {
@@ -401,9 +398,8 @@ void YFS_Handler::SetAcraicChannelProcs(const ATOOLS::Flavour_Vector &fl) {
   // no active process (ReleaseActiveProcess): the providers still held are
   // the previous block's, re-pointed when their own block is made active
   if (!p_nlo || m_borngroup == nullptr) return;
-  // every n-photon real provider (the real, the double real, ACRAIC's tree
-  // residuals) on its channel; the group it was built with is remembered the
-  // first time it is seen, before it is re-pointed
+  // every n-photon real provider (real, double real, ACRAIC's tree residuals)
+  // on its channel
   for (size_t n(1); n <= p_nlo->MaxRealPhotons(); ++n) {
     YFS::Real_Correction *prov(p_nlo->RealProvider(n));
     if (prov == nullptr) continue;
@@ -769,8 +765,7 @@ bool YFS_Handler::CalculateFSR(Vec4D_Vector & p) {
   }
   // get all photons
   m_ev.m_FSRPhotons.clear();
-  // Rebuilt in full here rather than appended to, so a re-entered
-  // CalculateFSR cannot leave last trial's photons behind.
+  // rebuilt in full, so a re-entered CalculateFSR leaves no old photons
   m_ev.m_photons.clear();
   if (p_dipoles->HasDipoleII())
     for (const Vec4D &k : m_ev.m_ISRPhotons)
@@ -943,11 +938,9 @@ namespace {
 void YFS_Handler::GenerateWeight() {
   if (LeptonHadron()) { GenerateLeptonHadronWeight(); return; }
   /*
-    Once per phase-space point (m_ev is renewed in SetBornMomenta): later calls at
-    the same point (the subevents of an MC@NLO real, the DADS terms, the local K
-    factor) reuse it. ACRAIC samples the photon helicities, so a weight made again
-    per subevent gives the real and its subtraction terms different weights and
-    R - D no longer cancels.
+    Once per phase-space point (m_ev is renewed in SetBornMomenta), reused by
+    the MC@NLO subevents, DADS terms and local K-factor. ACRAIC samples the
+    photon helicities, so a weight made again per subevent would spoil R - D.
   */
   if (m_ev.m_weightmade) return;
   if (p_underlying) GenerateWeightOnUnderlyingBorn();

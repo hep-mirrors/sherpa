@@ -46,7 +46,7 @@ public:
     double Chi(double eta, double yi, double yj, double yk, double yl);
     double BVV_full(const ATOOLS::Vec4D p1, const ATOOLS::Vec4D p2, double MasPhot, double Kmax, int mode);
     double BVV_full(YFS::Dipole &d, double MasPhot, double Kmax, int mode);
-    // shared body of the two BVV_full overloads; masses passed in explicitly
+    // shared body of the two BVV_full overloads
     double BVV_full_impl(const ATOOLS::Vec4D &p1, const ATOOLS::Vec4D &p2,
                          double Mas1, double Mas2, double MasPhot, int mode);
     DivArrD BVV_full_eps(YFS::Dipole &d, double Kmax, int mode);
@@ -84,8 +84,7 @@ public:
     double m_t1, m_t2, m_u1, m_u2;
     int m_useCoulomb;
     ATOOLS::Vec4D m_wp, m_wm, m_p1, m_p2;
-    //! Not owned: the loop provider (set by NLO_Base), read for its IR scale
-    //! and epsilon scheme. Null when unset.
+    //! the loop provider (not owned, may be null), for its IR scale and epsilon scheme
     PHASIC::Virtual_ME2_Base *p_virt = nullptr;
     //! The couplings for a pair of charge product ch (FSR::Initialize, once
     //! per dipole and event), set relative to the unit-charge values.

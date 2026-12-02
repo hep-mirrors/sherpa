@@ -10,8 +10,7 @@ namespace YFS {
 
   /*
     The ISR set of the spacelike lepton dipole {e_in, e_out} in electron-ion
-    running (QED on the lepton line only). See ACRAIC-EIC-DESIGN.md, "ISR-set
-    derivation".
+    running (QED on the lepton line only).
 
     Inputs are the beam electron p, the parton p_q, and the Born's reduced
     outgoing electron p~' and momentum transfer q = p~ - p~'. The incoming

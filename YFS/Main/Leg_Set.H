@@ -33,7 +33,6 @@ namespace YFS {
   template <typename T = std::size_t>
   constexpr T AllLegs(std::size_t n) { return NumLegSubsets<T>(n) - 1; }
 
-  //! Whether leg i is in the set.
   template <typename T>
   constexpr bool HasLeg(T set, std::size_t i) { return (set >> i) & 1; }
 
@@ -42,11 +41,9 @@ namespace YFS {
   template <typename T>
   constexpr T LegBitOf(T set, std::size_t i) { return (set >> i) & 1; }
 
-  //! The set with leg i added.
   template <typename T>
   constexpr T AddLeg(T set, std::size_t i) { return set | LegBit<T>(i); }
 
-  //! The union of two sets.
   template <typename T>
   constexpr T LegUnion(T a, T b) { return a | b; }
 
@@ -65,16 +62,13 @@ namespace YFS {
   template <typename T>
   constexpr T JoinLegs(T low, T high, std::size_t n) { return low | (high << n); }
 
-  //! The number of legs in the set.
   template <typename T>
   constexpr std::size_t LegCount(T set)
   { std::size_t n(0); for (; set; set &= set - 1) ++n; return n; }
 
-  //! The set without its smallest leg.
   template <typename T>
   constexpr T WithoutLowestLeg(T set) { return set & (set - 1); }
 
-  //! The set without the legs of sub.
   template <typename T>
   constexpr T RemoveLegs(T set, T sub) { return set & ~sub; }
 
@@ -84,7 +78,7 @@ namespace YFS {
   template <typename T>
   constexpr T NextSubset(T sub, T of) { return (sub - 1) & of; }
 
-  //! The smallest leg in a non-empty set.
+  //! set must be non-empty
   template <typename T>
   constexpr std::size_t LowestLeg(T set)
   { std::size_t i(0); for (; !(set & 1); set >>= 1) ++i; return i; }
@@ -93,7 +87,6 @@ namespace YFS {
   template <typename T = std::size_t>
   constexpr T HelicityBit(int helicity) { return helicity > 0 ? 0 : 1; }
 
-  //! The helicity +-1 of leg i in configuration set.
   template <typename T>
   constexpr int LegHelicity(T set, std::size_t i) { return HasLeg(set, i) ? -1 : +1; }
 

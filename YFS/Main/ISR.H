@@ -28,15 +28,13 @@ public:
   int m_n, m_cut;
   double m_beta, m_weight, m_Kmax, m_Kmin;
   double  m_am2, m_mass;
-  //! Mean ISR photon multiplicity. Own member, not shared with FSR's.
+  //! Mean ISR photon multiplicity.
   double  m_nbar;
   double m_massW;
-  // Genuinely per-photon, indexed alongside m_photons.
+  // per photon, indexed as m_photons
   std::vector<double> m_yini, m_del1, m_del2, m_zini, m_cos;
-  // Per-EVENT quantities, built from m_photonSum rather than from any one
-  // photon. m_AA, m_K2, m_PTK
-  // and m_scale are set only on the m_n != 1 branch of MapPhotonMomentun;
-  // m_jacvec is always set.
+  // per event, from m_photonSum. m_AA, m_K2, m_PTK and m_scale are set only
+  // on the m_n != 1 branch of MapPhotonMomentun, m_jacvec always.
   double m_AA = 0., m_K2 = 0., m_PTK = 0., m_jacvec = 0., m_scale = 0.;
   Vec4D m_photon, m_photonSum;
   Vec4D_Vector m_photons;
@@ -47,7 +45,7 @@ public:
 public:
   ISR();
   ~ISR();
-  //! This event's s, and the photon-energy bounds that follow from it.
+  //! also sets the photon-energy bounds that follow from s
   void SetS(const double s) override;
   void GeneratePhotonMomentum();
   double Jacobian( double x);

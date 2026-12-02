@@ -17,7 +17,6 @@ using namespace MODEL;
 using namespace YFS;
 
 RealVirtual::RealVirtual(const PHASIC::Process_Info &pi) {
-  /* Load loop ME */
   PHASIC::Process_Info rv_pi(pi);
   m_gen = pi.m_rvgenerator;
   rv_pi.m_fi.m_nlotype = ATOOLS::nlo_type::rvirt;
@@ -33,7 +32,6 @@ RealVirtual::RealVirtual(const PHASIC::Process_Info &pi) {
   if (p_massif) p_massif->Attach(p_loop_me.get());
   MODEL::s_model->GetCouplings(m_cpls);
   p_loop_me->SetSubType(ATOOLS::sbt::qed);
-  /* Load color-correlated ME. TODO: orders */
   PHASIC::External_ME_Args args(rv_pi.m_ii.GetExternal(),
                                 rv_pi.m_fi.GetExternal(), rv_pi.m_maxcpl);
   p_loop_me->SetCouplings(m_cpls);
@@ -64,9 +62,8 @@ bool RealVirtual::LoopOverTree(const ATOOLS::Vec4D_Vector &p,
   else p_loop_me->Calc(peval);
   if (p_loop_me->Mode() != 0 || p_loop_me->ME_Born() == 0.) return false;
   /*
-    A loop of exactly zero over a nonzero tree is a provider failure, not
-    physics. Systematic zeros are fatal above 5% of the calls, occasional ones
-    drop the point like an unstable one.
+    A loop of exactly zero over a nonzero tree is a provider failure: fatal
+    above 5% of the calls, otherwise the point is dropped as unstable.
   */
   ++m_ltcalls;
   if (p_loop_me->ME_Finite() == 0. && p_loop_me->ME_E1() == 0.) {

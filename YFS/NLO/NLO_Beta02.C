@@ -2,10 +2,8 @@
   \file NLO_Beta02.C
 
   YFS: BETA0_2 / ACRAIC: BETA0_2 - the photonic two-loop beta_0^(2) of one
-  event (formulas and derivation in YFS/Main/Beta0_2.H). This file reads
-  the settings, builds the analytic photonic factors at the Born point of
-  the loop and gives each column the delta^(2) that goes with its own
-  one-loop delta.
+  event (formulas and derivation in YFS/Main/Beta0_2.H), at the loop's Born
+  point, each column with the delta^(2) of its own one-loop delta.
 */
 
 #include "YFS/NLO/NLO_Base.H"

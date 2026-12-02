@@ -18,7 +18,7 @@ namespace YFS{
         std::unique_ptr<PHASIC::Virtual_ME2_Base> p_loop_me;
         MODEL::Coupling_Map m_cpls;
         double m_factor;
-        //! Not owned; set by SetProc, may be null.
+        //! Not owned, may be null.
         PHASIC::Process_Base *p_vproc = nullptr;
         std::string m_gen;
         inline std::string ActiveGenName() const { return m_gen.empty()?"none":m_gen; }

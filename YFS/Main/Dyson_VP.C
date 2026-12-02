@@ -169,8 +169,8 @@ double Dyson_VP::TwoLoopLepton(double x, double m) const
   /*
     The two-loop lepton loop. For |x| > 100 m^2 the expansion Delta alpha^(2) =
     -(alpha/4pi)(alpha/pi) Re Pi^(1), Pi^(1) = 5/6 - 4 zeta3 - L - 12 (m^2/q^2) L,
-    L = ln(-q^2/m^2) (eqs. 1, 6 of hep-ph/9803313; its Table 1 is reproduced), the
-    real part for either sign of x. Below that, where the expansion fails (the
+    L = ln(-q^2/m^2) (eqs. 1, 6 of hep-ph/9803313), the real part for either
+    sign of x. Below that, where the expansion fails (the
     muon loop at MUonE |t|), the exact function for spacelike x from the
     dispersion integral over the two-loop spectral function; the two agree to
     0.4% at |x| = 100 m^2. Timelike |x| < 100 m^2 (near the pair threshold) is

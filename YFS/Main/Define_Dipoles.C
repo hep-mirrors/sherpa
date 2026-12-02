@@ -162,11 +162,9 @@ double Define_Dipoles::CalculateRealSub(const Vec4D &k) {
   if (m_ifi) sub = -m_alpha / (4 * M_PI * M_PI)*eik*eik;
   else sub = -m_alpha / (4 * M_PI * M_PI)*(eikI*eikI + eikF*eikF);
   /*
-    Identical photons in the Born: the eikonal is returned UNDIVIDED. The
-    n-extra-photon real matrix elements carry the symmetry factor 1/(N+n)!
-    against the Born's 1/N!, and NLO_Base multiplies each of them by
-    (N+n)!/N! (BornPhotonSym), so every subtraction here is the plain soft
-    factor.
+    Identical photons in the Born: the eikonal is returned undivided. NLO_Base
+    multiplies each n-extra-photon real (symmetry factor 1/(N+n)! against the
+    Born's 1/N!) by (N+n)!/N! (BornPhotonSym).
   */
   return sub;
 }
@@ -196,8 +194,7 @@ double Define_Dipoles::CalculateVirtualSub() {
   for (auto &D : m_set.IF()){
     sub += D.ChargeNorm()*p_yfsFormFact->BVirt(D);
   }
-  // Pole-scheme decay stage: its exponent is in the YFS weight, so its virtual B
-  // is subtracted like every other dipole's.
+  // pole-scheme decay stage, as in CalculateVirtualSubEps
   if (DecayVirtualSubtraction())
     for (auto &D : m_set.Decay())
       sub += D.ChargeNorm()*p_yfsFormFact->BVirt(D);
@@ -214,12 +211,9 @@ DivArrD Define_Dipoles::IFVirtualBEps(YFS::Dipole &D) {
 }
 
 /*
-  YFS: WW_DECAY_VIRTUAL_SUB (default 0). Whether the pole expansion's decay
-  dipoles enter the virtual subtraction. They should: the exponent carries
-  FormFactorSumDecay, so the loop's decay-stage collinear logs have to be
-  subtracted with a B of the same object. But CheckDecayFormFactor shows that
-  the closed-form exponent and the dim.-reg. virtual + real B of the same
-  dipole do not agree yet (a 1/eps pole is left), hence the default 0.
+  YFS: WW_DECAY_VIRTUAL_SUB (default false) - the pole expansion's decay dipoles in
+  the virtual subtraction. Off since the closed-form decay exponent and the
+  dim.-reg. virtual + real B of the same dipole still differ by a 1/eps pole.
 */
 bool Define_Dipoles::DecayVirtualSubtraction() const {
   static const bool on(ATOOLS::Settings::GetMainSettings()["YFS"]
@@ -284,10 +278,8 @@ double Define_Dipoles::CalculateVirtualSubEps() {
   }
   /*
     The pole expansion's decay stage (W incoming, charged daughter outgoing).
-    Its exponent FormFactorSumDecay is in the YFS weight, so its virtual B
-    must be subtracted from the loop like the production dipoles' - without
-    it the decay-stage collinear logs log(M_W/m_l) sit in exp(Y) AND in the
-    provider's virtual
+    Its exponent FormFactorSumDecay is in the YFS weight, so its virtual B is
+    subtracted from the loop, else the collinear logs log(M_W/m_l) count twice.
   */
   for (auto &D : m_set.Decay()) {
     CheckDecayFormFactor(D);
@@ -404,8 +396,6 @@ double Define_Dipoles::FormFactorSumIF(){
   event weight exp(FormFactorSum()) times the sampled photons stands for
   exp(Y(emin)) prod S~(k) with Y(emin) = FormFactorSum() + this shift. Only the
   real B-tilde moves; the virtual is the same on both sides and drops out.
-  Read-only on the dipoles (the low-level BVR_full, not the one that records
-  the region on the dipole).
 */
 double Define_Dipoles::FormFactorShiftToRegion(double emin){
   const SoftRegion gen(SoftRegion::Lab(emin));
@@ -734,7 +724,7 @@ double Define_Dipoles::CalculateFlux(const Vec4D &k, const Vec4D &kk){
 
 double Define_Dipoles::Propagator(const double &s, int width){
   Flavour fl;
-  Complex Prop = Complex(0.,0.);///Complex(s,0.0);
+  Complex Prop = Complex(0.,0.);
   for (auto it = m_proc_restab_map.begin(); it != m_proc_restab_map.end(); ++it) {
     for (auto *v : it->second) {
       fl = v->in[0];

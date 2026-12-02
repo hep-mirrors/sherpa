@@ -68,10 +68,9 @@ namespace YFS {
                     double alpha,
                     const ResonanceScore &score = ResonanceScore());
 
-    // -- pole expansion (WW) ------------------------------------------------
-    // The 4f final state of e+e- -> W+W- -> 4f resolved into the two W's and
-    // their charged leptons, pairing each lepton with its partner neutrino
-    // (|kf| differing by one, opposite sign).
+    // Pole expansion: the 4f final state of e+e- -> W+W- -> 4f resolved into the
+    // two W's and their charged leptons, pairing each lepton with its partner
+    // neutrino (|kf| differing by one, opposite sign).
     struct WWLegs {
       bool ok = false;                  //!< false => not a W+W- -> 4f state
       ATOOLS::Vec4D wm, wp;             //!< W-, W+ four-momenta (off-shell)
@@ -101,7 +100,6 @@ namespace YFS {
 
     void Clear();
 
-    // -- access -------------------------------------------------------------
     std::size_t size() const { return m_dipoles.size(); }
     bool empty()       const { return m_dipoles.empty(); }
 
@@ -143,7 +141,7 @@ namespace YFS {
     // Drop the named subsets, keeping the others.
     void DropTypes(bool dropII, bool dropFF, bool dropIF);
     void Add(const Leg &a, const Leg &b, dipoletype::code t, double alpha);
-    // Add() for a pair that may contain a W leg; see the definition.
+    // Add() for a pair that may contain a W leg
     void AddW(const Leg &a, const Leg &b, dipoletype::code t, double alpha,
               bool onshell, double MW);
     static void ProjectOnShell(ATOOLS::Vec4D &wm, ATOOLS::Vec4D &wp, double MW);

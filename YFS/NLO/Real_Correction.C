@@ -30,19 +30,11 @@ using namespace PHASIC;
 using namespace ATOOLS;
 
 /*!
-  The runcard keys and labels for a given photon multiplicity, GENERATED
-  rather than tabulated, so that an arbitrary number of photons needs no new
-  row and no new class.
-
-  The scheme reproduces the historical n=1 and n=2 names exactly:
+  The runcard keys and labels of a photon multiplicity, generated from n:
 
       n=1   Real_Generator    Compare_Real   Real_Histogram        ROC
       n=2   RR_Generator      Compare_RR     RR_Histogram          RRC
       n=3   RRR_Generator     Compare_RRR    RRR_Histogram         RRRC
-      n=4   RRRR_Generator    ...            ...                   RRRRC
-
-  so existing runcards keep working and a higher multiplicity is configured the
-  way the reader would guess.
 */
 const Real_Config &Real_Correction::ConfigFor(size_t nphotons)
 {
@@ -85,9 +77,6 @@ const Real_Config &Real_Correction::ConfigFor(size_t nphotons)
   return s_cfg.insert(std::make_pair(nphotons, c)).first->second;
 }
 
-/*!
-  Build one real correction of the given photon multiplicity.
-*/
 Real_Correction::Real_Correction(const PHASIC::Process_Info &pi, size_t nphotons)
   : p_proc(nullptr), p_ampl(nullptr),
     m_sym(1.), m_factor(1.), m_check(false), m_writemom(false), m_nmom(100),
@@ -98,20 +87,16 @@ Real_Correction::Real_Correction(const PHASIC::Process_Info &pi, size_t nphotons
   const std::string gen
     (s[p_cfg->m_generator].SetDefault("Comix").Get<std::string>());
   m_gen = gen;
-  // optional second external generator: compared directly with the first,
-  // bypassing p_proc/Comix
+  // optional second external generator, compared directly with the first
   const std::string gen2
     (s[p_cfg->m_generator2].SetDefault("").Get<std::string>());
   m_check    = s[p_cfg->m_compare].SetDefault(0).Get<bool>();
   m_writemom = s[p_cfg->m_writemom].SetDefault(0).Get<bool>();
   m_nmom     = s[p_cfg->m_nmom].SetDefault(100).Get<int>();
-  // Check_Real / Check_RR exist only for the first two multiplicities, and there is
-  // no external generator to compare against for higher ones.
+  // Check_Real / Check_RR exist only for n = 1, 2
   m_dump     = (m_nphotons == 1 ? m_check_real
                                 : (m_nphotons == 2 ? m_check_rr : 0));
 
-  // Flavours come from the process info for every multiplicity (m_flavs is
-  // read by the diagnostics).
   for (const auto &f : pi.ExtractFlavours()) m_flavs.push_back(f);
 
   if (m_check && gen == "")
@@ -174,7 +159,6 @@ std::string Real_Correction::ActiveGenName() const {
 
 double Real_Correction::Calc_R(const ATOOLS::Vec4D_Vector& p)
   {
-    // Zero-initialised: read by the m_check comparisons even with no external generator.
     double external_real(0.);
     m_failcut = false;
     if(m_nlocuts && !p_proc->Trigger(ToProcessOrder(p))) {
@@ -199,15 +183,13 @@ double Real_Correction::Calc_R(const ATOOLS::Vec4D_Vector& p)
     // selector before Trigger() (cuts are applied via m_nlocuts).
     int rmode = 128 +  2 + 1;
     Weights_Map iR = p_proc->Differential(*p_ampl, Variations_Mode::nominal_only,rmode);
-    // Comix per-helicity amplitudes for this point
     if (m_keepamps) {
       std::vector<std::vector<Complex> > cols;
       m_spinamps.clear();
       p_proc->FillAmplitudes(m_spinamps, cols);
       ToYFSOrder(m_spinamps);
     }
-    // Gauge-flip error estimator: re-evaluate with the spinor reference axis rotated.
-    // The difference probes the rounding error of this point.
+    // rounding-error estimate: re-evaluate with the spinor reference axis rotated
     double gaugedev(-1.0);
     if (m_check && iR.Nominal()!=0.0) {
       int sd(ATOOLS::Spinor<double>::DefaultGauge());
@@ -486,8 +468,7 @@ void Real_Correction::ToYFSOrder(std::vector<METOOLS::Spin_Amplitudes> &amps) co
 Cluster_Amplitude *Real_Correction::CreateAmplitude(const ATOOLS::Vec4D_Vector &p) const
 {
   Cluster_Amplitude *ampl = Cluster_Amplitude::New();
-  // NIn is the number of INCOMING legs: Comix crosses exactly the first NIn
-  // momenta, so p.size() would negate the final state too (mass sign flip).
+  // Comix crosses exactly the first NIn momenta
   ampl->SetNIn(p_proc->NIn());
   ampl->SetMS(p_proc->Generator());
   ampl->SetOrderQCD(p_proc->MaxOrder(0));

@@ -20,8 +20,7 @@ namespace YFS{
         ~Virtual();
         double Calc(const ATOOLS::Vec4D_Vector momenta, double b);    
         std::unique_ptr<PHASIC::Virtual_ME2_Base> p_loop_me;
-        //! the Born current's alignment with the beams at given Born momenta, for
-        //! providers that ask for it (Virtual_ME2_Base::NeedsCurrentAlignment)
+        //! the Born current's alignment with the beams (Virtual_ME2_Base::NeedsCurrentAlignment)
         typedef std::function<bool(const ATOOLS::Vec4D_Vector &, double &)> AlignmentSource;
         inline void SetAlignmentSource(AlignmentSource f) { m_alignment = std::move(f); }
         //! YFS: VIRTUAL_MASSIFICATION (null when off)
@@ -44,7 +43,7 @@ namespace YFS{
         MODEL::Coupling_Map m_cpls;
         double m_factor;
         AlignmentSource m_alignment;
-        //! Not owned; set by SetProc, may be null.
+        //! Not owned, may be null.
         PHASIC::Process_Base *p_vproc = nullptr;
         inline void SetProc(PHASIC::Process_Base *proc) {p_vproc=proc;}
         inline bool FailCut() {return m_failcut;}

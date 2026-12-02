@@ -41,7 +41,6 @@ void YFS_Base::RegisterDefaults(){
   m_s = sqr(rpa->gen.Ecms());
   Scoped_Settings s{ Settings::GetMainSettings()["YFS"] };
   s["MODE"].ResetDefault().SetDefault(yfsmode::off);
-  // The paper settings are the defaults, so a card needs only ACRAIC: 1.
   s["BETA"].SetDefault(1);
   s["VMAX"].SetDefault(0);
   // lower bound on |t| of the exchange lines of the physical event (full beams
@@ -52,7 +51,7 @@ void YFS_Base::RegisterDefaults(){
   // lab-frame photon resolution for n-photon samples (0: off)
   s["RESOLVED_PHOTON_E"].SetDefault(0.);
   s["RESOLVED_PHOTON_ANGLE"].SetDefault(0.);
-  // paper value; results are cutoff independent
+  // GeV, results are cutoff independent
   s["IR_CUTOFF"].ResetDefault().SetDefault(1e-5);
   s["DELTA"].SetDefault(1e-2);
   s["PHOTON_MAX"].SetDefault(100);
@@ -83,19 +82,15 @@ void YFS_Base::RegisterDefaults(){
   s["CHECK_MASS_REG"].SetDefault(0);
   s["CHECK_POLES"].SetDefault(0);
   s["CHECK_REAL"].SetDefault(0);
-  // per-event ingredients of ACRAIC and YFS.NLO_EW as named
-  // columns YFS.DB_* (YFS_Handler::BuildNamedWeights); off = bit-identical
+  // diagnostic YFS.DB_* columns (YFS_Weight_Builder.C)
   s["DIFF_BUDGET_STREAMS"].SetDefault(false);
   // electron-ion running: the weak one-loop correction (no photon in the
   // loop) of l q -> l q as the extra column YFS.WEAK = 1 + delta_weak,
   // G_mu scheme (YFS::NC_Weak); the nominal weight is unchanged
   s["WEAK_WEIGHT"].SetDefault(false);
   s["RV_SOFT_CUT"].SetDefault(1e-4);
-  /*
-    RV_NEXT_TO_SOFT_XCUT: photons with x = 2E/sqrt(s) below it take v_{n+1} from
-    the soft expansion (NLO_NextToSoftRV.C: the Born loop at the shifted legs,
-    no one-loop soft function yet) instead of the (n+1)-point loop. 0: off.
-  */
+  // photons with x = 2E/sqrt(s) below it take v_{n+1} from the soft
+  // expansion (NLO_NextToSoftRV.C), not the (n+1)-point loop (0: off)
   s["RV_NEXT_TO_SOFT_XCUT"].SetDefault(0.);
   /* RV_NEXT_TO_SOFT_VMIN: pairs slower than it (velocity v_ij) use the exact
      loop, since the I_2 term of the soft function grows as 1/v^3 there. */
@@ -110,20 +105,11 @@ void YFS_Base::RegisterDefaults(){
   s["KKMC_ANG"].SetDefault(0);
   s["WEIGHT_MODE"].SetDefault(wgt::full);
   s["PHOTON_MASS"].SetDefault(0.1);
-  /*
-    ACRAIC (the amplitude-level weight) is the nominal weight wherever YFS is
-    on, and YFS.NLO (squared level) becomes the named column YFS.NLO_EW; with
-    ACRAIC off, YFS.NLO is the nominal. The default does NOT switch YFS on:
-    only an explicit ACRAIC: true implies MODE (below).
-  */
+  // ACRAIC is the nominal weight wherever YFS is on, YFS.NLO the column
+  // YFS.NLO_EW. Only an explicit ACRAIC: true switches YFS on (below).
   s["ACRAIC"].SetDefault(true);
-  /*
-    Where ACRAIC's virtual comes from. auto (default), per process with V in
-    NLO_Part: the external loop provider when the process names a
-    Loop_Generator, else ACRAIC's own (e+e- -> f fbar only; refused for other
-    processes, YFS_Handler::MakeACRAIC). Without V in NLO_Part there is no
-    virtual whatever this says. acraic / external / helicity force it.
-  */
+  // the source of ACRAIC's virtual (acraicvirt, YFS_Base.H), used only with
+  // V in NLO_Part
   s["ACRAIC_Virtual"].SetDefault(acraicvirt::automatic);
   s["Collinear_Real"].SetDefault(false);
   s["CLUSTERING_THRESHOLD"].SetDefault(10);
@@ -131,80 +117,39 @@ void YFS_Base::RegisterDefaults(){
   // (Define_Dipoles::DecayVirtualSubtraction). false (default), unvalidated.
   s["WW_DECAY_VIRTUAL_SUB"].SetDefault(false);
   /*
-    beta_0^(2) (Beta0_2.H, NLO_Beta02.C): YFS: BETA0_2 for YFS.NLO, ACRAIC:
-    BETA0_2 for ACRAIC, delta_f at alpha(0) over every charged pair.
-    two_loop adds the photonic two-loop boxes (Beta0_2_Boxes.H), the
-    gamma gamma hard function (hep-ph/0201274; BETA0_2_DIPHOTON_POWER_CUT:
-    m_e^2/min(|t|,|u|) above which it is skipped), the exact massive two-loop
-    vertex of a line through a space-like 2 -> 2 (mu e -> mu e,
-    Beta0_2_Vertex.H), and the photonic two-loop remainder of l e -> l e
-    (l = mu, tau) beyond the vertices (Beta0_2_Boxes.H, tabulated from the
-    matrix element of arXiv:2212.06481; it checks the process and the table's
-    range per event and does nothing elsewhere). delta_f w and (1/2) w^2,
-    w = delta - delta_f, are always added, so that w is exponentiated with
-    delta_f and delta^(2) = delta^2/2 + the logarithmic two-loop terms.
-    BETA0_2 on retires the VV_EEX estimate.
+    beta_0^(2) (Beta0_2.H), YFS: BETA0_2 for YFS.NLO, ACRAIC: BETA0_2 for
+    ACRAIC. two_loop adds the photonic two-loop boxes (Beta0_2_Boxes.H), the
+    gamma gamma hard function (hep-ph/0201274), the massive two-loop vertex
+    of a space-like line (Beta0_2_Vertex.H) and the l e -> l e remainder
+    (arXiv:2212.06481). BETA0_2 on retires the VV_EEX estimate.
   */
   s["BETA0_2"].SetDefault(beta02::none);
-  //! YFS: BETA0_2_HIGHER none|exponentiated (none): two_loop plus the higher orders
-  //! of exp(delta_f)(1 + NLL), the LL delta_f^3/6 and beyond
   s["BETA0_2_HIGHER"].SetDefault(beta02higher::none);
-  //! YFS: NO_PHOTON_REGION smeared|point (smeared): the ISR v < eps region as a
-  //! rescaled continuum or as KKMC's point v = 0 (YFS_Options.H)
   s["NO_PHOTON_REGION"].SetDefault(nophotonregion::smeared);
   Settings::GetMainSettings()["ACRAIC"]["BETA0_2"].SetDefault(beta02::none);
-  /*
-    YFS: DYSON_VP none|resummed|complete (none): the Dyson resummation of
-    the photon vacuum polarisation on the Born-level amplitude of both
-    columns (YFS/Main/Dyson_VP.H): resummed beyond a full-EW provider's first
-    order, complete for a provider without the photon self-energy.
-  */
   s["DYSON_VP"].SetDefault(dysonvp::none);
-  //! YFS: DYSON_VP_LEPTONS one_loop|two_loop (one_loop): the lepton loops in its Pi
   s["DYSON_VP_LEPTONS"].SetDefault(dysonvpleptons::one_loop);
-  //! YFS: BETA0_2_VP_INSERTIONS none|vertex_box (none): lepton loops in the one-loop vertices and boxes
   s["BETA0_2_VP_INSERTIONS"].SetDefault(beta02vp::none);
-  //! YFS: BETA0_2_VP_HADRONS none|vertex_box (none): the hadronic loop in the same one-loop corrections
   s["BETA0_2_VP_HADRONS"].SetDefault(beta02vphad::none);
-  /*
-    YFS: M1_SQUARE averaged|helicity - the |m_1|^2 of YFS.NLO's beta_0^(2);
-    ACRAIC: EW_HIGHER_ORDER_HELICITY averaged|helicity - EW_HIGHER_ORDER
-    (GRIFFIN NNLO - NLO) in ACRAIC's helicity virtual.
-  */
   s["M1_SQUARE"].SetDefault(m1square::averaged);
   Settings::GetMainSettings()["ACRAIC"]["EW_HIGHER_ORDER_HELICITY"].SetDefault(ewhohel::averaged);
   s["NLO_Weight_Breakdown"].SetDefault(namedweights::none);
   s["NLO_Columns"].SetDefault(false);
   s["Ladder_Weights"].SetDefault(false);
-  /*
-    NLO diagnostics. Off by default, read through Settings rather than the
-    environment for the same reason as the ACRAIC ones: a run has to be
-    reproducible from its card alone.
-  */
+  // NLO diagnostics
   s["No_Born"].SetDefault(false);
   s["No_Sub"].SetDefault(false);
   s["Sub_Mode"].SetDefault(submode::global);
   s["No_Flux"].SetDefault(false);
-  /*
-    Flux_Mode, the initial-state flux the real (and RV, RR) carries:
-      mapped (1, default): the NLO dipoles' flux at the mapped photon;
-      event (0): the generation dipoles' flux at the event's photon;
-      average (2): the mean of the two (single real and RV; the double real
-        treats it as event).
-  */
+  // initial-state flux of the real, RV and RR: mapped, the NLO dipoles' at
+  // the mapped photon, event, the generation dipoles' at the event's photon,
+  // average, their mean (RR treats it as event)
   s["Flux_Mode"].SetDefault(fluxmode::mapped);
-  /*
-    YFS: IFI (default true): initial-final interference at all. With it on, the
-    IF part of the exponent stops at IFI_Omega and every photon above it
-    carries the IF eikonal ratio (the IF real restoration).
-  */
+  // initial-final interference. The IF part of the exponent stops at
+  // IFI_Omega and every photon above it carries the IF eikonal ratio.
   s["IFI"].SetDefault(true);
   s["IFI_Sub"].SetDefault(true);
   s["IFI_Omega"].SetDefault(0.);
-  /*
-    YFS: ISR_SPRIME_CHANNELS all|leading_log (all): the s' channels of the ISR
-    multichannel, see YFS_Options.H.
-  */
   s["ISR_SPRIME_CHANNELS"].SetDefault(isrsprimechannels::all);
 
   s["Massless_Sub"].SetDefault(false);
@@ -330,7 +275,7 @@ void YFS_Base::RegisterSettings(){
   double alpha0 = 1./s["1/ALPHAQED(0)"].SetDefault(137.03599976).Get<double>();
   if(m_use_model_alpha) m_alpha = s_model->ScalarConstant("alpha_QED");
   else m_alpha  = alpha0;
-  if (m_use_model_alpha) m_rescale_alpha = 1.;//m_rescale_alpha = alpha0/m_alpha;
+  if (m_use_model_alpha) m_rescale_alpha = 1.;
   else m_rescale_alpha = m_alpha / s_model->ScalarConstant("alpha_QED");
   m_alpi = m_alpha/M_PI;
 }

@@ -22,8 +22,7 @@ namespace YFS {
       void SetS(const double s) override;
       double m_fsrcut, m_sQ, m_sprim, m_dip_sp, m_sX, m_Emin, m_QF2, m_Q1, m_Q2;
       double m_phi, m_c, m_eta1, m_eta2, m_EminQ, m_q1q2, m_st;
-      // m_gammaFF / m_gammapFF: this final-state dipole's gamma and gamma-prime
-      // (taken in Initialize()), as opposed to YFS_Base's initial-initial ones.
+      // this final-state dipole's gamma and gamma' (YFS_Base has the II ones)
       double m_beta1, m_beta2, m_gammaFF, m_gammapFF, m_betaf, m_volmc;
       double m_massW, m_hideW, m_expf, m_wt2, m_amc2, m_f, m_fbar, m_bvrA, m_yy, m_xfact;
       //! the pair-shell Jacobian dPhi_2(s_Q)/dPhi_2(s_pre), folded into m_wt2
@@ -40,7 +39,7 @@ namespace YFS {
     Vec4D_Vector m_photons, m_dipole, m_photonspreboost;
       Flavour_Vector m_dipoleFl;
       Vec4D m_photonSum, m_photonSumPreBoost, m_r1, m_r2, m_Q;
-      //! Not owned: the dipole handed in by Initialize.
+      //! not owned
       YFS::Dipole *p_dipole = nullptr;
       void GeneratePhotonMomentum();
       void GenerateAngles();

@@ -34,7 +34,7 @@ namespace YFS{
                           const ATOOLS::Vec4D_Vector &peval, const double mur2,
                           double &lt);
         MODEL::Coupling_Map m_cpls;
-        //! Not owned; set by SetProc, may be null.
+        //! Not owned, may be null.
         PHASIC::Process_Base *p_rvproc = nullptr;
         ATOOLS::Flavour_Vector m_flavs;
         double m_factor;
@@ -43,7 +43,6 @@ namespace YFS{
         inline std::string ActiveGenName() const { return m_gen.empty()?"none":m_gen; }
         inline void SetProc(PHASIC::Process_Base *realproc) {p_rvproc=realproc;}
         inline bool FailCut() {return m_failcut;}
-        //! LoopOverTree calls, and those whose loop was exactly 0
         long m_ltcalls = 0, m_ltzero = 0;
     };
 }

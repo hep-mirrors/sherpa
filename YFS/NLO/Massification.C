@@ -16,11 +16,13 @@ using namespace YFS;
 using namespace ATOOLS;
 
 namespace {
-  // setup bound on 4 m^2/s of a massified species: the e+e- -> mu mu residual
+  // bound on 4 m^2/s of a massified species, closer to the pair threshold
+  // (Coulomb) the massless limit does not hold
   const double s_max_4m2_over_s = 1e-3;
-  // |t| (or |s_ij|) below this many m^2: the forward region where the
+  // |t| (or |s_ij|) below this many m^2 counts as forward, where m^2 << |t| fails
   const double s_forward_m2 = 100.;
-  // the double pole is analytic in both: a relative mismatch above this is a
+  // the double pole is analytic in both the provider and Z: a relative
+  // mismatch above this is reported
   const double s_double_pole_tolerance = 1e-8;
 }
 

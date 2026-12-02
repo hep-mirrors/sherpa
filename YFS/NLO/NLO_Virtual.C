@@ -141,8 +141,7 @@ double NLO_Base::CalculateVirtual() {
       .SetDefault(tnpifisplit::stage).Get<tnpifisplit::code>() != tnpifisplit::line);
   double vifmirror(0.);
   bool vifmirrorok(false);
-  // YFS: VIRTUAL_FRACTION (see VirtualFraction above): no loop on this event,
-  // v = v0, the subtraction as usual
+  // YFS: VIRTUAL_FRACTION: no loop on this event, v = v0
   const double vfrac(VirtualFraction());
   if (vfrac < 1.) {
     if ((tnpifi && m_flavs.size() == 4) || (m_useacraic && (m_acraicvirtsrc == acraicvirt::helicity ||
@@ -206,10 +205,8 @@ double NLO_Base::CalculateVirtual() {
     virt += PhotonMassLoopShift(p_virt->p_loop_me.get(), p_virt->E1()*p_virt->m_factor*m_born, m_plab);
   m_virt_raw = virt; m_virt_subval = sub * m_born / m_rescale_alpha;
   m_oneloop = (virt - sub * m_born / m_rescale_alpha);
-  // YFS: VIRTUAL_CHECK: drop the virtual of a numerically unstable loop
   CheckVirtualStability(virt, sub);
-  // YFS: ACRAIC_Virtual: helicity - the same loop call, resolved by helicity;
-  // ACRAIC: REAL_VIRTUAL helicity needs the Born's per-helicity ratios too
+  // ACRAIC_Virtual helicity and REAL_VIRTUAL helicity: the same loop call, by helicity
   if (m_useacraic && (m_acraicvirtsrc == acraicvirt::helicity ||
                       RealVirtualHelicityRequested()) &&
       p_virt->p_loop_me->Mode() == 0 && !IsZero(virt) && m_born != 0.)
@@ -338,25 +335,12 @@ void NLO_Base::ReportVirtualIFOdd() const
 }
 
 /*
-  YFS: EW_HIGHER_ORDER: the electroweak correction beyond the provider's NLO
-  (GRIFFIN NNLO - NLO), on the Born-level virtual, so both columns carry it
-  (ACRAIC reads this virtual as its external v). It is added AFTER m_vborn, the
-  v of the real-virtual remainder v_{n+1} - v: GRIFFIN is 2->2 only, so there is no
-  (n+1)-point counterpart, and putting it into v would make a spurious
-  remainder. GRIFFIN depends on s and cos(theta) only, so the frame does not
-  matter; its value is normalised like the GRIFFIN-as-provider path (mode 1).
-*/
-/*
-    YFS: VIRTUAL_CHECK (default false) - the Born-level loop a second time,
-    in another generic frame (the beams' rest frame on z under a different
-    fixed rotation, VirtualCheckFrame), whenever |v| = |V_sub/B| exceeds
-    VIRTUAL_CHECK_ABOVE (default 0: every event). If the two loops differ by
-    more than VIRTUAL_CHECK_TOL (default 1e-2) in units of the Born, the
-    point is numerically unstable and its virtual is dropped (v = 0; counted
-    and reported at the end with the dropped share of sum m_born).
-
-    YFS: VIRTUAL_RMIN r (default 0: off) - drops the virtual the same way when a
-    Born photon is within min(p1.k, p2.k)/p1.p2 < r of a beam.
+  YFS: VIRTUAL_CHECK (default false): the Born-level loop again in a second
+  frame (VirtualCheckFrame) when |v| > VIRTUAL_CHECK_ABOVE (default 0). If the
+  two differ by more than VIRTUAL_CHECK_TOL (default 1e-2) Born units, the
+  virtual is dropped (v = 0).
+  YFS: VIRTUAL_RMIN r (default 0: off): dropped likewise when a Born photon
+  has min(p1.k, p2.k)/p1.p2 < r.
 */
 void NLO_Base::CheckVirtualStability(double &virt, const double sub)
 {
@@ -408,6 +392,14 @@ bool NLO_Base::BornPhotonNearBeam(const double rmin) const
   return false;
 }
 
+/*
+  YFS: EW_HIGHER_ORDER: the electroweak correction beyond the provider's NLO
+  (GRIFFIN NNLO - NLO) on the Born-level virtual, so both columns carry it.
+  It is added after m_vborn, the v of the real-virtual remainder v_{n+1} - v:
+  GRIFFIN is 2->2 only, so it has no (n+1)-point counterpart and would make a
+  spurious remainder. It depends on s and cos(theta) only, so the frame does
+  not matter. Normalised like the GRIFFIN-as-provider path (mode 1).
+*/
 void NLO_Base::AddEWHigherOrder() {
   if (!p_virt || !p_virt->HasEWHigherOrder() || IsBad(m_oneloop)) return;
   const double ho(p_virt->EWHigherOrder(m_plab)/m_rescale_alpha);
@@ -420,7 +412,7 @@ void NLO_Base::AddEWHigherOrder() {
 /*
   The Born's v with the subtraction on the Born point's OWN legs,
   v_B = V_fin(m_plab)/B - B~(m_plab legs)/kappa, from the loop CalculateVirtual
-  already evaluated..
+  already evaluated.
 */
 bool NLO_Base::BornVirtualOnOwnLegs(double &vb) {
   if (!m_looptool || m_born == 0.) return false;
@@ -483,7 +475,6 @@ void NLO_Base::CheckVVPoles()
   for (int k(0); k < 3; ++k) {
     const double rel(std::abs(have[k] - want[k])/Max(std::abs(want[k]), 1e-300));
     m_vvp_max[k] = Max(m_vvp_max[k], rel);
-    // matching digits, 0 .. 16
     const int d(rel > 0. ? Max(0, Min(16, (int)std::floor(-std::log10(rel)))) : 16);
     ++m_vvp_digits[k][d];
   }

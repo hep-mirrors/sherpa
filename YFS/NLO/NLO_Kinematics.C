@@ -113,17 +113,6 @@ bool NLO_Base::MapMomentaFSR(Vec4D_Vector &p, Vec4D_Vector &k) {
 }
 
 /*
-  The (n+1)-body point for beta_1(k_j) of final-state photons when more than
-  one dipole radiates.
-
-  Each FSR photon is radiated by one resonant pair (Photon::Dip()) and only
-  that pair recoils, Q_D(pre) = q_1' + q_2' + K_D. Every other pair is put
-  back at its pre-emission momentum (m_plab), and k_j's pair is rebuilt at
-  Q_D - k_j with its post-emission direction in its own rest frame. Several
-  selected photons are grouped by dipole. With one radiating pair this is
-  MapMomentaFSR. The beams are rebuilt at sqrt(s') as there.
-*/
-/*
   The pole scheme's point for photons radiated by the W-pair dipole. The
   dipole names the charged leptons but the W's recoil: the W's are rebuilt
   back to back in the frame of W- + W+ + K and their daughters carried over
@@ -177,11 +166,19 @@ bool NLO_Base::MapMomentaFSRPole(Vec4D_Vector &p, Vec4D_Vector &k) {
   return RebuildBeamsAtPreFSR(p, k, "FSRMAPP");
 }
 
+/*
+  The (n+1)-body point for beta_1(k_j) of final-state photons when more than
+  one dipole radiates. Each FSR photon is radiated by one resonant pair
+  (Photon::Dip()) and only that pair recoils, Q_D(pre) = q_1' + q_2' + K_D.
+  Every other pair is put back at its pre-emission momentum (m_plab), and
+  k_j's pair is rebuilt at Q_D - k_j with its post-emission direction in its
+  own rest frame. With one radiating pair this is MapMomentaFSR. The beams are
+  rebuilt at sqrt(s') as there.
+*/
 bool NLO_Base::MapMomentaFSRDipole(Vec4D_Vector &p, Vec4D_Vector &k) {
   if (k.empty() || p.size() < 4) return false;
   if (m_postlab.size() != p.size() || m_plab.size() != p.size()) return false;
   if (p_dipoles && p_dipoles->PoleActive()) return MapMomentaFSRPole(p, k);
-  // The selected photons, grouped by the dipole that radiated them.
   std::map<std::pair<int,int>, Vec4D> ksel;
   for (const Vec4D &kj : k) {
     const YFS::Photon *g(FindPhoton(kj));
@@ -326,8 +323,6 @@ void NLO_Base::MapMomenta(Vec4D_Vector &p, Vec4D_Vector &k) {
   if (MapMomentaScaled(p, k)) return;
   if (MapMomentaFSRDipole(p, k)) return;
   if (MapMomentaFSR(p, k)) return;
-  // counted so that a solver that never converges cannot masquerade as the
-  // rest-frame map
   static long nfall(0);
   if (++nfall == 1000 && msg_LevelIsDebugging())
     msg_Debugging() << METHOD << "(): 1000 photons on the rest-frame map"

@@ -18,7 +18,6 @@ using namespace YFS;
 
 Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
 {
-  // The amplitude container's extent: 2 -> 2 gives 4 legs, 16 helicity entries.
   Amplitude::SetLegs(flavs);
 
   RegisterDefaults();
@@ -181,68 +180,34 @@ void Acraic_Base::RegisterDefaults()
   // ACRAIC: TNP_IFI: IF template T_IFI = Odd[w_k] - Odd[w_0], 2 -> 2 only
   s["TNP_IFI"].SetDefault(true);
   s["BETA1_XCUT"].SetDefault(1e-3);          // beta_1 soft threshold
-  /*
-    What a photon below BETA1_XCUT carries in place of beta_1:
-      flux (default): no beta_1, its eikonal times the square root of its
-        next-to-soft flux (NextToSoftFlux), the s-channel part of the
-        subleading soft term.
-      next_to_soft: beta_1 from the soft expansion of M_1 through O(x^0),
-        the total eikonal times the Born plus the subleading soft operator
-        (orbital and spin) on the Born, Acraic_NextToSoft.C. No M_1 call.
-        Spin 0 and 1/2 charged legs, Comix Born, no W stages (else flux).
-  */
+  /* BETA1_BELOW_XCUT: a photon below BETA1_XCUT carries no beta_1 but its eikonal
+     times sqrt of its next-to-soft flux (flux, default), or beta_1 from the soft
+     expansion of M_1 through O(x^0) (next_to_soft, Acraic_NextToSoft.C). */
   s["BETA1_BELOW_XCUT"].SetDefault(beta1belowxcut::flux);
   /* Photons with x_gamma = 2E/sqrt(s) below this are fixed to the stage with the
      largest eikonal instead of being enumerated. */
   s["SOFT_PARTITION_CUT"].SetDefault(0.);
-  /*
-    Legs for beta_1's M_1 (ComixInfraredSubtracted_1_0):
-      physical (0, default): physical legs, s-channel propagator momenta shifted
-        by the other photons per side.
-      balanced (1): a rebuilt balanced point (PartitionLegs).
-  */
+  /* BETA1_LEGS: beta_1's M_1 on the physical legs with the other photons as
+     per-side propagator shifts (physical, default), or on a rebuilt balanced
+     point (balanced). */
   s["BETA1_LEGS"].SetDefault(beta1legs::physical);
-  /*
-    Evaluate space-like exchange lines (t-channel bosons or fermions) of the
-    partition Born and M_1 at the partition's reduced invariant (see
-    AddExchangeLineShifts). on (1), off (0), auto (-1, default): on for 2 -> 2.
-  */
+  /* TCHANNEL_SHIFT: space-like exchange lines of the partition Born and M_1 at
+     the partition's reduced invariant. on, off, auto (default): on for 2 -> 2. */
   s["TCHANNEL_SHIFT"].SetDefault(tristate::automatic);
-  /*
-    Crude built on the generator's stages instead of ACRAIC's (see
-    CrudeFromGenerator): off (0), on (1), auto (-1, default): on exactly when
-    W stages are active.
-  */
+  /* CRUDE_FROM_GENERATOR: the crude on the generator's stages instead of
+     ACRAIC's. off, on, auto (default): on exactly when W stages are active. */
   s["CRUDE_FROM_GENERATOR"].SetDefault(crudegen::automatic);
-  /*
-    TCHANNEL_MULTIPHOTON: beta_1 beyond one photon with the reduced t-channel
-    Born (ResolveReducedBorn).
-      partition_legs (0, default): M_1 on PartitionLegs, eikonal on those legs.
-      factorised (2): M_1 at the one-photon point (OnePhotonScaledLegs) as
-        M_1/s(point) times the physical eikonal, the beta_1 terms combined along
-        the Born helicity vector (AddFactorisedRemainder).
-  */
+  /* TCHANNEL_MULTIPHOTON: beta_1 beyond one photon with the reduced t-channel
+     Born. partition_legs (default): M_1 and eikonal on PartitionLegs. factorised:
+     M_1/s at the one-photon point times the physical eikonal, terms combined. */
   s["TCHANNEL_MULTIPHOTON"].SetDefault(tchmultiphoton::partition_legs);
   /*
-    MULTIPHOTON_SCHEME: the Born, beta_1 and beta_2 of an event with more
-    photons than the amplitude in hand carries.
-      partition_shifts (0, default): the physical legs, which do not balance
-        without the other photons, with the partition's propagator shifts. With
-        space-like exchange lines the Born and M_1 then sit at different
-        invariants of those lines once another photon is hard, and beta_1 of a
-        soft photon does not vanish (mu e -> mu e e e: its term is as large as
-        the amplitude for a companion with x > 0.1).
-      balanced_factorised (2): every such amplitude on a real point without
-        the other photons (the reduced Born for any number of radiating
-        stages), the crude staying the generator's, so beta_1 of a soft photon
-        vanishes whatever the other photons do. The beta_1 terms of a partition
-        are combined along its Born (AddFactorisedRemainder, on the balanced
-        points): with r_j s_j B the part of M_1(k_j) along the Born, two hard
-        photons give r_1 r_2 where the sum gives r_1 + r_2 - 1. At ORDER 2 the
-        pair term is taken against that product (FactorisedPairTerm) and
-        beta_m, m >= 3, are not built.
-    One and (ORDER 2) two photons are the exact trees in every scheme; the
-    schemes differ in the terms with two (three) or more beta insertions.
+    MULTIPHOTON_SCHEME: the Born, beta_1 and beta_2 of an event with more photons
+    than the amplitude in hand. partition_shifts (default): physical legs with
+    the partition's propagator shifts. balanced_factorised: each amplitude on a
+    real point without the other photons, so beta_1 of a soft photon vanishes,
+    and the beta_1 terms combined along the Born (two hard photons give r_1 r_2,
+    not r_1 + r_2 - 1). The exact one- and two-photon trees are common to both.
   */
   s["MULTIPHOTON_SCHEME"].SetDefault(multiphotonscheme::partition_shifts);
   /* BETA1_DRESSED_FSR: beta_1 of a photon on a two-leg final stage with
@@ -255,12 +220,9 @@ void Acraic_Base::RegisterDefaults()
     the FSR pair-shell Jacobian (FSR::m_shellW).
   */
   s["PSEUDOFLUX_MASSIVE"].SetDefault(false);
-  /*
-    CRUDE_BORN_LEGS: Born point of the crude. generator (default) keeps the
-    pair direction in the pair rest frame (GeneratorBornAt); reduced uses the
-    reduced system's frame (BornLegsAt), which differs by the recoil against a
-    hard final-state photon.
-  */
+  /* CRUDE_BORN_LEGS: the crude's Born point. generator (default): pair direction
+     kept in the pair rest frame. reduced: in the reduced system's frame, which
+     differs by the recoil against a hard final-state photon. */
   s["CRUDE_BORN_LEGS"].SetDefault(crudebornlegs::generator);
   /* Diagnostics, all off by default. */
   s["DUMP_XMIN"].SetDefault(0.0);      // min x_gamma for the point dump
@@ -269,15 +231,9 @@ void Acraic_Base::RegisterDefaults()
   s["ORDER"].SetDefault(1);
 
   s["BETA2_XCUT"].SetDefault(0.05);
-  /*
-    What a pair of photons both below BETA2_XCUT carries at ORDER 2 in place of
-    beta_2:
-      none (default): nothing.
-      next_to_soft: the leading soft term of beta_2, the same-leg two-photon
-        correlation C(k_i, k_j) times the Born (AddSoftPairCorrelations,
-        Acraic_NextToSoft.C). No amplitude call. A pair with one photon above
-        BETA2_XCUT gets nothing.
-  */
+  /* BETA2_BELOW_XCUT: a pair with both photons below BETA2_XCUT carries nothing
+     (none, default), or the same-leg soft correlation C(k_i, k_j) times the Born
+     (next_to_soft, Acraic_NextToSoft.C). */
   s["BETA2_BELOW_XCUT"].SetDefault(beta2belowxcut::none);
   /* TREE_BETA_MAX (-1 = ORDER): highest tree residual beta_m. */
   s["TREE_BETA_MAX"].SetDefault(-1);
@@ -287,34 +243,22 @@ void Acraic_Base::RegisterDefaults()
     needs BETA1_XCUT, BETA2_XCUT, SOFT_PARTITION_CUT 0 and TREE_BETA_MAX >= n.
   */
   s["TREE_BETA_PROBE"].SetDefault(0);
-  /*
-    LOOP_BETA_MAX (default 1): highest photon multiplicity with a one-loop
-    amplitude. 2 builds the two-photon provider (needs ORDER 2, <= TREE_BETA_MAX)
-    and enters A_2 as beta_2^[1] (Acraic_LoopN.C).
-    LOOP_BETA_XCUT (-1 = BETA2_XCUT, never below it): softer photons get no
-    one-loop residual.
-  */
+  /* LOOP_BETA_MAX: highest photon multiplicity with a one-loop residual, 2 adds
+     beta_2^[1] to A_2 (Acraic_LoopN.C). LOOP_BETA_XCUT (-1 = BETA2_XCUT, never
+     below it): softer photons get no one-loop residual. */
   s["LOOP_BETA_MAX"].SetDefault(1);
   s["LOOP_BETA_XCUT"].SetDefault(-1.);
   /* LOOP_LADDER_PROBE N: print the one-loop truncation ladder (@@@ LLCLOS)
      for the first N events (LoopLadderProbe). */
   s["LOOP_LADDER_PROBE"].SetDefault(0);
   /*
-    REAL_VIRTUAL: the O(alpha^2) real-virtual on the one-photon residuals.
-      off (0): sum_h |A_1 + (v/2) A_0|^2 (at ORDER 2 sum_h |A_2 + (v/2) A_0|^2).
-      factorisable (1): sum_h |(1 + v/2) A_1|^2, v/2 on every beta_1 as on beta_0
-        (as CEEX2's (1+d_I)(1+d_F)).
-      averaged (2): factorisable plus the helicity-averaged non-factorisable
-        remainder (v_{n+1,j} - v_B)/2 on photon j's M_1, taken from YFS.NLO
-        (needs NLO_Part with E); adds
-        sum_j dv_j Re<A_1, M_1j> (RealVirtualRemainderRho).
-      isr_nll (5): factorisable plus, on initial-state photons, the LL+NLL
-        single-emission one-loop term V_2 of KKMC's MakeVini (Phys. Rev. D65 (2002) 073030),
-        dv_j = 2 Re V_2(r_1, r_2), r_i = p_i.k/p_1.p_2. No loop call. Final-state
-        photons keep the factorisable factor.
-      hybrid (6): isr_nll on initial-state photons, averaged on final-state ones
-        (needs what averaged needs). HYBRID_ISR_RMIN r_c >= 0: V_2 only where
-        min(p_i.k)/p_1.p_2 < r_c.
+    REAL_VIRTUAL: the O(alpha^2) real-virtual. off: sum_h |A_1 + (v/2) A_0|^2.
+    factorisable: sum_h |(1 + v/2) A_1|^2, as CEEX2's (1+d_I)(1+d_F). averaged:
+    plus the remainder (v_{n+1,j} - v_B)/2 on photon j's M_1, from YFS.NLO (needs
+    E in NLO_Part). helicity: that remainder per helicity. isr_nll: dv_j = 2 Re V_2
+    of KKMC's MakeVini on initial-state photons. hybrid: isr_nll for ISR, averaged
+    for FSR photons. auto (default): averaged at ORDER 2, else factorisable.
+    HYBRID_ISR_RMIN r_c >= 0: V_2 only where min(p_i.k)/p_1.p_2 < r_c.
   */
   s["REAL_VIRTUAL"].SetDefault(acraicrv::automatic);
   s["HYBRID_ISR_RMIN"].SetDefault(-1.);
@@ -323,11 +267,9 @@ void Acraic_Base::RegisterDefaults()
      remove it from the virtual (Acraic_Resonance.C). */
   s["RESONANCE_EXPONENTIATION"].SetDefault(acraicresexp::automatic);
   s["TNP_IFI_VIRTUAL"].SetDefault(tnpifivirtual::automatic);
-  /* TNP_IFI_SPLIT (stage | line): the charges TNP_IFI's flipped weight reverses.
-     stage: the final-stage legs (e+e- -> f fbar). line: the charged line of leg 0
-     in a Born with two lines of distinct flavour and a space-like exchange
-     (mu e -> mu e); the eikonals, M_1 and the cross-line exponent flip, the
-     one-loop virtual is taken as even. */
+  /* TNP_IFI_SPLIT: the charges TNP_IFI's flipped weight reverses. stage: the
+     final-stage legs (e+e- -> f fbar). line: the charged line of leg 0 in a
+     two-line t-channel Born (mu e -> mu e), with the one-loop virtual even. */
   s["TNP_IFI_SPLIT"].SetDefault(tnpifisplit::stage);
 }
 

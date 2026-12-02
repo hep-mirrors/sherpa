@@ -19,8 +19,7 @@ using namespace YFS;
 using namespace PHASIC;
 using namespace METOOLS;
 
-// YFS: DIFF_BUDGET_STREAMS (diagnostic): the named columns BuildNamedWeights
-// adds, in this order (see the comment there)
+// YFS: DIFF_BUDGET_STREAMS column names, in order (see FillDiffBudgetColumns)
 static const char *const s_diffbudgetnames[] = {
   "DB_CRUDE", "DB_A1", "DB_A0", "DB_V", "DB_X", "DB_R", "DB_RIF",
   "DB_X1", "DB_X2", "DB_NPH", "DB_SXI", "DB_SXF",
@@ -34,14 +33,15 @@ static bool DiffBudgetStreamsOn()
 }
 
 namespace {
-  //! ACRAIC: FIXED_ORDER_STREAM - the strict O(alpha) truncation of ACRAIC as
-  //! the named weight ACRAIC_FixedOrder (see GenerateWeight)
+  //! ACRAIC: STRICT_O1_STREAM - column ACRAIC_O1S, (rho_1 + v Re<A_0,A_1>)/rho_crude
   bool AcraicStrictO1Stream()
   {
     static const bool on(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
                          ["STRICT_O1_STREAM"].SetDefault(false).Get<bool>());
     return on;
   }
+  //! ACRAIC: FIXED_ORDER_STREAM - column ACRAIC_FixedOrder, ACRAIC truncated to
+  //! O(alpha), at ORDER 2 also ACRAIC_FixedOrder2/3
   bool AcraicFixedOrderStream()
   {
     static const bool on(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
@@ -55,19 +55,16 @@ namespace {
                          ["TNP_BAND_STREAMS"].SetDefault(false).Get<bool>());
     return on;
   }
-  //! ACRAIC: TNP_BAND_INCOMPLETE - the incomplete-second-order parameters
-  //! RV_ISR and B0_2L (the real-virtual beyond REAL_VIRTUAL factorisable, the
-  //! non-logarithmic two-loop vertex) in the O(alpha^2) band
+  //! ACRAIC: TNP_BAND_INCOMPLETE - also the parameters RV_ISR (real-virtual beyond
+  //! factorisable) and B0_2L (non-logarithmic two-loop vertex) in the O(alpha^2) band
   bool AcraicTnpBandIncomplete()
   {
     static const bool on(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
                          ["TNP_BAND_INCOMPLETE"].SetDefault(true).Get<bool>());
     return on;
   }
-  /*
-    ACRAIC: TNP_BAND_STREAMS. One nuisance parameter: norm N and the template
-    classes it scales. ACRAIC_TNPB_<name>_UP/_DN = nominal +- N x summed templates.
-  */
+  // One TNP band parameter: norm N and the template classes it scales,
+  // ACRAIC_TNPB_<name>_UP/_DN = nominal +- N x summed templates
   struct TnpBandParam {
     std::string name;
     double norm;
@@ -124,7 +121,6 @@ void YFS_Weight_Builder::CalculateBeta() {
     m_h.MakeACRAIC();
     m_h.m_bpmc_evtG = 1.; m_h.m_bpmc_evtn = 0;
     // the FSR photons are alternatives too, on the post-emission legs
-    // (NLO_Base::BornPhotonChannelSum)
     std::vector<Vec4D> photons(m_h.m_ev.m_ISRPhotons.begin(), m_h.m_ev.m_ISRPhotons.end());
     photons.insert(photons.end(), m_h.m_ev.m_FSRPhotons.begin(), m_h.m_ev.m_FSRPhotons.end());
     if (m_h.p_acraic && m_h.p_nlo && m_h.p_dipoles->HasDipoleII() && !photons.empty()) {
@@ -290,9 +286,8 @@ double YFS_Weight_Builder::AcraicHybridRemainder()
 }
 
 /*
-  ACRAIC: REAL_VIRTUAL 2. Each ACRAIC photon takes the dv of the NLO photon with
-  the same lab momentum (1e-6 of its energy); unmatched or sub-RV_SOFT_CUT photons
-  keep dv = 0 and are counted.
+  ACRAIC: REAL_VIRTUAL averaged. Each ACRAIC photon takes the dv of the NLO photon
+  with the same lab momentum, unmatched or sub-RV_SOFT_CUT photons keep dv = 0.
 */
 double YFS_Weight_Builder::AcraicRealVirtualRemainder()
 {
@@ -338,8 +333,7 @@ double YFS_Weight_Builder::AcraicRealVirtualHelicityRemainder()
     }
   }
   ++m_h.m_acrv_n;
-  // ACRAIC: LOOP_BETA_MAX 2: the two-photon one-loop residual, built on the
-  // same per-photon remainders r (Acraic_LoopN.C); 0 otherwise
+  // ACRAIC: LOOP_BETA_MAX 2: the two-photon one-loop residual on the same r (else 0)
   const double rloop(m_h.p_acraic->LoopNRemainderRho(m_h.p_nlo->m_loopnhel, r));
   m_rloop = IsBad(rloop) ? 0. : rloop;
   const double rhel(m_h.p_acraic->HelicityRealVirtualRemainderRho(r) + rloop);
@@ -351,16 +345,12 @@ double YFS_Weight_Builder::AcraicRealVirtualHelicityRemainder()
 double YFS_Weight_Builder::CalculateNLO(){
   InitNLO();
   m_h.m_ev.m_nlo_real = m_h.p_nlo->CalculateReal();
-  // Hardest-photon-only contributions are captured as a side effect of the
-  // nominal sums above (see NLO_Base::CalculateReal/CalculateRealVirtual/
-  // CalculateRealReal) - no extra ME evaluation needed here.
   m_h.m_ev.m_nlo_real_hardest = m_h.p_nlo->m_real_hard1;
   m_h.m_ev.m_nlo_real_2hardest = m_h.p_nlo->m_real_hard2;
   // read now: the double real calls CalculateReal(k) again, moving m_ifi_prod
   m_h.m_ev.m_nlo_real_ifisoft = m_h.p_nlo->m_real_ifi_soft;
   InitNLO();
   m_h.m_ev.m_nlo_virtual = m_h.p_nlo->CalculateVirtual();
-  // the two-loop pole check of a double-virtual provider (diagnostic)
   if (m_h.p_nlo->HasVV()) m_h.p_nlo->CheckVVPoles();
   InitNLO();
   m_h.m_ev.m_nlo_rv = m_h.p_nlo->CalculateRealVirtual();
@@ -369,7 +359,7 @@ double YFS_Weight_Builder::CalculateNLO(){
   InitNLO();
   m_h.m_ev.m_nlo_rr = m_h.p_nlo->CalculateRealReal();
   m_h.m_ev.m_nlo_rr_2hardest = m_h.p_nlo->m_rr_hard2;
-  // Everything above the double real lives here: NLO_Base::CalculateNLO() is not called.
+  // R_n for n >= 3 (NLO_Base::CalculateNLO() is not used)
   m_h.m_ev.m_nlo_rn = 0.;
   m_h.m_ev.m_nlo_vxr = 0.;
   // providers above NLO_MAX_PHOTONS exist only for ACRAIC: TREE_BETA_MAX
@@ -380,12 +370,10 @@ double YFS_Weight_Builder::CalculateNLO(){
     m_h.m_ev.m_nlo_rn += m_h.p_nlo->CalculateRealMultiplicity(n);
   }
   /*
-    YFS: VIRTUAL_COMBINE. Where v = V/B enters the squared-level weight.
-    sum: 1 + v + sum_j delta_j. product (default): (1 + v)(1 + sum_j delta_j),
-    the placement ACRAIC has (virtual inside sum_h |A_1 + (v/2) A_0|^2).
-    Stands aside when a real-virtual is requested, except the real-virtual
-    remainder, which is defined beyond (1 + v) x real.
-    v x RR and v x R_n are O(alpha^3), left out with the singles-product double real.
+    YFS: VIRTUAL_COMBINE product adds v x real, the placement ACRAIC has (virtual
+    inside sum_h |A_1 + (v/2) A_0|^2). Not with a real-virtual, except the
+    real-virtual remainder, which is defined beyond (1 + v) x real. v x RR and
+    v x R_n are O(alpha^3), left out with the singles-product double real.
   */
   static const virtualcombine::code vcomb(ATOOLS::Settings::GetMainSettings()["YFS"]
       ["VIRTUAL_COMBINE"].SetDefault(virtualcombine::product).Get<virtualcombine::code>());
@@ -422,15 +410,7 @@ double YFS_Weight_Builder::CalculateNLO(){
   const double with02(m_h.p_nlo->Beta02Nlo().On() ? total + m_h.m_ev.m_nlo_beta02 : total);
   return m_h.p_nlo->DysonVPOn() ? with02 + m_h.m_ev.m_nlo_vp : with02;
 }
-/*
-  delta^(2) (ACRAIC: BETA0_2) of the external virtual v' = v - dIB; the resonant
-  log under RESONANCE_EXPONENTIATION greco is in the propagators.
-*/
-/*
-  ACRAIC: BETA0_2_ON born|beta1 (default born): where delta^(2) sits, on A_0 or on
-  A_1 (YFS_Options.H). Only the Born-weighted path places it on A_1; the
-  per-helicity path keeps A_0 and says so once.
-*/
+// ACRAIC: BETA0_2_ON (YFS_Options.H). The per-helicity path keeps delta^(2) on A_0.
 static beta02on::code Beta02OnCode()
 {
   static const beta02on::code c(ATOOLS::Settings::GetMainSettings()["ACRAIC"]["BETA0_2_ON"]
@@ -449,7 +429,6 @@ static beta02on::code Beta02OnCode()
   return c;
 }
 
-// delta^(2) on A_1: BETA0_2_ON beta1 or beta1_rv_squared
 static bool Beta02OnBeta1()
 {
   const beta02on::code c(Beta02OnCode());
@@ -471,6 +450,8 @@ double YFS_Weight_Builder::AcraicRealVirtualSquaredRho(double v) const
   return m_h.p_acraic->RealVirtualRemainderRho(de);
 }
 
+// delta^(2) (ACRAIC: BETA0_2) of the external virtual v' = v - dI_B, the resonant
+// log under RESONANCE_EXPONENTIATION greco is in the propagators
 static double AcraicBeta02External(const YFS::NLO_Base &nlo, double dIB)
 {
   return Beta02DeltaReal(nlo.Beta02Factors(), 0.5*(nlo.VOneLoop() - dIB),
@@ -485,8 +466,7 @@ double YFS_Weight_Builder::AcraicBeta02Rho(double d2, double v, double r0x, doub
 /*
   ACRAIC: BETA0_2_ON beta1. The weight is 1/4 sum_h |A_X + (v/2) A_v + d2 A_1|^2
   instead of d2 A_0: A_1 = A_0 + the beta_1 terms, so a hard photon's beta_1 also
-  carries delta^(2) of the reduced Born (the factorised one-photon two-loop,
-  O(alpha^3), exact where the photon is soft or collinear). The overlaps are
+  carries delta^(2) of the reduced Born. The overlaps are
   Re<A_1, A_X> (A_X = A_2 at ORDER 2, else A_1), Re<A_1, A_v> (A_v = A_1 or A_0)
   and |A_1|^2, all over 4 as the GetResult* are.
 */
@@ -540,9 +520,8 @@ void YFS_Weight_Builder::GenerateWeight() {
       m_h.p_nlo && m_h.p_nlo->HasReal()) {
     Vec4D_Vector allphotons(m_h.m_ev.m_ISRPhotons);
     allphotons.insert(allphotons.end(), m_h.m_ev.m_FSRPhotons.begin(), m_h.m_ev.m_FSRPhotons.end());
-    // Same eikonal ratios the real correction subtracted with (see
-    // NLO_Base::m_wifterms); the event-dipole ratio only when the fixed-order
-    // side did not see every photon.
+    // the eikonal ratios the real correction subtracted with, the event-dipole
+    // ratio only when the fixed-order side did not see every photon
     const std::vector<double> &wt(m_h.p_nlo->WIFTerms());
     if (wt.size() == allphotons.size() && !wt.empty()) {
       wif = 1.; for (double t : wt) wif *= t;
@@ -562,15 +541,11 @@ void YFS_Weight_Builder::GenerateWeight() {
                     - m_h.p_dipoles->FormFactorSumIF());
     if (!IsBad(dy)) w_lo *= exp(dy);
   }
-  /*
-    The IF real restoration (wif) is EEX-only and must not reach the ACRAIC weight: ACRAIC's
-    coherent partition sum already is the real IFI, so wif would double count.
-  */
+  // wif is EEX-only: ACRAIC's coherent partition sum already is the real IFI
   /*
     Final-final pairs that do not radiate (four or more charged final legs): with
-    IFI every photon above IFIOmega() carries their interference through
-    its eikonal ratio (NLO_Base::IFIRealRatio, Define_Dipoles::RealIFWeight), so
-    their real exponent stops at IFIOmega() as the initial-final one does.
+    IFI every photon above IFIOmega() carries their interference through its
+    eikonal ratio, so their real exponent stops at IFIOmega() as the IF one does.
     Zero when every final-final dipole radiates.
   */
   double dycross_eex(0.);
@@ -581,19 +556,15 @@ void YFS_Weight_Builder::GenerateWeight() {
 
   AcraicColumns c;
   c.corr_acraic = m_h.m_ev.m_acraicfactor;            // 0 if ACRAIC produced nothing
-  // ORDER 2 also keeps the O(alpha) column of the same event (ACRAIC_O1).
-  // GetResultVV() is |A_v|^2, A_v the amplitude (v/2) multiplies (A_0 unless
-  // the real-virtual puts v on beta_1).
+  // ORDER 2 also keeps the O(alpha) column of the same event (ACRAIC_O1)
   c.acraico2 = (m_h.p_acraic && m_h.p_acraic->Order() == 2);
   // the O(alpha^0) ACRAIC column ACRAIC_O0, rho_0/rho_crude
   c.corr_acraic_o0 = m_h.p_acraic && c.corr_acraic != 0.
                      && m_h.p_acraic->GetRhoCrude() > 0.
                      ? m_h.p_acraic->GetResult0()/m_h.p_acraic->GetRhoCrude() : 0.;
   c.corr_acraic_o0_ifcut = c.corr_acraic_o0;
-  /*
-    ACRAIC: BETA0_2 - delta^(2) on A_0 (Beta0_2.H), added after the virtual and
-    before the IF cut; ACRAIC_NO_B02 keeps the column without it. ACRAIC_O1 never has it.
-  */
+  // ACRAIC: BETA0_2 - delta^(2) on A_0 (Beta0_2.H), added after the virtual and
+  // before the IF cut. ACRAIC_O1 never has it.
   c.acraicb02 = (m_h.p_acraic && m_h.p_nlo && m_h.p_nlo->Beta02Acraic().On());
   /*
     YFS: DYSON_VP in ACRAIC: r(h) on A_0, one insertion e(h) = d2 + r(h) with
@@ -607,27 +578,16 @@ void YFS_Weight_Builder::GenerateWeight() {
     c.corr_acraic_o1v1 = c.corr_acraic_o1;
     c.corr_acraic_v0 = c.corr_acraic_v1 = c.corr_acraic;
   }
-  // ACRAIC_Virtual external: see ApplyExternalVirtual.
   if (c.corr_acraic != 0. && (m_h.m_acraicvirtsrc == acraicvirt::external ||
                           m_h.m_acraicvirtsrc == acraicvirt::automatic) && m_h.p_acraic &&
       m_h.p_nlo && m_h.p_nlo->HasVirtual() && m_h.m_ev.m_nlo_current && m_h.m_born != 0.)
     ApplyExternalVirtual(c);
   if (m_h.p_acraic) for (double &x : m_h.p_acraic->m_lhcol) x = 0.;
-  // ACRAIC_Virtual helicity: see ApplyHelicityVirtual.
   if (c.corr_acraic != 0. && m_h.m_acraicvirtsrc == acraicvirt::helicity && m_h.p_acraic &&
       m_h.p_nlo && m_h.p_nlo->HasVirtual() && m_h.m_ev.m_nlo_current && m_h.m_born != 0.)
     ApplyHelicityVirtual(c);
-  /*
-    IF form factor cut where ACRAIC needs it: ACRAIC's coherent sum carries the
-    IF interference above the generation cutoff, so the ACRAIC column swaps
-    exp(Y_IF(IFIOmega)) for exp(Y_IF(omega_gen)) (1 at the default IFI_Omega).
-  */
   FinalizeAcraicBeta02VP(c);
   ApplyIFFormFactorCut(c);
-  /*
-    ACRAIC: FIXED_ORDER_STREAM - ACRAIC truncated to O(alpha), as ACRAIC_FixedOrder.
-    See ComputeFixedOrderColumn.
-  */
   ComputeFixedOrderColumn(c);
 
   // NLO_Part: B is beta_0 only: neither ACRAIC nor the EEX beta_1 may correct
@@ -667,8 +627,7 @@ void YFS_Weight_Builder::GenerateWeight() {
   m_h.m_ev.m_tnp1.swap(c.tnp1);
   m_h.m_ev.m_tnp2.swap(c.tnp2);
   m_h.m_ev.m_tnpifi.swap(c.tnpifi);
-  // Captured before the IsBad/negative-weight clamps below, since the named
-  // weights are ratios against the weight the event actually carries.
+  // before the clamps below: the named weights are ratios to this weight
   const double w_full = m_h.m_ev.m_yfsweight;
   if(m_h.m_isr_debug) {
     Vec4D ele;
@@ -701,10 +660,8 @@ void YFS_Weight_Builder::GenerateWeight() {
   BuildNamedWeights(w_lo, w_full);
 }
 
-//! ACRAIC_Virtual: external/automatic, split out of GenerateWeight.
-//!
-//! The squared-level provider's virtual v on the Born-level amplitude A_0
-//! inside the coherent sum:
+//! ACRAIC_Virtual: external/automatic. The squared-level provider's virtual v
+//! on the Born-level amplitude A_0 inside the coherent sum:
 //!     rho = sum_h |A_0 (1 + delta) + (A_1 - A_0)|^2
 //!         = rho_1 + 2 Re(delta) Re<A_0, A_1> + |delta|^2 rho_0,
 //! with delta = v/2. Also folds in beta_0^(2), Dyson VP and the ACRAIC:
@@ -728,6 +685,8 @@ void YFS_Weight_Builder::ApplyExternalVirtual(AcraicColumns &c)
     const double s1((m_h.p_acraic->GetResult1() + v*m_h.p_acraic->GetResult01Order1())/rcr);
     if (!IsBad(s1)) c.corr_acraic_o1s = s1;
   }
+  // GetResultVV() = |A_v|^2, A_v the amplitude v/2 multiplies (A_0 unless the
+  // real-virtual puts v on beta_1)
   const double add(rcr > 0. ? (v*m_h.p_acraic->GetResult01()
                                + 0.25*v*v*m_h.p_acraic->GetResultVV())/rcr : 0.);
   if (!IsBad(add)) c.corr_acraic += add;
@@ -761,13 +720,11 @@ void YFS_Weight_Builder::ApplyExternalVirtual(AcraicColumns &c)
                - m_h.p_acraic->A0InsertionRho(e2, 0.5*v, true))/rcr;
     }
   }
-  // ACRAIC: REAL_VIRTUAL 2 - the non-factorisable real-virtual, YFS.NLO's
-  // per-photon v_{n+1} - v_B on each photon's M_1 (Acraic_Base.C)
+  // ACRAIC: REAL_VIRTUAL averaged/helicity/hybrid - the non-factorisable
+  // real-virtual, YFS.NLO's per-photon v_{n+1} - v_B on each photon's M_1
   const acraicrv::code rvmode(YFS::Acraic_Base::RealVirtualMode());
   if ((rvmode == acraicrv::averaged || rvmode == acraicrv::helicity
        || rvmode == acraicrv::hybrid) && rcr > 0.) {
-    // the provider's per-photon loop has both vertices and the
-    // initial-final boxes, which a one-sided MODE leaves out
     if (m_h.p_acraic->SingleSided())
       THROW(fatal_error, "ACRAIC: REAL_VIRTUAL averaged takes the loop "
             "provider's real-virtual, which contains both vertices and the "
@@ -838,12 +795,10 @@ void YFS_Weight_Builder::ApplyExternalVirtual(AcraicColumns &c)
   }
 }
 
-//! ACRAIC_Virtual: helicity, split out of GenerateWeight: the same insertion
-//! with a complex, helicity-resolved factor from the loop provider
-//! (NLO_Base::BuildLoopHelicityFactors), delta^h in place of v/2:
+//! ACRAIC_Virtual: helicity. The same insertion with the complex,
+//! helicity-resolved factor delta^h of the loop provider in place of v/2:
 //!     rho_V = 1/4 sum_h |A_1^h + delta^h A_0^h|^2 ,
-//! added as (rho_V - rho_1)/rho_crude. Also fills ACRAIC's m_lhcol (the
-//! ACRAIC_EXTV/L/R named-weight columns).
+//! added as (rho_V - rho_1)/rho_crude. Also fills m_lhcol (ACRAIC_EXTV/L/R columns).
 void YFS_Weight_Builder::ApplyHelicityVirtual(AcraicColumns &c)
 {
   const double rcr(m_h.p_acraic->GetRhoCrude());
@@ -905,11 +860,8 @@ void YFS_Weight_Builder::ApplyHelicityVirtual(AcraicColumns &c)
     for (Complex &x : dhb) x += Complex(d2ext, 0.);
     c.b02_acraic = (m_h.p_acraic->HelicityVirtualRho(db) - m_h.p_acraic->HelicityVirtualRho(d))/rcr;
   }
-  /*
-    ACRAIC: EW_HIGHER_ORDER_HELICITY - EW_HIGHER_ORDER is otherwise missing from
-    delta^h: averaged (default) puts v_HO/2 on every helicity, helicity uses the
-    provider's per-helicity factor. Applied after delta^(2).
-  */
+  // ACRAIC: EW_HIGHER_ORDER_HELICITY: v_HO/2 on every helicity, or the provider's
+  // per-helicity factor, on top of delta^(2)
   double gho_acraic(0.);
   if (ok && rcr > 0. && m_h.p_nlo->VEWHigherOrder() != 0.) {
     const Complex half(0.5*m_h.p_nlo->VEWHigherOrder(), 0.);
@@ -1028,7 +980,7 @@ void YFS_Weight_Builder::FinalizeAcraicBeta02VP(AcraicColumns &c)
     if (c.acraico2 && m_h.p_acraic->TnpTemplates(2, c.tnp_vhalf, c.tnp2)) for (double &x : c.tnp2) x /= rcr;
     else c.tnp2.clear();
   }
-  // ACRAIC: TNP_IFI: [0] O(alpha), [1] ORDER 2, [2] the odd stream
+  // ACRAIC: TNP_IFI: [0] T_IFI at O(alpha), [1] at ORDER 2, [2] Odd[w_1] (TNP_ODD_STREAM)
   if (m_h.p_acraic && m_h.p_acraic->TnpIfiOn() && c.corr_acraic != 0. && m_h.p_acraic->GetRhoCrude() > 0.) {
     const double rcr(m_h.p_acraic->GetRhoCrude());
     double yif(0.);
@@ -1043,7 +995,6 @@ void YFS_Weight_Builder::FinalizeAcraicBeta02VP(AcraicColumns &c)
     }
     const double eflip(IsBad(yif) ? 1. : exp(-2.*yif));
     double t1(0.), t2(0.), o1(0.);
-    // [0], [1]: T_IFI at O(alpha), ORDER 2; [2]: Odd[w_1] (ACRAIC: TNP_ODD_STREAM)
     c.tnpifi.assign(3, 0.);
     if (m_h.p_acraic->TnpIfiTemplate(1, c.tnp_vhalf, c.tnp_vif, eflip, t1, &o1)) {
       c.tnpifi[0] = t1/rcr;
@@ -1054,6 +1005,11 @@ void YFS_Weight_Builder::FinalizeAcraicBeta02VP(AcraicColumns &c)
   }
 }
 
+/*
+  IF form factor cut where ACRAIC needs it: ACRAIC's coherent sum carries the
+  IF interference above the generation cutoff, so the ACRAIC column swaps
+  exp(Y_IF(IFIOmega)) for exp(Y_IF(omega_gen)) (1 at the default IFI_Omega).
+*/
 void YFS_Weight_Builder::ApplyIFFormFactorCut(AcraicColumns &c)
 {
   if (c.corr_acraic != 0. && m_h.m_ifisub && m_h.m_fullform >= 1 &&
@@ -1072,11 +1028,9 @@ void YFS_Weight_Builder::ApplyIFFormFactorCut(AcraicColumns &c)
                       for (double &x : c.tnpifi) x *= exp(dy); }
   }
   /*
-    The same for the final-final pairs that do not radiate: ACRAIC's coherent
-    partition sum carries the interference between two radiating stages on
-    every generated photon, so those pairs' real exponent stops at the
-    generation cutoff. Zero when every final-final dipole radiates; not with
-    incoherent partitions, which have no such interference.
+    The same for the non-radiating final-final pairs: ACRAIC's coherent partition
+    sum carries their interference on every generated photon, so their real
+    exponent stops at the generation cutoff. Not with incoherent partitions.
   */
   if (c.corr_acraic != 0. && m_h.m_fullform >= 1 && m_h.p_dipoles && m_h.HasFSR()
       && m_h.p_acraic && m_h.p_acraic->CoherentPartitions()) {
@@ -1104,18 +1058,17 @@ void YFS_Weight_Builder::ComputeFixedOrderColumn(AcraicColumns &c)
       THROW(not_implemented, "ACRAIC: FIXED_ORDER_STREAM needs FULL_FORM 1 or 2, "
             "no Coulomb factor, no W decay stages and ACRAIC_Virtual other than "
             "helicity.");
-    // ORDER 2 needs the external virtual
     if (c.acraico2 && (m_h.m_acraicvirtsrc == acraicvirt::acraic || c.acraicvp))
       THROW(not_implemented, "ACRAIC: FIXED_ORDER_STREAM at ORDER 2 needs an external "
             "virtual (YFS: ACRAIC_Virtual external) and no YFS: DYSON_VP.");
     const size_t nphot(m_h.p_acraic->NPhot());
     double yfo(m_h.m_ev.m_formfactor_sum + c.dyif_fo
                + m_h.p_dipoles->FormFactorShiftToRegion(0.5*sqrt(m_h.m_s)*m_h.m_isrcut));
-    // ACRAIC: FIXED_ORDER_EVENT_EXPONENT: one-photon events divided by their own exponent,
+    // ACRAIC: FIXED_ORDER_EVENT_EXPONENT - a single-FSR-photon event is divided by
+    // its own exponent, which replaces the final-state part of the Born-point shift
     static const bool foevtexp(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
                                ["FIXED_ORDER_EVENT_EXPONENT"].SetDefault(false).Get<bool>());
     const double yfo_born(yfo);
-    // only for a single FSR photon: its exponent replaces the final-state part of the Born-point shift
     if (foevtexp && nphot == 1 && m_h.p_fsr && m_h.p_fsr->YFSIR() > 0. && m_h.m_ev.m_FSRPhotons.size() == 1)
       yfo = yfo_born - m_h.p_dipoles->FormFactorShiftToRegionFinal(0.5*sqrt(m_h.m_s)*m_h.m_isrcut)
             + log(m_h.p_fsr->YFSIR());
@@ -1137,13 +1090,10 @@ void YFS_Weight_Builder::ComputeFixedOrderColumn(AcraicColumns &c)
   }
 }
 
-// The YFS.* named weights: ratios turning the nominal weight into truncated or
-// reordered matchings.
-// w_lo   : Born-level YFS weight, before any NLO correction
-// w_full : weight the event carries, before the clamps below
+// The YFS.* named weights, ratios to the nominal weight. w_lo: Born-level YFS
+// weight, w_full: the weight the event carries, before the clamps.
 void YFS_Weight_Builder::BuildNamedWeights(double w_lo, double w_full) {
   m_h.m_ev.m_nlo_weightsmap = Weights_Map{1.0};
-  // YFS: NLO_Weight_Breakdown none: the nominal weight only, no YFS.* columns
   if (m_h.m_nlo_weight_breakdown == namedweights::none) {
     RefuseStreamsWithoutBreakdown();
     return;
@@ -1175,8 +1125,6 @@ void YFS_Weight_Builder::BuildNamedWeights(double w_lo, double w_full) {
   m_h.m_ev.m_nlo_weightsmap["YFS"] = wyfs;
 }
 
-//! A YFS.* stream asked for by name is not dropped silently when
-//! YFS: NLO_Weight_Breakdown is none: the run stops instead.
 void YFS_Weight_Builder::RefuseStreamsWithoutBreakdown() const
 {
   static bool checked(false);
@@ -1199,10 +1147,8 @@ void YFS_Weight_Builder::RefuseStreamsWithoutBreakdown() const
         "YFS: NLO_Weight_Breakdown minimal or full.");
 }
 
-//! The YFS.* column names this configuration emits. Fixed once per event
-//! from configuration alone, and the only names emit() will write -- a
-//! per-event code path must not be able to conjure a column that other
-//! events lack, since HepMC binds the set from event one.
+//! The run's YFS.* column names, from the configuration alone: HepMC binds the
+//! set from the first event, and emit() writes no other name.
 void YFS_Weight_Builder::RegisterColumnNames()
 {
   std::vector<std::string> &names(m_names), &tnpnames(m_tnpnames);
@@ -1210,13 +1156,10 @@ void YFS_Weight_Builder::RegisterColumnNames()
   // any process of the run, not the one of this event (NoteProcessParts)
   const bool hasnlo (m_h.p_nlo && m_h.m_runhasnlo);
   const bool hasnnlo(m_h.p_nlo && m_h.m_runhasnnlo);
-  // the ACRAIC switches from the settings, the same for every process
   ATOOLS::Scoped_Settings acraics(ATOOLS::Settings::GetMainSettings()["ACRAIC"]);
   const bool acraicorder2(acraics["ORDER"].SetDefault(1).Get<int>() == 2);
   const bool tnpon(m_h.m_useacraic && acraics["TNP_STREAMS"].Get<bool>());
   const bool tnpifion(tnpon && acraics["TNP_IFI"].Get<bool>());
-  // minimal: ACRAIC and its lower orders, and what a switch asks for by name;
-  // full: also the YFS.NLO breakdown and the diagnostic columns below
   const bool full(m_h.m_nlo_weight_breakdown == namedweights::full);
   // YFS: NLO_Columns asks for YFS.NLO by name
   if (!full && hasnlo && m_h.m_nlo_columns) names.push_back("NLO");
@@ -1230,7 +1173,7 @@ void YFS_Weight_Builder::RegisterColumnNames()
       for (const char *n : {"Real","Virtual","BR","BV","NLO_1g",
                             "NLO_2g"})
         names.push_back(n);
-    // EEX only when the beta expansion ran (m_eex is set only for m_betaorder > 0)
+    // m_eex is set only for m_betaorder > 0
     if (hasnlo && m_h.m_betaorder > 0) names.push_back("EEX");
     if (hasnnlo)
       for (const char *n : {"RealVirtual","RealReal","NLO+RR","NLO+RV",
@@ -1242,24 +1185,19 @@ void YFS_Weight_Builder::RegisterColumnNames()
       for (const char *n : {"VV_EEX","NNLO_VV","NNLO_VV_up","NNLO_VV_down"})
         names.push_back(n);
   }
-  /*
-    ACRAIC gets its own column whenever ACRAIC is on, independently of the NLO
-    names above: it is defined at Born level too, where none of those exist.
-  */
+  // ACRAIC is defined at Born level too, so its column does not need the NLO ones
   if (m_h.m_useacraic) names.push_back("ACRAIC");
-  // ACRAIC nominal: the squared-level
-  // YFS.NLO weight the event would otherwise carry, as a named column
+  // ACRAIC nominal: the squared-level YFS.NLO weight the event would otherwise carry
   if (m_h.m_useacraic && m_h.m_nlo_columns)
     names.push_back("NLO_EW");
-  // YFS: DIFF_BUDGET_STREAMS: the per-event ingredients (filled further down)
+  // YFS: DIFF_BUDGET_STREAMS
   if (DiffBudgetStreamsOn())
     for (const char *n : s_diffbudgetnames) names.push_back(n);
-  // BETA0_2: the column without beta_0^(2) on the same event, per column
+  // the same event without beta_0^(2)
   if (full && m_h.m_useacraic && m_h.p_nlo && m_h.p_nlo->Beta02Acraic().On() &&
       m_h.m_acraicvirtsrc != acraicvirt::acraic)
     names.push_back("ACRAIC_NO_B02");
-  // COULOMB_HIGHER_ORDER: every column without the beyond-one-loop W-pair
-  // Coulomb factor, on the same event
+  // the same event with the isr_nll real-virtual remainder
   if (full && m_h.m_useacraic && m_h.m_acraicvirtsrc != acraicvirt::acraic &&
       (YFS::Acraic_Base::RealVirtualMode() == acraicrv::hybrid ||
        YFS::Acraic_Base::RealVirtualMode() == acraicrv::averaged))
@@ -1277,6 +1215,7 @@ void YFS_Weight_Builder::RegisterColumnNames()
   if (full && m_h.m_useacraic && acraicorder2 &&
       Beta2VirtualCode() == beta2virtual::factorised)
     names.push_back("ACRAIC_NO_B2V");
+  // without the beyond-one-loop W-pair Coulomb factor
   if (full && m_h.m_coulombho != coulombho::none) names.push_back("NoCoulombHO");
   if (full && m_h.p_nlo && m_h.p_nlo->Beta02Nlo().On()) names.push_back("NLO_EW_NO_B02");
   if (full && m_h.p_nlo && m_h.p_nlo->DysonVPOn()) {
@@ -1284,7 +1223,7 @@ void YFS_Weight_Builder::RegisterColumnNames()
     names.push_back("NLO_EW_NO_VP");
   }
   // ACRAIC_Virtual: helicity - the external-virtual ACRAIC column on the same
-  // events, and the beam-1-polarised columns, see GenerateWeight
+  // events, and the beam-1-polarised columns
   if (full && m_h.m_useacraic && m_h.m_acraicvirtsrc == acraicvirt::helicity)
     for (const char *n : {"ACRAIC_EXTV","ACRAIC_L","ACRAIC_R","ACRAIC_EXTV_L","ACRAIC_EXTV_R"})
       names.push_back(n);
@@ -1305,7 +1244,7 @@ void YFS_Weight_Builder::RegisterColumnNames()
       for (const char *n : {"ACRAIC_O1V1","ACRAIC_O2V0","ACRAIC_O2V1","ACRAIC_O2V2"})
         names.push_back(n);
   }
-  // ACRAIC: TNP_STREAMS - templates, 0 on events without an ACRAIC weight
+  // ACRAIC: TNP_STREAMS
   if (tnpon) {
     for (int c(0); c <= YFS::Acraic_Base::tnp_multi; ++c)
       tnpnames.push_back(std::string("ACRAIC_TNP1_") + YFS::Acraic_Base::TnpClassName(c));
@@ -1341,8 +1280,7 @@ void YFS_Weight_Builder::RegisterColumnNames()
       names.push_back("ACRAIC_TNPB_" + b.name + "_DN");
     }
   }
-  // ACRAIC: TNP_IFI - the initial-final interference template(s), each name
-  // with its index in m_ev.m_tnpifi
+  // ACRAIC: TNP_IFI - the IF interference templates, name and index in m_ev.m_tnpifi
   if (tnpifion) {
     tnpifi.push_back({"ACRAIC_TNP1_IFI", 0});
     if (acraicorder2) tnpifi.push_back({"ACRAIC_TNP2_IFI", 1});
@@ -1427,8 +1365,7 @@ void YFS_Weight_Builder::FillTnpColumns(ATOOLS::Weights &wyfs,
     for (size_t c(0); c < m_h.m_ev.m_tnp2.size() && n1 + c < tnpnames.size(); ++c)
       if (!IsBad(m_h.m_ev.m_tnp2[c])) wyfs[tnpnames[n1 + c]] = m_h.m_ev.m_tnp2[c]/m_h.m_ev.m_corr_nominal;
   }
-  // ACRAIC: TNP_BAND_STREAMS - 1 +- N sum_c T_c/corr, from the templates of
-  // the run's own order (registered, and so checked, in RegisterColumnNames)
+  // ACRAIC: TNP_BAND_STREAMS - 1 +- N sum_c T_c/corr, templates of the run's order
   if (AcraicTnpBandStreams() && m_h.p_acraic && m_h.p_acraic->TnpOn() &&
       !IsZero(m_h.m_ev.m_corr_nominal)) {
     const int k(m_h.p_acraic->Order());
@@ -1573,15 +1510,12 @@ bool YFS_Weight_Builder::FillNLOBreakdownColumns(ATOOLS::Weights &wyfs, double w
     ratio r_j; the soft (beta_0) level paired with that exponent is
     B prod_j r_j. m_nlo_real carries B (prod_j r_j - 1); every column NOT
     built from m_nlo_real adds it back, or its exponent has lost the IF
-    interference above omega. 0 with IFI false,
-    where all columns are unchanged.
+    interference above omega. 0 with IFI false.
   */
   const double ifisoft = m_h.m_ev.m_nlo_real_ifisoft;
 
-  // NLO: Real + Virtual
   if (m_h.p_nlo->HasNLO()) {
-    // m_nlo_vxr: YFS: VIRTUAL_COMBINE 1 (zero otherwise), so the named
-    // column equals the nominal weight it is compared against
+    // m_nlo_vxr (VIRTUAL_COMBINE product), so the column equals the nominal
     const double nlo_sum   = (m_h.m_born + m_h.m_ev.m_nlo_real + m_h.m_ev.m_nlo_virtual
                               + m_h.m_ev.m_nlo_vxr)/m_h.m_born;
     const double real_sum  = (m_h.m_born + m_h.m_ev.m_nlo_real)/m_h.m_born;
@@ -1606,19 +1540,15 @@ bool YFS_Weight_Builder::FillNLOBreakdownColumns(ATOOLS::Weights &wyfs, double w
     }
   }
 
-  // NNLO: RealVirtual + RealReal
   if (m_h.p_nlo->HasNNLO()) {
     // YFS: BETA0_2's v2 belongs to the O(alpha^2) column (0 when off)
     const double nnlo_total = (m_h.m_born + m_h.m_ev.m_nlo_real + m_h.m_ev.m_nlo_virtual + m_h.m_ev.m_nlo_rv + m_h.m_ev.m_nlo_rr
                                + m_h.m_ev.m_nlo_vxr + m_h.m_ev.m_nlo_beta02 + m_h.m_ev.m_nlo_vp)/m_h.m_born;
     const double RR_total = (m_h.m_born + m_h.m_ev.m_nlo_real + m_h.m_ev.m_nlo_virtual + m_h.m_ev.m_nlo_rr
                              + m_h.m_ev.m_nlo_vxr)/m_h.m_born;
-    /*
-      NLO+RV carries m_nlo_vxr like YFS.NLO and NLO+RR (0 with the legacy RV).
-    */
+    // NLO+RV carries m_nlo_vxr like YFS.NLO and NLO+RR (0 with the legacy RV)
     const double RV_total = (m_h.m_born + m_h.m_ev.m_nlo_real + m_h.m_ev.m_nlo_virtual + m_h.m_ev.m_nlo_rv
                              + m_h.m_ev.m_nlo_vxr)/m_h.m_born;
-    // Every column here is x/m_ev.m_real.
     if (!IsZero(m_h.m_ev.m_real)) {
       emit("RealVirtual", ratio((m_h.m_ev.m_nlo_rv)/m_h.m_born, nomden));
       emit("RealReal", ratio((m_h.m_ev.m_nlo_rr)/m_h.m_born, nomden));
@@ -1640,13 +1570,11 @@ bool YFS_Weight_Builder::FillNLOBreakdownColumns(ATOOLS::Weights &wyfs, double w
       //     VV_EEX = prod(1 + 0.5g + 0.125g^2) - prod(1 + 0.5g)  (II and FF dipoles),
       // a leading-log estimate, not a calculation. Shipped as the envelope
       // 0..2 x VV_EEX; the nominal NNLO stays VV-free, NNLO_VV includes it.
-      // p_nlo's flag: the handler's own m_vvtool is a YFS_Base member that
-      // nothing on the handler side ever sets (see YFS_Base.H)
+      // p_nlo's flag, the handler's m_vvtool is never set
       if (!m_h.p_nlo->HasVV()) {
         const double vv = m_h.p_dipoles->CalculateEEXVirtual(2)
                         - m_h.p_dipoles->CalculateEEXVirtual(1);
         if (!IsBad(vv)) {
-          // Not the dominant NNLO uncertainty (VV_EEX is far below RR).
           emit("VV_EEX", ratio(vv, nomden));
           emit("NNLO_VV", ratio(nnlo_total + vv, nomden));
           emit("NNLO_VV_up", ratio(nnlo_total + 2.*vv, nomden));

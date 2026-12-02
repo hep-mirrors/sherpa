@@ -71,7 +71,6 @@ namespace {
   inline bool Contains(const PhotonSet &S, int i)
   { return std::binary_search(S.begin(), S.end(), i); }
 
-  //! {0, 1, ..., n-1}
   PhotonSet PhotonRange(size_t n)
   {
     PhotonSet a(n);
@@ -198,7 +197,7 @@ Acraic_Base::PhotonSet Acraic_Base::TreeBetaPhotons() const
 }
 
 
-// Comix's m-photon amplitude in the partition-sum alignment; hel[q] is the
+// Comix's m-photon amplitude in the partition-sum alignment, hel[q] the
 // helicity of photon leg q.
 bool Acraic_Base::ComixRealNHel(const Vec4D_Vector &pp, const std::vector<int> &hel,
                               Amplitude &M, const PropShifts &shifts,
@@ -249,7 +248,7 @@ Acraic_Base::PropShifts Acraic_Base::SubsetStageShifts(const PhotonSet &S) const
   PropShifts sh;
   if (m_stage.size() != m_allphotons.size()) return sh;
   for (size_t g(0); g < m_stagelegs.size(); ++g) {
-    const size_t mask(StageShiftMask((int)g));   // as StageShifts
+    const size_t mask(StageShiftMask((int)g));
     if (mask == 0) continue;
     sh.push_back(std::make_pair(mask, StagePhotonSumExcept((int)g, S)));
   }

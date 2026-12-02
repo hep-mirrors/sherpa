@@ -40,8 +40,8 @@ private:
   long int m_npoints, m_nbad, m_nbad_is, m_nbad_fs;
   double m_maxdev;
   histograms1d m_histograms1d;
-  //! per-photon scatter data (energy vs angle to nearest charged particle);
-  //! all bad points are written, ok points capped at m_scatter_max rows
+  //! per-photon rows (energy, angle to the nearest charged leg): every bad
+  //! point, ok points up to m_scatter_max
   std::ofstream m_scatter;
   long int m_scatter_ok, m_scatter_max;
 };

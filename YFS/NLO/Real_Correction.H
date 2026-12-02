@@ -41,11 +41,7 @@ struct Real_Config {
   std::string m_what;        //!< human-readable name for error messages
 };
 
-/*!
-  One fixed-order real correction of any photon multiplicity.
-  The multiplicity enters only through m_nphotons, which selects a
-  Real_Config generated from it, so no n is special.
-*/
+//! One fixed-order real correction of any photon multiplicity (m_nphotons).
 class Real_Correction : public YFS_Base {
 public:
 
@@ -78,12 +74,11 @@ public:
   //! (p_real_me) when set, otherwise the internal one that built p_proc.
   std::string ActiveGenName() const;
 
-  //! Owned: Tree_ME2_Base::GetME2 builds a fresh object for the caller.
   std::unique_ptr<PHASIC::Tree_ME2_Base> p_real_me;   //!< external generator
   std::unique_ptr<PHASIC::Tree_ME2_Base> p_real_me2;  //!< optional second external generator
   MODEL::Coupling_Map m_cpls;
 
-  //! Not owned: the process supplying the internal matrix element, set by SetProc.
+  //! Not owned: the process supplying the internal matrix element.
   PHASIC::Process_Base *p_proc;
   //! Raw pointer: Cluster_Amplitude is returned to its free list with Delete().
   ATOOLS::Cluster_Amplitude *p_ampl;
@@ -98,19 +93,15 @@ public:
 
   std::unique_ptr<ME_Compare> p_cmp;
 
-  //! Comix's per-helicity amplitudes for the last point evaluated, cached
-  //! when m_keepamps is set; filled in Calc_R (re-entering Differential() elsewhere is unsafe).
+  //! Comix's per-helicity amplitudes of the last Calc_R point, kept when
+  //! m_keepamps is set (re-entering Differential() elsewhere is unsafe).
   std::vector<METOOLS::Spin_Amplitudes> m_spinamps;
   bool m_keepamps = false;
 
   /*!
-    Comix's per-helicity amplitudes at one arbitrary phase-space point,
-    evaluated on demand and cached in m_spinamps. Safe to call from ACRAIC,
-    which already runs inside the Born Differential().
-
-    Returns NULL when there is no process, the leg count does not match, or
-    Comix produced no amplitudes. The pointer is m_spinamps, valid until the
-    next call to this or to Calc_R.
+    Comix's per-helicity amplitudes at one arbitrary phase-space point, safe
+    to call from ACRAIC inside the Born Differential(). NULL on failure, else
+    m_spinamps, valid until the next call to this or to Calc_R.
   */
   const std::vector<METOOLS::Spin_Amplitudes> *
   ComixAmplitudes(const ATOOLS::Vec4D_Vector &p,
@@ -141,7 +132,6 @@ public:
 
 protected:
 
-  //! built lazily per process, hence mutable
   mutable std::vector<size_t> m_perm;
   mutable bool m_permid = true;
   //! the process m_perm was built for
@@ -155,7 +145,6 @@ protected:
   const Real_Config *p_cfg;
   //! Dump momenta/ME values for the external cross-check (Check_Real / Check_RR).
   int m_dump;
-  //! Per-instance diagnostic streams.
   std::ofstream m_me_out, m_ps_out;
 
   static const Real_Config &ConfigFor(size_t nphotons);

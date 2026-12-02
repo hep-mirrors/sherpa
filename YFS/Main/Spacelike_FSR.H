@@ -10,7 +10,7 @@ namespace YFS {
 
   /*
     The FSR set of the spacelike lepton dipole {e_in, e_out} in electron-ion
-    running. See ACRAIC-EIC-DESIGN.md, "FSR-set derivation".
+    running.
 
     The outgoing electron e' (after the ISR set) and the hadronic system X
     form a pair with total momentum Q, which the FSR set keeps. The photons

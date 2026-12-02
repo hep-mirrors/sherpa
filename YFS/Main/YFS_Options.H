@@ -33,11 +33,9 @@ namespace YFS {
     enum code { automatic = -1, off = 0, on = 1 };
   };
 
-  //! YFS: NLO_Weight_Breakdown - the YFS.* named weights of an event.
-  //! none (false): the nominal weight only. minimal (true): ACRAIC and its
-  //! lower orders (ACRAIC_O1 at ORDER 2, ACRAIC_O0), plus every stream asked
-  //! for by its own switch. full: also the YFS.NLO breakdown, the virtual-order
-  //! split of ACRAIC and the columns without one ingredient (diagnostics).
+  //! YFS: NLO_Weight_Breakdown - the YFS.* named weights. none (false): nominal
+  //! only. minimal (true): ACRAIC, its lower orders and every stream asked for by
+  //! its own switch. full: also the YFS.NLO breakdown and the diagnostic columns.
   struct namedweights {
     enum code { none = 0, minimal = 1, full = 2 };
   };
@@ -51,7 +49,8 @@ namespace YFS {
   struct realcombine {
     enum code { automatic = -1, sum = 0, product = 1 };
   };
-  //! YFS: VIRTUAL_COMBINE - where the virtual enters the squared-level weight.
+  //! YFS: VIRTUAL_COMBINE - where v = V/B enters the squared-level weight.
+  //! sum: 1 + v + sum_j delta_j. product (default): (1 + v)(1 + sum_j delta_j).
   struct virtualcombine {
     enum code { sum = 0, product = 1 };
   };
@@ -72,54 +71,39 @@ namespace YFS {
   struct beta02 {
     enum code { none = 0, llnll = 2, two_loop = 4 };
   };
-  //! YFS: ISR_SPRIME_CHANNELS - the s' channels of the ISR multichannel.
-  //! all (default): the YFS leading-log photon spectrum plus a flat channel and
-  //! channels at the thresholds and resonances the Born's FSR channels report.
-  //! leading_log: the photon spectrum only. For a Born without an s' structure
-  //! (t-channel scattering, pair production far above threshold) the others put
-  //! most points at hard v, where the Born and the Vegas grid get little weight.
+  //! YFS: ISR_SPRIME_CHANNELS - the ISR s' channels. all (default): the YFS photon
+  //! spectrum plus flat, threshold and resonance channels. leading_log: the spectrum
+  //! only, for a Born without s' structure (t-channel, far above threshold).
   struct isrsprimechannels {
     enum code { all = 0, leading_log = 1 };
   };
-  //! YFS: BETA0_2_HIGHER - BETA0_2 two_loop beyond O(alpha^2). none: delta^(2)
-  //! stops at O(alpha^2). exponentiated: adds the higher orders of the
-  //! factorisable exponent, exp(delta_f)(1 + NLL) - 1 - delta_f minus its
-  //! O(alpha^2) part, i.e. the LL delta_f^3/6 and beyond (Beta0_2.H).
+  //! YFS: BETA0_2_HIGHER - BETA0_2 two_loop beyond O(alpha^2). none, or exponentiated:
+  //! exp(delta_f)(1 + NLL) - 1 - delta_f minus its O(alpha^2) part, the LL
+  //! delta_f^3/6 and beyond (Beta0_2.H).
   struct beta02higher {
     enum code { none = 0, exponentiated = 1 };
   };
-  //! YFS: NO_PHOTON_REGION - the ISR region v < eps = IR_CUTOFF/sqrt(s), where no
-  //! photon is generated. smeared: v is sampled continuously by the s' channels,
-  //! the weight is gamma v^(gamma-1), events with v <= DELTA*eps are rejected and
-  //! the rest is rescaled (ISR::Weight). point: as KKMC (KKee2f MapPlus), the region
-  //! is one point v = 0 (s' = s) chosen with probability P0 = (eps/v_max)^gamma and
-  //! weight B/P0, B = int_0^eps gamma v^(gamma-1)(1-v) dv; the s' channels only
-  //! sample v >= eps, weight 1/(1-P0). No rejection, no singular weight.
+  //! YFS: NO_PHOTON_REGION - the ISR region v < eps = IR_CUTOFF/sqrt(s). smeared: v
+  //! from the s' channels, weight gamma v^(gamma-1), v <= DELTA*eps rejected. point
+  //! (KKMC MapPlus): the point v = 0 with probability P0 = (eps/v_max)^gamma (ISR.C).
   struct nophotonregion {
     enum code { smeared = 0, point = 1 };
   };
-  //! ACRAIC: BETA0_2_ON - which ACRAIC amplitude delta^(2) multiplies. born:
-  //! A_0, the Born-level terms only. beta1: A_1, also the one-hard-photon beta_1
-  //! terms, i.e. the factorised one-photon two-loop delta^(2) beta_1 (O(alpha^3),
-  //! exact in the soft and collinear limits). Born-weighted path only.
-  //! beta1_rv_squared: as beta1, and each photon's own one-loop dv of the
-  //! real-virtual remainder enters at second order as well, the one-photon
-  //! amplitude factor 1 + (v+dv)/2 + ((v+dv)^2 - v^2)/8 + delta^(2), so the
-  //! one-photon two loops are exact at leading log (REAL_VIRTUAL averaged or hybrid).
+  //! ACRAIC: BETA0_2_ON - the amplitude delta^(2) multiplies. born: A_0. beta1: A_1,
+  //! the factorised one-photon two-loop too (Born-weighted path). beta1_rv_squared:
+  //! also each photon's ((v+dv)^2 - v^2)/8 (REAL_VIRTUAL averaged or hybrid).
   struct beta02on {
     enum code { born = 0, beta1 = 1, beta1_rv_squared = 2 };
   };
-  //! ACRAIC: BETA2_VIRTUAL - the one-loop factor on the two-photon (beta_2) terms at ORDER 2.
-  //! none: beta_2 stays tree level. factorised: |A_2 + (v/2) A_2|^2 - |A_2 + (v/2) A_1|^2 is
-  //! added, the reduced Born's one-loop v on the beta_2 terms (O(alpha^3); the
-  //! non-factorisable rest needs the exact two-photon one-loop, LOOP_BETA_MAX 2).
+  //! ACRAIC: BETA2_VIRTUAL - the one-loop factor on the beta_2 terms at ORDER 2. none,
+  //! or factorised: adds |A_2 + (v/2) A_2|^2 - |A_2 + (v/2) A_1|^2 (O(alpha^3), the
+  //! non-factorisable rest is LOOP_BETA_MAX 2).
   struct beta2virtual {
     enum code { none = 0, factorised = 1 };
   };
-  //! YFS: DYSON_VP - Dyson-resummed photon vacuum polarisation (Dyson_VP.H).
-  //! none: off; resummed: beyond the provider's first order (full-EW provider);
-  //! complete: the whole (1 - Delta r)/(1 - Pi) - 1 (provider without the photon
-  //! self-energy).
+  //! YFS: DYSON_VP - Dyson-resummed photon vacuum polarisation (Dyson_VP.H). none,
+  //! resummed (beyond the provider's first order, full-EW provider) or complete (the
+  //! whole (1 - Delta r)/(1 - Pi) - 1, provider without the photon self-energy).
   struct dysonvp {
     enum code { none = 0, resummed = 1, complete = 2 };
   };
@@ -128,17 +112,15 @@ namespace YFS {
   struct dysonvpleptons {
     enum code { one_loop = 0, two_loop = 1 };
   };
-  //! YFS: BETA0_2_VP_INSERTIONS - lepton-loop insertions in the internal photons of the
-  //! one-loop corrections (dispersive, Beta0_2_VPInsertion.H): none; vertex_box (the
-  //! vertices of space-like lines and the mu e boxes, net of the Dyson factor's
-  //! Delta alpha_lep(t) times the photonic boxes).
+  //! YFS: BETA0_2_VP_INSERTIONS - dispersive lepton-loop insertions in the internal
+  //! photons of the one-loop corrections (Beta0_2_VPInsertion.H). none, or vertex_box:
+  //! space-like vertices and mu e boxes, net of Delta alpha_lep(t) x photonic boxes.
   struct beta02vp {
     enum code { none = 0, vertex_box = 2 };
   };
-  //! YFS: BETA0_2_VP_HADRONS - the hadronic vacuum polarisation in the internal photons
-  //! of the one-loop vertices of space-like lines and of the mu e boxes (dispersive, R(s)
-  //! fitted to hadr5x's Delta alpha_had(t), Beta0_2_VPInsertion.H): none; vertex_box (the
-  //! boxes net of the Dyson factor's Delta alpha_had(t) times the photonic boxes).
+  //! YFS: BETA0_2_VP_HADRONS - the same for the hadronic VP (R(s) fitted to hadr5x's
+  //! Delta alpha_had(t), Beta0_2_VPInsertion.H). none, or vertex_box (the boxes net
+  //! of Delta alpha_had(t) x photonic boxes).
   struct beta02vphad {
     enum code { none = 0, vertex_box = 1 };
   };
@@ -184,10 +166,9 @@ namespace YFS {
   struct multiphotonscheme {
     enum code { partition_shifts = 0, balanced_factorised = 2 };
   };
-  //! ACRAIC: REAL_VIRTUAL - the O(alpha^2) real-virtual: off, factorisable,
-  //! averaged (helicity-averaged remainder), helicity (remainder per helicity
-  //! from Recola), isr_nll (factorisable plus analytic LL+NLL initial-state
-  //! remainder), hybrid (isr_nll for ISR photons, averaged for FSR photons).
+  //! ACRAIC: REAL_VIRTUAL - the O(alpha^2) real-virtual: off, factorisable, averaged
+  //! (helicity-averaged remainder), helicity (per helicity, Recola), isr_nll (analytic
+  //! LL+NLL initial-state remainder), hybrid (isr_nll on ISR, averaged on FSR photons).
   struct acraicrv {
     enum code { off = 0, factorisable = 1, averaged = 2, automatic = 3,
                 helicity = 4, isr_nll = 5, hybrid = 6 };
@@ -202,24 +183,21 @@ namespace YFS {
   struct beta1legs {
     enum code { physical = 0, balanced = 1 };
   };
-  //! ACRAIC: BETA1_BELOW_XCUT - what a photon below BETA1_XCUT carries in
-  //! place of beta_1: its next-to-soft flux on the eikonal (flux), or beta_1
-  //! from the soft expansion of M_1 through O(x^0), the subleading soft
-  //! operator on the Born (next_to_soft, Acraic_NextToSoft.C).
+  //! ACRAIC: BETA1_BELOW_XCUT - what a photon below BETA1_XCUT carries in place of
+  //! beta_1: its next-to-soft flux on the eikonal (flux), or the soft expansion of
+  //! M_1 through O(x^0) (next_to_soft, Acraic_NextToSoft.C).
   struct beta1belowxcut {
     enum code { flux = 0, next_to_soft = 1 };
   };
-  //! ACRAIC: BETA2_BELOW_XCUT - what a pair of photons both below BETA2_XCUT
-  //! carries in place of beta_2: nothing (none), or the leading soft term
-  //! of beta_2, the same-leg two-photon correlation times the Born
-  //! (next_to_soft, Acraic_NextToSoft.C).
+  //! ACRAIC: BETA2_BELOW_XCUT - what a photon pair both below BETA2_XCUT carries in
+  //! place of beta_2: none, or next_to_soft, the leading soft term (same-leg
+  //! two-photon correlation times the Born, Acraic_NextToSoft.C).
   struct beta2belowxcut {
     enum code { none = 0, next_to_soft = 1 };
   };
-  //! ACRAIC: RESONANCE_EXPONENTIATION - the resonant initial-final log of a
-  //! stage's s-channel resonance: left in the provider's virtual (none), or
-  //! exponentiated into the resonance propagator in every partition amplitude
-  //! (greco). See Acraic_Base::ResonanceExponents.
+  //! ACRAIC: RESONANCE_EXPONENTIATION - the resonant IF log of a stage's s-channel
+  //! resonance: in the provider's virtual (none), or exponentiated into the resonance
+  //! propagator of every partition amplitude (greco, Acraic_Base::ResonanceExponents).
   struct acraicresexp {
     enum code { none = 0, greco = 1, automatic = 2 };
   };
@@ -231,10 +209,9 @@ namespace YFS {
     enum code { automatic = 0, none = 3 };
   };
 
-  //! ACRAIC: TNP_IFI_SPLIT - which charges the flipped weight of TNP_IFI reverses:
-  //! the final-stage legs (stage, e+e- -> f fbar), or one charged line of a
-  //! two-line t-channel Born such as mu e -> mu e (line). Each line is a conserved
-  //! current, so the cross term between the lines is gauge invariant.
+  //! ACRAIC: TNP_IFI_SPLIT - the charges TNP_IFI's flipped weight reverses: the
+  //! final-stage legs (stage, e+e- -> f fbar), or one line of a two-line t-channel
+  //! Born (line, mu e -> mu e), gauge invariant as each line is a conserved current.
   struct tnpifisplit {
     enum code { stage = 0, line = 1 };
   };

@@ -35,7 +35,6 @@ bool Acraic_Base::BuildStages() {
   for (size_t i(0); i < m_flavs.size(); ++i)
     m_stagemom.push_back(i < 2 ? m_bornmomenta[i] : m_pacraic[i]);
 
-  // plain leg lists become StageGroups without a resonance
   std::vector<StageGroup> handed(m_wgroups);
   for (size_t g(0); g < m_groups.size(); ++g) {
     StageGroup sg;
@@ -43,8 +42,6 @@ bool Acraic_Base::BuildStages() {
     handed.push_back(sg);
   }
 
-  // per handed group: its charged, unused legs and, for a decay stage, its
-  // resonance as a new m_stagemom entry
   struct FinalGroup { std::vector<int> legs; int resonance = -1; };
   std::vector<FinalGroup> groups;
   std::vector<char> used(m_flavs.size(), 0);
@@ -258,7 +255,6 @@ bool Acraic_Base::SingleFinalSystem(int stage) const
 }
 
 namespace {
-  // Every non-empty sub-system of the legs in `legs` (a leg set), as leg sets.
   std::vector<size_t> NonEmptySubSystems(const size_t legs, const size_t nlegs)
   {
     std::vector<size_t> members;
@@ -643,9 +639,8 @@ double Acraic_Base::Beta1Softness(const Vec4D &k, const Vec4D &S) const
   BETA1_BELOW_XCUT next_to_soft expands M_1 in the photon momentum against
   every scale of the Born. The beta_1 cut (Beta1Softness) measures
   2 k.S against S^2 only, and a photon below it can still move a small
-  invariant of the Born by a factor (peripheral pairs, pairs near threshold:
-  in mu e -> mu e e+ e- the eikonal misses M_1 by factors 1 to 14 at
-  x = 1e-3). Such a photon gets the exact M_1 instead.
+  invariant of the Born by a factor (peripheral pairs, pairs near threshold,
+  as in mu e -> mu e e+ e-). Such a photon gets the exact M_1 instead.
 */
 bool Acraic_Base::SoftForEveryBornInvariant(const Vec4D &k, const Vec4D &S) const
 {
@@ -1013,7 +1008,7 @@ void Acraic_Base::Calculate() {
 
     if (dobeta2 || m_treeprobe) ResetBeta1Record();
     InfraredSubtractedME_0_0();
-    ResetFactorisedTerms();   // this partition's beta_1 terms (factorised schemes)
+    ResetFactorisedTerms();
     if (AcraicOwnVirtual()) InfraredSubtractedME_0_1();
     for (size_t j(0); j < m_allphotons.size(); ++j) {
       if (m_checkxs && m_stagereduces[m_stage[j]]) {

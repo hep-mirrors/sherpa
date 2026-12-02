@@ -217,9 +217,9 @@ bool NLO_Base::EventSetPoint(const std::vector<size_t> &S, Vec4D_Vector &P)
   rho_ij = kappa^2 R_2(P) F_ij/(c_i c_j B) the pair's at its point P (F_ij the
   pair's flux), it adds RR_ij = B (rho_ij - rho_i rho_j) prod_{k != i,j} f_k.
   Taken over every generated pair above RR_SOFT_CUT. v x RR and v x R_n are
-  O(alpha^3) and left out of the squared-level weight. P is the event's pair point (EventPairPoint; the
-  two-photon MapMomenta point when the event does not balance); R_2 is an
-  RR_Generator tree call.
+  O(alpha^3) and left out of the squared-level weight. P is the event's pair
+  point (EventPairPoint, or the two-photon MapMomenta point when the event
+  does not balance), R_2 an RR_Generator tree call.
 */
 double NLO_Base::RealRealRemainder(size_t i, size_t j)
 {
@@ -280,7 +280,6 @@ double NLO_Base::RealRealRemainder(size_t i, size_t j)
   double others(1.);
   for (size_t k(0); k < m_rrphot.size(); ++k)
     if (k != i && k != j) others *= m_rrphot[k].factor;
-  // the pair's exact over crude is taken beyond the singles' own exact over crude
   const double rem(m_born*(rhoij - gi.rho*gj.rho)*others);
   if (IsBad(rem)) { m_zeroRR++; return 0.; }
   if (!IsZero(rem)) m_nonZeroRR++;

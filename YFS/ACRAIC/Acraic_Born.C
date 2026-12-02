@@ -124,7 +124,6 @@ void Acraic_Base::BornAmplitude(const Vec4D_Vector &k, Amplitude &M,
 }
 
 
-//! Born spin amplitudes from Comix; false if unavailable.
 bool Acraic_Base::ComixBornAmplitude(const Vec4D_Vector &p, Amplitude &A,
                                    double *me2, const double propscale,
                                    const double decscale)
@@ -196,7 +195,7 @@ void Acraic_Base::InfraredSubtractedME_0_0() {
     // FSR ones on the final side, so both give X_wp^2 (as the scalar pin)
     if (!ok) {
       PropShifts sh(StageShifts(-1));
-      AddExchangeLineShifts(-1, sh);     // space-like exchange lines
+      AddExchangeLineShifts(-1, sh);
       ok = ComixBornShifted(m_pacraic, C, sh);
       if (ok) bornsh = sh;
       if (ok && m_checkxs && m_ffbar && m_nstages == 2) {
@@ -236,7 +235,6 @@ void Acraic_Base::InfraredSubtractedME_0_0() {
   const Complex fac0(m_e * m_e);
   const Complex fac00(m_e * m_e * (realpoint ? 1. : m_pflux));
   const Complex fac(fac0 * m_Sprod), facA0(fac00 * m_Sprod);
-  // every helicity the container holds, not only the 16 of a 2 -> 2
   const int nhel(Amplitude::NHel());
   const double crudefac(std::norm(fac00) * m_crudeprod);
   

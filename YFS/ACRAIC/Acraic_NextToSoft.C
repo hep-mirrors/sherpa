@@ -403,7 +403,6 @@ bool Acraic_Base::NextToSoftReal(const Vec4D_Vector &pb, const PropShifts *shift
 
 namespace {
 
-  //! the Minkowski product of a real and a complex vector
   Complex Dot(const Vec4D &p, const Vec4C &e)
   { return p[0]*e[0] - p[1]*e[1] - p[2]*e[2] - p[3]*e[3]; }
 

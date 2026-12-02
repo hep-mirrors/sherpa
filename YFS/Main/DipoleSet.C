@@ -61,7 +61,6 @@ namespace YFS {
     // Move the survivors, so every kept Dipole keeps its address.
     std::vector<std::unique_ptr<Dipole> > keep;
     std::vector<dipoletype::code> kind;
-    // Upper bound: every current dipole may survive (called 2-3x per event).
     keep.reserve(m_dipoles.size());
     kind.reserve(m_dipoles.size());
     auto take=[&](const std::vector<std::size_t> &idx, bool drop, dipoletype::code t){
@@ -175,11 +174,8 @@ namespace YFS {
     for (std::size_t i : m_idxFF) m_dipoles[i]->SetResonance(false);
 
     // Passes 0 and 1 take opposite-charge pairs (same flavour first), pass 2 falls
-    // back to same-charge pairs. A final state that is not overall neutral (e.g.
-    // e-e- -> e-e-) cannot be partitioned into opposite-charge dipoles at all.
-    // Safe because the crude multiplicity uses |ChargeNorm()|; the true sign of QiQj
-    // re-enters through the signed ChargeNorm() in the weights. Neutral final states
-    // are unaffected: pass 2 finds nothing.
+    // back to same-charge pairs for a final state that is not neutral (e.g.
+    // e-e- -> e-e-). The crude uses |ChargeNorm()|, the weights the signed one.
     std::set<int> used;
     for (int pass(0); pass < 3; ++pass) {
       std::vector<std::pair<double, std::size_t> > cand;
@@ -318,8 +314,7 @@ namespace YFS {
     }
     // decay stage: one (W, charged lepton) dipole per W, built as ifi so the parent W
     // carries the opposite theta to its daughter (charge conserving, eq (12) of
-    // hep-ph/0302065). The W label is offset by the event size so the dump
-    // distinguishes parent from daughter.
+    // hep-ph/0302065).
     const Leg dlm{flavs[w.lm], momenta[w.lm], born[w.lm], w.lm};
     const Leg dlp{flavs[w.lp], momenta[w.lp], born[w.lp], w.lp};
     const Leg pwm{Wm, wmm, wmb, w.lm + flavs.size()};

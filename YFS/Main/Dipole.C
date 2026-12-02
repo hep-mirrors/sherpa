@@ -44,9 +44,7 @@ Dipole::Dipole(ATOOLS::Flavour_Vector const &fl, ATOOLS::Vec4D_Vector const &mom
   m_sp = (mom[0]+mom[1]).Abs2();
   m_Qi = fl[0].Charge();
   m_Qj = fl[1].Charge();
-  // if(fl[0].IsBoson() || fl[1].IsBoson()) m_irfinite = true;// Case for on shell ww
   m_QiQj = m_Qi*m_Qj;
-  // Direct 2-element init avoids push_back reallocations (built every event).
   m_flavs = {fl[0], fl[1]};
   m_masses = {fl[0].Mass(), fl[1].Mass()};
   m_charges = {fl[0].Charge(), fl[1].Charge()};
@@ -143,7 +141,7 @@ void Dipole::Boost() {
   else if (Type() == dipoletype::final) {
     if (m_dipolePhotons.size() == 0) {
       // Legs keep lab momenta (m_newmomenta) but the ghosts were made in the pair rest
-      // frame and FSR::YFS_FORM reads them as lab vectors, so the lab and rest Piatek
+      // frame and FSR::YFS_FORM reads them as lab vectors, so the lab and rest hidden-photon
       // terms would stop cancelling for a boosted pair.
       if (m_ghost.size() != 0) {
         p_Pboost.emplace(m_momenta[0] + m_momenta[1]);
@@ -423,7 +421,7 @@ double Dipole::Eikonal(const Vec4D &k,const Vec4D &p1,const Vec4D &p2) {
   // No extra sign for like-charge pairs: the dipole decomposition of the YFS
   // radiation function gives every unordered pair the coefficient
   // Q_iQ_j theta_i theta_j, and the mass terms resum by charge conservation.
-  // Same convention as the Eikonal(k) overload. See YFS/Tools/IFI_Budget.C.
+  // Same convention as the Eikonal(k) overload.
   return m_QiQj*m_thetaij*m_alp / (4 * M_PI * M_PI) * (p1 / (p1 * k) - p2 / (p2 * k)).Abs2();
 }
 
