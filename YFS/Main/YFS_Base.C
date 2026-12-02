@@ -172,8 +172,8 @@ static void RefuseOldAcraicKeys()
   if (bad.empty()) return;
   std::string list;
   for (const std::string &b : bad) list += (list.empty() ? "" : ", ") + b;
-  THROW(fatal_error, "the " + old + " settings were renamed to ACRAIC on "
-        "2026-10-06; this card still has: " + list + ". Write ACRAIC in "
+  THROW(fatal_error, "the " + old + " settings were renamed to ACRAIC; "
+        "this card still has: " + list + ". Write ACRAIC in "
         "place of " + old + " in these keys (the block, YFS: ACRAIC, "
         "YFS: ACRAIC_*).");
 }

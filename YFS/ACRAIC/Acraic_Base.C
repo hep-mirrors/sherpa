@@ -94,7 +94,7 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
             "factors enter the two-photon residual).");
     if (m_loopbetamax > 3)
       THROW(fatal_error, "ACRAIC: LOOP_BETA_MAX > 3: the four-photon one-loop "
-            "amplitude is out of reach (NOTES-acraic-oneloop-nphoton.md).");
+            "amplitude is not implemented.");
     msg_Info()<<"ACRAIC: LOOP_BETA_MAX "<<m_loopbetamax<<" - one-loop "
               <<m_loopbetamax<<"-photon providers built (x > "<<m_loopbetaxcut
               <<"). The two-photon one-loop residual enters the amplitude."<<std::endl;
