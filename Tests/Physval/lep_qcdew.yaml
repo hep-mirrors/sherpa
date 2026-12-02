@@ -1,0 +1,89 @@
+# general settings
+
+TAGS:
+  YCUT: 2.0
+
+EVENTS: 100k
+
+SHOWER_GENERATOR: CSS
+FRAGMENTATION: Ahadic
+PDF_SET: PDFe
+ANALYSIS: Rivet
+INTEGRATION_ERROR: 0.02
+BATCH_MODE: 7
+EVENT_GENERATION_MODE: W
+
+HADRON_DECAYS:
+  Max_Proper_Lifetime: 100
+
+#model parameters
+ALPHAS(MZ): 0.1188
+ORDER_ALPHAS: 2
+MIXED_ALPHA_SCHEME: true
+
+#collider setup
+BEAMS: [11, -11]
+BEAM_ENERGIES: 45.6
+
+KP:
+  FACTORISATION_SCHEME: 2
+
+PDFE_EPS: 1.e-8
+PDFE_DELTA: 1.e-4
+PDFE_OVERWEIGHT_SCHEME: Linear
+PDFE_ALPHA_SCHEME: Thomson
+
+PARTICLE_DATA:
+#  4: {Massive: true}
+  5: {Massive: true}
+
+ME_GENERATORS:
+  - Comix
+  - Amegic
+  - OpenLoops
+
+NLO_SUBTRACTION_MODE: QCD+QED
+
+SHOWER: 
+  EW_MODE: Photons
+  PDF_MIN_X: 1.e-1
+
+YFS:
+  MODE: Off
+
+PROCESSES:
+- 11 -11 -> 93 93:
+    Order: {QCD: 0, EW: 2}
+    RS_Enhance_Factor: 10
+    Loop_Generator: OpenLoops
+    NLO_Mode: MC@NLO
+    NLO_Order: [{QCD: 1, EW: 0},{QCD: 0, EW: 1}]
+    ME_Generator: Amegic
+    RS_ME_Generator: Comix
+
+- 11 -11 -> 5 -5:
+    Order: {QCD: 0, EW: 2}
+    RS_Enhance_Factor: 10
+    Loop_Generator: OpenLoops
+    NLO_Mode: MC@NLO
+    NLO_Order: [{QCD: 1, EW: 0},{QCD: 0, EW: 1}]
+    ME_Generator: Amegic
+    RS_ME_Generator: Comix
+
+RIVET:
+  ANALYSES:
+    - ALEPH_1991_I319520
+    - ALEPH_1999_I507422
+    - ALEPH_2001_I558327
+    - ALEPH_2004_I636645
+    - OPAL_2004_I669402
+    - OPAL_2003_I599181
+    - OPAL_2000_I529898
+    - OPAL_1998_I472637
+    - OPAL_1994_I372772
+    - SLD_2002_I582951
+    - SLD_2004_I630327
+    - JADE_OPAL_2000_I513337
+    - DELPHI_1996_I424112
+    - PDG_HADRON_MULTIPLICITIES
+

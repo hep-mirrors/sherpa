@@ -1,0 +1,65 @@
+# general settings
+EVENT_GENERATION_MODE: Weighted
+EVENTS: 10k
+EVENT_DISPLAY_INTERVAL: 100
+BATCH_MODE: 7
+
+# set up beams for LHC 13 TeV run
+BEAMS:            2212
+BEAM_ENERGIES:    6500
+MI_HANDLER:       None
+
+# exclude tau (15) from (massless) lepton container (90)
+PARTICLE_DATA:
+  15:
+    Massive: 1
+
+# matrix-element calculation
+ME_GENERATORS:
+  - Amegic
+  - Comix
+  - OpenLoops
+
+## OTF variations
+SCALE_VARIATIONS:
+  - [0.25, 0.25]
+  - [1.0,  0.25]
+  - [0.25, 1.0]
+  - [1.0,  1.0]
+  - [4.0,  1.0]
+  - [1.0,  4.0]
+  - [4.0,  4.0]
+
+NLO_SUBTRACTION_MODE: QCD+QED
+MIXED_ALPHA_SCHEME: true
+
+SHOWER:
+  EW_MODE: Full
+
+YFS:
+  MODE: Off
+
+# pp -> Z[ll]+jets
+PROCESSES:
+- 93 93 -> 13 -13:
+    Order: {QCD: 0, EW: 2}
+    NLO_Mode: MC@NLO
+    NLO_Order:       [{QCD: 1, EW: 0},{QCD: 0, EW: 1}]
+    ME_Generator:    Amegic
+    RS_ME_Generator: Comix
+    Loop_Generator:  OpenLoops
+
+
+# speed and neg weight fraction improvements
+MC@NLO:
+  PSMODE: 2
+  RS_SCALE: METS{H_Tp2/4}
+
+SELECTORS:
+- [Mass, 90, 90, 15, E_CMS]
+
+ANALYSIS: Rivet
+RIVET:
+  --analyses: 
+    - CMS_2018_I1711625
+    - MC_ZINC
