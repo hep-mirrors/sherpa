@@ -61,11 +61,7 @@ namespace Recola {
     static double LightFermionThreshold() { return s_light_fermion_threshold; }
     /*!
       Helicity-resolved tree (a0) and one-loop (a1) amplitudes of process id,
-      read back after compute_process_rcl (no extra evaluation). One entry per
-      helicity configuration hel[c]. Recola's own squared results are
-        LO = f sum_c |a0|^2 ,  NLO = f sum_c 2 Re(a0^* a1)
-      with f the spin average times the symmetry factor. Colourless states
-      and a single q qbar pair only; false otherwise.
+      read back after compute_process_rcl
     */
     static bool HelicityAmplitudes(int id, std::vector<Complex> &a0,
                                    std::vector<Complex> &a1,

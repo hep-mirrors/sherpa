@@ -867,8 +867,6 @@ void Recola::Recola_Interface::EvaluateBorn(int id, const Vec4D_Vector& momenta,
   /*if (s_interference[procIndex]){
     get_squared_amplitude_rcl(id,pi.m_maxcpl[0],"LO",fA2[0]);
     }*/
-  const int boqcd(pi.m_maxcpl[0]-pi.m_fi.m_nlocpl[0]);
-  const int voqcd(pi.m_maxcpl[0]);
   if(amptype==12)
   {
     compute_process_rcl(id,fpp,"NLO",fA2,momcheck);
