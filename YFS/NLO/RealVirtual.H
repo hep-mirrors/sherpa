@@ -9,7 +9,6 @@
 #include <memory>
 
 
-// namespace PHASIC{
 
 namespace YFS{
 

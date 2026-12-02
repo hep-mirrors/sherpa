@@ -10,9 +10,8 @@ namespace YFS {
 
   class YFS_Handler;
 
-  //! CalculateBeta through BuildNamedWeights and their ACRAIC/NLO probes,
-  //! moved out of YFS_Handler. A friend of YFS_Handler, not a standalone
-  //! calculation: it reads and writes YFS_Handler's own state directly.
+  //! CalculateBeta through BuildNamedWeights and the ACRAIC/NLO weight pieces.
+  //! A friend of YFS_Handler, not a standalone calculation: it reads and writes YFS_Handler's own state directly.
   class YFS_Weight_Builder {
   public:
     explicit YFS_Weight_Builder(YFS_Handler &h) : m_h(h) {}

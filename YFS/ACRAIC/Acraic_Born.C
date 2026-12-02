@@ -146,7 +146,6 @@ bool Acraic_Base::ComixBornShifted(const Vec4D_Vector &p, Amplitude &A,
                                  const PropShifts &shifts)
 {
   if (p_bornproc == NULL) return false;
-  // FF_SCALE_PROBE (debug): the shift list handed to Comix
   static const bool probe(ATOOLS::Settings::GetMainSettings()["FF_SCALE_PROBE"]
                           .SetDefault(false).Get<bool>());
   static int nprobe(0);

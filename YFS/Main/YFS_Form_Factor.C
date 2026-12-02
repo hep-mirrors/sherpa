@@ -76,8 +76,8 @@ DivArrD YFS_Form_Factor::BVR_full_eps(YFS::Dipole &d,  double Kmax, int mode) {
   const double p1p2 = p1*p2;
   const  double E1 = p1.E();
   const double E2 = p2.E();
-  const double Mas1 = d.GetMass(0);//p1.Mass();
-  const double Mas2 = d.GetMass(1);//p2.Mass();
+  const double Mas1 = d.GetMass(0);
+  const double Mas2 = d.GetMass(1);
   const double m12 = Mas1 * Mas2;
   DivArrD t1; 
   double t2, AA4;

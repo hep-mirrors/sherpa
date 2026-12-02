@@ -1573,7 +1573,7 @@ bool YFS_Weight_Builder::FillNLOBreakdownColumns(ATOOLS::Weights &wyfs, double w
     ratio r_j; the soft (beta_0) level paired with that exponent is
     B prod_j r_j. m_nlo_real carries B (prod_j r_j - 1); every column NOT
     built from m_nlo_real adds it back, or its exponent has lost the IF
-    interference above omega (A_FB +0.15 at the Z pole). 0 with IFI false,
+    interference above omega. 0 with IFI false,
     where all columns are unchanged.
   */
   const double ifisoft = m_h.m_ev.m_nlo_real_ifisoft;

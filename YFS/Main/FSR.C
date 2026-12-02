@@ -59,7 +59,7 @@ FSR::FSR()
     YFS_FORM() swap the crude density for the exact one on the photons that
     were generated and then hidden, (EminQ, Emin). With FSR_CUT >= IR_CUTOFF
     (both GeV) that interval is reversed, nothing is hidden, and the same
-    expression multiplies by exp((gamma'-gamma) ln(EminQ/Emin)) instead of 1:
+    expression multiplies by exp((gamma'-gamma) ln(EminQ/Emin)) instead of 1.
   */
   if (m_fsrcut >= m_isrcut) {
     msg_Error()<<METHOD<<": FSR_CUT = "<<m_fsrcut*sqrt(m_s)
@@ -212,7 +212,7 @@ void FSR::GenerateAngles() {
       break;
     }
     m_c = (omc < opc) ? 1. - omc : opc - 1.;
-    // as before: the per-leg dels of the dipole's own velocities
+    // the per-leg dels of the dipole's own velocities
     del1 = FSROneMinusBeta(m_dipole[0]) + m_beta1*omc;
     del2 = FSROneMinusBeta(m_dipole[1]) + m_beta2*opc;
     m_MassWls.push_back(1.0);
@@ -315,8 +315,8 @@ bool FSR::MakeFSR() {
       RescalePhotons() the photons are in GeV in the Q frame (the pair after
       emission), where the photon energy is NOT bounded by sqrt(s_X): with
       s_X = s_Q + 2 sqrt(s_Q) E_K^Q + K^2 it grows like s_X/(2 sqrt(s_Q)) as
-      s_Q -> 0. The old test E_K^Q < sqrt(s_X) therefore rejected every
-      m_ff < (sqrt(2)-1) sqrt(s_X) 
+      s_Q -> 0. A test E_K^Q < sqrt(s_X) would reject every
+      m_ff < (sqrt(2)-1) sqrt(s_X).
     */
     const double rsX(sqrt(m_dip_sp)), rsQ(sqrt(m_dip_sp*m_yy));
     const double EKX((m_photonSum[0]*rsQ + m_photonSum.Abs2())/rsX);
@@ -444,7 +444,7 @@ bool FSR::F() {
       PRINT_VAR(sqrt(m_sQ));
       m_f = 0;
     }
-    m_MassWls[i] *= m_f / m_fbar;// * m_sQ/m_sprim;
+    m_MassWls[i] *= m_f / m_fbar;
     m_dist1.push_back(m_f);
     m_dist2.push_back(m_fbar);
     if (IsBad(m_massW)) {

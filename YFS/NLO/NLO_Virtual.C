@@ -239,7 +239,6 @@ double NLO_Base::CalculateVirtual() {
                   << "Correct digits =  " << ncorrect << std::endl
                   << "Relative diff =  " << reldiff
                   << std::endl
-                  // <<"Process =  "<<p_virt->p_loop_me->Name()<<std::endl
                   << "One-Loop Provider V eps^{-1}  = " << p1 << std::endl
                   << "Sherpa V eps^{-1} = " << yfspole << std::endl
                   << "Sherpa/One-Loop = " << yfspole / p1 << std::endl;

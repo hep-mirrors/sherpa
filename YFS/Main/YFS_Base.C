@@ -83,7 +83,7 @@ void YFS_Base::RegisterDefaults(){
   s["CHECK_MASS_REG"].SetDefault(0);
   s["CHECK_POLES"].SetDefault(0);
   s["CHECK_REAL"].SetDefault(0);
-  // diagnostic: per-event ingredients of ACRAIC and YFS.NLO_EW as named
+  // per-event ingredients of ACRAIC and YFS.NLO_EW as named
   // columns YFS.DB_* (YFS_Handler::BuildNamedWeights); off = bit-identical
   s["DIFF_BUDGET_STREAMS"].SetDefault(false);
   // electron-ion running: the weak one-loop correction (no photon in the

@@ -217,8 +217,9 @@ DivArrD Define_Dipoles::IFVirtualBEps(YFS::Dipole &D) {
   YFS: WW_DECAY_VIRTUAL_SUB (default 0). Whether the pole expansion's decay
   dipoles enter the virtual subtraction. They should: the exponent carries
   FormFactorSumDecay, so the loop's decay-stage collinear logs have to be
-  subtracted with a B of the same object. But the once-per-run
-  CheckDecayFormFactor shows the closed-form exponent 
+  subtracted with a B of the same object. But CheckDecayFormFactor shows that
+  the closed-form exponent and the dim.-reg. virtual + real B of the same
+  dipole do not agree yet (a 1/eps pole is left), hence the default 0.
 */
 bool Define_Dipoles::DecayVirtualSubtraction() const {
   static const bool on(ATOOLS::Settings::GetMainSettings()["YFS"]
@@ -588,8 +589,8 @@ double Define_Dipoles::CalculateFlux(const Vec4D &k){
     MODE: FSR. The Jacobian of the (n+1)-body point against the crude,
     (Q - k)^2/Q^2 with Q the pre-emission final state, is the same whether
     ISR is on or off; only its bookkeeping differs (with ISR on it is read
-    off the II dipole's reduced momenta below). Returning 1 here left the
-    single-FSR-photon Born+real weight 1/(1 - x) above ACRAIC in FSR-only mode
+    off the II dipole's reduced momenta below). Returning 1 would leave the
+    single-FSR-photon Born+real weight 1/(1 - x) above ACRAIC in FSR-only mode.
   */
   if(!HasISR()){
     for (size_t i(2); i < m_bornmomenta.size(); ++i) Q += m_bornmomenta[i];

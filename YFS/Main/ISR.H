@@ -34,8 +34,7 @@ public:
   // Genuinely per-photon, indexed alongside m_photons.
   std::vector<double> m_yini, m_del1, m_del2, m_zini, m_cos;
   // Per-EVENT quantities, built from m_photonSum rather than from any one
-  // photon. These were vectors that were cleared each event and pushed to
-  // exactly once, so they only ever held a single element. m_AA, m_K2, m_PTK
+  // photon. m_AA, m_K2, m_PTK
   // and m_scale are set only on the m_n != 1 branch of MapPhotonMomentun;
   // m_jacvec is always set.
   double m_AA = 0., m_K2 = 0., m_PTK = 0., m_jacvec = 0., m_scale = 0.;

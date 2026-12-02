@@ -249,7 +249,6 @@ public:
   //! The real-correction provider for a photon multiplicity, or NULL if the
   //! run was not set up with one. Index 0 is unused.
   YFS::Real_Correction *RealProvider(size_t nphotons) const;
-  //! Register the provider for `nphotons`, growing the table as needed.
   void SetRealProvider(size_t nphotons, YFS::Real_Correction *prov);
   //! One-loop provider for `nphotons` real photons (1: p_realvirt), or NULL.
   YFS::RealVirtual *RealVirtualProvider(size_t nphotons) const;

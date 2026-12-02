@@ -7,7 +7,6 @@
 #include "YFS/Main/YFS_Base.H"
 #include <memory>
 
-// namespace PHASIC{
 
 namespace YFS{
 

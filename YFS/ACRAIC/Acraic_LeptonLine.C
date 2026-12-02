@@ -78,9 +78,8 @@ bool Acraic_Base::LeptonLine(const Vec4D_Vector &born,
     if (pp.size() != m_flavs.size() + 1) continue;
     const Vec4D &k(pp.back()), &pin(pp[lep]), &po(pp[out]);
     const double sf(std::sqrt(flux[j]));
-    // the configuration conserves momentum, so Comix may project it: without
-    // the projection a photon in a lepton's dead cone at large Q^2 gave
-    // amplitudes 1e7 too large (see LeptonLine in Acraic_Base.H)
+    // the configuration conserves momentum, so Comix may project it (see
+    // LeptonLine in Acraic_Base.H)
     std::vector<Complex> R[2];
     Amplitude M1[2];
     bool ok(ComixRealProjected(pp, M1));

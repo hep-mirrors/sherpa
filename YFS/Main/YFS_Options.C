@@ -60,7 +60,7 @@ namespace {
   }
 
   // The names of every option, in the enum's order; the first name of a
-  // value is the one printed. Integer names are aliases for old integers.
+  // value is the one printed.
 
   const std::vector<Option_Name> s_tristate{
     {"auto", tristate::automatic}, {"off", tristate::off}, {"on", tristate::on},

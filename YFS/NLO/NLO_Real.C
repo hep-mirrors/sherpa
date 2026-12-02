@@ -75,7 +75,7 @@ static bool BornHasExchangeLine(PHASIC::Process_Base *proc, const Vec4D_Vector &
 
 double NLO_Base::CalculateReal() {
   m_wifterms.clear();
-  m_subloc = m_eikeex = 0.;   // read by the WPROBE line; stale otherwise
+  m_subloc = m_eikeex = 0.;
   m_real_ifi_soft = 0.;
   if (m_coll_real)
     return p_dipoles->CalculateEEX() * m_born;
@@ -852,7 +852,7 @@ bool NLO_Base::RealMEForSubset(unsigned mask, double &me,
     return false;
   }
 
-  // (2pi)^{3n} per photon, as the one- and two-photon norms had explicitly
+  // (2pi)^{3n}, one factor per photon
   const double norm(2. * pow(2*M_PI, 3*n));
   const double r(prov->Calc_R(p) / norm * BornPhotonSym(n));
   if (prov->FailCut()) { m_failcut = true; return false; }

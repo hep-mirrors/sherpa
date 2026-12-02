@@ -39,7 +39,6 @@ Dipole::Dipole(ATOOLS::Flavour_Vector const &fl, ATOOLS::Vec4D_Vector const &mom
     THROW(fatal_error, "Incorrect dipole size in YFS for dipoletype");
   }
   Clean();
-  // todo get alpha from YFS_BASE
   m_irfinite = false;
   m_alpi = m_alp/M_PI;
   m_sp = (mom[0]+mom[1]).Abs2();

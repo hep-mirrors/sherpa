@@ -461,7 +461,7 @@ bool Acraic_Base::ComixInfraredSubtracted_N_0(const PhotonSet &S)
 }
 
 
-// Probe ladder rungs m = 0, 1: W_{} beta_{} and W_{j} beta_{j}.
+// Rungs m = 0, 1 of the tree beta ladder: W_{} beta_{} and W_{j} beta_{j}.
 void Acraic_Base::AddProbeLowOrders()
 {
   if (m_treeorder.size() < 2) return;

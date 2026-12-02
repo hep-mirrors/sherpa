@@ -75,8 +75,8 @@ namespace YFS {
       The one-photon configurations conserve momentum, so the Comix amplitudes are taken WITH
       the momentum projection (ComixRealProjected), the route of Calc_R. Without it (the e+e-
       ACRAIC route, where only the photon moves) a photon extremely collinear with a lepton
-      (p.k ~ 1e-12 GeV^2 inside the incoming electron's dead cone at large Q^2) had its internal
-      propagator below the momentum-conservation rounding: |M|^2 1e14 too large.
+      (p.k ~ 1e-12 GeV^2 inside the incoming electron's dead cone at large Q^2) has an internal
+      propagator below the momentum-conservation rounding, so |M|^2 is far too large.
       stable: a guard. Per configuration the one-photon ratio R/(S~ B) of YFS.NLO (c_i, from
       Calc_R), <= 0 where there is none. A photon whose amplitude ratio differs from it by more
       than ACRAIC: LEPTON_LINE_STABILITY times max(c_j, 1) (default 1e-2) enters with the stable
@@ -92,7 +92,6 @@ namespace YFS {
                             double *me2 = NULL,
                             const double propscale = -1.0,
                             const double decscale = -1.0);
-    //! Per-event quantities the weight probe reports; see ACRAIC: WEIGHT_PROBE.
     inline size_t NPhot()  const { return m_allphotons.size(); }
     //! final legs before FSR (YFS m_reallab), where m_born sits
     inline void SetPreFSRMomenta(const ATOOLS::Vec4D_Vector &p) { m_prefsr = p; }
@@ -913,7 +912,6 @@ namespace YFS {
     inline void SetFSRPhotons(Vec4D_Vector &k) {m_fsrphotons=k;}
     inline void SetBornMomenta (Vec4D_Vector &p) {m_bornmomenta =p;}
     inline void SetBorn (const double &born) {m_born=born;}
-    //! t-channel diagnostics: t invariants of the ACRAIC legs, hardest photon's cos
     double Xi(const Vec4D p, const Vec4D q);
   };
 }

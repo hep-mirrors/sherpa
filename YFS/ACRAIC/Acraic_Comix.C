@@ -909,7 +909,7 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
       const Complex m1(rescale * w * m_cxbalign.m_A[f] * M1.m_A[f]/rn
                        + (dressed ? w*(M1fix.m_A[f] + sj*m_partborn0.m_A[f]) : Complex(0., 0.)));
       v += m1;
-      // the real-virtual schemes see only photons with a Comix M_1, as before
+      // the real-virtual schemes see only photons with a Comix M_1
       if (!nexttosoft && iphot < (int)m_realphotM1.size()) m_realphotM1[iphot].m_A[f] += m1;
     }
     m_AmpExpo1.m_A[f]    += v;

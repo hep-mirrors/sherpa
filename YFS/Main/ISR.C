@@ -247,8 +247,6 @@ void ISR::Weight() {
     m_weight = m_gp * pow(m_v, m_gp - 1) * m_diljac0 * pow(m_isrcut, m_g - m_gp);
   }
   else {
-    //todo correction is constant for given m_isrcut & m_deltacut
-    // only calculate once!
     double B = pow(m_isrcut, m_g) * (-m_g * m_isrcut + m_g + 1.) / (m_g + 1.);
     if (m_nophoton == nophotonregion::point) {
       // YFS: NO_PHOTON_REGION point: the event sits at v = 0 and carries the

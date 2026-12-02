@@ -276,7 +276,7 @@ void Acraic_Base::RegisterDefaults()
       next_to_soft: the leading soft term of beta_2, the same-leg two-photon
         correlation C(k_i, k_j) times the Born (AddSoftPairCorrelations,
         Acraic_NextToSoft.C). No amplitude call. A pair with one photon above
-        BETA2_XCUT gets nothing, as before.
+        BETA2_XCUT gets nothing.
   */
   s["BETA2_BELOW_XCUT"].SetDefault(beta2belowxcut::none);
   /* TREE_BETA_MAX (-1 = ORDER): highest tree residual beta_m. */

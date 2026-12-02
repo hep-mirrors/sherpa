@@ -34,15 +34,10 @@ using namespace ATOOLS;
 using namespace std;
 
 
-// Lambda (Kaellen function) now lives once in YFS/Tools/Dipole.H.
-
 
 NLO_Base::NLO_Base() {
   p_yfsFormFact = std::make_unique<YFS::YFS_Form_Factor>();
   p_nlodipoles = std::make_unique<YFS::Define_Dipoles>();
-  // p_real/p_virt/p_realvirt/p_realreal/p_vv are default-null in the header.
-  // p_realreal was the one the list here forgot, so m_rrtool read an
-  // uninitialised pointer whenever SetProviders had not run yet.
   m_evts = 0;
   m_realtool = 0;
   m_realvirt = 0;

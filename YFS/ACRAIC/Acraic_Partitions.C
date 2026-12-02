@@ -1229,7 +1229,6 @@ void Acraic_Base::Calculate() {
               << "  photon x = 2E/sqrt(s) = " << xgam
               << ",  E_gamma = " << m_allphotons[0][0] << " GeV\n";
     if (m_order == 2) {
-      // partner of the KKMC harness's KKTREE2 line
       std::cerr<<std::setprecision(12)<<"@@@ SHTREE2 nphot="<<m_allphotons.size()
                <<" rho1/rho0="<<m_result1/m_result0
                <<" rho2/rho0="<<m_result2/m_result0

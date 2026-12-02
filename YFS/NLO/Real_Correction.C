@@ -87,10 +87,6 @@ const Real_Config &Real_Correction::ConfigFor(size_t nphotons)
 
 /*!
   Build one real correction of the given photon multiplicity.
-
-  This is the merge of the former Real:: and RealReal:: constructors, which
-  differed only in the five settings keys, the histogram labels and the text
-  of the error messages - all of which now come from the Real_Config row.
 */
 Real_Correction::Real_Correction(const PHASIC::Process_Info &pi, size_t nphotons)
   : p_proc(nullptr), p_ampl(nullptr),
