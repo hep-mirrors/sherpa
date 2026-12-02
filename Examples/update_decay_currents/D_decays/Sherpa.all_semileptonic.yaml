@@ -16,11 +16,20 @@
 # parents in one sample; a decayer run (EVENT_TYPE: HadronDecay,
 # DECAYER: <kf>) handles one parent at a time.
 #
-# NORMALISATION. The heights ARE meaningful. Every analysis below either
-# normalises to unit area (marked "shape") or divides by the number of
-# parent D mesons it finds and by their lifetime (marked "per D"), so the
-# e+e- cross section never enters and each channel appears with its own
-# branching fraction as Sherpa computes it from the matrix element.
+# NORMALISATION: COMPARE SHAPES, NOT HEIGHTS. The analyses are fine: each
+# either normalises to unit area (marked "shape") or divides by the number
+# of parent D mesons it finds and by their lifetime (marked "per D"), so
+# the e+e- cross section never enters. The catch is the decay table: its
+# D0, D+ and Ds+ blocks currently list ONLY semileptonic channels, with
+# the BRs rescaled to sum to one, so every D in this sample decays
+# semileptonically and every "per D" histogram is too high by
+#     BR(table) / BR(PDG)  =  about 8.3 (D0), 3.5 (D+), 5.6 (Ds+)
+# (per channel: the entry's BR against the PDG value on its Origin line;
+# e.g. D0 -> K- e+ nu has 0.2885 against 3.537e-2). Measured in a 4k-event
+# run: MC/data ~8 for D0 -> K- e+ nu, ~3 for D+ -> K0bar e+ nu, flat in
+# q^2. Divide by these factors to compare heights; the "shape" analyses
+# need nothing. This goes away once the hadronic D decays are back in the
+# table. For a correctly normalised single channel use the forced card.
 #
 # STATISTICS AND TIME. Each channel receives only its branching fraction
 # of the D decays (D0 -> K- e+ nu: 3.5 percent; the Ds+ -> eta' modes:
