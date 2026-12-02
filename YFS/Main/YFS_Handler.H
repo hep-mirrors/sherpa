@@ -306,6 +306,11 @@ namespace YFS {
         //! The YFS.* column names this configuration emits, fixed from the
         //! configuration alone (HepMC binds the set from the first event).
         std::set<std::string> m_wnames;
+        //! whether any process of the run has YFS NLO / NNLO parts, so that the
+        //! YFS.* columns are those of the run (YFS_Process calls NoteProcessParts
+        //! for each process as it is built)
+        bool m_runhasnlo = false, m_runhasnnlo = false;
+        void NoteProcessParts();
 
         void CreatMomentumMap();
         void MakeACRAIC();

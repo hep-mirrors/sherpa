@@ -34,14 +34,6 @@ static bool DiffBudgetStreamsOn()
 }
 
 namespace {
-  //! ACRAIC: WEIGHT_O0 - the O(alpha^0) ACRAIC column (rho_0/rho_crude) as a
-  //! named weight
-  bool AcraicO0Stream()
-  {
-    static const bool on(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                         ["WEIGHT_O0"].SetDefault(false).Get<bool>());
-    return on;
-  }
   //! ACRAIC: FIXED_ORDER_STREAM - the strict O(alpha) truncation of ACRAIC as
   //! the named weight ACRAIC_FixedOrder (see GenerateWeight)
   bool AcraicStrictO1Stream()
@@ -593,7 +585,8 @@ void YFS_Weight_Builder::GenerateWeight() {
   // GetResultVV() is |A_v|^2, A_v the amplitude (v/2) multiplies (A_0 unless
   // the real-virtual puts v on beta_1).
   c.acraico2 = (m_h.p_acraic && m_h.p_acraic->Order() == 2);
-  c.corr_acraic_o0 = AcraicO0Stream() && m_h.p_acraic && c.corr_acraic != 0.
+  // the O(alpha^0) ACRAIC column ACRAIC_O0, rho_0/rho_crude
+  c.corr_acraic_o0 = m_h.p_acraic && c.corr_acraic != 0.
                      && m_h.p_acraic->GetRhoCrude() > 0.
                      ? m_h.p_acraic->GetResult0()/m_h.p_acraic->GetRhoCrude() : 0.;
   c.corr_acraic_o0_ifcut = c.corr_acraic_o0;
@@ -1150,33 +1143,40 @@ void YFS_Weight_Builder::ComputeFixedOrderColumn(AcraicColumns &c)
 // w_full : weight the event carries, before the clamps below
 void YFS_Weight_Builder::BuildNamedWeights(double w_lo, double w_full) {
   m_h.m_ev.m_nlo_weightsmap = Weights_Map{1.0};
-  // YFS: NLO_Weight_Breakdown false: the nominal weight only, no YFS.* columns
-  if (!m_h.m_nlo_weight_breakdown) {
+  // YFS: NLO_Weight_Breakdown none: the nominal weight only, no YFS.* columns
+  if (m_h.m_nlo_weight_breakdown == namedweights::none) {
     RefuseStreamsWithoutBreakdown();
     return;
   }
+  /*
+    The columns are the run's, not this event's process's: every event carries
+    the same names in the same order, since Sherpa sums custom weights by name
+    (per rank and over MPI) and HepMC3/Rivet bind the names of the first event.
+    A column this event has no value for keeps the nominal (1), a template 0.
+  */
+  if (!m_columnsmade) {
+    RegisterColumnNames();
+    m_columnsmade = true;
+  }
+  if (m_names.empty()) return;
   Weights wyfs{1.0};
-  bool any(false);
-
-  std::vector<std::string> names, tnpnames;
-  TnpIfiColumns tnpifi;
-  RegisterColumnNames(names, tnpnames, tnpifi, wyfs);
-  if (!names.empty()) any = true;
+  for (const std::string &n : m_names) wyfs[n] = 1.;
+  for (const std::string &n : m_tnpnames) wyfs[n] = 0.;
+  for (const auto &t : m_tnpifi) wyfs[t.first] = 0.;
 
   FillAcraicColumns(wyfs);
-  FillTnpColumns(wyfs, tnpnames);
-  FillTnpIfiColumns(wyfs, tnpifi);
+  FillTnpColumns(wyfs, m_tnpnames);
+  FillTnpIfiColumns(wyfs, m_tnpifi);
   FillDiffBudgetColumns(wyfs);
   FillWithoutColumns(wyfs);
-  if (FillNLOBreakdownColumns(wyfs, w_lo, w_full)) any = true;
+  FillNLOBreakdownColumns(wyfs, w_lo, w_full);
+  BuildLadderWeights(wyfs);
 
-  if (BuildLadderWeights(wyfs)) any = true;
-
-  if (any) m_h.m_ev.m_nlo_weightsmap["YFS"] = wyfs;
+  m_h.m_ev.m_nlo_weightsmap["YFS"] = wyfs;
 }
 
 //! A YFS.* stream asked for by name is not dropped silently when
-//! YFS: NLO_Weight_Breakdown is false: the run stops instead.
+//! YFS: NLO_Weight_Breakdown is none: the run stops instead.
 void YFS_Weight_Builder::RefuseStreamsWithoutBreakdown() const
 {
   static bool checked(false);
@@ -1187,7 +1187,6 @@ void YFS_Weight_Builder::RefuseStreamsWithoutBreakdown() const
   if (m_h.m_ladder_weights) asked.push_back("YFS: Ladder_Weights");
   if (DiffBudgetStreamsOn()) asked.push_back("YFS: DIFF_BUDGET_STREAMS");
   if (m_h.m_useacraic) {
-    if (AcraicO0Stream()) asked.push_back("ACRAIC: WEIGHT_O0");
     if (AcraicFixedOrderStream()) asked.push_back("ACRAIC: FIXED_ORDER_STREAM");
     if (AcraicStrictO1Stream()) asked.push_back("ACRAIC: STRICT_O1_STREAM");
     if (m_h.p_acraic && m_h.p_acraic->TnpOn()) asked.push_back("ACRAIC: TNP_STREAMS");
@@ -1197,21 +1196,31 @@ void YFS_Weight_Builder::RefuseStreamsWithoutBreakdown() const
   std::string list;
   for (const std::string &a : asked) list += (list.empty() ? "" : ", ") + a;
   THROW(fatal_error, list + " write YFS.* named weights, which need "
-        "YFS: NLO_Weight_Breakdown true.");
+        "YFS: NLO_Weight_Breakdown minimal or full.");
 }
 
 //! The YFS.* column names this configuration emits. Fixed once per event
 //! from configuration alone, and the only names emit() will write -- a
 //! per-event code path must not be able to conjure a column that other
 //! events lack, since HepMC binds the set from event one.
-void YFS_Weight_Builder::RegisterColumnNames(std::vector<std::string> &names,
-                                             std::vector<std::string> &tnpnames,
-                                             TnpIfiColumns &tnpifi,
-                                             ATOOLS::Weights &wyfs)
+void YFS_Weight_Builder::RegisterColumnNames()
 {
-  const bool hasnlo (m_h.p_nlo && m_h.p_nlo->HasNLO());
-  const bool hasnnlo(m_h.p_nlo && m_h.p_nlo->HasNNLO());
-  if (m_h.m_nlotype != nlo_type::born && (hasnlo || hasnnlo)) {
+  std::vector<std::string> &names(m_names), &tnpnames(m_tnpnames);
+  TnpIfiColumns &tnpifi(m_tnpifi);
+  // any process of the run, not the one of this event (NoteProcessParts)
+  const bool hasnlo (m_h.p_nlo && m_h.m_runhasnlo);
+  const bool hasnnlo(m_h.p_nlo && m_h.m_runhasnnlo);
+  // the ACRAIC switches from the settings, the same for every process
+  ATOOLS::Scoped_Settings acraics(ATOOLS::Settings::GetMainSettings()["ACRAIC"]);
+  const bool acraicorder2(acraics["ORDER"].SetDefault(1).Get<int>() == 2);
+  const bool tnpon(m_h.m_useacraic && acraics["TNP_STREAMS"].Get<bool>());
+  const bool tnpifion(tnpon && acraics["TNP_IFI"].Get<bool>());
+  // minimal: ACRAIC and its lower orders, and what a switch asks for by name;
+  // full: also the YFS.NLO breakdown and the diagnostic columns below
+  const bool full(m_h.m_nlo_weight_breakdown == namedweights::full);
+  // YFS: NLO_Columns asks for YFS.NLO by name
+  if (!full && hasnlo && m_h.m_nlo_columns) names.push_back("NLO");
+  if (full && (hasnlo || hasnnlo)) {
     if (hasnlo) {
       names.push_back("LO");
       if (m_h.m_nlo_columns) names.push_back("NLO");
@@ -1246,40 +1255,40 @@ void YFS_Weight_Builder::RegisterColumnNames(std::vector<std::string> &names,
   if (DiffBudgetStreamsOn())
     for (const char *n : s_diffbudgetnames) names.push_back(n);
   // BETA0_2: the column without beta_0^(2) on the same event, per column
-  if (m_h.m_useacraic && m_h.p_nlo && m_h.p_nlo->Beta02Acraic().On() &&
+  if (full && m_h.m_useacraic && m_h.p_nlo && m_h.p_nlo->Beta02Acraic().On() &&
       m_h.m_acraicvirtsrc != acraicvirt::acraic)
     names.push_back("ACRAIC_NO_B02");
   // COULOMB_HIGHER_ORDER: every column without the beyond-one-loop W-pair
   // Coulomb factor, on the same event
-  if (m_h.m_useacraic && m_h.m_acraicvirtsrc != acraicvirt::acraic &&
+  if (full && m_h.m_useacraic && m_h.m_acraicvirtsrc != acraicvirt::acraic &&
       (YFS::Acraic_Base::RealVirtualMode() == acraicrv::hybrid ||
        YFS::Acraic_Base::RealVirtualMode() == acraicrv::averaged))
     names.push_back("ACRAIC_RVNLL");
   // ACRAIC: LOOP_BETA_MAX 2: the column without the exact two-photon one-loop residual
-  if (m_h.m_useacraic && m_h.m_acraicvirtsrc != acraicvirt::acraic &&
+  if (full && m_h.m_useacraic && m_h.m_acraicvirtsrc != acraicvirt::acraic &&
       YFS::Acraic_Base::RealVirtualMode() == acraicrv::helicity &&
       YFS::NLO_Base::RequestedMaxLoopPhotons() >= 2)
     names.push_back("ACRAIC_NO_LOOP2");
   // ACRAIC: BETA0_2_ON beta1_rv_squared: the column without the photons' dv^2 terms
-  if (m_h.m_useacraic && m_h.m_acraicvirtsrc != acraicvirt::acraic &&
+  if (full && m_h.m_useacraic && m_h.m_acraicvirtsrc != acraicvirt::acraic &&
       Beta02OnCode() == beta02on::beta1_rv_squared)
     names.push_back("ACRAIC_NO_RV2");
   // ACRAIC: BETA2_VIRTUAL factorised: the column without it
-  if (m_h.m_useacraic && m_h.p_acraic && m_h.p_acraic->Order() == 2 &&
+  if (full && m_h.m_useacraic && acraicorder2 &&
       Beta2VirtualCode() == beta2virtual::factorised)
     names.push_back("ACRAIC_NO_B2V");
-  if (m_h.m_coulombho != coulombho::none) names.push_back("NoCoulombHO");
-  if (m_h.p_nlo && m_h.p_nlo->Beta02Nlo().On()) names.push_back("NLO_EW_NO_B02");
-  if (m_h.p_nlo && m_h.p_nlo->DysonVPOn()) {
+  if (full && m_h.m_coulombho != coulombho::none) names.push_back("NoCoulombHO");
+  if (full && m_h.p_nlo && m_h.p_nlo->Beta02Nlo().On()) names.push_back("NLO_EW_NO_B02");
+  if (full && m_h.p_nlo && m_h.p_nlo->DysonVPOn()) {
     if (m_h.m_useacraic && m_h.m_acraicvirtsrc != acraicvirt::acraic) names.push_back("ACRAIC_NO_VP");
     names.push_back("NLO_EW_NO_VP");
   }
   // ACRAIC_Virtual: helicity - the external-virtual ACRAIC column on the same
   // events, and the beam-1-polarised columns, see GenerateWeight
-  if (m_h.m_useacraic && m_h.m_acraicvirtsrc == acraicvirt::helicity)
+  if (full && m_h.m_useacraic && m_h.m_acraicvirtsrc == acraicvirt::helicity)
     for (const char *n : {"ACRAIC_EXTV","ACRAIC_L","ACRAIC_R","ACRAIC_EXTV_L","ACRAIC_EXTV_R"})
       names.push_back(n);
-  if (m_h.m_useacraic && AcraicO0Stream()) names.push_back("ACRAIC_O0");
+  if (m_h.m_useacraic) names.push_back("ACRAIC_O0");
   if (m_h.m_useacraic && AcraicFixedOrderStream()) {
     names.push_back("ACRAIC_FixedOrder");
     if (ATOOLS::Settings::GetMainSettings()["ACRAIC"]["ORDER"].SetDefault(1).Get<int>() == 2) {
@@ -1289,34 +1298,32 @@ void YFS_Weight_Builder::RegisterColumnNames(std::vector<std::string> &names,
   }
   if (m_h.m_useacraic && AcraicStrictO1Stream()) names.push_back("ACRAIC_O1S");
   // ACRAIC: ORDER 2 also carries the O(alpha^1) ACRAIC column of each event
-  static const bool acraicorder2(ATOOLS::Settings::GetMainSettings()["ACRAIC"]["ORDER"]
-                                 .SetDefault(1).Get<int>() == 2);
   if (m_h.m_useacraic && acraicorder2) {
     names.push_back("ACRAIC_O1");
-    names.push_back("ACRAIC_O1V1");
-    names.push_back("ACRAIC_O2V0");
-    names.push_back("ACRAIC_O2V1");
-    names.push_back("ACRAIC_O2V2");
+    // full: the split of ACRAIC_O1 and ACRAIC by order of the virtual
+    if (full)
+      for (const char *n : {"ACRAIC_O1V1","ACRAIC_O2V0","ACRAIC_O2V1","ACRAIC_O2V2"})
+        names.push_back(n);
   }
   // ACRAIC: TNP_STREAMS - templates, 0 on events without an ACRAIC weight
-  if (m_h.m_useacraic && m_h.p_acraic && m_h.p_acraic->TnpOn()) {
+  if (tnpon) {
     for (int c(0); c <= YFS::Acraic_Base::tnp_multi; ++c)
       tnpnames.push_back(std::string("ACRAIC_TNP1_") + YFS::Acraic_Base::TnpClassName(c));
-    if (m_h.p_acraic->Order() == 2)
+    if (acraicorder2)
       for (int c(0); c < YFS::Acraic_Base::tnp_nclass; ++c)
         tnpnames.push_back(std::string("ACRAIC_TNP2_") + YFS::Acraic_Base::TnpClassName(c));
     names.insert(names.end(), tnpnames.begin(), tnpnames.end());
   }
   // ACRAIC: TNP_BAND_STREAMS - nominal +- N T per parameter, 1 (no shift) on
   // events without an ACRAIC weight
-  if (AcraicTnpBandStreams() && m_h.m_useacraic && m_h.p_acraic) {
-    if (!m_h.p_acraic->TnpOn())
+  if (AcraicTnpBandStreams() && m_h.m_useacraic) {
+    if (!tnpon)
       THROW(fatal_error, "ACRAIC: TNP_BAND_STREAMS needs ACRAIC: TNP_STREAMS true.");
     if (m_h.HasFSR())
       THROW(not_implemented, "ACRAIC: TNP_BAND_STREAMS has the initial-state "
             "parameters only (YFS: MODE ISR); with FSR combine the "
             "ACRAIC_TNP1_/ACRAIC_TNP2_ template weights instead.");
-    const int k(m_h.p_acraic->Order());
+    const int k(acraicorder2 ? 2 : 1);
     static bool shown(false);
     if (!shown) {
       shown = true;
@@ -1336,9 +1343,9 @@ void YFS_Weight_Builder::RegisterColumnNames(std::vector<std::string> &names,
   }
   // ACRAIC: TNP_IFI - the initial-final interference template(s), each name
   // with its index in m_ev.m_tnpifi
-  if (m_h.m_useacraic && m_h.p_acraic && m_h.p_acraic->TnpIfiOn()) {
+  if (tnpifion) {
     tnpifi.push_back({"ACRAIC_TNP1_IFI", 0});
-    if (m_h.p_acraic->Order() == 2) tnpifi.push_back({"ACRAIC_TNP2_IFI", 1});
+    if (acraicorder2) tnpifi.push_back({"ACRAIC_TNP2_IFI", 1});
     // ACRAIC: TNP_ODD_STREAM: Odd[w_1], a low-variance F - B for A_FB
     static const bool oddstream(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
                                 ["TNP_ODD_STREAM"].SetDefault(false).Get<bool>());
@@ -1350,9 +1357,6 @@ void YFS_Weight_Builder::RegisterColumnNames(std::vector<std::string> &names,
     if (m_h.m_ifisub && m_h.m_fullform >= 1 && m_h.p_dipoles)
       names.push_back("NoIFI");
   }
-  for (const std::string &n : names) wyfs[n] = 1.;
-  for (const std::string &n : tnpnames) wyfs[n] = 0.;
-  for (const auto &t : tnpifi) wyfs[t.first] = 0.;
   m_h.m_wnames.clear();
   m_h.m_wnames.insert(names.begin(), names.end());
 }
@@ -1394,6 +1398,8 @@ void YFS_Weight_Builder::FillAcraicColumns(ATOOLS::Weights &wyfs)
     if (m_h.m_wnames.count("ACRAIC_O1")) {
       const double r1(m_h.m_ev.m_corr_acraic_o1/m_h.m_ev.m_corr_nominal);
       if (!IsBad(r1)) wyfs["ACRAIC_O1"] = r1;
+    }
+    if (m_h.m_wnames.count("ACRAIC_O1V1")) {
       const double r1v1(m_h.m_ev.m_corr_acraic_o1v1/m_h.m_ev.m_corr_nominal);
       if (!IsBad(r1v1)) wyfs["ACRAIC_O1V1"] = r1v1;
       const double rv0(m_h.m_ev.m_corr_acraic_v0/m_h.m_ev.m_corr_nominal);

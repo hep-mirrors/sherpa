@@ -158,6 +158,13 @@ void YFS_Handler::ReleaseAcraicObjects(const bool collective)
   m_acraickey.clear();
 }
 
+void YFS_Handler::NoteProcessParts()
+{
+  if (!p_nlo || m_nlotype == nlo_type::born) return;
+  m_runhasnlo  = m_runhasnlo  || p_nlo->HasNLO();
+  m_runhasnnlo = m_runhasnnlo || p_nlo->HasNNLO();
+}
+
 NLO_Base *YFS_Handler::EnsureNLO()
 {
   if (!p_nlo) p_nlo = std::make_unique<YFS::NLO_Base>();

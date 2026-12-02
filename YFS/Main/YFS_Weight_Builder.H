@@ -100,13 +100,15 @@ namespace YFS {
     double AcraicBeta02RhoOnBeta1(double d2, double v) const;
     void BuildNamedWeights(double w_lo, double w_full);
     void RefuseStreamsWithoutBreakdown() const;
-    //! the YFS.* column names this configuration emits, and wyfs/m_wnames defaults
     //! ACRAIC: TNP_IFI columns: name and index in m_ev.m_tnpifi
     typedef std::vector<std::pair<std::string, size_t> > TnpIfiColumns;
-    void RegisterColumnNames(std::vector<std::string> &names,
-                             std::vector<std::string> &tnpnames,
-                             TnpIfiColumns &tnpifi,
-                             ATOOLS::Weights &wyfs);
+    //! the run's YFS.* columns, made once at the first event: all names
+    //! (m_names, the templates included), the templates that default to 0
+    //! (m_tnpnames, m_tnpifi), and m_h.m_wnames
+    void RegisterColumnNames();
+    bool m_columnsmade = false;
+    std::vector<std::string> m_names, m_tnpnames;
+    TnpIfiColumns m_tnpifi;
     void FillAcraicColumns(ATOOLS::Weights &wyfs);
     void FillTnpColumns(ATOOLS::Weights &wyfs, const std::vector<std::string> &tnpnames);
     void FillTnpIfiColumns(ATOOLS::Weights &wyfs, const TnpIfiColumns &tnpifi);

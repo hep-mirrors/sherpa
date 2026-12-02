@@ -147,9 +147,10 @@ public:
   // m_no_born_setting: card value (YFS: No_Born), a global override.
   // m_no_born: effective flag, the override OR'd with the per-process SetNoBorn().
   bool m_no_born_setting;
-  // YFS: NLO_Weight_Breakdown: the named YFS.* weights; off by default (nominal
-  // weight only), and a stream switched on without it is a fatal error.
-  bool m_nlo_weight_breakdown;
+  // YFS: NLO_Weight_Breakdown: the named YFS.* weights (YFS_Options.H); none by
+  // default (nominal weight only), and a stream switched on without it is a
+  // fatal error.
+  namedweights::code m_nlo_weight_breakdown;
   // YFS: NLO_Columns: the YFS.NLO and YFS.NLO_EW named weights, off by default
   bool m_nlo_columns;
   bool m_ladder_weights;

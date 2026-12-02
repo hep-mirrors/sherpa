@@ -371,6 +371,7 @@ void YFS_Process::Init(const Process_Info &pi,
   // the shared handler's NLO type is this process's from here on (ActivateProviders)
   m_yfsnlotype = p_yfs->NLOType();
   ActivateProviders();
+  p_yfs->NoteProcessParts();
   p_yfs->resetparticles();
   p_yfs->SetFlavours(Flavours());
   FindResonances();

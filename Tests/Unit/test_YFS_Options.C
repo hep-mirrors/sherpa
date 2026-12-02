@@ -48,6 +48,8 @@ namespace {
 TEST_CASE("YFS options: every value survives print and parse", "[YFS][Options]") {
   using namespace YFS;
   CheckRoundTrip<tristate::code>({tristate::automatic, tristate::off, tristate::on});
+  CheckRoundTrip<namedweights::code>({namedweights::none, namedweights::minimal,
+                                      namedweights::full});
   CheckRoundTrip<sub8fsrlegs::code>({sub8fsrlegs::generation, sub8fsrlegs::post_emission,
                                      sub8fsrlegs::event_density, sub8fsrlegs::point_density});
   // a table with a gap: 0, 2
@@ -71,6 +73,10 @@ TEST_CASE("YFS options: aliases parse but are not printed", "[YFS][Options]") {
   CHECK(ParseTag<tristate::code>("true") == tristate::on);
   CHECK(ParseTag<tristate::code>("False") == tristate::off);
   CHECK(PrintCode(tristate::on) == "on");
+  // YFS: NLO_Weight_Breakdown was a bool: false is none, true the short set
+  CHECK(ParseTag<namedweights::code>("false") == namedweights::none);
+  CHECK(ParseTag<namedweights::code>("true") == namedweights::minimal);
+  CHECK(PrintCode(namedweights::minimal) == "minimal");
 }
 
 TEST_CASE("YFS options: unknown values are fatal", "[YFS][Options]") {

@@ -33,6 +33,15 @@ namespace YFS {
     enum code { automatic = -1, off = 0, on = 1 };
   };
 
+  //! YFS: NLO_Weight_Breakdown - the YFS.* named weights of an event.
+  //! none (false): the nominal weight only. minimal (true): ACRAIC and its
+  //! lower orders (ACRAIC_O1 at ORDER 2, ACRAIC_O0), plus every stream asked
+  //! for by its own switch. full: also the YFS.NLO breakdown, the virtual-order
+  //! split of ACRAIC and the columns without one ingredient (diagnostics).
+  struct namedweights {
+    enum code { none = 0, minimal = 1, full = 2 };
+  };
+
   //! YFS: SUB8_FSR_LEGS - the FSR channel density of the Born-photon multichannel.
   struct sub8fsrlegs {
     enum code { generation = 0, post_emission = 1, event_density = 2,
@@ -232,6 +241,8 @@ namespace YFS {
 
   std::istream &operator>>(std::istream &str, tristate::code &c);
   std::ostream &operator<<(std::ostream &str, const tristate::code &c);
+  std::istream &operator>>(std::istream &str, namedweights::code &c);
+  std::ostream &operator<<(std::ostream &str, const namedweights::code &c);
   std::istream &operator>>(std::istream &str, sub8fsrlegs::code &c);
   std::ostream &operator<<(std::ostream &str, const sub8fsrlegs::code &c);
   std::istream &operator>>(std::istream &str, realcombine::code &c);

@@ -66,6 +66,11 @@ namespace {
     {"auto", tristate::automatic}, {"off", tristate::off}, {"on", tristate::on},
     {"false", tristate::off}, {"true", tristate::on}};
 
+  const std::vector<Option_Name> s_namedweights{
+    {"none", namedweights::none}, {"minimal", namedweights::minimal},
+    {"full", namedweights::full},
+    {"false", namedweights::none}, {"true", namedweights::minimal}};
+
   const std::vector<Option_Name> s_sub8fsrlegs{
     {"generation", sub8fsrlegs::generation},
     {"post_emission", sub8fsrlegs::post_emission},
@@ -202,6 +207,10 @@ std::string YFS::OptionName(int value, const std::vector<Option_Name> &names)
 
 std::istream &YFS::operator>>(std::istream &s, tristate::code &c)
 { return ReadOption(s, c, s_tristate, "a YFS/ACRAIC auto/off/on switch"); }
+std::istream &YFS::operator>>(std::istream &s, namedweights::code &c)
+{ return ReadOption(s, c, s_namedweights, "YFS: NLO_Weight_Breakdown"); }
+std::ostream &YFS::operator<<(std::ostream &s, const namedweights::code &c)
+{ return WriteOption(s, c, s_namedweights); }
 std::ostream &YFS::operator<<(std::ostream &s, const tristate::code &c)
 { return WriteOption(s, c, s_tristate); }
 

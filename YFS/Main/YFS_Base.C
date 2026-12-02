@@ -173,7 +173,7 @@ void YFS_Base::RegisterDefaults(){
   */
   s["M1_SQUARE"].SetDefault(m1square::averaged);
   Settings::GetMainSettings()["ACRAIC"]["EW_HIGHER_ORDER_HELICITY"].SetDefault(ewhohel::averaged);
-  s["NLO_Weight_Breakdown"].SetDefault(false);
+  s["NLO_Weight_Breakdown"].SetDefault(namedweights::none);
   s["NLO_Columns"].SetDefault(false);
   s["Ladder_Weights"].SetDefault(false);
   /*
@@ -290,7 +290,7 @@ void YFS_Base::RegisterSettings(){
   m_acraicvirtsrc = s["ACRAIC_Virtual"].Get<acraicvirt::code>();
   m_coll_real = s["Collinear_Real"].Get<bool>();
   m_resonace_max = s["CLUSTERING_THRESHOLD"].Get<double>();
-  m_nlo_weight_breakdown = s["NLO_Weight_Breakdown"].Get<bool>();
+  m_nlo_weight_breakdown = s["NLO_Weight_Breakdown"].Get<namedweights::code>();
   m_nlo_columns = s["NLO_Columns"].Get<bool>();
   m_ladder_weights = s["Ladder_Weights"].Get<bool>();
   m_no_born_setting = s["No_Born"].Get<bool>();
