@@ -57,8 +57,3 @@ sherpa_create_git_info(YFSMain ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINAR
 add_library(YFSMain ${SHERPA_SUBLIB_TYPE} ${YFSMain_SOURCES} ${CMAKE_CURRENT_BINARY_DIR}/Git_Info.C )
 sherpa_handle_shared_library(YFSMain YFSMain)
 add_dependencies(YFSMain YFSMain_Git_Info)
-if (SHERPA_ENABLE_LOOPTOOLS) 
-    # only the header is included here (no LoopTools call in YFS); link the
-    # imported target, which finds the shared or static library, not a fixed .a
-    target_link_libraries(YFSMain  PRIVATE LoopTools::LoopTools)
-endif()

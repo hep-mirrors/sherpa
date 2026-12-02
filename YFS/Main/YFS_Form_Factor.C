@@ -11,9 +11,6 @@
 #include "MODEL/Main/Model_Base.H"
 #include "METOOLS/Loops/Master_Integrals.H"
 
-#ifdef USING__LOOPTOOLS
-  #include "clooptools.h"
-#endif
 
 
 using namespace YFS;

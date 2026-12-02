@@ -1,5 +1,5 @@
 // One-loop photonic ISR of l+ l- -> X for any X, relative to the Born, at x = |n.J|^2/|J|^2.
-// Used by ISRVirtual.C.
+// Used by ISRVirtual.C
 #ifndef ISR_DELTA_H
 #define ISR_DELTA_H
 #include <cmath>

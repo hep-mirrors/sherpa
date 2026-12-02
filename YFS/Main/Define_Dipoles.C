@@ -15,9 +15,6 @@
 #include <iomanip>
 #include <limits>
 #include <set>
-#ifdef USING__LOOPTOOLS
-  #include "clooptools.h"
-#endif
 
 using namespace YFS;
 using namespace ATOOLS;

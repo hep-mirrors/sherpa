@@ -132,7 +132,13 @@ ATOOLS::Getter<PHASIC::Virtual_ME2_Base, PHASIC::Process_Info,
 #ifdef USING__LOOPTOOLS
   return new ISRVirtual(pi, fl);
 #else
-  THROW(fatal_error, "Loop_Generator ISR needs LoopTools; reconfigure with "
-                     "-DSHERPA_ENABLE_LOOPTOOLS=ON.");
+  static bool warned(false);
+  if (!warned) {
+    warned = true;
+    msg_Error() << "WARNING: Loop_Generator ISR needs LoopTools, which this Sherpa "
+                << "was built without (-DSHERPA_ENABLE_LOOPTOOLS=ON); no ISR "
+                << "virtual is provided." << std::endl;
+  }
+  return NULL;
 #endif
 }

@@ -677,6 +677,7 @@ foreach ( IDIR ${IDIRS} )
                              PATTERN "*Math/Sobol/*" EXCLUDE
                              PATTERN "*Math/Sobol" EXCLUDE
                              PATTERN "*EXTAMP/Example*" EXCLUDE
+                             PATTERN "*EXTRA_XS/NLO/ISRDelta.H" EXCLUDE
                              PATTERN "*MODEL/AQGC*" EXCLUDE
                              PATTERN "*MODEL/MUED*" EXCLUDE
                              PATTERN "*MODEL/SMDM*" EXCLUDE
