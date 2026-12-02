@@ -69,12 +69,6 @@ namespace Recola {
   {
     ::get_squared_amplitude_r1_rcl(npr, pow, order, &A2);
   }
-  inline void get_polarized_squared_amplitude_rcl(int npr, int pow,
-                                                  const char* order,
-                                                  const int hel[], double& A2h)
-  {
-    ::get_polarized_squared_amplitude_r1_rcl(npr, pow, order, hel, &A2h);
-  }
   inline Complex get_amplitude_rcl(int npr, int pow, const char* order,
                                    int colour[], int hel[])
   {
