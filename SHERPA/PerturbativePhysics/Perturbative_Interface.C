@@ -558,6 +558,21 @@ bool Perturbative_Interface::FillBlobs()
   }
   p_bloblist->push_back(sblob);
   p_shower->FillBlobs(p_bloblist);
+  // leptons YFS radiated from go to their QED_Radiation blob, not the shower
+  for (int i(0);i<p_hard->NOutP();++i) {
+    const Particle *rad(p_hard->OutParticle(i));
+    const Blob *qed(rad->DecayBlob());
+    if (qed==NULL || qed->Type()!=btp::QED_Radiation ||
+        qed->TypeSpec()!="YFS_FSR") continue;
+    for (int j(0);j<sblob->NOutP();++j) {
+      Particle *copy(sblob->OutParticle(j));
+      if (copy->Flav()==rad->Flav() &&
+          IsEqual(copy->Momentum(),rad->Momentum(),1.e-6)) {
+        sblob->DeleteOutParticle(copy);
+        break;
+      }
+    }
+  }
   return true;
 }
 
