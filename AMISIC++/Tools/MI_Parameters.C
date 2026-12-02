@@ -136,7 +136,7 @@ MI_Parameters::MI_Parameters() :
 
   m_flags[string("QuarkoniaOn")] 
     = s["QuarkoniaOn"].SetDefault(false).Get<bool>();
-  m_flags[string("UE_Trigger_only")] 
+  m_flags[string("TriggerSwitching")] 
     = s["TriggerSwitching"].SetDefault(false).Get<bool>();
     
 

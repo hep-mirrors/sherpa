@@ -184,15 +184,15 @@ operator()(const double & pt2,const std::array<double,2> & integrationPoints) {
   double x1, x2;
   m_integrator.GetKinematicsCache().clear();
   if(!IsMassiveKinematics()){
-    // if (!m_integrator.MakeKinematics(pt2, m_S, 0., integrationPoints)) {
-    //   return 0.;
-    // }
+    if (!m_integrator.MakeKinematics(pt2, m_S, 0., integrationPoints)) {
+      return 0.;
+    }
   
     x1 = m_integrator.X(0);
     x2 = m_integrator.X(1);
     CalcPDFs(x1,x2);
     if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
-        x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]){std::cout<<" oh oh \n"; return 0.;}}
+        x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]){return 0.;}}
   /////////////////////////////////////////////////////////////////////////
   // This is the sum over the matrix elements, grouped by parton content:
   // [x_1 f_i(x_1, mu^2) x_2 f(x_2, mu^2)]  [pi / shat^2] *

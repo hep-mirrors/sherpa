@@ -116,6 +116,7 @@ operator()(const double & pt2, const double & s, MI_Integrator & integrator,
   }
   else{
     // Note: this assumes that we have already made the kinematics
+    integrator.MakeKinematics(pt2, s, maxmass, integrationPoints);
     m_shat = integrator.SHat(); m_that = integrator.THat(); m_uhat = integrator.UHat();
     PreCalculate();
     pref = ( m_pref/sqr(m_shat) * Coupling() * SoftCorrection(m_that*m_uhat/m_shat) );
