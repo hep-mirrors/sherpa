@@ -1,6 +1,4 @@
 #include "ATOOLS/Phys/Weights.H"
-#include <set>
-#include <algorithm>
 #include "ATOOLS/Phys/Blob.H"
 
 #include <cmath>
@@ -609,39 +607,25 @@ void Weights_Map::MPI_Allreduce()
     }
 
     // At this point, the weights maps across all ranks have the same keys.
-    // Now every custom group gets the same names, in the same order, on all
-    // ranks: the union of the ranks' names (one missing on a rank is added
-    // there at its nominal, as Weights::operator[] does), Nominal first and
-    // the others sorted, since the final Allreduce sums entry by entry.
+    // Now we need to make sure that all custom weights have the same keys,
+    // too.
     for (auto& kv : *this) {
-      if (kv.second.Type() != Variations_Type::custom) continue;
-      Weights& w {kv.second};
-      const int max_names_size = mpi->Allmax(static_cast<int>(w.names.size()));
-      std::set<std::string> all_names;
-      for (int i {0}; i < max_names_size; ++i) {
-        const std::vector<std::string> gathered_names {
-            (i < w.names.size()) ? mpi->AllgatherStrings(w.names[i])
-                                 : mpi->AllgatherStrings("")};
-        for (const auto& name : gathered_names)
-          if (name != "") all_names.insert(name);
+      if (kv.second.Type() == Variations_Type::custom) {
+        const int weights_size {static_cast<int>(kv.second.Size())};
+        const int max_weights_size = mpi->Allmax(weights_size);
+        for (int i {0}; i < max_weights_size; ++i) {
+          // Get ith set of keys from all ranks.
+          std::vector<std::string> gathered_keys {
+              (i < kv.second.names.size())
+                  ? mpi->AllgatherStrings(kv.second.names[i])
+                  : mpi->AllgatherStrings("")};
+          // Now add missing entries.
+          for (int i{0}; i < n_ranks; ++i) {
+            if (gathered_keys[i] != "")
+              emplace(gathered_keys[i], Variations_Type::custom);
+          }
+        }
       }
-      for (const auto& name : all_names) w[name];
-      if (w.names.empty()) continue;
-      std::vector<size_t> order(w.names.size());
-      for (size_t i {0}; i < order.size(); ++i) order[i] = i;
-      std::sort(order.begin(), order.end(), [&w](size_t a, size_t b) {
-        if ((w.names[a] == "Nominal") != (w.names[b] == "Nominal"))
-          return w.names[a] == "Nominal";
-        return w.names[a] < w.names[b];
-      });
-      std::vector<std::string> names;
-      std::vector<double> weights;
-      for (const size_t i : order) {
-        names.push_back(w.names[i]);
-        weights.push_back(w.weights[i]);
-      }
-      w.names = names;
-      w.weights = weights;
     }
 
     // Finally, the structure of all weights maps is the same, so we can
