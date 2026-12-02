@@ -336,13 +336,8 @@ int ME_Generator_Base::ShiftMasses(Cluster_Amplitude *const ampl)
 }
 
 namespace {
-  /*
-    Whether the legs are already on their shells up to numerical noise: then
-    xi may have to sit just above one, which the mass mode 1 search in [0, 1]
-    alone cannot reach. After an MC@NLO emission off YFS-reduced beams the
-    legs carry masses off by up to ~1e-5 (relative), so x = 1 misses the
-    energy by up to a few 1e-8: 1e-6 still only admits noise, not kinematics.
-  */
+  // Legs on shell up to noise: xi may then sit just above one, out of reach of
+  // the [0, 1] search of mass mode 1. 1e-6 admits only noise, not kinematics.
   bool NearlyOnShell(ShiftMasses_Energy &etot, const double E)
   {
     return IsEqual(etot(1.0), E, 1.0e-6);

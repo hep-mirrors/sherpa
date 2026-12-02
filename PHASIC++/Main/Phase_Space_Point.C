@@ -130,8 +130,7 @@ void Phase_Space_Point::InitCuts(Process_Integrator *const process) {
       process->ISR()->SetFixedSprimeMax(sqr(s["INSTANTON_MAX_MASS"].Get<double>()));
     }
     if (m_yfsresonance) {
-      // the Breit-Wigner extends below the particle mass: s' down to the
-      // YFS minimum sqrt(s'), VMAX
+      // the Breit-Wigner extends below the mass: s' down to VMAX
       Settings& s = Settings::GetMainSettings();
       m_smin = sqr(s["YFS"]["VMAX"].Get<double>());
     }

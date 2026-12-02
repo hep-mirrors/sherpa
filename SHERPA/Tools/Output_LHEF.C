@@ -149,11 +149,9 @@ void Output_LHEF::Output(Blob_List* blobs)
   }
   m_outstream<<"'>"<<std::endl;
   Poincare cms(rpa->gen.PBeam(0)+rpa->gen.PBeam(1));
-  // YFS ISR: the signal blob starts from the reduced legs; write the
-  // full-energy leptons as incoming and the ISR photons as outgoing instead,
-  // so that the event conserves four-momentum with respect to the beams.
-  // YFS FSR (non-coloured final states): the signal blob ends at the pre-FSR
-  // legs; write the post-FSR legs and the FSR photons in their place.
+  // YFS ISR: write the full-energy leptons as incoming and the ISR photons as
+  // outgoing, so the event conserves four-momentum. YFS FSR: write the
+  // post-FSR legs and the FSR photons instead of the pre-FSR legs.
   Blob *isr(blobs->FindFirst(btp::YFS_Initial));
   Blob *fsr(NULL);
   for (Blob_List::const_iterator blit=blobs->begin();blit!=blobs->end();++blit)
@@ -165,8 +163,7 @@ void Output_LHEF::Output(Blob_List* blobs)
     if ((*blit)->Type()==ATOOLS::btp::Signal_Process) {
       Blob *in(isr?isr:*blit);
       //LHE event information
-      // the legs that radiated are replaced by the FSR blob's outgoing ones;
-      // the ISR blob's outgoing particles are its photons
+      // the legs that radiated are replaced by the FSR blob's outgoing ones
       Particle_Vector outs;
       for (int i=0;i<(*blit)->NOutP();i++)
 	if (!fsr || (*blit)->OutParticle(i)->DecayBlob()!=fsr)

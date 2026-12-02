@@ -65,10 +65,8 @@ MEPS_Scale_Setter::MEPS_Scale_Setter
   if (s_allowuo) m_reqkfac="CCFM";
   m_scale.resize(2*stp::size);
   std::string tag(args.m_scale), core(s_core), uoscale(s_uoscale);
-  // an NLO process for the coupling prescription only when it is NLO in QCD
-  // (NLO_Order with a QCD entry, which every QCD NLO setup has): YFS tags its
-  // processes with an NLO type for the QED corrections, with or without an
-  // NLO_Order, and those must keep the LO (CKKW) alpha_s scales
+  // NLO coupling prescription only for QCD NLO: YFS tags its processes with an
+  // NLO type too, and those keep the LO (CKKW) alpha_s scales
   const std::vector<double> &nlocpl(p_proc->Info().m_fi.m_nlocpl);
   const bool qcdnlo(!nlocpl.empty() && nlocpl[0] > 0.);
   m_nproc=!(p_proc->Info().m_fi.NLOType()==nlo_type::lo) && qcdnlo;

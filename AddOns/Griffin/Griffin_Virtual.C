@@ -18,12 +18,8 @@ Griffin::Griffin_Virtual::Griffin_Virtual(const Process_Info& pi,
   Virtual_ME2_Base(pi, flavs), m_process(proc), m_higherorder(higherorder)
 {
   m_mode=1;
-  /*
-     GRIFFIN's helicity sum X of   DiffXSecTerm is dsigma/dcos(theta) = N_c s X/(32 pi) (GRIFFIN
-    examples/test_ap2.cc, N_c = 3 for d dbar), and Sherpa's squared ME has
-    dsigma/dcos(theta) = |M|^2/(32 pi s), so |M|^2 = N_c s^2 X. 
-    The default normalisation is 1/pi, so the |M|^2 that Griffin_Virtual
-  */
+  // GRIFFIN's dsigma/dcos(theta) = N_c s X/(32 pi) with X its helicity sum, Sherpa's
+  // is |M|^2/(32 pi s), so |M|^2 = N_c s^2 X (N_c = 3 for quarks)
   const bool fix(ATOOLS::Settings::GetMainSettings()["GRIFFIN"]["FIX_NORMALISATION"]
                  .SetDefault(false).Get<bool>());
   const double nc(flavs.size() > 2 && flavs[2].Strong() ? 3. : 1.);

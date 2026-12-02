@@ -61,8 +61,7 @@ YFS_Process::~YFS_Process() {
   if (p_realrealproc) delete p_realrealproc;
   if (p_realvirtproc) delete p_realvirtproc;
   if (p_vv) delete p_vv;
-  // ME providers for this process's YFS corrections; the shared NLO_Base only
-  // borrows them, so they are released here.
+  // the shared NLO_Base only borrows these providers
   if (p_yfsvirt) delete p_yfsvirt;
   if (p_yfsreal) delete p_yfsreal;
   if (p_yfsrealvirt) delete p_yfsrealvirt;
@@ -72,9 +71,7 @@ YFS_Process::~YFS_Process() {
   for (size_t n(0); n < m_realnprocs.size(); ++n)
     if (m_realnprocs[n]) delete m_realnprocs[n];
   if (p_yfsvv) delete p_yfsvv;
-  // p_yfs is NOT deleted: every process is handed the one handler owned by
-  // Initialization_Handler, so deleting it here was a double free as soon as
-  // there was more than one process.
+  // p_yfs is not deleted: the one handler is owned by Initialization_Handler
   if (p_apmap) delete p_apmap;
 }
 
@@ -94,12 +91,9 @@ namespace {
     return procs;
   }
 
-  /*
-    The flavours of the 2 -> 2 Born under a final state with QCD partons: the
-    beams and the one quark pair, with the gluons dropped. Empty when there is
-    nothing to drop. More than one quark pair has no unique underlying Born
-    without a clustering history: refused.
-  */
+  // Flavours of the 2 -> 2 Born under a QCD-parton final state: beams and the
+  // one quark pair. Empty when nothing to drop, more than one quark pair is
+  // refused (no unique Born without a clustering history).
   ATOOLS::Flavour_Vector UnderlyingBornFlavours(const ATOOLS::Flavour_Vector &fl)
   {
     ATOOLS::Flavour_Vector born(fl.begin(), fl.begin() + 2);
@@ -151,13 +145,9 @@ void YFS_Process::Init(const Process_Info &pi,
   }
   m_name = GenerateName(ypi.m_ii, ypi.m_fi);
   Process_Base::Init(ypi, beam, isr, yfs);
-  // The Born process is always constructed -- the phase space is generated
-  // from it. But when 'B' is absent from NLO_Part the Born must not enter the
-  // YFS weight: that happens when an additional process with explicit extra
-  // photons is added to supply RR/RV, where this process's Born is already
-  // counted as the real correction of the Born-level process.
-  // NB nlo_type::lo is 0, so a plain LO process (no NLO_Part given) has no
-  // 'B' bit set either -- it must not be caught here.
+  // The Born process is always built (phase space), but without 'B' in NLO_Part
+  // it must not enter the YFS weight (extra-photon process supplying RR/RV).
+  // nlo_type::lo is 0, so a plain LO process must not be caught here.
   m_noborn = pi.m_fi.m_nlotype != nlo_type::lo && !pi.Has(nlo_type::born);
   p_bornproc = InitProcess(ypi, nlo_type::born, false);
   p_yfs->SetNLOType(nlo_type::born);
@@ -168,14 +158,11 @@ void YFS_Process::Init(const Process_Info &pi,
       rpi.m_maxcpl[i] += rpi.m_fi.m_nlocpl[i];
     }
     // electron-ion running: the real photon couples to the lepton line only
-    // (QED on the lepton line, no quark-line or interference pieces)
     rpi.m_fi.m_ps.push_back(Subprocess_Info(p_yfs->LeptonHadron() ? kf_ISR_photon
                                                                 : kf_photon, "", ""));
     p_realproc = InitProcess(rpi, nlo_type::real, false);
     // The real correction evaluates one partonic subprocess, which
-    // YFS_Handler::SetChannelFlavours picks per channel, but only with ISR
-    // (see there); the final-state masses enter the photon phase space
-    // otherwise.
+    // YFS_Handler::SetChannelFlavours picks per channel only with ISR
     if (p_realproc->IsGroup() && p_realproc->Size() > 1 &&
         p_yfs->Mode() != YFS::yfsmode::isr && !p_yfs->LeptonHadron())
       THROW(not_implemented, "YFS real corrections with a container final "
@@ -190,34 +177,24 @@ void YFS_Process::Init(const Process_Info &pi,
   }
   if (pi.Has(nlo_type::loop)) {
     vpi.m_fi.SetNLOType(nlo_type::loop);
-    // Process_Base::Init(vpi, beam, isr, yfs);
     p_virtproc = InitProcess(vpi, nlo_type::loop, false);
     p_virtproc->FillProcessMap(p_apmap);
-    // p_virtproc->p_mapproc=NULL
     p_virtproc->SetParent(this);
     p_virtproc->SetLookUp(false);
-    // "Internal" is the Process_Info default, i.e. no Loop_Generator in the
-    // card; anything else is a real external provider the user asked for.
+    // "Internal" is the default, anything else is an external provider
     const bool extloop(vpi.m_loopgenerator != "" &&
                        vpi.m_loopgenerator != "Internal");
-    /*
-      A single-emitter YFS: MODE builds only that side's dipoles (in ISR mode
-      YFS_Handler::CalculateFSR returns before MakeDipoles: no FF, no IF), so
-      the virtual subtraction removes only that side's IR structure, while an
-      external provider's one-loop amplitude has both vertices and the
-      initial-final boxes. Refused: the O(alpha) virtual would carry
-      unsubtracted final- (or initial-) state pieces. ACRAIC's own virtual
-      (ACRAIC_Virtual: acraic, no Loop_Generator) follows the mode.
-    */
-    // only when the switched-off side is charged: MODE ISR is the right
-    // physics for a neutral final state (nu nu, gamma gamma, H nu nu)
+    // A single-emitter YFS MODE subtracts only that side's IR structure, while an
+    // external provider's one-loop amplitude has both vertices and the IF boxes:
+    // refused, as the virtual would carry unsubtracted pieces. ACRAIC's own
+    // virtual follows the mode.
+    // only when the switched-off side is charged (MODE ISR is right for neutral final states)
     const Flavour_Vector vfl(vpi.ExtractFlavours());
     const size_t vnin(vpi.m_ii.NExternal());
     bool chargedin(false), chargedout(false);
     for (size_t i(0); i < vfl.size(); ++i)
       if (vfl[i].Charge() != 0.) (i < vnin ? chargedin : chargedout) = true;
-    // Loop_Generator ISR (EXTRA_XS/NLO/ISRVirtual.C) is the initial-state vertex
-    // only, which is what MODE ISR subtracts
+    // Loop_Generator ISR is the initial-state vertex only, which MODE ISR subtracts
     const bool fullloop(extloop && vpi.m_loopgenerator != "ISR");
     if (fullloop && ((p_yfs->Mode() == YFS::yfsmode::isr && chargedout) ||
                      (p_yfs->Mode() == YFS::yfsmode::fsr && chargedin)))
@@ -272,17 +249,8 @@ void YFS_Process::Init(const Process_Info &pi,
     p_yfsrealreal->SetProc(p_realrealproc);
     p_yfs->SetNLOType(nlo_type::realreal);
 
-    /*
-      Everything above the double real, built by the SAME recipe with a
-      different number of photon legs. There is deliberately no new nlo_type
-      bit: nlo_type::realreal already means "fixed-order real corrections
-      beyond one photon", and how far beyond is a YFS question, answered by
-      YFS: NLO_MAX_PHOTONS (default 2, i.e. nothing new is built unless asked).
-
-      Comix supplies these matrix elements - measured, e+e- -> mu-mu+ 3gamma
-      builds and integrates - so the ceiling here is cost and numerical
-      conditioning, not availability.
-    */
+    // Higher photon multiplicities by the same recipe, up to YFS: NLO_MAX_PHOTONS.
+    // No new nlo_type bit: realreal already means beyond one photon.
     // ACRAIC: TREE_BETA_MAX can ask for more than YFS.NLO's R_n uses
     const size_t nmax(YFS::NLO_Base::RequestedMaxProviderPhotons());
     m_yfsrealn.resize(nmax+1, NULL);
@@ -310,13 +278,8 @@ void YFS_Process::Init(const Process_Info &pi,
     }
   }
   if (pi.Has(nlo_type::rvirt)) {
-    /*
-      ACRAIC: LOOP_BETA_MAX >= 2: the one-loop amplitude with n real photons,
-      by the same recipe (RealVirtual takes the photons from the
-      Process_Info and adds the loop order itself). Its process is for the
-      NLO cuts only; the value comes from RV_Generator (Recola in practice:
-      OpenLoops has no e+e- -> f fbar gamma gamma loop library).
-    */
+    // ACRAIC LOOP_BETA_MAX >= 2: the one-loop amplitude with n real photons.
+    // Its process is for the NLO cuts only, the value comes from RV_Generator.
     const size_t nl(YFS::NLO_Base::RequestedMaxLoopPhotons());
     m_yfsrealvirtn.resize(nl+1, NULL);
     m_realvirtnprocs.resize(nl+1, NULL);
@@ -328,10 +291,8 @@ void YFS_Process::Init(const Process_Info &pi,
       }
       for (size_t j(0); j < n; ++j)
         npi.m_fi.m_ps.push_back(Subprocess_Info(kf_photon, "", ""));
-      // the cuts process: the n-photon tree the double real (n = 2) or the
-      // real-n providers (n >= 3) already built, so that no new process is
-      // initialised - a new Comix process consumes random numbers and moved
-      // every later event (LOOP_BETA_MAX 2 vs 1 not bit-identical, 2026-10-10)
+      // the cuts process reuses the n-photon tree already built: a new Comix
+      // process consumes random numbers and shifts every later event
       Process_Base *proc(n == 2 ? p_realrealproc
                          : (n < m_realnprocs.size() ? m_realnprocs[n] : NULL));
       const bool own(proc == NULL);
@@ -354,9 +315,8 @@ void YFS_Process::Init(const Process_Info &pi,
       vvpi.m_maxacpl[i] += vvpi.m_fi.m_nlocpl[i]+vvpi.m_fi.m_nlocpl[i];
       vvpi.m_mincpl[i] += vvpi.m_fi.m_nlocpl[i]+vvpi.m_fi.m_nlocpl[i];
     }
-    // no process of its own: the double virtual lives on the Born
-    // kinematics, so the Born process supplies the cuts (a separate Comix
-    // process of type vv at the doubled couplings does not exist)
+    // no process of its own: the double virtual lives on the Born kinematics,
+    // so the Born process supplies the cuts
     p_yfsvv = new YFS::VirtualVirtual(vvpi);
     p_yfsvv->SetProc(p_bornproc);
   }
@@ -365,10 +325,8 @@ void YFS_Process::Init(const Process_Info &pi,
   YFSProcesses()[FlavourKey(Flavours())] = this;
   if (p_yfs->UseACRAIC() && p_yfs->Mode() == YFS::yfsmode::isr)
     m_underlyingflavs = UnderlyingBornFlavours(Flavours());
-  // The handler is shared with every other process, so hand it this process's
-  // providers now and again whenever this process becomes the selected one.
-  // The underlying Born may not be set up yet: it is looked up on first use.
-  // the shared handler's NLO type is this process's from here on (ActivateProviders)
+  // The handler is shared: hand it this process's providers now and whenever it
+  // is selected. The underlying Born may not exist yet, it is looked up on first use.
   m_yfsnlotype = p_yfs->NLOType();
   ActivateProviders();
   p_yfs->NoteProcessParts();
@@ -379,13 +337,10 @@ void YFS_Process::Init(const Process_Info &pi,
 
 void YFS_Process::MakeActive()
 {
-  // Everything the shared YFS_Handler holds that is process specific is
-  // (re)pointed here: the flavours/particles and the NLO ME providers. Keep
-  // these two in step -- a handler carrying one process's flavours and
-  // another's loop ME is how the multi-process breakage showed up.
-  // The providers and groups go first: setting the flavours points ACRAIC and
-  // the real providers at this process's channel inside them, and with
-  // several process blocks the handler still holds the previous block's.
+  // Everything process specific in the shared YFS_Handler (flavours, particles,
+  // NLO ME providers) is repointed here and must stay in step. Providers go
+  // first: setting the flavours points ACRAIC and the real providers at this
+  // process's channel inside them.
   p_yfs->SetUnderlyingBorn(UnderlyingBorn());
   ActivateProviders();
   p_yfs->resetparticles();
@@ -401,27 +356,22 @@ void YFS_Process::ActivateProviders()
     p_yfs->EnsureNLO()->SetRealProvider(n, m_yfsrealn[n]);
   for (size_t n(2); n < m_yfsrealvirtn.size(); ++n)
     p_yfs->EnsureNLO()->SetRealVirtualProvider(n, m_yfsrealvirtn[n]);
-  // Processes whose Comix amplitudes ACRAIC can use instead of hand-coding the
-  // spin structure (see Acraic_Base::ComixBornAmplitude).
+  // processes whose Comix amplitudes ACRAIC uses (see Acraic_Base::ComixBornAmplitude)
   p_yfs->SetAcraicProcs(p_bornproc, p_realproc);
   p_yfs->SetNoBorn(m_noborn);
 }
 
 double YFS_Process::BornXS(const Vec4D_Vector &p, const Flavour_Vector &fl)
 {
-  // As the underlying Born of another process this one never sees its own
-  // events, so its selectors are run here: Comix evaluates nothing (and
-  // ACRAIC's Born spin amplitudes would be stale) while their result is false.
+  // As an underlying Born this process never sees its own events, so run its
+  // selectors here: Comix evaluates nothing while they fail
   Process_Base *born(BornChannel(p_bornproc, fl));
   if (!born->Trigger(p)) return 0.;
   return born->Get<Single_Process>()->Partonic(p, Variations_Mode::nominal_only);
 }
 
-/*
-  The member of the Born group proc with the flavours fl (the final state as
-  a set): a container process (e.g. 93 93) is a group of partonic channels.
-  A single process is returned as it is.
-*/
+// The member of the Born group with flavours fl (final state as a set): a
+// container process (e.g. 93 93) is a group of partonic channels
 Process_Base *YFS_Process::BornChannel(Process_Base *proc, const Flavour_Vector &fl)
 {
   if (!proc->IsGroup()) return proc;
@@ -467,10 +417,7 @@ Process_Base* YFS_Process::InitProcess
 {
   Process_Info cpi(pi);
   cpi.m_fi.SetNLOType(nlotype);
-  /*
-    Every process YFS builds gets the YFS Comix currents
-    (METOOLS/Currents/YFS_Stable_Current.H).
-  */
+  // the YFS Comix currents (METOOLS/Currents/YFS_Stable_Current.H)
   cpi.m_special+=" YFS";
   Process_Base* proc = m_gens.InitializeProcess(cpi, false);
   if (!proc)
@@ -499,9 +446,8 @@ bool YFS_Process::CalculateTotalXSec(const std::string &resultpath,
   msg_Info() << METHOD << "(): Calculate xs for '"
              << m_name <<  std::endl;
   double totalxsborn(psh->Integrate() / rpa->Picobarn());
-  // With YFS: Integrate_NLO false (default) CalculateBeta() returns at once
-  // while integrating, so the number above is crude x e^Y (the YFS.LO level):
-  // no ACRAIC or YFS.NLO correction. Say so next to it.
+  // Integrate_NLO false: CalculateBeta() returns at once while integrating, so
+  // the number above is the crude YFS.LO level
   if (p_yfs && p_yfs->Mode() != YFS::yfsmode::off && !p_yfs->IntegrateNLO())
     msg_Info()<<METHOD<<"(): YFS: this integrated cross section is the crude "
               <<"YFS level (crude x e^Y) without the ACRAIC / YFS.NLO "
@@ -570,16 +516,9 @@ Cluster_Amplitude *YFS_Process::CreateAmplitude(const NLO_subevt *sub) const
 
 
 
-/*
-  The share of the group's event weight that the selected channel carries:
-  its part of the nominal, Last(channel)/Last(group). An event the nominal
-  vetoes (MEPS: a jet resolved between Q_cut x 0.5 and Q_cut) has a zero
-  nominal but non-zero variation columns (QCUT0.5). Its nominal share is
-  undefined, and setting it to zero erased those columns; the channel's
-  selection probability is used instead. Any share that sums to one over
-  the channels keeps every column unbiased, as the Matrix_Element_Handler
-  divides by the selection probability.
-*/
+// Share of the group's weight carried by the selected channel, Last(channel)/Last(group).
+// For a vetoed nominal (MEPS: Q_cut x 0.5 variation) it is undefined, so the
+// selection probability is used: any shares summing to one keep every column unbiased.
 double YFS_Process::ChannelShare(Process_Base *group, Process_Base *channel,
                                  const double selprob) const
 {
@@ -589,29 +528,12 @@ double YFS_Process::ChannelShare(Process_Base *group, Process_Base *channel,
 
 void YFS_Process::SelectBornChannel(Weight_Info *winfo, const int wmode)
 {
-  /*
-    The Born group is integrated as a whole, so Process_Group::OneEvent never
-    picks a partonic channel, and the shower interface and the event blob need
-    a Single_Process with the right flavours and colours. Pick one here the
-    way Process_Group::OneEvent does: with probability SelectionWeight(child) /
-    sum of them, the children's integrators being filled from the group's
-    points by Process_Integrator::AddPoint. The event then carries the child's
-    share of the group weight, Last(child)/Last(group), and the
-    Matrix_Element_Handler divides by the child's selection weight as for any
-    group, which together reproduces the group sum on average.
-
-    YFS: CHANNEL_SELECTION picks the child:
-      point_weight (default): with probability |Last(child)| / sum |Last| at
-        this phase-space point, the event carrying Last(child)/Last(group) / p
-        and SelectionWeight(leaf)/SelectionWeight(this process), which undoes
-        the Matrix_Element_Handler's division by the leaf's selection weight.
-        All children are evaluated at the point anyway, so the choice adds no
-        variance. A child whose integrated cross section is near zero or
-        negative (fitted charm at a frozen low PDF scale in e p) is otherwise
-        starved of events while being sizeable where the analysis looks.
-      selection_weight: as Process_Group::OneEvent, with probability
-        SelectionWeight(child) / sum of them.
-  */
+  // The Born group is integrated as a whole, so pick a partonic channel here as
+  // Process_Group::OneEvent does. The event carries the child's share of the
+  // group weight, as the Matrix_Element_Handler divides by its selection weight.
+  // CHANNEL_SELECTION point_weight picks with probability |Last(child)| / sum |Last|
+  // at this point (adds no variance, does not starve children with a near zero
+  // or negative integrated cross section), selection_weight as Process_Group::OneEvent.
   enum class channel_selection { point_weight, selection_weight };
   static const channel_selection chsel(
     Settings::GetMainSettings()["YFS"]["CHANNEL_SELECTION"]
@@ -666,13 +588,9 @@ void YFS_Process::SelectBornChannel(Weight_Info *winfo, const int wmode)
   p_bornproc->SetSelected(sel);
   const Vec4D_Vector &p(p_bornproc->Integrator()->Momenta());
   sel->Integrator()->SetMomenta(p);
-  /*
-    Single_Process::Cluster takes the amplitude of the channel's scale
-    setter, which processes mapped onto each other share and which last saw
-    whichever channel the group evaluated last, or an ACRAIC partition point.
-    Recompute it here for this channel at the event, as evaluating the
-    selected channel would in Process_Group::OneEvent.
-  */
+  // Single_Process::Cluster takes the scale setter's amplitude, shared by mapped
+  // processes and last set by another channel or an ACRAIC partition point:
+  // recompute it for this channel
   Scale_Setter_Base *scale(sel->ScaleSetter(1));
   if (scale) {
     Process_Base *owner(scale->Process());

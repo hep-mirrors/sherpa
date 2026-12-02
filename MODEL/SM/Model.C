@@ -65,9 +65,8 @@ Standard_Model::Standard_Model() :
 
 namespace {
 
-  //! BEAMS is a charged lepton and a hadron or nucleus (read from the
-  //! settings: the model is set up before the beams; the defaults are
-  //! Beam_Parameters::RegisterDefaultBeams')
+  //! BEAMS is a charged lepton and a hadron or nucleus, read from the settings
+  //! since the model is set up before the beams
   bool LeptonHadronBeams()
   {
     Settings &s(Settings::GetMainSettings());
@@ -100,12 +99,9 @@ void Standard_Model::ParticleInit()
   AddParticle(kf_nutau,.0,.0,.0,0,0,1,0,1,1,0,"vtau","vtaub", "\\nu_{\\tau}", "\\bar{\\nu}_{\\tau}");
   AddParticle(kf_gluon,.0,.0,.0,0,8,2,-1,1,1,0,"G","G", "G", "G");
   AddParticle(kf_photon,.0,.0,.0,0,0,2,-1,1,1,0,"P","P","\\gamma","\\gamma");
-  /*
-    Couples to the charged leptons only (see Flavour_Tags.H). On only for a
-    lepton beam on a hadron beam, where it is the external photon of the
-    lepton-line real: elsewhere it would also be exchanged between leptons,
-    a second photon propagator in e.g. e+e- -> mu+mu-.
-  */
+  // Couples to the charged leptons only, and is on only for lepton-hadron beams
+  // where it is the external photon of the lepton-line real, else it would be
+  // a second photon propagator between leptons
   AddParticle(kf_ISR_photon,.0,.0,.0,0,0,2,-1,LeptonHadronBeams(),1,0,
               "ISRPhoton","ISRPhoton","\\gamma_{\\ell}","\\gamma_{\\ell}");
   AddParticle(kf_Z,91.1876,.0,2.4952,0,0,2,-1,1,0,1,"Z","Z","Z","Z");
@@ -480,7 +476,7 @@ void Standard_Model::InitQEDVertices()
       m_v.back().Lorentz.push_back("FFV");
       m_v.back().cpl.push_back(cpl*Q);
       m_v.back().order[1]=1;
-      // the lepton-line photon: the same vertex, charged leptons only
+      // the lepton-line photon couples as the photon
       if (i > 10 && Flavour(kf_ISR_photon).IsOn()) {
         m_v.push_back(Single_Vertex());
         m_v.back().AddParticle(flav.Bar());

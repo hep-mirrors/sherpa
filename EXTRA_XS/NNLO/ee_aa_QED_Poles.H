@@ -32,10 +32,10 @@ namespace EXTRAXS {
     //! m(eps) = <M0|M1>/T(eps), complex, eps^-2 .. eps^2 (agt)
     void OneLoopSeries(double x, std::complex<double> m[5]);
     //! massless photonic two loop, per T(eps), eps^-4 .. eps^0 (agt):
-    //! n02 = (P02 + Fin02)/T, n11 = (P11 + Fin11)/T; m1 = 2 Re m, eps^-2 .. eps^2
+    //! n02 = (P02 + Fin02)/T, n11 = (P11 + Fin11)/T, m1 = 2 Re m, eps^-2 .. eps^2
     void MasslessSeries(double x, double n02[5], double n11[5], double m1[5]);
     //! massified one loop m1m (eps^-1 .. eps^1) and two loop m2m (eps^-2 .. eps^0),
-    //! L = ln(s/m^2) (mu^2 = s); ol = true: OpenLoops/Sherpa normalisation
+    //! L = ln(s/m^2) (mu^2 = s), ol = true: OpenLoops/Sherpa normalisation
     void MassiveSeries(double x, double L, double m1m[3], double m2m[3], bool ol = false);
   }
 }

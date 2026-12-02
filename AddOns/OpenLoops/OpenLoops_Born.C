@@ -57,7 +57,6 @@ operator()(const External_ME_Args &args) const
 {
   if (!args.m_source.empty() && args.m_source != "OpenLoops")
     return NULL;
-  // YFS: VIRTUAL_MASSIFICATION makes these species massless in OpenLoops
   for (const Flavour_Vector *fv : {&args.m_inflavs, &args.m_outflavs})
     for (const Flavour &f : *fv)
       if (Virtual_ME2_Base::MasslessLoopSpecies().count(f.Kfcode())) {

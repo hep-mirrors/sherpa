@@ -73,9 +73,7 @@ Signal_Process_FS_QED_Correction::Signal_Process_FS_QED_Correction(
   // require some tweaks - A.Price
   const YFS::yfsmode::code yfsmode(p_mehandler->GetYFS()->Mode());
   if (yfsmode != YFS::yfsmode::off) m_on = false;
-  // Report who is actually doing the photon radiation. Switching Photons++ off
-  // above sets m_on = false, so without this the run summary says "None"
-  // precisely when YFS IS radiating - which reads as no QED at all.
+  // m_on = false above would make the run summary say "None" while YFS radiates
   switch (yfsmode) {
   case YFS::yfsmode::isr:    m_name += " YFS(ISR)";     break;
   case YFS::yfsmode::fsr:    m_name += " YFS(FSR)";     break;

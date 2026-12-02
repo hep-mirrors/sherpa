@@ -7,10 +7,8 @@
 
 namespace METOOLS {
 
-  /*!
-    Dot product of two momenta whose virtualities are known exactly.
-    Vec4::LCDot forms p- = p[0]-p[3] by subtraction. 
-  */
+  // Dot product from exactly known virtualities: p- = p[0]-p[3] cancels
+  // when formed by subtraction, as Vec4::LCDot does.
   inline ATOOLS::DDouble YFSExactLCDot(const ATOOLS::Vec4<ATOOLS::DDouble> &p,
                                        const ATOOLS::DDouble &p2,
                                        const ATOOLS::Vec4<ATOOLS::DDouble> &q,
@@ -20,7 +18,7 @@ namespace METOOLS {
     const DD ptt(p[1]*p[1]+p[2]*p[2]), qtt(q[1]*q[1]+q[2]*q[2]);
     DD pp(p[0]+p[3]), pm(p[0]-p[3]);
     DD qp(q[0]+q[3]), qm(q[0]-q[3]);
-    // recover whichever component cancelled, from the one that did not
+    // rebuild the cancelling component from p^2
     if (abs(pp)>abs(pm)) { if (pp!=DD(0.0)) pm=(p2+ptt)/pp; }
     else                 { if (pm!=DD(0.0)) pp=(p2+ptt)/pm; }
     if (abs(qp)>abs(qm)) { if (qp!=DD(0.0)) qm=(q2+qtt)/qp; }
@@ -28,41 +26,29 @@ namespace METOOLS {
     return DD(0.5)*(pp*qm+pm*qp)-p[1]*q[1]-p[2]*q[2];
   }
 
-  /*!
-    The YFS part of a "Y" current: its double-double momentum and
-    virtuality,
-  */
   class YFS_Stable_Current {
   public:
     typedef ATOOLS::DDouble DD;
   protected:
-    // double-double shadow of the current's m_p, and its virtuality
     ATOOLS::Vec4<DD> m_ph;
     DD m_p2;
-    // externally supplied wide momentum (Amplitude's joint on-shell and
-    // conserving projection), wins over the per-leg reconstruction
+    // projected wide momentum from Amplitude, wins over per-leg reconstruction
     ATOOLS::Vec4<DD> m_phx;
     bool m_hasphx=false;
-    // the YFS parts of the sub-currents of the first vertex, cached
     std::vector<const YFS_Stable_Current*> m_subs;
     bool m_subsset=false;
-    // the pole at a fixed scale instead of p^2, <= 0 for none
+    // pole at a fixed scale instead of p^2, <= 0 for none
     double m_p2prop=-1.0;
-    // the pole at (p + d)^2, p this current's all-outgoing momentum
+    // pole at (p + d)^2, p the all-outgoing momentum
     ATOOLS::Vec4D m_pshift;
     bool m_haveshift=false;
-    /*
-      ACRAIC: RESONANCE_EXPONENTIATION. With a non-zero coefficient a the
-      propagator of this (resonant) current is multiplied by
-      exp(a ln((M~^2 - q^2)/M~^2)), M~^2 = M^2 - i M Gamma, q^2 the momentum
-      its pole sits at, or by the linear 1 + a ln(...) (the O(alpha) part).
-    */
+    // propagator times exp(a ln((M~^2 - q^2)/M~^2)), M~^2 = M^2 - i M Gamma,
+    // or the linear 1 + a ln(...) if m_reslinear
     double m_resexp=0.;
     bool m_reslinear=false;
-    // YFS: IFI false. A vetoed line's propagator is zero.
+    // a vetoed line has zero propagator
     bool m_propveto=false;
 
-    //! the wide momentum of an external current of momentum p
     void SetPWide(const ATOOLS::Vec4D &p)
     {
       if (m_hasphx) { m_ph=m_phx; return; }
@@ -72,12 +58,10 @@ namespace METOOLS {
       else                 { if (pm!=DD(0.0)) pp=(m_p2+pt2)/pm; }
       m_ph=ATOOLS::Vec4<DD>(DD(0.5)*(pp+pm),DD(p[1]),DD(p[2]),DD(0.5)*(pp-pm));
     }
-    //! an external current of momentum p and mass m
     void SetExternal(const ATOOLS::Vec4D &p,const double &m)
     { m_p2=DD(m*m); SetPWide(p); }
 
-    //! Current::SumMomenta: p from the sub-currents js, its virtuality as
-    //! sum p_i^2 + 2 sum p_i.p_j, narrowed to double once, at the end
+    // virtuality as sum p_i^2 + 2 sum p_i.p_j, narrowed to double once at the end
     void SumWideMomenta(const Current_Vector &js,ATOOLS::Vec4D &p)
     {
       if (!m_subsset) {
@@ -91,7 +75,6 @@ namespace METOOLS {
       for (size_t i(0);i<js.size();++i) {
         if (m_subs[i]) { ph[i]=m_subs[i]->m_ph; p2[i]=m_subs[i]->m_p2; }
         else {
-          // a current without YFS part: its double momentum
           const ATOOLS::Vec4D q(js[i]->P());
           ph[i]=ATOOLS::Vec4<DD>(DD(q[0]),DD(q[1]),DD(q[2]),DD(q[3]));
           p2[i]=DD(q.Abs2());

@@ -12,9 +12,7 @@ namespace REMNANTS {
     FlavourList     m_constituents;
     PDF::PDF_Base * p_pdfbase;
     YFS::YFS_Handler * p_yfs;
-    // The lepton of a whole-beam extraction: it enters the hard process with
-    // exactly the beam momentum (YFS, no ISR photon on this side), which
-    // Remnant_Base::Extract accepts without putting it in m_extracted.
+    // The lepton of a whole-beam extraction (no ISR photon), not put in m_extracted
     ATOOLS::Particle * p_wholebeam = nullptr;
   public:
     Electron_Remnant(PDF::PDF_Base * pdf,const unsigned int & beam,

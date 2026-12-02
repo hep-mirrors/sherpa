@@ -314,11 +314,6 @@ PrintInfo(std::ostream &str,const size_t width) const
 
 namespace METOOLS {
 
-  /*!
-    The fermion current of the YFS processes (YFS_Stable_Current.H): spinors
-    from the projected double-double momentum, the propagator from the
-    double-double p^2, and a shifted line at (p + d).
-  */
   template <typename SType>
   class CF_YFS: public CF<SType>, public YFS_Stable_Current {
   public:
@@ -384,17 +379,15 @@ namespace METOOLS {
       DD p2(m_p2);
       ATOOLS::Vec4<DD> ph(m_ph);
       bool sh(m_haveshift);
-      // with a shift the whole momentum of the line is (p + d), numerator
-      // and pole alike
+      // with a shift the line momentum is (p + d) in numerator and pole
       const ATOOLS::Vec4D ps(this->m_p+m_pshift);
       SComplex prop(M_I/((sh?SComplex(SType(ps.Abs2())):SComplex(SType(p2)))
                          -this->m_cmass2));
       if (this->m_osd) prop=SComplex(M_I);
-      // a vetoed line (Process_Base::VetoEntry), as in the vector and scalar currents
       if (m_propveto) prop=SComplex(SType(0.0));
       const DD hpp(sh?DD(ps[0]+ps[r3]):ph[0]+ph[r3]);
       const DD hpm(sh?DD(ps[0]-ps[r3]):ph[0]-ph[r3]);
-      // braces, not parens: SComplex pp(SType(x)) parses as a function declaration
+      // braces avoid the most vexing parse
       const SType tr1(sh?SType(ps[r1]):SType(ph[r1]));
       const SType tr2(sh?SType(ps[r2]):SType(ph[r2]));
       SComplex pp{SType(hpp)}, pm{SType(hpm)};

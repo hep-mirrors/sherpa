@@ -63,8 +63,7 @@ namespace OpenLoops {
     static int         s_ass_ew;
     static std::map<std::string, std::string> s_evgen_params;
     static photon_scheme s_photon_scheme;
-    //! OL_RV_PHOTON_SCHEME: photon scheme for real-virtual (nlo_type::rvirt)
-    //! registrations only; Default keeps OL_PHOTON_SCHEME
+    //! OL_RV_PHOTON_SCHEME: photon scheme for nlo_type::rvirt only
     static photon_scheme s_rv_photon_scheme;
 
     void RegisterDefaults() const;

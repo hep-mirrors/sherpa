@@ -1,6 +1,4 @@
-// The FSR set of the spacelike lepton dipole in electron-ion running
-// (YFS/Main/Spacelike_FSR.H): the YFS3 photon scaling, its Jacobian against a
-// numerical determinant, and the e' - X recoil map.
+// FSR set of the spacelike lepton dipole (YFS/Main/Spacelike_FSR.H): photon scaling, Jacobian, recoil map.
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
@@ -26,7 +24,6 @@ namespace {
                  E * std::sin(th) * std::sin(ph), E * std::cos(th));
   }
 
-  // determinant by Gaussian elimination with partial pivoting
   double Det(std::vector<std::vector<double>> a)
   {
     const size_t n(a.size());
@@ -46,7 +43,6 @@ namespace {
     return det;
   }
 
-  // the photons as 3-vectors, energies from |k|
   Vec4D_Vector FromSpatial(const std::vector<double> &x)
   {
     Vec4D_Vector y;
@@ -58,7 +54,6 @@ namespace {
     return y;
   }
 
-  // a DIS-like final state: e' and X, X either one quark or two partons
   void FinalState(bool twopartons, Vec4D &pout, Vec4D_Vector &hadrons)
   {
     pout = Vec4D(20., 0., 0., 0.);
@@ -159,7 +154,6 @@ TEST_CASE("Spacelike FSR: generated events", "[YFS][Spacelike_FSR]") {
       CHECK(std::isfinite(r.weight));
       CHECK(r.weight > 0.);
       if (r.photons.empty()) {
-        // no photon: e' and X are unchanged
         for (int mu(0); mu < 4; ++mu)
           CHECK_THAT(r.pout[mu], WithinAbs(pout[mu], 1e-9 * Q[0]));
       }
@@ -202,7 +196,6 @@ TEST_CASE("Spacelike FSR: the on-shell pair recoil", "[YFS][Spacelike_FSR]") {
     Vec4D X;
     for (const Vec4D &h : had) X += h;
     const Vec4D Q(pout + X);
-    // the same total: nothing moves
     Vec4D pn;
     Vec4D_Vector hn;
     REQUIRE(Spacelike_FSR::RecoilPair(pout, had, Q, pn, hn));

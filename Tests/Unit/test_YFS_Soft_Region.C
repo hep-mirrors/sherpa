@@ -14,7 +14,6 @@ namespace {
     return Vec4D(std::sqrt(m*m + px*px + py*py + pz*pz), px, py, pz);
   }
 
-  // an arbitrary boost: the rest frame of a moving vector, applied as BoostBack
   Vec4D Boosted(const ATOOLS::Poincare &L, Vec4D p) { L.BoostBack(p); return p; }
 
 }
@@ -32,7 +31,7 @@ TEST_CASE("SoftRegion lab: energies are the given components", "[YFS][SoftRegion
 TEST_CASE("SoftRegion rest_of: covariant under a common boost", "[YFS][SoftRegion]") {
   const Vec4D p1(OnShell(0.105, 3., -1., 40.)), p2(OnShell(0.105, -2., 1.5, -12.));
   const Vec4D V(p1 + p2);
-  const ATOOLS::Poincare L(Vec4D(10., 2., -3., 6.));   // a generic boost
+  const ATOOLS::Poincare L(Vec4D(10., 2., -3., 6.));
   const SoftRegion r(SoftRegion::RestOf(V, 1.));
   const SoftRegion rL(SoftRegion::RestOf(Boosted(L, V), 1.));
   double a, E1, E2, aL, E1L, E2L;
@@ -65,7 +64,6 @@ TEST_CASE("SoftRegion pair_rest: two-body energies, threshold fallback", "[YFS][
   SoftRegion::PairRest(s, 1e-3, false).Legs(Vec4D(), Vec4D(), m1, m2, a, E1, E2);
   CHECK(E1 + E2 == Catch::Approx(std::sqrt(s)).epsilon(1e-14));
   CHECK(E1*E1 - m1*m1 == Catch::Approx(E2*E2 - m2*m2).epsilon(1e-12));
-  // below threshold: sqrt(s)/2 each when the fallback is requested
   SoftRegion::PairRest(1.0, 1e-3, true).Legs(Vec4D(), Vec4D(), 1., 1., a, E1, E2);
   CHECK(E1 == 0.5);
   CHECK(E2 == 0.5);

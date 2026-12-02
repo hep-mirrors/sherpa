@@ -23,11 +23,7 @@
 #include "xscenlo.h"
 #include "SMvalGMwMz.h"
 
-// Deliberately no "using namespace" here: this header is included by three
-// translation units (Griffin_Interface.C, Griffin_Virtual.C, Griffin_Born.C)
-// plus anything that ever includes one of those, and a using-directive at
-// header scope would leak PHASIC/MODEL/ATOOLS/std/griffin names into all of
-// them. Each .C file brings in what it needs at file scope instead.
+// No using-directives here, since they would leak into every includer
 
 namespace Griffin {
 
@@ -76,8 +72,7 @@ namespace Griffin {
     static GriffinProcess MakeProcess(const PHASIC::Process_Info &pi);
     static GriffinProcess MakeProcess(const PHASIC::External_ME_Args &args);
 
-    //! (Higher order) - (LO), i.e. the loop contribution Griffin_Virtual
-    //! multiplies onto the dressed Born, in Griffin's own normalisation.
+    //! (Higher order) - (LO) in Griffin's own normalisation
     void EvaluateLoop(const ATOOLS::Vec4D_Vector &momenta,
                        const GriffinProcess &proc,
                        METOOLS::DivArrD &virt) const;

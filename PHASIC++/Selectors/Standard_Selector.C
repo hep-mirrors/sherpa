@@ -97,14 +97,8 @@ namespace PHASIC {
     void     BuildCuts(Cut_Data *);
   };
 
-  /*!
-    sqrt(s') of the hard process: the invariant mass of every outgoing
-    particle but the photons, whatever the multiplicity (a Mass selector on a
-    container, e.g. [Mass, 93, 93], cuts every pair of jets instead). With
-    initial-state QED (a lepton PDF, YFS) it bounds the s' the hard process
-    is generated at: BuildCuts hands the lower edge to the s' channels.
-    Syntax: [SPrime, min, max] in GeV.
-  */
+  // sqrt(s') of the hard process: invariant mass of all outgoing particles but
+  // photons. BuildCuts hands the lower edge to the s' channels. [SPrime, min, max] in GeV.
   class SPrime_Selector : public Selector_Base {
     double m_massmin, m_massmax;
   public:

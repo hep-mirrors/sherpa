@@ -112,7 +112,6 @@ TEST_CASE("Two-loop e+e- -> l+l- boxes: the table reproduces N(h, x) between its
     CHECK(std::abs(same - Complex(b.same_re, b.same_im)) < 1e-6*ns);
     CHECK(std::abs(opp - Complex(b.opp_re, b.opp_im)) < 1e-6*no);
   }
-  // outside 0 < x < 1 there is nothing
   CHECK(YFS::TwoLoopPhotonicN(true, 0.) == Complex(0., 0.));
   CHECK(YFS::TwoLoopPhotonicN(false, 1.) == Complex(0., 0.));
 }
@@ -121,7 +120,6 @@ TEST_CASE("Two-loop mu e boxes: domain, saturation and charge classes",
           "[YFS][Beta0_2]") {
   // s = s/M^2 and t = t/M^2 of mu e -> mu e; tmin = -(s - 1)^2/s
   const double s(14.73196), tmin(-(s - 1.)*(s - 1.)/s);
-  // nothing outside the physical region
   CHECK(YFS::MuEPhotonicTwoLoopD(0.5, 0.5*tmin, 1.) == 0.);
   CHECK(YFS::MuEPhotonicTwoLoopD(s, 0.1, 1.) == 0.);
   // D = even + qQ odd: linear in the charge product
@@ -134,7 +132,6 @@ TEST_CASE("Two-loop mu e boxes: domain, saturation and charge classes",
   // at t -> tmin D has saturated: the table's edge value is used
   CHECK(YFS::MuEPhotonicTwoLoopD(s, (1. - 1e-14)*tmin, 1.)
         == YFS::MuEPhotonicTwoLoopD(s, (1. - 1e-13)*tmin, 1.));
-  // continuous across an s node
   const double s0(10.), xi(0.3);
   auto D = [&](double ss) { return YFS::MuEPhotonicTwoLoopD(ss, -xi*(ss - 1.)*(ss - 1.)/ss, -1.); };
   CHECK(D(s0*(1. - 1e-9)) == Approx(D(s0*(1. + 1e-9))).epsilon(1e-6));

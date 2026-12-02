@@ -10,14 +10,10 @@
     A = 16 pi^2 alpha^2 [ T + (alpha/2pi) A^(1) + (alpha/2pi)^2 A^(2) ] ,
   T0 = 8 (t/u + u/t), x = -t/s, S = ln(s/mu^2), s-channel functions only.
 
-  These are the scheme-independent CDR objects. The conversion to a massive,
-  YFS-subtracted correction (massification, the YFS virtual form factor) is
-  the user's: for ACRAIC/YFS BETA0_2 two_loop it is
-  YFS::AddPhotonicTwoLoopDiphoton (YFS/Main/Beta0_2_Boxes.C).
+  These are the scheme-independent CDR objects. The massive, YFS-subtracted
+  correction is YFS::AddPhotonicTwoLoopDiphoton (YFS/Main/Beta0_2_Boxes.C).
 
-  Polylogarithms of real argument are evaluated locally (ATOOLS has only
-  DiLog). Checks and derivations: yfs-helpers/diphoton-two-loop (mpmath
-  reference, Recola per-helicity, pole and scale checks).
+  Polylogarithms of real argument are evaluated locally (ATOOLS has only DiLog).
 */
 #include <complex>
 

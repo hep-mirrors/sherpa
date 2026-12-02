@@ -210,7 +210,6 @@ PrintInfo(std::ostream &str,const size_t width) const
 
 namespace METOOLS {
 
-  //! The scalar current of the YFS processes (YFS_Stable_Current.H).
   template <typename SType>
   class CS_YFS: public CS<SType>, public YFS_Stable_Current {
   public:

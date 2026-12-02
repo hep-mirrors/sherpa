@@ -3,8 +3,7 @@
 
   Two-loop QED for e+e- -> gamma gamma (Anastasiou, Glover, Tejeda-Yeomans,
   hep-ph/0201274), see ee_aa_QED_TwoLoop.H. Transcription of App. A.1 (A_s,
-  B_s, E_4;s, F_2;s) and App. B.1 (G_1;s, X_4;s, X_5;s); G_1;s and r1 are
-  verified against Recola per-helicity amplitudes (1e-11, 1e-8.
+  B_s, E_4;s, F_2;s) and App. B.1 (G_1;s, X_4;s, X_5;s).
 */
 #include "EXTRA_XS/NNLO/ee_aa_QED_TwoLoop.H"
 #include <cmath>
@@ -35,8 +34,8 @@ namespace {
                                  7./6., -3617./510., 43867./798., -174611./330.,
                                  854513./138., -236364091./2730., 8553103./6.,
                                  -23749461029./870., 8615841276005./14322.};
-    if (k % 2 == 0) return 0.;              // zeta(-2m) = 0
-    const int m((1 - k)/2);                  // k = 1 - 2m
+    if (k % 2 == 0) return 0.;
+    const int m((1 - k)/2);
     if (m - 1 >= int(sizeof(B2m)/sizeof(double))) return 0.;
     return -B2m[m - 1]/(2.*m);
   }
@@ -60,7 +59,7 @@ namespace {
     double H(0.);
     for (int j(1); j < n; ++j) H += 1./j;
     double sum(0.), p(1.), fact(1.);
-    // |mu| < ln 2 here: the terms fall like (mu/2 pi)^k; zeta(-2m) = 0 makes
+    // |mu| < ln 2 here: the terms fall like (mu/2 pi)^k and zeta(-2m) = 0 makes
     // every second term vanish, so no early exit on a zero term
     for (int k(0); k < n + 28; ++k) {
       if (k > 0) { p *= mu; fact *= k; }

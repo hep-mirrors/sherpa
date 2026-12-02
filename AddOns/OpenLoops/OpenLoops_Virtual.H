@@ -37,7 +37,7 @@ namespace OpenLoops {
     bool IsMappableTo(const PHASIC::Process_Info& pi);
 
     //! OpenLoops' 1/eps normalisation: delta_massive - delta_massless
-    //! - Z_EGSU = +zeta2 per leg (alpha/4pi), .
+    //! - Z_EGSU = +zeta2 per leg (alpha/4pi)
     bool MasslessLegConstant(double &c) const;
   };
 

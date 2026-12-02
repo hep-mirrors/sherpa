@@ -87,8 +87,6 @@ namespace COMIX {
     ATOOLS::Vec4D_Vector   m_p;
     
     std::vector<ATOOLS::Vec4<ATOOLS::DDouble> > m_pw;
-    // YFS (METOOLS/Currents/YFS_Stable_Current.H): the "Y" currents of the
-    // processes YFS marks "YFS"
     bool m_yfs=false;
     METOOLS::Current *NewCurrent(const METOOLS::Current_Key &key) const;
     static METOOLS::YFS_Stable_Current *YFSPart(METOOLS::Current *const c);
@@ -201,14 +199,7 @@ namespace COMIX {
       Scoped_Prop_Scale &operator=(const Scoped_Prop_Scale &) = delete;
     };
     typedef std::vector<std::pair<size_t, ATOOLS::Vec4D> > Prop_Shifts;
-    /*!
-      Switch ProjectWideMomenta off for the evaluations inside the scope.
-      ACRAIC hands Comix legs that do not balance by construction (the other
-      photons of the event are elsewhere in the partition sum), and the
-      projection would move them; every other evaluation in the run keeps
-      the projection, which is Comix's collinear-stability fix for the real
-      matrix elements the fixed-order side needs.
-    */
+    //! switches ProjectWideMomenta off inside the scope (ACRAIC legs do not balance by construction)
     class Scoped_No_Projection {
     private:
       Amplitude *p_amp; bool m_old;
@@ -327,9 +318,9 @@ namespace COMIX {
 
     inline void SetMinNTChannel(const size_t &ntc) { m_minntc=ntc; }
 
-    //! the internal momenta, all outgoing: incoming legs are negated
+    //! internal momenta, all outgoing (incoming legs negated)
     inline const ATOOLS::Vec4D_Vector   &Momenta() const  { return m_p;  }
-    //! the momenta as SetMomenta takes them (incoming legs physical), to restore a saved point
+    //! the momenta in the convention SetMomenta takes
     inline ATOOLS::Vec4D_Vector ExternalMomenta() const
     {
       ATOOLS::Vec4D_Vector p(m_p);
@@ -339,7 +330,7 @@ namespace COMIX {
     inline const ATOOLS::Flavour_Vector &Flavours() const { return m_fl; }
 
     inline const Current_Matrix &Currents() const { return m_cur; }
-    // before Initialize: build the YFS currents
+    // must precede Initialize
     inline void SetYFS(const bool on) { m_yfs=on; }
 
     inline void SetDecayInfos(const ATOOLS::DecayInfo_Vector &id) 

@@ -305,26 +305,9 @@ namespace PHASIC {
     inline virtual const bool   HasInternalScale() const { return m_hasinternalscale; }
     inline virtual const double InternalScale()    const { return m_internalscale; }
 
-    /*!
-      \param propscale > 0 moves the pole of every internal propagator to this
-             value, leaving the spinors at p. it is what the
-             ACRAIC partition sum asks for, and the recursion can supply it
-             because it carries the propagator as a separate factor.
-    */
-    /*!
-      Move the pole of every internal propagator to s, or back to each
-      current's own p^2 with s <= 0. Only the pole moves; the numerator keeps
-      the true momenta. No-op unless the generator carries the propagator as a
-      separable factor, which the Berends-Giele recursion does.
-    */
-    /*
-      Evaluate with an imposed propagator scale and leave NOTHING set on the
-      process afterwards.
-
-
-      The default ignores the scales, which is right for every generator that
-      cannot separate the propagator pole from the rest of the amplitude.
-    */
+    //! Evaluate with an imposed propagator scale: propscale > 0 moves the pole of
+    //! every internal propagator to it, the numerator keeps the true momenta, and
+    //! nothing stays set on the process. The default ignores the scales.
     virtual ATOOLS::Weights_Map DifferentialWithPropScale
     (const ATOOLS::Cluster_Amplitude &ampl,
      ATOOLS::Variations_Mode varmode, int mode,
@@ -341,24 +324,14 @@ namespace PHASIC {
     //! The general form: one (leg mask, photon sum) per radiating stage.
     typedef std::vector<std::pair<size_t, ATOOLS::Vec4D> > Prop_Shifts;
     static const size_t s_propshiftline = ((size_t)1) << (8*sizeof(size_t) - 1);
-    /*
-      A mask = one external leg plus this flag, vector = the
-      difference between that leg's reduced and physical momentum in
-      Comix's all-outgoing sign convention. COMIX::Amplitude::SetPropShifts
-      sums them over the legs of every space-like exchange line.
-    */
+    // LEG entry: mask = one external leg plus this flag, vector = reduced minus
+    // physical momentum of the leg (Comix all-outgoing sign convention)
     static const size_t s_propshiftleg  = ((size_t)1) << (8*sizeof(size_t) - 2);
-    /*
-      A RESONANCE entry (ACRAIC: RESONANCE_EXPONENTIATION): mask = the legs of
-      one radiating stage plus this flag. It moves no pole. Every internal
-      current with a width whose final-side legs, photons aside, are exactly
-      the stage's legs multiplies its propagator by exp(a L), or by the
-      linear 1 + a L, with L = ln((M~^2 - q^2)/M~^2), M~^2 = M^2 - i M Gamma
-      and q^2 the (shifted) momentum its pole sits at. The vector carries no
-      momentum: its energy component is a, its x component 1 for the linear
-      form and 0 for the exponential. Build and read entries only through
-      ResonanceEntry(), ResonanceCoefficient() and ResonanceLinear().
-    */
+    // RESONANCE entry (ACRAIC RESONANCE_EXPONENTIATION): mask = legs of one
+    // radiating stage plus this flag, moves no pole. Matching currents with a
+    // width get exp(a L), or 1 + a L if linear, L = ln((M~^2 - q^2)/M~^2),
+    // M~^2 = M^2 - i M Gamma. Vector: energy = a, x = 1 for linear. Use the
+    // accessors below.
     static const size_t s_propshiftresonance = ((size_t)1) << (8*sizeof(size_t) - 3);
     static inline std::pair<size_t, ATOOLS::Vec4D>
     ResonanceEntry(const size_t stagelegs, const double a,
@@ -371,12 +344,8 @@ namespace PHASIC {
     static inline bool
     ResonanceLinear(const std::pair<size_t, ATOOLS::Vec4D> &entry)
     { return entry.second[1] != 0.; }
-    /*
-      A VETO entry (YFS: IFI false): mask = a set of legs plus this flag. It
-      moves no pole. Every internal current whose leg content is exactly the
-      mask, or exactly its complement, gets a zero propagator, so every
-      diagram through that line drops out of the amplitude. 
-    */
+    // VETO entry (YFS IFI false): mask = a set of legs plus this flag, moves no
+    // pole. Currents with exactly that leg content (or its complement) get a zero propagator.
     static const size_t s_propshiftveto = ((size_t)1) << (8*sizeof(size_t) - 4);
     static inline std::pair<size_t, ATOOLS::Vec4D>
     VetoEntry(const size_t legs)

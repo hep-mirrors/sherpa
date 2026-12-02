@@ -21,9 +21,6 @@ namespace Griffin {
     double Calc(const ATOOLS::Vec4D_Vector& momenta) override;
 
     private:
-    //! This process's flavours and normalisation, fixed at construction by
-    //! MakeProcess() -- see the rationale on GriffinProcess and
-    //! Griffin_Interface for why this is per-instance rather than shared.
     GriffinProcess m_process;
     };
 

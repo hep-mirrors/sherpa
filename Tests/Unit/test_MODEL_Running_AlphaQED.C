@@ -21,9 +21,7 @@ namespace {
   const double alpha0 = 1. / 137.03599976;
   const double mz2    = 91.1876 * 91.1876;
 
-  // The unit tests share one process, and other tests register or clear
-  // particles, so make sure the leptons and the top exist with the masses
-  // used here every time instead of only once.
+  // other tests in this process register or clear particles
   void EnsureParticle(kf_code kf, double mass, int icharge, int strong,
                       const char *name, const char *anti)
   {
@@ -44,7 +42,6 @@ namespace {
     EnsureParticle(kf_t, 173.2, 2, 1, "t", "tb");
   }
 
-  // alpha_QED(t) for a given Alpha_QED: VPMODE setting
   double AlphaQED(const std::string &mode, double t)
   {
     Boot();
@@ -78,14 +75,12 @@ TEST_CASE("VPMODE tags are parsed, and unknown ones are rejected",
   CHECK(Parse("Full") == vpmode::full);
   CHECK(Parse("HP") == vpmode::hp);
   CHECK(Parse("LP") == vpmode::lp);
-  // the same modes by number
   CHECK(Parse("0") == vpmode::off);
   CHECK(Parse("1") == vpmode::full);
   CHECK(Parse("2") == vpmode::hp);
   CHECK(Parse("3") == vpmode::lp);
   CHECK(Parse("4") == vpmode::builtin);
   CHECK_THROWS(Parse("5"));
-  // tags are case sensitive, like all other Sherpa settings
   CHECK_THROWS(Parse("full"));
   CHECK_THROWS(Parse("hp"));
   CHECK_THROWS(Parse("NotAMode"));
@@ -144,7 +139,6 @@ TEST_CASE("Jegerlehner hadr5x modes at the Z pole",
 
   SECTION("Full is leptons + hadrons + top")
   {
-    // the top contribution at m_Z is about -7e-5
     CHECK(dfull == Catch::Approx(dlep + dhad).margin(2.e-4));
     CHECK(dfull > dhad);
   }

@@ -52,7 +52,6 @@ namespace {
     double m1, m2;
   };
 
-  // back to back in the pair's rest frame, then boosted along a common vector
   Pair MakePair(const char *name, double sqrts, double m1, double m2,
                 const Vec4D &boost = Vec4D(1., 0., 0., 0.))
   {
@@ -102,7 +101,6 @@ TEST_CASE("YFS form factor: real + virtual does not depend on the photon mass",
     for (double lambda : {1e-20, 1e-15, 1e-6, 1e-4}) {
       INFO("lambda = " << lambda);
       const double r(Real(x, kmax, lambda)), v(Virtual(x, lambda));
-      // each piece does depend on it
       CHECK(std::abs(r - Real(x, kmax, 1e-10)) > 1e-3);
       CHECK(r + v == Approx(ref).margin(1e-11));
     }
@@ -186,8 +184,7 @@ namespace {
   std::pair<Vec4D, Vec4D> InOut(double m1, double m2, double E1, double t)
   {
     const Vec4D p1(OnShell(m1, 0., 0., std::sqrt(E1*E1 - m1*m1)));
-    // E2 = E1 and the angle from t = m1^2 + m2^2 - 2 (E1 E2 - P1 P2 cos); with equal
-    // energies every t from about -(m1^2 - m2^2)^2/(4 E^2) down is reachable
+    // E2 = E1, angle from t = m1^2 + m2^2 - 2 (E1 E2 - P1 P2 cos)
     const double E2(E1), P1(std::sqrt(E1*E1 - m1*m1)), P2(std::sqrt(E2*E2 - m2*m2));
     const double c((m1*m1 + m2*m2 - t - 2.*E1*E2)/(-2.*P1*P2));
     REQUIRE(std::abs(c) <= 1.);
@@ -203,7 +200,6 @@ TEST_CASE("YFS t-channel B: closed form equals the defining integral",
   for (const TPoint &x : TPoints()) {
     INFO("m1 = " << x.m1 << ", m2 = " << x.m2 << ", t = " << x.t);
     CHECK(ff.BVirtTExactFinite(x.t, x.m1, x.m2) == Approx(x.finite).margin(1e-12));
-    // symmetric in the legs, including the crossed region t > 0
     CHECK(ff.BVirtTExactFinite(x.t, x.m2, x.m1) == Approx(x.finite).margin(1e-12));
   }
 }
@@ -211,7 +207,7 @@ TEST_CASE("YFS t-channel B: closed form equals the defining integral",
 TEST_CASE("YFS t-channel B: vanishes at t -> 0 for equal masses, smooth at t = 0",
           "[YFS][FormFactor]") {
   YFS::YFS_Form_Factor &ff(FormFactor());
-  // p1 = p2 makes the current vanish: B = O(t)
+  // p1 = p2: B = O(t)
   for (double m : {m_e, m_mu}) {
     INFO("m = " << m);
     CHECK(std::abs(ff.BVirtTExactFinite(-1e-8*m*m, m, m)) < 1e-6);
@@ -271,9 +267,7 @@ TEST_CASE("YFS s-channel B and real B~ equal their defining integrals",
           "[YFS][FormFactor]") {
   YFS::YFS_Form_Factor &ff(FormFactor());
   const double alpi(alpha0/M_PI);
-  // references in alpha/pi units, from the integrals evaluated numerically
-  // (Mathematica): the real one in three dimensions with the photon mass, the
-  // virtual one in Feynman parameters; good to ~1e-11 relative
+  // references in alpha/pi units from numerical integration, good to ~1e-11 relative
   SECTION("virtual, annihilating pair in its rest frame, lambda = 1e-9") {
     struct S { double sqrts, m, ref; };
     for (const S &x : {S{10., 0.10566, -330.581183320},
@@ -286,11 +280,9 @@ TEST_CASE("YFS s-channel B and real B~ equal their defining integrals",
     }
   }
   SECTION("real, lambda = 1e-6") {
-    // pair rest frame, sqrt(s) = 10, muons, K = 0.5
     const double E(5.), m(0.10566), P(std::sqrt(E*E - m*m));
     CHECK(ff.BVR_full(E*E + P*P, E, E, m, m, 0.5, 1e-6, 0)/alpi
           == Approx(188.220787026).epsilon(1e-10));
-    // a lab frame, not collinear, E1 != E2 (the general A4)
     const double E1(3.), E2(1.2), m1(0.10566), m2(0.5), c12(0.3);
     const double p1p2(E1*E2 - std::sqrt(E1*E1 - m1*m1)*std::sqrt(E2*E2 - m2*m2)*c12);
     CHECK(ff.BVR_full(p1p2, E1, E2, m1, m2, 0.2, 1e-6, 0)/alpi

@@ -4,8 +4,6 @@
 
 #include <memory>
 
-// This branch has no lab-frame flag on the selectors (4f4180aac), so only the
-// radians (default) and degrees (fifth entry 0) forms are tested.
 TEST_CASE("Polar_Angle reads its range in radians or in degrees",
           "[PHASIC::Standard_Selector]")
 {

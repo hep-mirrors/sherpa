@@ -28,7 +28,6 @@ namespace {
 ee_aa_QED_VV::ee_aa_QED_VV(const Process_Info &pi, const Flavour_Vector &flavs):
   Virtual_ME2_Base(pi, flavs)
 {
-  // Catani-subtracted: finite by construction
   m_providespoles = false;
   ATOOLS::rpa->gen.AddCitation(1, "The two-loop QED e+e- -> gamma gamma amplitudes are from"
                                " \\cite{Anastasiou:2002zn}.");
@@ -46,11 +45,11 @@ void ee_aa_QED_VV::Calc(const Vec4D_Vector &p)
   // symmetric under t <-> u, so the photon labelling does not matter
   m_x = Max(1e-12, Min(1. - 1e-12, -t/s));
   m_s = s;
-  // the pieces at mu^2 = s (S = 0), for scheme conversions downstream
+  // the pieces at mu^2 = s (S = 0)
   m_fin02 = AGT::Fin02(m_x);
   m_fin11 = AGT::Fin11(m_x);
   m_r1 = AGT::R1(m_x);
-  // the provider's own result at the renormalisation scale (S = ln s/mu^2)
+  // S = ln s/mu^2 at the renormalisation scale
   const double S(m_mur2 > 0. ? std::log(s/m_mur2) : 0.);
   m_res.Finite() = AGT::Fin02(m_x, S) + AGT::Fin11(m_x, S);
   // spin-averaged tree, 2 e^4 (t/u + u/t) = e^4 T0/4

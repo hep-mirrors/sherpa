@@ -35,8 +35,7 @@ namespace Recola {
     static std::vector<double> s_pdfmass;
     
     
-    //! RECOLA_POL_MAX_CONFIGS: refuse to enumerate more helicity
-    //! configurations than this (HelicityAmplitudes)
+    //! RECOLA_POL_MAX_CONFIGS: cap on helicity configurations
     static size_t       s_pol_maxcfg;
 
     static std::map<size_t, bool> s_interference;
@@ -59,10 +58,7 @@ namespace Recola {
 
     //! RECOLA_LIGHT_FERMION_THRESHOLD: fermions lighter than this are light
     static double LightFermionThreshold() { return s_light_fermion_threshold; }
-    /*!
-      Helicity-resolved tree (a0) and one-loop (a1) amplitudes of process id,
-      read back after compute_process_rcl
-    */
+    //! Helicity-resolved tree (a0) and one-loop (a1) amplitudes of process id
     static bool HelicityAmplitudes(int id, std::vector<Complex> &a0,
                                    std::vector<Complex> &a1,
                                    std::vector<std::vector<int> > &hel);

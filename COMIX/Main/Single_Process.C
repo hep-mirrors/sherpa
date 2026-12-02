@@ -118,7 +118,6 @@ bool COMIX::Single_Process::Initialize
   p_model->GetCouplings(m_cpls);
   p_bg = new Amplitude();
   p_bg->SetCTS(p_cts);
-  // the processes YFS builds get the YFS currents (YFS_Stable_Current.H)
   if (m_pinfo.m_special.find("YFS")!=std::string::npos) p_bg->SetYFS(true);
   double isf(m_pinfo.m_ii.ISSymmetryFactor());
   double fsf(m_pinfo.m_fi.FSSymmetryFactor());
@@ -830,27 +829,16 @@ bool COMIX::Single_Process::BornSpinAmplitudes
 (const Vec4D_Vector &p, std::vector<Spin_Amplitudes> &amps, double *me2,
  const double propscale, const double decscale, const size_t deccid)
 {
-  /*
-    Evaluate at p and hand back the helicity amplitudes, without going through
-    Differential().
-  */
   if (p.size() != Flavours().size()) return false;
   Amplitude *bg(p_map != NULL ? p_map->p_bg : p_bg);
   if (bg == NULL) return false;
-  /*
-    The amplitude is shared with every process mapped onto it, which a group
-    evaluates later at the momenta its Trigger set. Save that point in the
-    convention SetMomenta takes (ExternalMomenta: Momenta() holds the incoming
-    legs negated) and restore it after the no-projection scope, so a YFS
-    amplitude is projected again exactly as before this call.
-  */
+  // the amplitude is shared with mapped processes, so restore the saved point afterwards
   const Vec4D_Vector pold(bg->ExternalMomenta());
   double xs(0.);
   bool ok(false);
   {
     Amplitude::Scoped_No_Projection noproj(bg);
     if (bg->SetMomenta(p)) {
-      // The guard owns the restore; the mutator is private to Amplitude.
       Amplitude::Scoped_Prop_Scale guard(bg, propscale, decscale, deccid);
       const double s_lastxs(m_lastxs), s_dxs(m_dxs), s_w(m_w);
       xs = Partonic(p, Variations_Mode::nominal_only, 0);
@@ -884,7 +872,6 @@ bool COMIX::Single_Process::BornSpinAmplitudesShifts
   if (p.size() != Flavours().size()) return false;
   Amplitude *bg(p_map != NULL ? p_map->p_bg : p_bg);
   if (bg == NULL) return false;
-  // save and restore the point as in BornSpinAmplitudes
   const Vec4D_Vector pold(bg->ExternalMomenta());
   double xs(0.);
   bool ok(false);

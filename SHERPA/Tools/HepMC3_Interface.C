@@ -31,12 +31,8 @@ namespace {
     return rpa->gen.Beam1().IsHadron()!=rpa->gen.Beam2().IsHadron();
   }
 
-  // The PDG id written for a Sherpa flavour. In lepton-hadron running
-  // kf_ISR_photon (56) is the lepton-line photon of the electron-hadron QED
-  // (YFS/ACRAIC and the MC@NLO lepton-line real): a photon coupling to
-  // charged leptons only, which Sherpa needs internally but which is an
-  // ordinary photon outside it, so it is written as 22. Elsewhere, e.g. the
-  // low-energy e+e- model, 56 tags the photon's origin and is kept.
+  // In lepton-hadron running kf_ISR_photon (56) is the internal lepton-line
+  // photon and is written as 22. Elsewhere (e.g. the low-energy e+e- model) 56 is kept.
   long int PDGId(const Flavour &flav)
   {
     if (flav.Kfcode()==kf_ISR_photon && LeptonHadronRunning())

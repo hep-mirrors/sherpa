@@ -82,14 +82,13 @@ void ISR_Channels::CheckForStructuresFromME() {
     THROW(fatal_error,"No process information in phase space handler.")
   }
   if (YFSSingleResonance()) {
-    // YFS with a 2 -> 1 Born: s' follows the Breit-Wigner of the produced
-    // particle, see Phase_Space_Point::YFSResonanceWeight
+    // 2 -> 1 Born: s' follows the Breit-Wigner of the produced particle
     const Flavour &res(p_psh->Flavs()[2]);
     m_isrparams.push_back(Channel_Info(channel_type::resonance,
                                        res.Mass(),res.Width()));
     return;
   }
-  // YFS: ISR_SPRIME_CHANNELS leading_log - the photon spectrum alone
+  // leading_log: the photon spectrum alone
   if (p_yfshandler->HasISR() &&
       p_yfshandler->ISRSprimeChannels() == YFS::isrsprimechannels::leading_log) return;
   std::set<double>    thresholds;

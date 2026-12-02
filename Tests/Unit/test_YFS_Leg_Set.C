@@ -1,6 +1,4 @@
-// Leg-set bit operations (YFS/Main/Leg_Set.H): the helicity and leg-subset
-// encoding shared by ACRAIC, the NLO reals and the Comix propagator shifts.
-// Relabelling helicities between Comix and ACRAIC goes through these.
+// Leg-set bit operations (YFS/Main/Leg_Set.H): helicity and leg-subset encoding.
 #include <catch2/catch_test_macros.hpp>
 
 #include "YFS/Main/Leg_Set.H"

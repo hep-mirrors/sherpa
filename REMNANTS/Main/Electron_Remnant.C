@@ -45,8 +45,7 @@ void Electron_Remnant::Reset(const bool& resc, const bool& DIS)
 
 bool Electron_Remnant::FillBlob(Colour_Generator* colours, ParticleMomMap* ktmap, const bool& copy)
 {
-  // The lepton took the whole beam (no ISR photon on this side): it leaves the
-  // beam blob as it is, with nothing left over for a photon remnant.
+  // The lepton took the whole beam, so there is no photon remnant
   if (m_extracted.empty() && p_wholebeam != nullptr) {
     p_beamblob->AddToOutParticles(p_wholebeam);
     return true;

@@ -34,13 +34,8 @@ void Griffin::Griffin_Interface::RegisterDefaults()
 {
    Scoped_Settings s{ Settings::GetMainSettings()["GRIFFIN"] };
    s["Order"].SetDefault(griffinorder::nnlo);
-   /*
-     Delta alpha(M_Z^2), leptonic + 5-flavour hadronic: 0.0314977 (three-loop
-     leptonic, Steinhauser, hep-ph/9803313) + 0.027643 (Jegerlehner hadr5x26,
-     the routine in MODEL/Main, +- 0.000150) = 0.0591407. It was 0.06, which
-     under YFS: EW_HIGHER_ORDER griffin put +1.3e-4 on the Z-pole mu mu sigma
-     (+2.7e-4 ee) and +1.2e-3 at 250 GeV (NOTES-hvp-design-2026-09-30.md).
-   */
+   // Delta alpha(M_Z^2): leptonic 0.0314977 (hep-ph/9803313) + 5-flavour
+   // hadronic 0.027643 (hadr5x26, +- 0.000150)
    s["Delta_Alpha"].SetDefault(0.0591407);
 }
 
@@ -130,8 +125,7 @@ bool Griffin::Griffin_Interface::Initialize(MODEL::Model_Base *const model,
 Griffin::GriffinProcess
 Griffin::Griffin_Interface::MakeProcess(const PHASIC::Process_Info &pi)
 {
-  // Griffin is 2->2 only, so the incoming/outgoing pair is
-  // (flavour, antiflavour) and one PDG code per side is enough.
+  // 2->2 only, so one PDG code per side is enough
   GriffinProcess proc;
   proc.initial_pdg = static_cast<int>(pi.m_ii.GetExternal()[0]);
   proc.final_pdg   = static_cast<int>(pi.m_fi.GetExternal()[0]);
@@ -224,7 +218,7 @@ bool Griffin::Griffin_Interface::HigherOrderHelicity(const Vec4D_Vector &momenta
     FormFactors<FA_SMNNLO, SW_SMNNLO, mat_SMNNLO>(proc.initial_pdg, proc.final_pdg, kv.s, kv.cost, gx, nnlo);
   }, m_griffin);
   if (m_axsign_i == 0) {
-    // at the Z pole, the LO couplings alone: |M(-1, .)| > |M(+1, .)| fixes s_i
+    // At the Z pole with LO couplings alone |M(-1, .)| > |M(+1, .)| fixes s_i
     Complex z[4];
     const double mz2(sqr(Flavour(kf_Z).Mass()));
     std::visit([&](auto &gx) {
@@ -248,10 +242,7 @@ bool Griffin::Griffin_Interface::HigherOrderHelicity(const Vec4D_Vector &momenta
     const Complex m0(HelicityCombination(lo,   l, lp, m_axsign_i, m_axsign_f));
     const Complex m1(HelicityCombination(nlo,  l, lp, m_axsign_i, m_axsign_f));
     const Complex m2(HelicityCombination(nnlo, l, lp, m_axsign_i, m_axsign_f));
-    /*
-      Relative to the NLO amplitude, not the LO one: GRIFFIN's LO and NLO
-      classes are not normalised alike
-    */
+    // Relative to the NLO amplitude since GRIFFIN's LO and NLO classes are not normalised alike
     (void)m0;
     const Complex amp(m1*(1. + l*lp*kv.cost));
     const double delta(std::norm(m1) > 0. ? (std::norm(m2) - std::norm(m1))/std::norm(m1) : 0.);
@@ -283,19 +274,11 @@ void Griffin::Griffin_Interface::EvaluateHigherOrder(const Vec4D_Vector &momenta
                                                       const GriffinProcess &proc,
                                                       METOOLS::DivArrD &virt) const
 {
-  // Independent of GRIFFIN: Order, which only selects what EvaluateLoop
-  // returns when GRIFFIN is the loop provider itself.
   if (momenta.size() != 4)
     THROW(fatal_error, "Griffin library is for 2->2 scattering only");
-  /*
-    GRIFFIN: HIGHER_ORDER_SCHEME (YFS: EW_HIGHER_ORDER griffin)
-      gmu (default): the electroweak correction beyond a G_mu-scheme NLO.
-        GRIFFIN's G_mu-M_W-M_Z input set derives alpha = alpha_Gmu/(1 + Dr)
-        (Dr at NNLO, SMvalGMwMz.cc) and expands around an LO built on it, so
-        its NNLO - NLO also re-adds the higher-order Dr / Delta-alpha terms
-        that a G_mu Born already contains. Re-expressed
-        in G_mu: LO_Gmu = (1 + Dr)^2 LO, NLO_Gmu = (1 + Dr)^2 [NLOE - 2 Dr^(1) LO]
-  */
+  // HIGHER_ORDER_SCHEME gmu: GRIFFIN's NNLO - NLO re-adds the higher-order
+  // Dr / Delta-alpha terms a G_mu Born already contains, so re-express in G_mu:
+  // LO_Gmu = (1 + Dr)^2 LO, NLO_Gmu = (1 + Dr)^2 [NLOE - 2 Dr^(1) LO]
   static const std::string homode(ATOOLS::Settings::GetMainSettings()["GRIFFIN"]
                                   ["HIGHER_ORDER_SCHEME"].SetDefault("gmu").Get<std::string>());
   if (homode == "naive") {
@@ -304,7 +287,7 @@ void Griffin::Griffin_Interface::EvaluateHigherOrder(const Vec4D_Vector &momenta
   }
   if (homode != "gmu")
     THROW(fatal_error, "GRIFFIN: HIGHER_ORDER_SCHEME must be gmu or naive, not " + homode);
-  // ew_scheme::Gmu (3); GRIFFIN #defines Gmu as a parameter index
+  // ew_scheme::Gmu (3), since GRIFFIN #defines Gmu as a parameter index
   if (m_ewscheme != static_cast<ew_scheme::code>(3))
     THROW(fatal_error, "GRIFFIN: HIGHER_ORDER_SCHEME gmu needs EW_SCHEME Gmu "
           "(the step is re-expressed relative to a G_mu NLO)");
@@ -318,8 +301,8 @@ void Griffin::Griffin_Interface::EvaluateHigherOrder(const Vec4D_Vector &momenta
     // alpha_Gmu with the complex-pole masses, exactly as SMvalGMwMz.cc
     const double mws(sqr(gx.get(MWc))), mzs(sqr(gx.get(MZc)));
     const double agmu(0.4501581580785531*gx.get(Gmu)*mws*(1. - mws/mzs));
-    const double r2(sqr(agmu/gx.get(al)));            // (1 + Dr)^2
-    griffin::dr_SMNLO dr1(gx);                         // Dr^(1)
+    const double r2(sqr(agmu/gx.get(al)));
+    griffin::dr_SMNLO dr1(gx);
     const double nlo_gmu(r2*(nlo_e - 2.*real(dr1.result())*lo));
     return nnlo - nlo_gmu;
   }, m_griffin);
@@ -360,19 +343,10 @@ double Griffin::Griffin_Interface::EvaluateNNLO(const Vec4D_Vector &momenta,
 double Griffin::Griffin_Interface::EvaluateNLOE(const Vec4D_Vector &momenta,
                                                  const GriffinProcess &proc) const
 {
-  // The exact-NLO "improved Born" combination genuinely differs from the
-  // shared LO/NLO/NNLO helicity sum above (it interferes the LO and NLOE
-  // amplitudes rather than squaring one amplitude), so it keeps its own
-  // formula rather than going through DiffXSecTerm.
+  // Interferes the LO and NLOE amplitudes, so it cannot use DiffXSecTerm
   const Kinematics kv = KinVars(momenta);
-  /*
-    As GRIFFIN's examples/testmat2.cc: the LO matrix element with the LO
-    effective couplings (FA/SW_SMLO), the exact-NLO one with the NLO ones
-    (FA/SW_SMNLO, sin^2 theta_eff), both passed as objects. Until 2026-10-09
-    both got the model's on-shell sin^2 theta_W, which mismatched the vector
-    couplings 1 - 4|Q| sin^2 between LO, NLOE and NNLO (a +-2-6% odd-in-cos
-    residue in NNLO - NLOE at the Z).
-  */
+  // As GRIFFIN's examples/testmat2.cc: LO matrix element with the LO effective
+  // couplings (FA/SW_SMLO), exact-NLO one with the NLO ones (sin^2 theta_eff)
   return std::visit([&](auto &gx) {
       FA_SMLO FAi0(proc.initial_pdg, gx), FAf0(proc.final_pdg, gx);
       SW_SMLO SWi0(proc.initial_pdg, gx), SWf0(proc.final_pdg, gx);

@@ -66,12 +66,7 @@ MCatNLO_Process::~MCatNLO_Process()
   if (p_ddproc) delete p_ddproc;
   if (p_rsproc) delete p_rsproc;
   if (p_bviproc) delete p_bviproc;
-  /*
-    The YFS Born donor and its process map are not deleted: its processes
-    were also handed to the ME generators, and deleting it here segfaults at
-    shutdown (the generators tear them down after this). They live until the
-    program ends; the shared YFS handler is detached from them first.
-  */
+  // Not deleted: the ME generators tear these processes down after this
   if (p_yfsborn && p_int && p_int->YFS()) {
     p_int->YFS()->SetUnderlyingBorn(nullptr);
     p_int->YFS()->EnsureNLO()->SetProviders(nullptr, nullptr, nullptr, nullptr, nullptr);
@@ -228,13 +223,8 @@ void MCatNLO_Process::InitYFSBorn(const Process_Info &pi,
   ActivateYFSBorn();
 }
 
-/*
-  An event whose weight nearly cancels (an RS point with R ~ DS) can come
-  back without the named groups, though the YFS weight of its point, which
-  the nominal carries, was computed. The YFS group is attached from the
-  handler then (its nominal factor is one), so that every event carries the
-  same YFS.* columns, which HepMC binds from the first event.
-*/
+// An event whose weight nearly cancels can come back without the named groups:
+// attach YFS here so every event carries the same YFS.* columns (HepMC binds from the first event)
 void MCatNLO_Process::AttachYFSWeights(Weights_Map &wgts) const
 {
   if (p_int->YFS()->Mode() == YFS::yfsmode::off) return;
@@ -248,13 +238,8 @@ void MCatNLO_Process::ActivateYFSBorn()
   if (p_yfsborn) p_int->YFS()->SetUnderlyingBorn(m_yfsunderlying.get());
 }
 
-/*
-  Electron-ion running with YFS and ACRAIC: QED on the lepton line, as for
-  NLO_Mode YFS (YFS_Handler_LeptonHadron.C), on both MC@NLO event types.
-  ACRAIC is built from the lepton-line real, which a YFS process sets up
-  for itself; here it is set up for the Born of S events (e q -> e q) and of
-  H events (e q -> e q g).
-*/
+// Electron-ion YFS with ACRAIC: lepton-line QED on S events (e q -> e q) and
+// H events (e q -> e q g), as for NLO_Mode YFS
 bool MCatNLO_Process::NeedsLeptonLineQED() const
 {
   YFS::YFS_Handler *yfs(p_int->YFS());
@@ -266,7 +251,6 @@ void MCatNLO_Process::InitLeptonLineQED(const Process_Info &pi)
 {
   if (m_pinfo.m_fi.m_nlocpl[0] != 1.)
     THROW(not_implemented, "YFS lepton-line QED with MC@NLO: QCD MC@NLO only.");
-  // S: the Born as the card gives it
   Process_Info spi(pi);
   AddLeptonLineSet(spi);
   // H: one more parton, one more power of alpha_s
@@ -280,13 +264,8 @@ void MCatNLO_Process::InitLeptonLineQED(const Process_Info &pi)
             <<"of "<<m_name<<" in place."<<std::endl;
 }
 
-/*
-  The sets are held per number of legs. In MEPS@NLO the H events of one
-  multiplicity and the S events of the next have the same Born (e q -> e q g
-  for 0 and 1 jets); the set is built once, by the first MC@NLO process that
-  needs it, and owned by that process. Its providers run at a fixed scale
-  without alpha_s ratios, so it serves both.
-*/
+// Sets are held per number of legs: in MEPS@NLO the H events of one multiplicity
+// and the S events of the next share a Born, so it is built once and serves both
 void MCatNLO_Process::AddLeptonLineSet(const Process_Info &bpi)
 {
   const size_t nlegs(bpi.m_ii.NExternal() + bpi.m_fi.NExternal());
@@ -304,7 +283,6 @@ MCatNLO_Process::InitLeptonLineSet(const Process_Info &bpi)
 {
   LeptonLineQED set;
   set.born = InitLeptonLineProcess(bpi);
-  // the real: one lepton-line photon at one more power of alpha
   Process_Info rpi(bpi);
   rpi.m_maxcpl[1] += 1;
   rpi.m_mincpl[1] += 1;
@@ -324,12 +302,7 @@ Process_Base *MCatNLO_Process::InitLeptonLineProcess(const Process_Info &pi)
   cpi.m_megenerator = "Comix";
   cpi.m_special += " YFS";
   cpi.m_cls = cls::sum;
-  /*
-    A name of their own: without it the H-set Born (e q -> e q g) has the
-    name of this process's R, and Comix maps processes through name-keyed
-    map files, so its channels would map onto R's colour-sampled amplitudes
-    with R's scale.
-  */
+  // Own name: else the H-set Born takes the name of R and Comix maps it onto R's amplitudes
   cpi.m_addname += "__LeptonLineQED";
   Process_Base *proc(m_gens.InitializeProcess(cpi, false));
   if (proc == NULL)
@@ -477,14 +450,8 @@ Weights_Map MCatNLO_Process::LocalKFactor(Cluster_Amplitude& ampl)
       r = rsproc->GetSubevtList()->back()->m_results;
     }
   }
-  /*
-    YFS: Single_Process::Differential puts the YFS weight columns (the same
-    for every evaluation at this phase-space point) into rs, bvi and b, but
-    the real subevent's results carry the YFS nominal only. Without them in
-    r as well, rs/r below would hold each column's factor once more, and the
-    K factor of every YFS column (YFS.ACRAIC_FixedOrder, YFS.LO, ...) would
-    differ from the nominal's.
-  */
+  // YFS columns are in rs, bvi and b but r carries only the nominal: include
+  // them in r so the K factor of every YFS column matches the nominal's
   if (p_int->YFS() && p_int->YFS()->Mode() != YFS::yfsmode::off)
     r *= p_int->YFS()->GetNLOWeightsMap();
   crampl->Delete();
@@ -1031,11 +998,7 @@ void MCatNLO_Process::SetScale(const Scale_Setter_Arguments &scale)
     p_rproc->SetScale(scale);
   }
   p_bproc->SetScale(scale);
-  /*
-    The lepton-line Born and real at one fixed scale, the one the YFS real
-    provider fixes for the real (Real_Correction::CreateAmplitude): alpha_s
-    then cancels in R/B on H events.
-  */
+  // lepton-line Born and real at the fixed scale of the YFS real provider, so alpha_s cancels in R/B
   Scale_Setter_Arguments fixed(scale);
   fixed.m_scale = "VAR{100.0}{100.0}";
   for (Process_Base *proc : LeptonLineProcesses()) proc->SetScale(fixed);
@@ -1110,7 +1073,7 @@ void MCatNLO_Process::SetShower(PDF::Shower_Base *const ps)
   p_rsproc->SetShower(ps);
   p_rproc->SetShower(ps);
   p_bproc->SetShower(ps);
-  // MEPS@NLO: their selector (switched off) holds a jet finder, whose jet criterion needs the shower
+  // their selector (switched off) holds a jet finder that needs the shower
   for (Process_Base *proc : LeptonLineProcesses()) proc->SetShower(ps);
 }
 

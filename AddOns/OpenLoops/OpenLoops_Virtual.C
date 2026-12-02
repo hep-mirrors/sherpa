@@ -110,8 +110,8 @@ static bool ZeroMasslessLoopSpecies()
   for (const kf_code kf : kfs) {
     if (done.count(kf)) continue;
     done.insert(kf);
-    // a process registered before would keep its massive library variant
-    // but run at zero mass (with massive momenta if the species is external)
+    // an earlier registered process would keep its massive library variant
+    // but run at zero mass
     if (!OpenLoops_Interface::s_procmap.empty())
       THROW(fatal_error, "YFS: VIRTUAL_MASSIFICATION: "+Flavour(kf).IDName()+
             " made massless after "+ToString(OpenLoops_Interface::s_procmap.size())+
@@ -142,10 +142,7 @@ Virtual_ME2_Base *ATOOLS::Getter<PHASIC::Virtual_ME2_Base,PHASIC::Process_Info,O
 operator()(const PHASIC::Process_Info &pi) const
 {
   DEBUG_FUNC(pi);
-  // Accept both the one-loop virtual and the real-virtual, each gated on its
-  // own generator setting: Loop_Generator for nlo_type::loop, RV_Generator for
-  // nlo_type::rvirt. Without the rvirt arm OpenLoops can never supply the
-  // real-virtual, so a card asking for it is silently refused.
+  // Loop_Generator gates nlo_type::loop, RV_Generator gates nlo_type::rvirt
   if (pi.m_loopgenerator!="OpenLoops" && pi.m_rvgenerator!="OpenLoops") return NULL;
   if (!(pi.Has(nlo_type::loop)) && !(pi.Has(nlo_type::rvirt))) return NULL;
   if (pi.m_fi.m_nlotype==nlo_type::loop  && pi.m_loopgenerator!="OpenLoops") return NULL;

@@ -27,7 +27,6 @@ namespace {
 
   const double alpha0(1./137.03599976);
 
-  // particles are shared between the unit tests, so (re)register what is needed
   void EnsureParticle(kf_code kf, double mass, int icharge, const char *name,
                       const char *anti)
   {
@@ -85,7 +84,7 @@ TEST_CASE("Dipole eikonal: angular integral is the soft log of the real form fac
   Boot();
   const Flavour em(kf_e), ep(kf_e, true), mm(kf_mu);
   SECTION("e- e+ initial pair, rest frame") {
-    const double m(0.000511*50.), E(1.);   // a heavy 'electron' keeps the peaks resolved
+    const double m(0.000511*50.), E(1.);   // heavy 'electron' keeps the peaks resolved
     Flavour(kf_e).SetMass(m);
     const Vec4D p1(OnShell(m, 0., 0., std::sqrt(E*E - m*m))), p2(OnShell(m, 0., 0., -std::sqrt(E*E - m*m)));
     YFS::Dipole d({em, ep}, {p1, p2}, {p1, p2}, YFS::dipoletype::initial, alpha0);
@@ -117,7 +116,6 @@ TEST_CASE("Dipole eikonal: overloads agree, positive, massless limit", "[YFS][Di
   YFS::Dipole d({mm, mm.Bar()}, {p1, p2}, {p1, p2}, YFS::dipoletype::final, alpha0);
   for (const Vec4D &k : {Vec4D(1., 1., 0., 0.), Vec4D(1., 0.6, 0., 0.8), Vec4D(0.2, 0., 0.12, -0.16)}) {
     INFO("k = " << k);
-    // the one-argument form uses the dipole's own (Born) momenta
     CHECK(d.Eikonal(k) == Approx(d.Eikonal(k, p1, p2)).epsilon(1e-14));
     CHECK(d.Eikonal(k, p1, p2) > 0.);
     // the massless form drops m^2/(p.k)^2 terms only

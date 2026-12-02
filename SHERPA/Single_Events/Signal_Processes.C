@@ -208,8 +208,7 @@ bool Signal_Processes::FillBlob(Blob_List *const bloblist,Blob *const blob)
         msg_Error()<<METHOD<<"(): YFS photons not carried over onto the MC@NLO"
                    <<" emission for "<<m_yfsremapfail<<" event(s) so far;"
                    <<" those events are regenerated."<<std::endl;
-      // the event counts as a trial with weight zero (Event_Handler adds the
-      // signal blob's trials of an event it starts again)
+      // counts as a trial with weight zero (Event_Handler adds the blob's trials on a restart)
       blob->AddData("Trials",new Blob_Data<double>(winfo.m_ntrial));
       return false;
     }
@@ -328,12 +327,8 @@ void Signal_Processes::FillYFSBlobs(Blob_List *const bloblist,Blob *const blob)
       post.push_back(it->second);
     }
   }
-  /*
-    Electron-ion running: the hard process starts from the on-shell beam
-    electron and the parton out of the PDF, so there is no YFS_Initial blob.
-    The photons of the spacelike dipole {e_in, e_out} leave the signal blob,
-    and the shower and the remnants see an ordinary DIS event.
-  */
+  // Electron-ion running: no YFS_Initial blob, the photons of the spacelike
+  // dipole {e_in, e_out} leave the signal blob and the shower sees an ordinary DIS event
   if (isr && p_yfshandler->LeptonHadron()) {
     for (size_t i(0);i<2;++i) blob->InParticle(i)->SetMomentum(legs[i]);
     for (const Vec4D &k : p_yfshandler->GetISRPhotons()) {
@@ -371,9 +366,8 @@ void Signal_Processes::FillYFSBlobs(Blob_List *const bloblist,Blob *const blob)
   std::vector<size_t> radiated;
   bool coloured(false);
   for (size_t i(0);i<nout;++i) {
-    // a particle that did not radiate keeps exactly its final momentum (the
-    // pre-FSR one agrees to rounding; m_ff = sqrt(s) events sit on a
-    // histogram edge, and rounding must not move them)
+    // a particle that did not radiate keeps exactly its final momentum, so that
+    // rounding does not move events on a histogram edge
     if (IsEqual(post[i],pre[nin+i],1.e-12)) {
       blob->OutParticle(i)->SetMomentum(post[i]);
       continue;

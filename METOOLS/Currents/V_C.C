@@ -365,11 +365,6 @@ PrintInfo(std::ostream &str,const size_t width) const
 
 namespace METOOLS {
 
-  /*!
-    The vector current of the YFS processes (YFS_Stable_Current.H): p^2 for
-    the projection and the pole from the double-double virtuality, the pole
-    optionally at a fixed scale or shifted.
-  */
   template <typename SType>
   class CV_YFS: public CV<SType>, public YFS_Stable_Current {
   public:
@@ -388,7 +383,6 @@ namespace METOOLS {
                     const int cr,const int ca,const int mode) override
     {
       CV<SType>::ConstructJ(p,ch,cr,ca,mode);
-      // after the on-axis energy fix-up of the base class
       SetExternal(this->m_p,this->m_mass);
     }
 

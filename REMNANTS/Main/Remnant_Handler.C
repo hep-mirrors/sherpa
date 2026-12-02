@@ -42,9 +42,7 @@ Remnant_Handler::Remnant_Handler(PDF::ISR_Handler* isr, YFS::YFS_Handler *yfs,
       else if (flav.Kfcode() == kf_reggeon)
         p_remnants[i] = std::make_shared<Reggeon_Remnant>(isr->PDF(i), i);
     }
-    // the YFS beams are leptons. Electron-ion running has no YFS_Initial
-    // blob: the hadron keeps its PDF remnant and the lepton beam gets what
-    // DIS without YFS gives it.
+    // Lepton-hadron running has no YFS_Initial blob
     if(yfs->Mode()!=YFS::yfsmode::off && !yfs->LeptonHadron()){
       p_remnants[i] = std::make_shared<Electron_Remnant>(yfs,i,m_tags[i]);
     }
@@ -177,9 +175,7 @@ bool Remnant_Handler::ExtractShowerInitiators(Blob *const showerblob) {
   // Make sure only shower blobs with exactly two initiators are treated,
   // and only once.
   // (Shower blob with more initiators are typically from hadron decays.)
-  // (A YFS_Initial blob - YFS initial-state radiation, see
-  // SHERPA::Signal_Processes::FillYFSBlobs - stands between the beams and the
-  // shower initiators: its two incoming leptons are what the beams give up.)
+  // A YFS_Initial blob stands between the beams and the shower initiators
   if ((showerblob->Type() != btp::Shower &&
        showerblob->Type() != btp::YFS_Initial) ||
       m_treatedshowerblobs.find(showerblob) != m_treatedshowerblobs.end())
@@ -217,9 +213,7 @@ bool Remnant_Handler::ConnectColours(ATOOLS::Blob *const showerblob) {
 
 Return_Value::code Remnant_Handler::MakeBeamBlobs(Blob_List* const bloblist,
 						  const bool & isrescatter) {
-  // A retried event arrives here with nothing extracted. Extract the
-  // initiators again, the YFS initial-state blob first. A no-op for blobs
-  // already treated in this attempt.
+  // A retried event arrives with nothing extracted, so extract again (YFS blob first)
   if (!isrescatter) {
     for (Blob *blob : *bloblist)
       if (blob->Type() == btp::YFS_Initial && !ExtractShowerInitiators(blob))

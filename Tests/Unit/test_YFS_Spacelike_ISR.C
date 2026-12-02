@@ -1,6 +1,4 @@
-// The ISR set of the spacelike lepton dipole in electron-ion running
-// (YFS/Main/Spacelike_ISR.H): the reduced Born electron, the dg/dv Jacobian,
-// the photon scale lambda and the momentum map.
+// ISR set of the spacelike lepton dipole (YFS/Main/Spacelike_ISR.H): reduced Born, Jacobian, scale, momentum map.
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
@@ -53,7 +51,6 @@ TEST_CASE("Spacelike ISR: reduced incoming electron", "[YFS][Spacelike_ISR]") {
     REQUIRE(Spacelike_ISR::ReducedIncoming(p, pq, sphat, ptin));
     CHECK_THAT((ptin + pq).Abs2(), WithinRel(sphat, 1e-10));
     CHECK_THAT(ptin.Abs2(), WithinAbs(me * me, 1e-9 * ptin[0] * ptin[0]));
-    // along the beam
     CHECK_THAT(ptin[1], WithinAbs(0., 1e-12));
     CHECK_THAT(ptin[2], WithinAbs(0., 1e-12));
     CHECK(ptin[3] > 0.);
@@ -88,7 +85,6 @@ TEST_CASE("Spacelike ISR: lambda puts p' on shell", "[YFS][Spacelike_ISR]") {
   REQUIRE(Spacelike_ISR::ReducedIncoming(p, pq, (1. - v) * Spdf(), ptin));
   Born(ptin, pq, 2.8, 1.1, ptout, X);
   const Vec4D q(ptin - ptout);
-  // two photons, one near the beam and one wide
   const Vec4D khat(Vec4D(1., 0., 0.05, 0.99875) + Vec4D(0.5, 0.3, 0., 0.4));
   const double lambda(Spacelike_ISR::Lambda(p, q, khat));
   REQUIRE(lambda > 0.);
@@ -167,10 +163,8 @@ TEST_CASE("Spacelike ISR: the soft-region frame shift", "[YFS][Spacelike_ISR]") 
   REQUIRE(Spacelike_ISR::ReducedIncoming(p, pq, (1. - v) * Spdf(), ptin));
   Born(ptin, pq, 2.6, 0.4, ptout, X);
   const Vec4D Phat(p + ptout), Q(ptout + X);
-  // the same frame for both sets: no shift
   CHECK_THAT(Spacelike_ISR::SoftFrameShift(p, ptout, Q, Q, alpha),
              WithinAbs(0., 1e-14));
-  // converged on the default grid
   const double d0(Spacelike_ISR::SoftFrameShift(p, ptout, Phat, Q, alpha));
   const double d1(Spacelike_ISR::SoftFrameShift(p, ptout, Phat, Q, alpha, 256, 128));
   CHECK(std::isfinite(d0));
@@ -218,14 +212,12 @@ TEST_CASE("Spacelike ISR: the eikonal inside the dead cone",
     const Vec3D aperp(A * std::sin(th) * Vec3D(-std::cos(th), 0., std::sin(th)));
     const Vec3D bperp(Vec3D(b) - (Vec3D(b) * n) * n);
     const double ref((aperp / ak - bperp / (b * k)).Sqr());
-    // the floor is m^2 = a.Abs2() of the stored four-vector, good to
-    // eps E^2/m^2 ~ 3e-7 for a 27.6 GeV electron; nothing amplifies it
+    // good to eps E^2/m^2 ~ 3e-7 for a 27.6 GeV electron
     CHECK_THAT(Spacelike_ISR::PhotonDot(a, k), WithinRel(ak, 1e-6));
     CHECK_THAT(Spacelike_ISR::Eikonal(k, a, b), WithinRel(ref, 1e-6));
-    // the textbook form loses (E/m)^2/u^2 more: kept as documentation
+    // the textbook form loses (E/m)^2/u^2 more
     if (u <= 1e-2)
       WARN("u = " << u << ": naive/ref - 1 = " << NaiveEikonal(k, a, b) / ref - 1.);
-    // Lorentz invariant: the same in a boosted frame
     const Poincare boost(Vec4D(5., 1.5, -2., 1.));
     Vec4D ab(a), bb(b), kb(k);
     boost.Boost(ab);

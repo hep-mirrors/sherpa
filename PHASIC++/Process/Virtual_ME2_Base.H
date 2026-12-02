@@ -42,12 +42,8 @@ namespace PHASIC {
 		      const double& born2) { return Calc(momenta); }
     virtual void SetPoleCheck(const int check=0);
 
-    /*!
-      For providers that need the orientation of the Born hadronic current
-      relative to the beams: x = |n.J|^2/|J|^2, summed over the final-state
-      spins, in the rest frame of p1 + p2 with n along the beams. The caller
-      sets it before every Calc.
-    */
+    //! x = |n.J|^2/|J|^2 of the Born hadronic current summed over final-state
+    //! spins, in the rest frame of p1 + p2 with n along the beams. Set before every Calc.
     virtual bool NeedsCurrentAlignment() const { return false; }
     virtual void SetCurrentAlignment(const double x) {}
 
@@ -90,20 +86,9 @@ namespace PHASIC {
 
     inline std::string Name() { return m_name; }
 
-    /*!
-      Helicity-resolved tree and one-loop amplitudes of the last Calc(), for
-      providers that can return them (Recola: get_amplitude_r1_rcl after
-      compute_process_rcl, no extra evaluation). Used by YFS.
-
-      a0[c], a1[c] belong to the helicity configuration hel[c], one entry per
-      external leg in the process order, physical helicity: -1 left-handed,
-      +1 right-handed, 0 for a scalar or longitudinal state. Conventions are
-      the provider's own; only the ratio a1/a0 per configuration and the
-      labels are meant to be used by a caller. The sums reproduce the
-      provider's squared results up to the spin-average/symmetry factor:
-      sum_c |a0|^2 ~ Born, sum_c 2 Re(a0^* a1) ~ virtual (same factor).
-      Returns false if the provider cannot supply them.
-    */
+    //! Helicity-resolved tree and one-loop amplitudes of the last Calc(). a0[c], a1[c]
+    //! belong to hel[c] (physical helicity -1, +1, 0 for scalar or longitudinal).
+    //! Conventions are the provider's, only the ratio a1/a0 per configuration is meaningful.
     virtual bool HelicityAmplitudes(std::vector<Complex> &a0,
                                     std::vector<Complex> &a1,
                                     std::vector<std::vector<int> > &hel)
@@ -114,21 +99,14 @@ namespace PHASIC {
     { s_masslessloop.insert(kf); }
     static const std::set<kf_code> &MasslessLoopSpecies()
     { return s_masslessloop; }
-    /*!
-      True if this provider evaluates the registered species massless; then c
-      is the per-leg constant of its 1/eps normalisation, in units of
-      alpha/4pi at the |M|^2 level:
-        delta_massive = delta_massless + sum_legs Q^2 [L^2 + L + 4 + zeta2 + c],
-      L = ln(mu_IR^2/m^2) (1811.06461).
-      False: the provider keeps the masses, the caller must not massify.
-    */
+    //! True if the provider evaluates the registered species massless, then c is
+    //! the per-leg constant of its 1/eps normalisation, in units of alpha/4pi at |M|^2 level:
+    //!   delta_massive = delta_massless + sum_legs Q^2 [L^2 + L + 4 + zeta2 + c],
+    //!   L = ln(mu_IR^2/m^2) (1811.06461).
+    //! False: the caller must not massify.
     virtual bool MasslessLegConstant(double &c) const { return false; }
-    /*!
-      True if this provider itself evaluates f in the small-mass limit (the
-      mass kept in the collinear logarithms only, Recola's light fermions),
-      which at one loop is what massification rebuilds: the caller then
-      leaves f massive at the provider and adds no Z factor.
-    */
+    //! True if the provider itself evaluates f in the small-mass limit (as
+    //! massification would), so the caller adds no Z factor.
     virtual bool SmallMassLimit(const ATOOLS::Flavour &f) const { return false; }
 
     static Virtual_ME2_Base* GetME2(const PHASIC::Process_Info& pi);

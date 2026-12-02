@@ -9,9 +9,7 @@ namespace PHASIC {
   class Phase_Space_Handler;
   class ISR_Channels: public Multi_Channel {
   public:
-    // What the channels sample: the PDF (or beam-less) s' and y, or the s'
-    // that YFS radiates down to. In electron-ion running both exist side by
-    // side, the YFS set on its own key "YFS".
+    // pdf: the PDF s' and y, yfs: the s' YFS radiates down to (own key "YFS")
     enum class role { pdf, yfs };
   private:
     Phase_Space_Handler * p_psh;
@@ -26,7 +24,6 @@ namespace PHASIC {
 
     bool MakeChannels();
     void CheckForStructuresFromME();
-    //! YFS ISR with a 2 -> 1 Born whose particle has a width
     bool YFSSingleResonance() const;
     bool CreateChannels();
     void AddSimplePole(const size_t & chno,const size_t & mode);

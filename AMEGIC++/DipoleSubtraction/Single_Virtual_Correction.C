@@ -670,15 +670,8 @@ double Single_Virtual_Correction::Calc_V(const ATOOLS::Vec4D_Vector &mom,
   }
   msg_Debugging()<<"cpl="<<cplfac<<", Born O(as)="<<bornorderqcd
                  <<", \\beta_0(QCD)="<<beta0qcd<<std::endl;
-  /*
-    A loop provider without poles: the mu_R coefficients of V are minus the
-    I-operator poles that p_partner->m_cmur already holds (set in Calc_I).
-    They are the partner's: a process whose Born is mapped onto a partner but
-    whose loop is not (Recola) computes its own V here after the partner
-    computed B and I, and its own m_singlepole is then stale. Taking it left
-    the I pole uncancelled in m_wren: a spurious ln(mu_R) term in the scale
-    variations of every mapped channel (e p: -30/+23% for mu_R x 1/2, 2).
-  */
+  // A loop provider without poles: the mu_R coefficients of V are minus the
+  // partner's I-operator poles (p_partner->m_cmur), not this process's stale m_singlepole
   // p_loopme->Mode()&1 -> is returning full Re(M_B M_V^*)
   // virtual me2 is returning local nlo kfactor to born -> needs coupling
   if (p_loopme->Mode()==0) {

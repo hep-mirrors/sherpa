@@ -113,7 +113,6 @@ bool Recola::Recola_Interface::HelicityAmplitudes(int id, std::vector<Complex> &
                    <<" the Recola loop then depends on mu_IR through the"
                    <<" photon vacuum polarisation.\n";
     } }
-  // Per-leg helicity lists.
   std::vector<std::vector<int> > hels(n);
   for (size_t l(0); l < n; ++l) {
     const ATOOLS::Flavour &fl(flavs[l]);
@@ -123,12 +122,8 @@ bool Recola::Recola_Interface::HelicityAmplitudes(int id, std::vector<Complex> &
     else if (fl.IsScalar())                  hels[l] = {0};
     else return false;
   }
-  /*
-    Colour: zero for colourless legs, incoming quarks and outgoing
-    antiquarks; an outgoing quark or incoming antiquark points (1-based) to
-    its partner. Only a single colour flow is supported: with two quark lines
-    EW loops mix the flows and a per-helicity ratio needs a colour index too.
-  */
+  // Colour is zero for colourless legs, incoming quarks and outgoing antiquarks,
+  // else the 1-based partner. Single colour flow only, as EW loops mix flows
   std::vector<int> col(n, 0);
   int nq(0), qsrc(-1), qsnk(-1);
   for (size_t l(0); l < n; ++l) {
@@ -137,7 +132,6 @@ bool Recola::Recola_Interface::HelicityAmplitudes(int id, std::vector<Complex> &
     if (!fl.IsQuark()) continue;
     ++nq;
     const bool in(l < 2);
-    // outgoing quark or incoming antiquark: colour source
     if ((!in && !fl.IsAnti()) || (in && fl.IsAnti())) qsrc = l;
     else qsnk = l;
   }
@@ -449,8 +443,7 @@ bool Recola::Recola_Interface::Initialize(MODEL::Model_Base *const model,
   auto tmass = 0.0;
   bool hadronic_beam1 = beam->GetBeam(0)->Beam().IsHadron();
   bool hadronic_beam2 = beam->GetBeam(1)->Beam().IsHadron();
-  // the strong-coupling and quark-mass inputs come from the PDF of a hadron
-  // beam; in lepton-hadron collisions (DIS) that is the one hadron beam
+  // alpha_s and quark-mass inputs come from the PDF of the hadron beam
   bool hadronic_beam = hadronic_beam1 || hadronic_beam2;
   PDF::PDF_Base *pdf=isr->PDF(hadronic_beam1 || !hadronic_beam2 ? 0 : 1);
   if (hadronic_beam && pdf==nullptr)

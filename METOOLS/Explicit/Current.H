@@ -69,9 +69,7 @@ namespace METOOLS {
 
     virtual std::string CLabel() const;
 
-    //! the outgoing momentum m_p from the sub-currents of the first vertex;
-    //! the YFS currents (METOOLS/Currents/YFS_Stable_Current.H) also carry
-    //! its virtuality
+    //! m_p from the sub-currents of the first vertex (YFS currents also set its virtuality)
     virtual void SumMomenta();
 
     void CollectGraphs(Graph_Node *graph,

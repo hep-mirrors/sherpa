@@ -27,12 +27,10 @@ namespace EXTRAXS {
     The vertex between on-shell spinors is a gamma^mu + c (p_l- - p_l+)^mu. The
     a term multiplies the Born. The c (Pauli) term depends on the hadronic
     current J only through x = |n.J|^2/|J|^2 in the l+ l- rest frame, n the
-    beam direction, summed over the final-state spins. YFS supplies x for every
-    event from probe evaluations of the Born (NLO_Base::CurrentAlignment).
+    beam direction, summed over the final-state spins. YFS supplies x.
 
     Complete at O(alpha) for YFS: MODE ISR, and for MODE ISRFSR when X is
-    neutral. A charged X needs its FSR and initial-final loops (the channel
-    providers under Loop_Generator: Internal).
+    neutral. A charged X also needs FSR and initial-final loops.
   */
   class ISRVirtual: public Virtual_ME2_Base {
     double m_ml, m_photonmass, m_x;

@@ -18,9 +18,8 @@
   once more for the absolute size. ME_Born() is the spin-averaged tree
   2 e^4 (t/u + u/t) at the model's alpha_QED.
 
-  A massive, YFS-subtracted use (ACRAIC/YFS BETA0_2) needs the pieces at
-  mu^2 = s and its own massification; they are exposed, for the last Calc
-  point, by the accessors below (YFS::AddPhotonicTwoLoopDiphoton reads them).
+  The mu^2 = s pieces for the last Calc point are exposed by the accessors
+  below (read by YFS::AddPhotonicTwoLoopDiphoton).
 */
 #include "PHASIC++/Process/Virtual_ME2_Base.H"
 #include <complex>

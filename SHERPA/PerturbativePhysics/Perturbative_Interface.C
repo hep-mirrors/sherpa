@@ -27,13 +27,9 @@ using namespace ATOOLS;
 
 namespace {
 
-  /*
-    The Lorentz map that takes the amplitude's final-state momenta `from` to
-    the signal blob's `to`: boost each set to its rest frame, then two
-    rotations, the first aligning one momentum, the second (in the plane
-    transverse to it) a second one. With ISR only the hard system is moved as a
-    whole, so one map serves every momentum of the clustering history.
-  */
+  // Lorentz map taking the amplitude's final-state momenta `from` to the blob's
+  // `to`: boost to the rest frames, then two rotations. With ISR only the hard
+  // system moves, so one map serves the whole clustering history.
   class Frame_Map {
   public:
     Frame_Map(const std::vector<Vec4D> &from, const std::vector<Vec4D> &to)
@@ -62,8 +58,7 @@ namespace {
 
   private:
     Poincare m_from, m_to, m_align, m_twist;
-    // Poincare(a, b) is no rotation at all for a parallel to b (its axis is
-    // then arbitrary and its sine not zero): those cases are the identity
+    // Poincare(a, b) has an arbitrary axis for parallel a, b: those cases are the identity
     bool m_aligned, m_twisted;
 
     static bool Parallel(const Vec4D &a, const Vec4D &b)
@@ -97,26 +92,12 @@ namespace {
 
 }
 
-/*
-  With YFS the signal blob is not the matrix element's point: the ISR
-  photons take momentum from the incoming leptons, and the hard final state
-  is the Born's moved by a Lorentz transform (Signal_Processes::FillYFSBlobs).
-  The amplitude is Sherpa's own clustered one, as without YFS (its partons on
-  the shower's mass shell where the matrix element has them massless): every
-  level of it is moved by that transform, takes the blob's incoming momenta,
-  and gets the photons as colourless legs (no colour, so no emission and no
-  recoil), the way a photon of the hard process is a leg of its amplitude.
-
-  The transform is the one that takes the matrix element's final state to
-  the blob's hard final state. An amplitude without a history instead takes
-  the blob's momenta leg by leg: Single_Process::Cluster copies the scale
-  setter's amplitude from the channel's last evaluation, which with ACRAIC
-  can be one of its partition points rather than the event (a history is
-  not affected: ACRAIC evaluates the underlying 2 -> 2 Born only), and YFS
-  FSR off a coloured final state (MODE ISRFSR) puts post-FSR partons into
-  the blob, which no transform of the Born reaches. With a history the
-  latter cannot be handed to the shower.
-*/
+// With YFS the signal blob is not the matrix element's point: the hard final
+// state is the Born's moved by a Lorentz transform (Signal_Processes::FillYFSBlobs).
+// Every level of the clustering history is moved by it, takes the blob's incoming
+// momenta, and gets the photons as colourless legs. An amplitude without a
+// history takes the blob's momenta leg by leg instead: with ACRAIC it can be a
+// partition point, and FSR off coloured partons (MODE ISRFSR) is reached by no transform.
 static bool IsLorentzMap
 (const Frame_Map &map, const std::vector<Vec4D> &from, const std::vector<Vec4D> &to);
 static void MoveLevel(Blob *const blob, Cluster_Amplitude *level, const Frame_Map &map);
@@ -133,14 +114,9 @@ void Perturbative_Interface::DressAmplitudeForYFS()
   std::vector<Particle*> photons;
   std::vector<Vec4D> from, to;
   MatchMEToBlob(pme, flme, ampl->NIn(), from, to, photons);
-  /*
-    Electron-ion running (MC@NLO H events, S events after the MC@NLO
-    emission): the lepton-line photons recoil on the hadronic final state,
-    which no Lorentz transform of the matrix element's reaches. The lower
-    levels are the matrix element's clusterings and stay as they are; the
-    top level takes the blob's momenta and the photons. The photons are
-    colourless, so the levels are still linked through the partons' ids.
-  */
+    // Electron-ion running: the lepton-line photons recoil on the hadronic final
+    // state, which no Lorentz transform reaches. The lower top level takes the
+    // blob's momenta and the photons, linked through the partons' ids.
   const bool lowerlevels(ampl->Next() && !p_me->GetYFS()->LeptonHadron());
   if (lowerlevels) {
     const Frame_Map map(from, to);
@@ -161,11 +137,8 @@ void Perturbative_Interface::DressAmplitudeForYFS()
                        size_t(1) << (ntop + j));
 }
 
-/*
-  Pairs the matrix element's final-state momenta (from) with the signal
-  blob's outgoing particles (to), the closest one of the same flavour, and
-  returns the outgoing particles no leg took, which must all be photons.
-*/
+// Pairs the matrix element's final-state momenta (from) with the closest signal
+// blob particle of the same flavour, returns the unmatched ones, which must be photons.
 void Perturbative_Interface::MatchMEToBlob
 (const Vec4D_Vector &pme, const Flavour_Vector &flme, const size_t nin,
  std::vector<Vec4D> &from, std::vector<Vec4D> &to, std::vector<Particle*> &photons)
@@ -209,11 +182,8 @@ static bool IsLorentzMap
   return true;
 }
 
-/*
-  One level of the clustering history in the blob's frame: the incoming legs
-  take the blob's incoming momenta (the same at every level, the leptons are
-  not clustered), the final-state legs the map.
-*/
+// One level of the history in the blob's frame: incoming legs take the blob's
+// incoming momenta, final-state legs the map.
 static void MoveLevel(Blob *const blob, Cluster_Amplitude *level, const Frame_Map &map)
 {
   for (size_t i(0); i < level->NIn(); ++i) {
@@ -231,10 +201,7 @@ static void MoveLevel(Blob *const blob, Cluster_Amplitude *level, const Frame_Ma
     level->Leg(i)->SetMom(map(level->Leg(i)->Mom()));
 }
 
-/*
-  An amplitude without a history: every leg takes the momentum of its
-  particle in the signal blob, the closest one of the same flavour.
-*/
+// Without a history every leg takes the momentum of the closest blob particle of the same flavour.
 static void SetLegsFromBlob(Blob *const blob, Cluster_Amplitude *ampl)
 {
   const size_t nin(ampl->NIn());

@@ -31,14 +31,8 @@ namespace PHASIC {
 
     //! Reference to the matrix element generators
     ME_Generators &m_gens;
-    /*!
-      YFS ISR with ACRAIC: the QED weight of every subprocess (B, V, I, DADS
-      and RS alike) is computed on the 2 -> 2 Born by a YFS process of its
-      own, never selected for events, that holds what ACRAIC needs (Born and
-      photon-real Comix processes, the ISR virtual); see
-      YFS_Handler::Underlying_Born. Settings YFS: UNDERLYING_NLO_PART (BVRW)
-      and UNDERLYING_LOOP_GENERATOR (ISR).
-    */
+    // YFS ISR with ACRAIC: the QED weight of every subprocess is computed on the
+    // 2 -> 2 Born by a YFS process of its own (see YFS::Underlying_Born)
     YFS_Process *p_yfsborn = nullptr;
     NLOTypeStringProcessMap_Map *p_yfsbornmap = nullptr;
     std::unique_ptr<YFS::Underlying_Born> m_yfsunderlying;
@@ -69,30 +63,19 @@ namespace PHASIC {
     //! Cluster amplitude for interface with MC@@NLO shower
     ATOOLS::Cluster_Amplitude *p_ampl;
 
-    /*!
-      YFS lepton-line QED with ACRAIC in lepton-hadron running: the Comix
-      lepton-line Born, its real with one lepton-line photon (kf_ISR_photon)
-      and the YFS real provider, built as YFS_Process builds them, once for
-      S events (e q -> e q) and once for H events (e q -> e q g). The YFS
-      handler picks the set by the multiplicity of the phase-space point.
-    */
+    // Lepton-line Born, one-photon real and YFS real provider for S events
+    // (e q -> e q) and H events (e q -> e q g), picked by multiplicity
     struct LeptonLineQED {
       Process_Base *born = nullptr, *real = nullptr;
       YFS::Real *realprov = nullptr;
     };
     std::vector<LeptonLineQED> m_leplineqed;
-    //! whether the lepton-line providers are needed (see m_leplineqed)
     bool NeedsLeptonLineQED() const;
-    //! build the S and H sets of m_leplineqed and hand them to the YFS handler
     void InitLeptonLineQED(const Process_Info &pi);
-    //! one set: the Born of bpi and its real with one lepton-line photon
     LeptonLineQED InitLeptonLineSet(const Process_Info &bpi);
-    //! build the set for this Born unless the YFS handler holds one for as many legs, and hand it over
     void AddLeptonLineSet(const Process_Info &bpi);
-    //! a Comix process with the YFS currents, colour summed (Born and real
-    //! amplitudes then refer to the same colour flow), without selectors
+    //! Comix with YFS currents, colour summed so Born and real share a colour flow
     Process_Base *InitLeptonLineProcess(const Process_Info &pi);
-    //! every process of m_leplineqed, for the setup calls forwarded to them
     std::vector<Process_Base*> LeptonLineProcesses() const;
 
     void RegisterDefaults() const;

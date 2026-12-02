@@ -76,17 +76,14 @@ namespace PHASIC {
     void RegisterDefaults();
     Process_Base     *p_bornproc, *p_realproc, *p_virtproc, *p_realvirtproc, *p_realrealproc, *p_vv;
 
-    //! ME providers for the YFS NLO/NNLO corrections of THIS process.
-    //! Owned here, one set per process: a single YFS_Handler (and hence a
-    //! single NLO_Base) is shared by every process in the run card, so these
-    //! cannot live there. MakeActive() points the shared handler at them.
+    //! ME providers for the YFS NLO/NNLO corrections of this process, owned here
+    //! as the YFS_Handler is shared. MakeActive() points the handler at them.
     YFS::Virtual        *p_yfsvirt;
     YFS::Real           *p_yfsreal;
     YFS::RealVirtual    *p_yfsrealvirt;
     YFS::RealReal       *p_yfsrealreal;
-    //! Fixed-order real corrections and their processes above the double real,
-    //! indexed by photon multiplicity ([0..2] unused - 1 and 2 are p_yfsreal
-    //! and p_yfsrealreal). Populated up to YFS: NLO_MAX_PHOTONS.
+    //! Real corrections above the double real, indexed by photon multiplicity
+    //! ([0..2] unused). Populated up to YFS: NLO_MAX_PHOTONS.
     std::vector<YFS::Real_Correction*> m_yfsrealn;
     std::vector<Process_Base*>         m_realnprocs;
     //! one-loop providers with n >= 2 photons (ACRAIC: LOOP_BETA_MAX)
@@ -94,29 +91,22 @@ namespace PHASIC {
     std::vector<Process_Base*>         m_realvirtnprocs;
     YFS::VirtualVirtual *p_yfsvv;
 
-    //! Make this process the one the shared YFS handler is configured for.
-    //! Call before anything reads YFS state for this process.
-    //! Set when this process was declared without 'B' in NLO_Part: the Born
-    //! process is still built (the phase space is generated from it) but its
-    //! contribution is dropped from the YFS weight, so that an extra explicit
-    //! n-photon process does not double count the real correction of the
-    //! Born-level process.
+    //! Set when declared without 'B' in NLO_Part: the Born is built for the phase
+    //! space but dropped from the YFS weight, to avoid double counting the real
     bool m_noborn = false;
-    //! this process's YFS NLO type (born, real, loop, ...), set on the shared
-    //! handler whenever the process becomes active: the handler holds one
+    //! this process's YFS NLO type, set on the shared handler when it becomes active
     ATOOLS::nlo_type::code m_yfsnlotype = ATOOLS::nlo_type::born;
 
+    //! Make this process the one the shared YFS handler is configured for
     void MakeActive();
-    //! The provider half of MakeActive: NLO providers and ACRAIC's processes
+    //! the provider half of MakeActive
     void ActivateProviders();
-    //! |M|^2 of this process's Born at p, as the YFS handler's SetBorn takes it
+    //! |M|^2 of this process's Born at p
     double BornXS(const ATOOLS::Vec4D_Vector &p, const ATOOLS::Flavour_Vector &fl);
     Process_Base *BornChannel(Process_Base *proc, const ATOOLS::Flavour_Vector &fl);
 
-    //! YFS_Handler::Underlying_Born: a process with QCD partons beyond its
-    //! quark pair takes its QED weight from the 2 -> 2 process of that pair,
-    //! which must be in the run (with multi-jet merging it is the lowest
-    //! multiplicity). Empty flavours: the process is its own Born.
+    //! A process with QCD partons beyond its quark pair takes its QED weight from
+    //! the 2 -> 2 process of that pair. Empty: the process is its own Born.
     ATOOLS::Flavour_Vector m_underlyingflavs;
     std::unique_ptr<YFS::YFS_Handler::Underlying_Born> m_underlying;
     const YFS::YFS_Handler::Underlying_Born *UnderlyingBorn();
@@ -134,9 +124,7 @@ namespace PHASIC {
                const std::string eobs,
                const std::string efunc) override;
     void OneRealEvent();
-    //! Pick a partonic channel of the Born group for the shower interface
     void SelectBornChannel(ATOOLS::Weight_Info *winfo, const int wmode);
-    //! the selected channel's share of the group weight (see YFS_Process.C)
     double ChannelShare(Process_Base *group, Process_Base *channel, const double selprob) const;
     inline Process_Base* GetBornProcess() {return p_bornproc;}
     inline Process_Base* GetRealProcess() {return p_realproc;}

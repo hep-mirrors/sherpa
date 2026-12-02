@@ -73,13 +73,10 @@ double Running_AlphaQED::operator()(double t)
 
   #ifdef USING__HADALPHAQED
     double delta_r(0.),errdersta,errdersys,deg,errdegsta,errdegsys;
-    // Reference value of sin^2(theta_W) for hadr5x (hadr5x19.f: "st2=0.23153 is
-    // the reference value")
+    // hadr5x reference value of sin^2(theta_W)
     double sin2 = 0.23153;
     if (m_mode==vpmode::full || m_mode==vpmode::hp) {
-      // The routine takes E = signed ENERGY in GeV:
-      //   "E energy ( momentum transfer ): E>0 timelike , E<0 spacelike"
-      //   (hadr5x19.f:40)
+      // hadr5x takes the signed energy in GeV, E>0 timelike, E<0 spacelike
       double e = (t<0. ? -sqrt(Q2) : sqrt(Q2));
       hadr5x_(&e, &sin2, &delta_r, &errdersta,
               &errdersys, &deg, &errdegsta, &errdegsys);
@@ -96,14 +93,14 @@ double Running_AlphaQED::operator()(double t)
         break;
       case vpmode::off:
       case vpmode::builtin:
-        break;   // off returned above; builtin keeps the built-in sigma_gg
+        break;
       }
   #endif
 
   return m_alpha0/(1.-sigma_gg);
 }  
 
-// Delta alpha_f = alpha/(3 pi) N_c Q_f^2 G = Re Pi_2(q^2) (Peskin-Schroeder 7.5);
+// Delta alpha_f = alpha/(3 pi) N_c Q_f^2 G = Re Pi_2(q^2) (Peskin-Schroeder 7.5),
 // (alpha/3pi) q^2 G is Berestetskii-Lifshitz-Pitaevskii's P(t), eq. (113.12):
 double Running_AlphaQED::PiGamma(const Flavour & fl,double scale) {
   double mass2  = sqr(fl.Mass(true)); // onshell mass
@@ -116,7 +113,7 @@ double Running_AlphaQED::PiGamma(const Flavour & fl,double scale) {
     return (1./3.-(1.+2.*mqs)*(2.+beta*log((1.-beta)/(1.+beta))));
   } 
   else {
-    // far below threshold the closed form cancels: its leading term
+    // far below threshold the closed form cancels, so use its leading term
     if (mqs>1.e3) return -1./(5.*mqs);
     const double b(sqrt(4.*mqs-1.));
     return (1./3.-(1.+2.*mqs)*(2.-2.*b*atan(1./b)));

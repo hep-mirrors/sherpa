@@ -759,12 +759,8 @@ namespace {
 
 int Initialization_Handler::YFSHadronBeam() const
 {
-  /*
-    YFS radiates from charged leptons only. A PDF is allowed on one hadron
-    bunch when the other bunch is a charged lepton without a PDF, the
-    electron-ion case. The quark line then carries no QED. Every other PDF
-    (pp, a PDF on the YFS lepton) is refused.
-  */
+  // YFS radiates from charged leptons only: a PDF is allowed on one hadron bunch
+  // when the other is a charged lepton without a PDF (electron-ion), else refused
   int hadronbeam(-1);
   for (const auto &it : m_isrhandlers) {
     for (size_t beam(0); beam < 2; ++beam) {

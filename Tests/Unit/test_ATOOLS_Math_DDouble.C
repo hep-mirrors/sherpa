@@ -1,6 +1,4 @@
-// Double-double arithmetic (ATOOLS/Math/DDouble.H): the error-free
-// transformations the YFS Comix currents rely on for soft and collinear
-// propagators. Each test is a case where plain double loses the answer.
+// Double-double arithmetic (ATOOLS/Math/DDouble.H) in cases where plain double loses the answer.
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 

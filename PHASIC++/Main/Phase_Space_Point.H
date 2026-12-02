@@ -40,8 +40,7 @@ namespace PHASIC {
     Cut_Data                        * p_cuts;
     ATOOLS::Cluster_Amplitude       * p_point;
     Multi_Channel  * p_beamchannels, * p_isrchannels, * p_fsrchannels;
-    // electron-ion running: the PDF channels sit in p_isrchannels, the YFS
-    // s' channels of the lepton in p_yfschannels
+    // electron-ion running: s' channels of the lepton (PDF ones in p_isrchannels)
     Multi_Channel  * p_yfschannels;
     ATOOLS::Info_Key m_beamspkey, m_beamykey, m_isrspkey, m_isrykey, m_yfsspkey;
 
@@ -51,11 +50,9 @@ namespace PHASIC {
     double              m_fixedsprime, m_fixedy;
     std::vector<double> m_masses;
     double              m_osmass, m_masses2[2];
-    // YFS ISR with a 2 -> 1 Born of a particle with a width: s' is sampled and
-    // the on-shell delta function is replaced by its Breit-Wigner
+    // 2 -> 1 Born with a width: the on-shell delta function becomes a Breit-Wigner
     bool                m_yfsresonance;
-    //! YFS: NO_PHOTON_REGION point - this event is the v = 0 point (m_yfspoint),
-    //! chosen with probability m_yfsp0
+    //! NO_PHOTON_REGION: this event is the v = 0 point, chosen with probability m_yfsp0
     bool                m_yfspoint = false;
     double              m_yfsp0 = 0.;
     double              m_resmass, m_reswidth;

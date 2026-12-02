@@ -302,18 +302,15 @@ void Single_Process::AddISR(ATOOLS::Cluster_Sequence_Info &csi,
 {
   DEBUG_FUNC(Name());
   if(p_int->YFS()->Mode()!=YFS::yfsmode::off){
-    // The QED weight is generated once per event, on the nominal call. A scale
-    // or PDF variation (nominalcsi set) reuses it: generating it again would
-    // draw new photons and leave the YFS handler with the last variation's
-    // event instead of the nominal one, and QED does not depend on mu_R, mu_F.
+    // The QED weight is generated once per event, on the nominal call: variations
+    // reuse it (QED does not depend on mu_R, mu_F)
     if (nominalcsi == NULL) {
       //need to set born for YFS subtraction
       double yfsborn(m_lastxs);
       p_int->YFS()->SetBorn(yfsborn);
       p_int->YFS()->SetChannelFlavours(m_flavs);
-      // ACRAIC evaluates this process again at its partition points, which
-      // overwrites the event's Born in m_mewgtinfo; the scale variations are
-      // rebuilt from it, so it is restored afterwards
+      // ACRAIC re-evaluates this process at its partition points, overwriting
+      // the event's Born in m_mewgtinfo, which the scale variations use
       const ATOOLS::ME_Weight_Info eventmewgtinfo(m_mewgtinfo);
       p_int->YFS()->GenerateWeight();
       m_mewgtinfo = eventmewgtinfo;
@@ -578,10 +575,7 @@ Weights_Map Single_Process::Differential(const Vec4D_Vector& p,
   UpdateIntegratorMomenta(p);
   CalculateFlux(p);
   if(p_int->YFS()->Mode()!=YFS::yfsmode::off && p_int->YFS()->NLO()){
-    // Any fixed-order real correction, at any photon multiplicity, takes the
-    // YFS route. This used to name p_real and p_realreal explicitly, so a
-    // three-photon real process matched neither and fell through to the
-    // generic path - which the YFS setup has not prepared, and which segfaults.
+    // Any fixed-order real correction, at any photon multiplicity, takes the YFS route
     YFS::NLO_Base *ynlo(p_int->YFS()->NLO());
     for (size_t n(1); n <= ynlo->MaxRealPhotons(); ++n) {
       YFS::Real_Correction *prov(ynlo->RealProvider(n));
@@ -766,13 +760,8 @@ Weights_Map Single_Process::Differential(const Vec4D_Vector& p,
     }
   }
 
-  /*
-    YFS weight columns after the QCD reweighting: ReweightBVI/RS write each
-    scale variation as an absolute value over m_last's base weight, from
-    the QCD matrix element and PDFs alone; with the YFS columns already in
-    m_last those variations and the YFS columns came out wrong (NaN streams).
-    Multiplied in here, every variation carries the YFS nominal as well.
-  */
+  // YFS columns go in after the QCD reweighting: ReweightBVI/RS write variations
+  // as absolute values over m_last's base weight, so earlier YFS columns would corrupt them
   if (p_int->YFS()->Mode() != YFS::yfsmode::off) {
     // columns that only events need, not the integration (e.g. YFS.WEAK)
     if (varmode != Variations_Mode::nominal_only)

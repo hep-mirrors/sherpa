@@ -1226,17 +1226,9 @@ void Amplitude::ResetZero()
 }
 
 /*!
-  Project the external momenta onto the intersection of the mass shells and
-  exact momentum conservation, in double-double.
-
-      sum_i delta_i = R          R   = -sum_i P_i        (4 equations)
-      2 P_i.delta_i = r_i        r_i = m_i^2 - P_i^2     (n equations)
-
-  gives delta_i^nu = L_nu + mu_i (P_i)_nu with (P_i)_nu = (E,-px,-py,-pz), and
-  eliminating mu_i leaves a 4x4 system for L:
-
-      M_{nu,sg} = n d_{nu,sg} - sum_i (P_i)_nu (P_i)_sg / d_i
-      b_nu      = R^nu - sum_i (P_i)_nu r_i / (2 d_i),   d_i = E_i^2+|p_i|^2
+  Project the external momenta onto the mass shells and exact momentum
+  conservation in double-double: delta_i = L + mu_i P_i (lower index) leaves
+  a 4x4 system for L after eliminating the mu_i.
 */
 void Amplitude::ProjectWideMomenta()
 {
@@ -1279,8 +1271,7 @@ void Amplitude::ProjectWideMomenta()
         for (int sg(0);sg<4;++sg) M[n][sg]-=pl[n]*pl[sg]/d[i];
       }
     }
-    // 4x4 solve with partial pivoting. A singular matrix leaves m_pw as it
-    // was, degrading to the previous behaviour rather than emitting garbage.
+    // a singular matrix leaves m_pw unprojected
     bool ok(true);
     for (int c(0);c<4;++c) {
       int piv(c);
@@ -1315,7 +1306,6 @@ void Amplitude::ProjectWideMomenta()
   }
 }
 
-//! the YFS part of a current of a YFS process, NULL for any other current
 YFS_Stable_Current *Amplitude::YFSPart(Current *const c)
 {
   return dynamic_cast<YFS_Stable_Current*>(c);
@@ -1326,10 +1316,6 @@ void Amplitude::SetPropScale(Current *const c,const double &s)
   if (YFS_Stable_Current *y=YFSPart(c)) y->SetPropScale(s);
 }
 
-/*!
-  The current for a key: a "Y" current (YFS_Stable_Current.H) in a YFS
-  process when one exists for the type, else the usual one.
-*/
 Current *Amplitude::NewCurrent(const Current_Key &key) const
 {
   if (m_yfs) {
@@ -2004,7 +1990,7 @@ void Amplitude::SetPropShifts(const Prop_Shifts &shiftsin)
     momentum shift the partition wants for its pole. 
 
     (a) Time-like lines: A current holding both initial legs, or a whole
-        final stage, or neither initial lega. The fermion propagator next to the
+        final stage, or neither initial leg. The fermion propagator next to the
         emission, which must be the external fermion plus the photon. That
         is the current with the smaller complement, and it takes the whole
         imbalance
@@ -2207,12 +2193,8 @@ void Amplitude::SetPropScale(const double &s, const double &sdec,
     // the s-channel line, built from either side
     if (c==fin || c==(all^fin)) SetPropScale(m_scur[i],s);
   }
-  /*
-    ACRAIC's partition sum gives every resonant propagator in the
-    chain its own shifted invariant - hep-ph/0006359 after eq.(29) for the
-    s-channel, arXiv:1906.09071 eqs.(4.10)-(4.11) for the general multi-stage
-    case, YFSWW3 (hep-ph/0007012) per resonance.
-  */
+  // each resonant propagator gets its own shifted invariant: hep-ph/0006359
+  // after eq.(29), arXiv:1906.09071 eqs.(4.10)-(4.11), hep-ph/0007012
   if (sdec>0.0 && deccid) {
     for (size_t j(2);j<m_cur.size();++j)
       for (size_t i(0);i<m_cur[j].size();++i) {

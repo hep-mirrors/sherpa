@@ -11,26 +11,16 @@ namespace ATOOLS {
   /*!
     \class DDouble
 
-    A value is carried as an exact sum m_h + m_l of two doubles with
-    |m_l| <= ulp(m_h)/2, so the pair represents roughly twice the significand
-    of a double at about 1e-32 relative accuracy. The arithmetic is the
-    classical Dekker/Knuth error-free-transformation set: every operation
-    computes the double-precision result together with its exact rounding
-    error and folds the error back in.
-
-    This exists because Comix's accuracy on the YFS real emission is limited by
-    cancellation inside the current recursion, and `long double` is not a
-    portable answer to that: it is 80-bit on x86 but a plain double on arm64,
-    so a PMODE built on it gives different physics on different machines. This
-    type is identical everywhere and needs no compiler or library support
+    A value is the exact sum m_h + m_l of two doubles, about 1e-32 relative
+    accuracy (Dekker/Knuth error-free transformations). Used instead of
+    long double, which is 80-bit on x86 but plain double on arm64.
   */
   class DDouble {
   private:
 
     double m_h, m_l;
 
-    // Error-free transformations. two_sum is Knuth's; quick_two_sum needs
-    // |a| >= |b|
+    // QuickTwoSum needs |a| >= |b|
     static inline void QuickTwoSum(double a,double b,double &s,double &e)
     { s=a+b; e=b-(s-a); }
     static inline void TwoSum(double a,double b,double &s,double &e)
@@ -112,10 +102,7 @@ namespace ATOOLS {
 
   };// end of class DDouble
 
-  // Declaring abs/sqrt/fabs in ATOOLS would otherwise hide the global ones
-  // from every unqualified call inside the namespace: Vec3<double>::Abs()
-  // calling sqrt(double) would convert its argument to DDouble and hand back
-  // a DDouble. Pulling the standard overloads in keeps the set complete.
+  // keep the standard overloads visible to unqualified calls in ATOOLS
   using std::abs;
   using std::fabs;
   using std::sqrt;
@@ -140,8 +127,7 @@ namespace ATOOLS {
     if (a.High()==0.0 && a.Low()==0.0) return DDouble(0.0);
     if (a.High()<0.0)
       return DDouble(std::numeric_limits<double>::quiet_NaN());
-    // one Newton step on 1/sqrt(a) in double, corrected once in DDouble:
-    // x is accurate to ~1e-16, the correction lifts it to ~1e-32.
+    // Newton step on 1/sqrt(a) in double, corrected once in DDouble
     const double x(1.0/std::sqrt(a.High())), ax(a.High()*x);
     const DDouble d(a-DDouble(ax)*DDouble(ax));
     return DDouble(ax)+DDouble(d.High()*x*0.5);
@@ -165,7 +151,7 @@ namespace ATOOLS {
   {
     const DDouble zero(0.0), half(0.5);
     if (z.real()==zero && z.imag()==zero) return std::complex<DDouble>(zero,zero);
-    // principal branch via the stable half-angle form
+    // principal branch, stable half-angle form
     const DDouble r(abs(z));
     DDouble re(sqrt((r+z.real())*half));
     DDouble im(sqrt((r-z.real())*half));

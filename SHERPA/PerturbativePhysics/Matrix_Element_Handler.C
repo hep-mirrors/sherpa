@@ -396,8 +396,7 @@ std::vector<Process_Base*> Matrix_Element_Handler::InitializeSingleProcess
   }
   else {
     if(p_yfs->Mode()!=YFS::yfsmode::off) {
-      // the shared YFS handler may still hold the previous process block's
-      // groups, which lack this block's channels
+      // the shared handler may hold the previous process block's groups, which lack this block's channels
       p_yfs->ReleaseActiveProcess();
       p_yfs->SetFlavours(pi.ExtractFlavours());
     }
