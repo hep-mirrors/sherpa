@@ -316,6 +316,8 @@ int AMEGIC::Single_Process::Tests()
   // To prepare for the string test.
   p_ampl->SetStringOn();
   (p_shand->Get_Generator())->Reset(1);
+  // Number the couplings in graph order before any string is built
+  p_ampl->FillCoupling(p_shand);
   /* ---------------------------------------------------
 
   First test : gauge test
@@ -356,7 +358,6 @@ int AMEGIC::Single_Process::Tests()
   M2g    *= sqr(m_pol.Massless_Norm(m_nin+m_nout,&m_flavs.front(),p_BS));
   m_iresult  = M2g;
   p_ampl->ClearCalcList();
-  p_ampl->FillCoupling(p_shand);
   p_ampl->KillZList();
   p_BS->StartPrecalc();
 
