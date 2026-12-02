@@ -6,7 +6,6 @@
 #include "ATOOLS/Org/Shell_Tools.H"
 #include "ATOOLS/Math/Random.H"
 #include "ATOOLS/Phys/Spinor.H"
-#include "METOOLS/Currents/Cancel_Probe.H"
 #include "METOOLS/Main/Spin_Structure.H"
 
 #include "PHASIC++/Process/External_ME_Args.H"
@@ -199,7 +198,6 @@ double Real_Correction::Calc_R(const ATOOLS::Vec4D_Vector& p)
       }
       if(!m_check) return m_ifi ? external_real : external_real*NoIFIRatio(p);
     }
-    METOOLS::Cancel_Probe::Reset();
     p_ampl=CreateAmplitude(p);
     // rmode bits: 128=GeneratePoint(), 2=SetFixedScale(ampl scales), 1=disable the
     // selector before Trigger() (cuts are applied via m_nlocuts).
@@ -251,7 +249,6 @@ double Real_Correction::Calc_R(const ATOOLS::Vec4D_Vector& p)
     if (m_check && external_real!=0.0) {
       std::cerr<<"@@@ "<<p_cfg->m_tag<<" ratio="<<iR.Nominal()/external_real
                <<" dev="<<std::abs(iR.Nominal()/external_real-1.0)
-               <<" cancel="<<METOOLS::Cancel_Probe::s_worst
                <<" gauge="<<gaugedev<<std::endl;
     }
     if(m_check) p_cmp->CheckAgreement(p, iR.Nominal(), external_real,
