@@ -36,7 +36,8 @@ TEST_CASE("ISR_Channels constructs threshold samplers for threshold metadata",
   PHASIC_Test::Process process({none, none, none, none}, 2);
   process.Integrator()->Initialize(nullptr, &isr, &yfs);
   PHASIC::Phase_Space_Handler phase_space(process.Integrator(), .01, "", "");
-  PHASIC::ISR_Channels channels(&phase_space, "threshold-test");
+  PHASIC::ISR_Channels channels(&phase_space, "threshold-test",
+                                PHASIC::ISR_Channels::role::pdf);
   channels.Parameters().emplace_back(PHASIC::channel_type::threshold, 10., 2., 0.);
   REQUIRE(channels.Initialize());
   REQUIRE(channels.Number() == 1);

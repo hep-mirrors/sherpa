@@ -4,7 +4,9 @@
 
 #include <memory>
 
-TEST_CASE("Polar_Angle preserves explicit angle units when a frame flag is given",
+// This branch has no lab-frame flag on the selectors (4f4180aac), so only the
+// radians (default) and degrees (fifth entry 0) forms are tested.
+TEST_CASE("Polar_Angle reads its range in radians or in degrees",
           "[PHASIC::Standard_Selector]")
 {
   PHASIC_Test::SeedGlobals();
@@ -14,7 +16,7 @@ TEST_CASE("Polar_Angle preserves explicit angle units when a frame flag is given
   PHASIC_Test::Process process({flavour, flavour, flavour}, 2);
 
   for (const std::string parameters : {
-         "1, 2", "80, 100, 0", "80, 100, 0, 0", "1, 2, 1, 0"}) {
+         "1, 2", "80, 100, 0", "1, 2, 1"}) {
     CAPTURE(parameters);
     PHASIC::Selector_Key key;
     key.p_proc = &process;
