@@ -732,10 +732,7 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
   // m_b2on[iphot] stays 0: beta_1 = 0 here
   if (nexttosoft && !NextToSoftBelowCut()) return true;
   // below the cut but not soft against some small Born invariant: the exact M_1
-  if (nexttosoft && !SoftForEveryBornInvariant(k, S)) {
-    nexttosoft = false;
-    ++m_ntsexact;
-  }
+  if (nexttosoft && !SoftForEveryBornInvariant(k, S)) nexttosoft = false;
   /*
       Subtraction: m_partborn0 times the other photons' eikonals and this
       photon's stage eikonal. TCHANNEL_MULTIPHOTON factorised: M_1 at

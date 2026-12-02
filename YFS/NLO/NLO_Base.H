@@ -454,8 +454,6 @@ public:
   //! v_{n+1} = V_fin/T - B~(point legs) at the (n+1)-body point p (photon
   //! last): the IR-subtracted one-loop over the tree, loop coupling units.
   bool RealVirtualFactor(const ATOOLS::Vec4D_Vector &p, double &v1);
-  //! photons whose v_{n+1} came from NextToSoftRealVirtualFactor
-  long m_rvNextToSoft = 0;
   /*!
     YFS: RV_NEXT_TO_SOFT (NLO_NextToSoftRV.C). v_{n+1} of RealVirtualFactor from
     the soft expansion through O(x): the Born one-loop over the tree at the

@@ -152,7 +152,7 @@ namespace YFS {
 
     // unique_ptr: a Dipole keeps its address (ISR caches a Dipole*).
     std::vector<std::unique_ptr<Dipole> > m_dipoles;
-    std::vector<std::size_t> m_idxII, m_idxFF, m_idxIF, m_idxRad, m_idxDec;
+    std::vector<std::size_t> m_idxII, m_idxFF, m_idxIF, m_idxDec;
     WWLegs m_ww;
   };
 

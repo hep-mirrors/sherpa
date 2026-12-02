@@ -94,7 +94,6 @@ namespace YFS {
                             const double decscale = -1.0);
     //! Per-event quantities the weight probe reports; see ACRAIC: WEIGHT_PROBE.
     inline size_t NPhot()  const { return m_allphotons.size(); }
-    inline void SetLabMomenta(const ATOOLS::Vec4D_Vector &p) { m_plabmom = p; }
     //! final legs before FSR (YFS m_reallab), where m_born sits
     inline void SetPreFSRMomenta(const ATOOLS::Vec4D_Vector &p) { m_prefsr = p; }
     //! the Comix leg mask of the outgoing fermion pair
@@ -158,7 +157,6 @@ namespace YFS {
     double    m_svarY = -1.;
     ATOOLS::Vec4D m_PXvec;   //!< this partition's X, the momentum at s'
     //! the generator's own phase-space point at s'
-    ATOOLS::Vec4D_Vector m_plabmom;
     ATOOLS::Vec4D_Vector m_prefsr;
     //! the generator's Born point at R^2 from the pre-FSR legs (any final state)
     bool GeneratorBornAt(const ATOOLS::Vec4D &R, ATOOLS::Vec4D_Vector &pb) const;
@@ -526,8 +524,8 @@ namespace YFS {
     Complex m_BoxGGtu, m_BoxGZtu, m_BoxGGut, m_BoxGZut, m_Sprod;
     Complex m_vertexI, m_vertexF, m_b1, m_b2;
     Complex m_rawboxGG, m_rawboxGZ, m_rawboxSub, m_rawcoef;
-    double     m_QIQF, m_MZ, m_gZ, m_isrformfactor, m_sQ;
-    double     m_mass_I, m_mass_F, m_qe, m_qf, m_crude;
+    double     m_QIQF, m_MZ, m_gZ, m_sQ;
+    double     m_mass_I, m_mass_F, m_qe, m_qf;
     //! the outgoing fermion pair's legs (FindOutgoingFermionPair)
     size_t m_if1 = 2, m_if2 = 3;
     double     m_result, m_result0, m_e;
@@ -599,7 +597,6 @@ namespace YFS {
     //! legs whose transformed spinor failed to re-expand in Comix's basis
     long m_ntsresidual = 0;
     //! photons below BETA1_XCUT given the exact M_1 by SoftForEveryBornInvariant
-    long m_ntsexact = 0;
     /*!
       The same-leg two-photon correlation of photons (k_i, hel_i), (k_j,
       hel_j) on legs p (Acraic_NextToSoft.C): the leading soft term of
@@ -918,7 +915,6 @@ namespace YFS {
     inline void SetFSRPhotons(Vec4D_Vector &k) {m_fsrphotons=k;}
     inline void SetBornMomenta (Vec4D_Vector &p) {m_bornmomenta =p;}
     inline void SetBorn (const double &born) {m_born=born;}
-    inline void SetISRFormFactor (double &form) {m_isrformfactor =form;}
     //! t-channel diagnostics: t invariants of the ACRAIC legs, hardest photon's cos
     double Xi(const Vec4D p, const Vec4D q);
   };

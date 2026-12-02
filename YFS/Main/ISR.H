@@ -19,22 +19,18 @@ class ISR : public YFS_Base {
 public:
   double  m_b1;
   double  m_b2;
-  double  m_theta, m_angleWeight;
+  double  m_angleWeight;
   double  m_phi;
   double  m_c, m_sin;
   double  m_w, m_f, m_fbar;
-  double  m_betaf;
-  double  m_jacW, m_lam, m_lam0, m_diljac, m_diljac0;
+  double  m_jacW, m_lam, m_diljac, m_diljac0;
   double  A;
   int m_n, m_cut;
   double m_beta, m_weight, m_Kmax, m_Kmin;
-  double  m_am2, m_mass, m_x;
+  double  m_am2, m_mass;
   //! Mean ISR photon multiplicity. Own member, not shared with FSR's.
   double  m_nbar;
   double m_massW;
-  double m_W; // for beta1
-  bool m_setmass;
-  double m_nsuccess, m_nfail, m_ntotal;
   // Genuinely per-photon, indexed alongside m_photons.
   std::vector<double> m_yini, m_del1, m_del2, m_zini, m_cos;
   // Per-EVENT quantities, built from m_photonSum rather than from any one

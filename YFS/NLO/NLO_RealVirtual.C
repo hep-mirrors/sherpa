@@ -357,10 +357,8 @@ double NLO_Base::CalculateRealVirtualRemainder(size_t i, const Vec4D &k) {
   // the expansion refuses near a zero of the eikonal factor: the exact loop then
   const bool nexttosoft(2.*k.E()/sqrt(m_s) < ntsxcut && NextToSoftRealVirtualFactor(info.p, v1));
   const bool ok(nexttosoft || RealVirtualFactor(info.p, v1));
-  if (nexttosoft) {
+  if (nexttosoft)
     m_rvLastLt = v1 + p_nlodipoles->CalculateVirtualSub()/m_rescale_alpha;
-    ++m_rvNextToSoft;
-  }
   if (!ok) {
     if (p_realvirt->FailCut()) m_failcut = true;
     m_zeroRV++;

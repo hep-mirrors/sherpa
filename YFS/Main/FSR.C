@@ -39,7 +39,6 @@ double MySqLam(double x,double y,double z)
 FSR::FSR()
 {
   Scoped_Settings s{ Settings::GetMainSettings()["YFS"] };
-  s["FSR_FCUT"].SetDefault(0);
   s["FSR_NBAR"].SetDefault(0);
   s["MASSIVE_NBAR"].SetDefault(false);
   // FSR_EIK: true takes f, fbar from the eikonal functions (Eikonal,
@@ -70,7 +69,6 @@ FSR::FSR()
                <<" Using the default "<<fsrcutdefault<<" GeV instead.\n";
     m_fsrcut = fsrcutdefault/sqrt(m_s);
   }
-  m_fsrcutF = s["FSR_FCUT"].Get<double>();
   m_nbar = s["FSR_NBAR"].Get<double>();
   m_use_massive_nbar = s["MASSIVE_NBAR"].Get<bool>();
   m_use_crude = s["FSR_CRU"].Get<bool>();
@@ -96,7 +94,6 @@ bool FSR::Initialize(YFS::Dipole &dipole) {
   m_dipole.push_back(p_dipole->GetOldMomenta(1));
   m_dipoleFl.push_back(p_dipole->GetFlav(0));
   m_dipoleFl.push_back(p_dipole->GetFlav(1));
-  m_QFrame = m_dipole[0] + m_dipole[1];
   BoostToXFM();
   /*
     The leg velocities in the pair rest frame, where GenerateAngles() draws
@@ -117,20 +114,15 @@ bool FSR::Initialize(YFS::Dipole &dipole) {
   m_QF2 = m_Q1 * m_Q2;
   m_dip_sp = (m_dipole[0]+m_dipole[1]).Abs2();
   if(IsBad(m_dip_sp)) return false;
-  m_EQ = sqrt(m_dip_sp) / 2.;
   // KKMC: m_Emin = CMSene/2 * vvmin (KKarFin.cxx:56). m_isrcut is vvmin, so
   // Emin = sqrt(s)/2 * m_isrcut = IR_CUTOFF/2, the photon energy the ISR cuts on.
   // This is the nominal scale m_DelYFS translates the Q-frame bookkeeping onto,
   // and the same Emin KKMC uses for Yisr, Yfsr and Yint (see Define_Dipoles::IFIOmega()).
   m_Emin = 0.5 * sqrt(m_s) * m_isrcut;
-  m_Kmax = sqrt(m_dip_sp) / 2.;
   m_hideW = 1.;
   if (m_dipole.size() != 2) {
     THROW(fatal_error, "Dipole size incorrect in YFS FSR")
   }
-  m_p1p2 = m_dipole[0] * m_dipole[1];
-  m_mu1 = 1. - sqr(m_beta1);
-  m_mu2 = 1. - sqr(m_beta2);
   m_gammaFF  = p_dipole->m_gamma;
   m_gammapFF = p_dipole->m_gammap;
   if (m_use_massive_nbar) m_nbar = -m_gammaFF * log(m_fsrcut);
@@ -159,12 +151,6 @@ void FSR::CalculateBetaBar() {
   m_betaBar = m_dip_sp - sqr(m_mass[0] - m_mass[1]);
   m_betaBar *= m_dip_sp - sqr(m_mass[0] + m_mass[1]);
   m_betaBar = sqrt(m_betaBar) / m_dip_sp;
-  m_betaBar1 = CalculateBeta(m_dipole[0]);
-  m_betaBar2 = CalculateBeta(m_dipole[1]);
-  double t1 = (1. + m_betaBar1 * m_betaBar2) / (m_betaBar1 + m_betaBar2);
-  double logarg =  2.*(1. + m_betaBar1) * (1. + m_betaBar2) / ((1. - m_betaBar1) * (1. - m_betaBar2));
-  m_gBar  = -m_QF2 * m_alpi * t1 * (log(logarg / 2.) - 1.); // See Mareks phd thesis A.2.1
-  m_gpBar = -m_QF2 * m_alpi * t1 * (log(logarg / 2.));
 
   if (IsBad(m_betaBar)) {
     PRINT_VAR(m_sX);
@@ -232,7 +218,6 @@ void FSR::GenerateAngles() {
     m_MassWls.push_back(1.0);
   }
   m_st    = sqrt(omc*opc);
-  m_theta = atan2(m_st, m_c);
   m_phi   = 2.*M_PI * ran->Get();
   m_cos.push_back(m_c);
   m_sin.push_back(m_st);
@@ -354,7 +339,6 @@ bool FSR::MakeFSR() {
   if (m_n == 0 && m_wt2 != 1) {
     msg_Error() << METHOD << "Incorrect jacobian in YFS FSR" << std::endl;
   }
-  m_u = 1 - m_sprim / m_dip_sp;
   /*
     The two-body phase-space factor of moving the pair from the shell it was
     generated on (the pre-emission dipole mass, m_dip_sp) to the one it ends up
@@ -373,7 +357,6 @@ bool FSR::MakeFSR() {
   m_shellW = PairPhaseSpace(m_sprim)/PairPhaseSpace(m_dip_sp);
   m_wt2 *= m_shellW;
   MakePair(sqrt(m_sprim), m_dipole[0], m_dipole[1]);
-  m_px = m_dipole[0] + m_dipole[1] + m_photonSum;
   m_Q = m_dipole[0] + m_dipole[1];
 
   double masc1 = m_mass[0] * sqrt(m_sQ / m_dip_sp);
@@ -787,7 +770,6 @@ void FSR::RejectEvent() {
   m_massW = 0.0;
   m_cut = 1;
   m_sprim = 0;
-  m_failed = true;
 }
 
 void FSR::Reset() {

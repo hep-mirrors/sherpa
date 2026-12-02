@@ -87,7 +87,6 @@ void Debug::InitializeHist() {
 		m_histograms_FSR["BtilStar"]  = std::make_unique<Histogram>(0, -2., 10, 20);
 		m_histograms_FSR["BtilQCrude"]  = std::make_unique<Histogram>(0, 7, 8, 20);
 		m_histograms_FSR["A4"]  = std::make_unique<Histogram>(0, -10, 0, 40);
-		m_histograms_FSR["A"]  = std::make_unique<Histogram>(0, 0, 1, 40);
 		m_histograms_FSR["BtilXCrude"]  = std::make_unique<Histogram>(0, 7, 8, 20);
 		m_histograms_FSR["TotalW"]    = std::make_unique<Histogram>(0, 0, 2, 10);
 		m_histograms_FSR["cos(theta)"]    = std::make_unique<Histogram>(0, -1.1, 1.1, 22);
@@ -157,7 +156,6 @@ void Debug::FillHist(const Vec4D_Vector &plab, YFS::ISR *p_isr, YFS::FSR *p_fsr,
 			m_histograms_FSR["y_k"]->Insert(photonSumFSR[2],W);
 			m_histograms_FSR["jacobian"]->Insert(p_fsr->m_wt2,W);
 			m_histograms_FSR["A4"]->Insert(10 * p_fsr->m_A4,W);
-			m_histograms_FSR["A"]->Insert(10 * p_fsr->m_A,W);
 			m_histograms_FSR["r1r2"]->Insert(sqrt(p_fsr->m_r1 * p_fsr->m_r2),W);
 			m_histograms_FSR["NPhotons"]->Insert(int(FSRPhotons.size()),W);
 			m_histograms_FSR["NPhotons_before_Removal"]->Insert(p_fsr->m_n,W);

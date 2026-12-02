@@ -20,26 +20,26 @@ namespace YFS {
       FSR();
       ~FSR();
       void SetS(const double s) override;
-      double m_u, m_fsrcut, m_Kmin, m_Kmax, m_sQ, m_sprim, m_dip_sp, m_sX, m_Emin, m_QF2, m_Q1, m_Q2;
-      double m_phi, m_theta, m_c, m_eta1, m_eta2, m_EminQ, m_q1q2, m_st, m_p1p2;
+      double m_fsrcut, m_sQ, m_sprim, m_dip_sp, m_sX, m_Emin, m_QF2, m_Q1, m_Q2;
+      double m_phi, m_c, m_eta1, m_eta2, m_EminQ, m_q1q2, m_st;
       // m_gammaFF / m_gammapFF: this final-state dipole's gamma and gamma-prime
       // (taken in Initialize()), as opposed to YFS_Base's initial-initial ones.
-      double m_beta, m_beta1, m_beta2, m_mu1, m_mu2, m_gammaFF, m_gammapFF, m_EQ, m_betaf, m_volmc, m_gpBar, m_gBar;
+      double m_beta1, m_beta2, m_gammaFF, m_gammapFF, m_betaf, m_volmc;
       double m_massW, m_hideW, m_expf, m_wt2, m_amc2, m_f, m_fbar, m_bvrA, m_yy, m_xfact;
       //! the pair-shell Jacobian dPhi_2(s_Q)/dPhi_2(s_pre), folded into m_wt2
       double m_shellW = 1.;
       double  m_fsrform, m_nbar, m_betaBar,m_YFS_IR, m_btil, m_btilStar, m_volumc, m_delvol, m_DelYFS,m_delta1,m_cut;
-      double m_BtiXcru, m_BtiQcru, m_fsrcutF, m_A4, m_A, m_betaBar1, m_betaBar2;
+      double m_BtiXcru, m_BtiQcru, m_A4;
       double m_scalek;
       // Per-photon, indexed alongside m_photons.
       std::vector<double> m_mass, m_MassWls, m_cos, m_sin, m_dist1, m_dist2,
                           m_del1, m_del2, m_yini, m_zini, m_phi_vec, m_k0,
                           m_fbarvec;
       int m_n, m_N, m_NRemoved, m_fixed_ngamma;
-      bool m_eikonal_mode, m_use_crude, m_use_massive_nbar, m_failed;
+      bool m_eikonal_mode, m_use_crude, m_use_massive_nbar;
     Vec4D_Vector m_photons, m_dipole, m_photonspreboost;
       Flavour_Vector m_dipoleFl;
-      Vec4D m_photonSum, m_photonSumPreBoost, m_r1, m_r2, m_QFrame, m_Q, m_px;
+      Vec4D m_photonSum, m_photonSumPreBoost, m_r1, m_r2, m_Q;
       //! Not owned: the dipole handed in by Initialize.
       YFS::Dipole *p_dipole = nullptr;
       void GeneratePhotonMomentum();

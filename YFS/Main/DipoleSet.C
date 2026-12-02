@@ -30,7 +30,7 @@ namespace YFS {
 
   void DipoleSet::Clear() {
     m_dipoles.clear();
-    m_idxII.clear(); m_idxFF.clear(); m_idxIF.clear(); m_idxRad.clear();
+    m_idxII.clear(); m_idxFF.clear(); m_idxIF.clear();
     m_idxDec.clear();
   }
 
@@ -84,8 +84,7 @@ namespace YFS {
       const std::size_t i(m_dipoles.size() - 1);
       switch (kind[n]) {
       case dipoletype::initial: m_idxII.push_back(i); break;
-      case dipoletype::final:   m_idxFF.push_back(i);
-                                if (m_dipoles[i]->IsResonance()) m_idxRad.push_back(i); break;
+      case dipoletype::final:   m_idxFF.push_back(i); break;
       case dipoletype::ifi:     m_idxIF.push_back(i); break;
       }
     }
@@ -173,7 +172,6 @@ namespace YFS {
   }
 
   void DipoleSet::SelectRadiating(const ResonanceScore &score) {
-    m_idxRad.clear();
     for (std::size_t i : m_idxFF) m_dipoles[i]->SetResonance(false);
 
     // Passes 0 and 1 take opposite-charge pairs (same flavour first), pass 2 falls
@@ -200,7 +198,6 @@ namespace YFS {
         Dipole &D(*m_dipoles[cand[c].second]);
         if (used.count(D.Left()) || used.count(D.Right())) continue;
         D.SetResonance(true);
-        m_idxRad.push_back(cand[c].second);
         used.insert(D.Left());
         used.insert(D.Right());
         msg_Debugging() << METHOD << "(): radiating dipole (" << D.Left() << ","
@@ -312,8 +309,6 @@ namespace YFS {
     // Only the W pair radiates at production. With emission off the pole scheme
     // changes the exponent alone.
     for (std::size_t i : m_idxFF) m_dipoles[i]->SetResonance(emission);
-    m_idxRad.clear();
-    if (emission) m_idxRad = m_idxFF;
 
     static bool cited(false);
     if (!cited) {

@@ -20,9 +20,6 @@ ISR::ISR()
   m_Kmin = sqrt(m_s) * (m_isrcut) / 2.;
   m_Kmax = sqrt(m_s * (1. - m_isrcut));
   m_cut = 1.; // set to 0 if anything fails to pass cuts
-  m_nsuccess = 0;
-  m_nfail = 0;
-  m_ntotal = 0;
 }
 
 ISR::~ISR() {
@@ -133,7 +130,6 @@ void ISR::GenerateAngles()
     m_c = (omc < opc) ? 1. - omc : opc - 1.;
   }
   m_sin   = sqrt(omc*opc);
-  m_theta = atan2(m_sin, m_c);
   m_phi   = 2.*M_PI * ran->Get();
   m_del1.push_back(del1);
   m_del2.push_back(del2);
@@ -220,7 +216,6 @@ void ISR::MapPhotonMomentun() {
       PRINT_VAR(m_b1);
       PRINT_VAR(m_b2);
     }
-    m_lam0 = PK / P2 / m_v * (1. + sqrt(1. - m_v * A));
     m_scale = m_lam;
     m_diljac  = 0.5 * (1. + 1. / sqrt(1. - m_v * A));
   }
@@ -247,7 +242,6 @@ void ISR::MapPhotonMomentun() {
 
 
 void ISR::Weight() {
-  m_ntotal += 1;
   double corrW = 1;
   if (m_v >= m_isrcut && m_n != 0 ) {
     m_weight = m_gp * pow(m_v, m_gp - 1) * m_diljac0 * pow(m_isrcut, m_g - m_gp);
@@ -270,8 +264,6 @@ void ISR::Weight() {
     }
   }
   m_weight *= m_cut * m_massW * m_jacW * m_angleWeight;
-  if (m_cut == 0) m_nfail += 1;
-  else m_nsuccess += 1;
   DEBUG_FUNC("v = " << m_v << std::endl <<
              "vmin = " << m_isrcut << std::endl <<
              "vmax = " << m_vmax << std::endl <<
@@ -322,7 +314,6 @@ void ISR::Clean() {
   m_massW = 1.0;
   m_jacW  = 1.0;
   m_cut   = 1.0;
-  m_lam0 = 1.0;
   m_diljac0 = 1.0;
   m_diljac = 1.0;
   m_cos.clear();

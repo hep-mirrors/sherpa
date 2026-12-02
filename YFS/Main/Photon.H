@@ -23,7 +23,6 @@ namespace YFS {
     bool IsFSR() const { return p_dipole->m_type == dipoletype::final;   }
 
     // -- generation record --------------------------------------------------
-    double m_crude   = 0.;
     double m_scale   = 1.;
 
     // m_y / m_z (Sudakov) and m_masswgt were here, mirroring ISR::m_yini,

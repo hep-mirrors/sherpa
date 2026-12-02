@@ -50,7 +50,6 @@ namespace YFS {
           // -- kinematics -----------------------------------------------
           Vec4D_Vector m_plab, m_reallab, m_bornMomenta;
           Vec4D_Vector m_acraiclegs;
-          Vec4D_Vector m_sprimeBeams;
           ATOOLS::Poincare m_cmsboost;
           ATOOLS::Vec4D m_Wm, m_Wp;
           ATOOLS::ParticleMomMap m_outparticles;
@@ -59,7 +58,7 @@ namespace YFS {
           YFS::Photon_Vector m_photons;
           Vec4D_Vector m_ISRPhotons, m_FSRPhotons;
           Vec4D_Vector m_fsrphotonsforME;
-          ATOOLS::Vec4D m_photonSumISR, m_photonSumFSR;
+          ATOOLS::Vec4D m_photonSumISR;
 
           // -- weights and form factors ---------------------------------
           double m_yfsweight = 0.;

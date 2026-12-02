@@ -342,10 +342,6 @@ void Acraic_Base::Init(const Vec4D_Vector &p)
   for (size_t i(0); i < p.size(); ++i) {
     cms.Boost(m_momenta[i]);
   }
-  m_crude = 2.0 / (4.0 * M_PI);
-  for (size_t i(0); i < m_isrphotons.size(); ++i) {
-    m_crude /= pow(2 * M_PI, 3);
-  }
   if (m_momenta.size() >= 6) {
     m_sp = (m_momenta[4] + m_momenta[5]).Abs2();
     m_sQ = m_sp;

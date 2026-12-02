@@ -532,17 +532,11 @@ void YFS_Handler::MakeACRAIC() {
       vv.push_back(finlegs[i]);
     p_acraic->Init(vv);
 
-    if (m_ev.m_sprimeBeams.size() == 2) {
-      Vec4D_Vector sp(m_ev.m_sprimeBeams);
-      for (size_t i = 2; i < m_ev.m_plab.size(); ++i) sp.push_back(finlegs[i]);
-      p_acraic->SetLabMomenta(sp);
-    }
     p_acraic->SetPreFSRMomenta(m_ev.m_reallab);
     p_acraic->SetISRPhotons(m_ev.m_ISRPhotons);
     if (HasFSR()) p_acraic->SetFSRPhotons(m_ev.m_FSRPhotons);
 
     p_acraic->SetBornMomenta(m_ev.m_bornMomenta);
-    p_acraic->SetISRFormFactor(m_ev.m_formfactor);
 
     std::vector<std::vector<int> > groups;
     for (auto &D : p_dipoles->GetDipoleFF())
@@ -603,10 +597,8 @@ bool YFS_Handler::CalculateISR() {
   for (const YFS::Photon &k : res.photons) m_ev.m_ISRPhotons.push_back(k.K());
   m_isrWeight = res.weight;
   m_ev.m_photons = res.photons;
-  m_ev.m_sprimeBeams.assign(2, Vec4D());
   for(size_t i = 0; i < 2; ++i) {
     m_ev.m_plab[i] = p_dipoles->GetDipoleII().GetNewMomenta(i); 
-    m_ev.m_sprimeBeams[i] = m_ev.m_plab[i];   // before ToLab: the pair frame
     ToLab(m_ev.m_plab[i]);
   }
   double sp = (m_ev.m_plab[0] + m_ev.m_plab[1]).Abs2();
@@ -711,7 +703,6 @@ bool YFS_Handler::CalculateFSR(Vec4D_Vector & p) {
     case YFS::EmissionResult::Failure::none:
       break;
     }
-    m_ev.m_photonSumFSR = res.photon_sum;
     m_ev.m_FSRPhotons.clear();
     for (const YFS::Photon &k : res.photons) m_ev.m_FSRPhotons.push_back(k.K());
     m_fsrWeight *= res.weight;
@@ -1012,7 +1003,6 @@ void YFS_Handler::Reset() {
   m_ev.m_ISRPhotons.clear();
   m_ev.m_FSRPhotons.clear();
   m_ev.m_photonSumISR *= 0;
-  m_ev.m_photonSumFSR *= 0;
   m_ev.m_real = 1;
   m_ev.m_eex = 0.;
 }
