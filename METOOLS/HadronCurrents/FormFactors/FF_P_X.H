@@ -30,26 +30,39 @@ namespace METOOLS {
   //
   //////////////////////////////////////////////////////////////////////////
 
+  // The value of <name>_SHAPE in the run card selects one of these.
+  // Right-hand column: the note's section/equation (PDF numbering) and
+  // the run-card keys each shape reads, all prefixed "<name>_", e.g.
+  // Fplus_MPOLE. Every shape also reads <name>_F0.
   enum class ffq2_shape {
-    // --- 0-9: elementary shapes, charm_semileptonic.tex
-    //     Sec."Generic form-factor parametrizations" ---
-    constant      = 0,   // F(0)
-    taylor        = 1,   // F(0)[1+c1 x+c2 x^2],       x=q^2/Lambda^2
-    simple_pole   = 2,   // F(0)/(1-q^2/mpole^2)
-    modified_pole = 3,   // F(0)/[(1-x)(1-alpha x)],   x=q^2/mpole^2
-    BK_plus       = 4,   // Becirevic-Kaidalov f+ branch
-    BK_zero       = 5,   // Becirevic-Kaidalov f0 branch
-    BZ            = 6,   // Ball-Zwicky two-component
-    rational      = 7,   // F(0)/(1-a x+b x^2)
-    exponential   = 8,   // F(0)exp(a x+b x^2)
-    multipole     = 9,   // sum_n R_n/(m_n^2-q^2)
+    // --- 0-10: elementary shapes, note Sec. 8 ---
+    constant      = 0,   // F(0)                        8.1
+    taylor        = 1,   // F(0)[1+c1 x+c2 x^2],         8.2  C1 C2 LAMBDA
+                         //   x=q^2/Lambda^2
+    simple_pole   = 2,   // F(0)/(1-q^2/mpole^2)        8.3  MPOLE
+    modified_pole = 3,   // F(0)/[(1-x)(1-alpha x)],    8.4  MPOLE ALPHA
+                         //   x=q^2/mpole^2
+    BK_plus       = 4,   // Becirevic-Kaidalov f+       8.5, Eq. (19)  MPOLE ALPHA
+    BK_zero       = 5,   // Becirevic-Kaidalov f0       8.5, Eq. (20)  MPOLE BETA
+    BZ            = 6,   // Ball-Zwicky two-component   8.6, Eq. (21)  MPOLE R ALPHA
+    rational      = 7,   // F(0)/(1-a x+b x^2)          8.7  A B LAMBDA
+    exponential   = 8,   // F(0)exp(a x+b x^2)          8.8  A B LAMBDA
+    multipole     = 9,   // sum_n R_n/(m_n^2-q^2)       8.9  NPOLE m0.. R0..
+                         //   (F0 is an overall factor here, default 1)
     ISGW2         = 10,  // f+(qmax^2)[1+r^2/12 (qmax^2-q^2)]^-2
-    // --- 11-15: z-expansions, Sec."z-expansion parametrizations" ---
-    BGL           = 11,  // 1/(P phi) sum a_n z^n, charm outer function
-    charm_series  = 12,  // F(0)-normalised charm z-series (r_n=a_n/a_0)
-    BCL_plus      = 13,  // BCL with the n/N z^N threshold subtraction
-    BCL_zero      = 14,  // BCL scalar branch, optional 1-q^2/m0+^2
-    SSE           = 15,  // pole-factored shifted z-expansion (Eq.SSE)
+                         //   8.10, F0 = f+(q^2max) here   RISGW2
+    // --- 11-15: z-expansions, note Sec. 9 ---
+    BGL           = 11,  // 1/(P phi) sum a_n z^n       Eq. (24)
+                         //   NCOEFF a0.. NBLASCHKE mR0.. MC T0
+    charm_series  = 12,  // F(0)-normalised charm series Eq. (26)
+                         //   NCOEFF r1.. NBLASCHKE mR0.. MC T0
+                         //   (what the BESIII "2-parameter series" fits use)
+    BCL_plus      = 13,  // BCL vector form factor      Eq. (27)
+                         //   NCOEFF a0..a(N-1) MPOLE T0
+    BCL_zero      = 14,  // BCL scalar form factor      Eq. (28)
+                         //   NCOEFF a0.. M0PLUS T0
+    SSE           = 15,  // pole-factored shifted z     Eq. (29)
+                         //   NCOEFF a1.. MPOLE T0
     unknown       = 999
   };
 
@@ -133,7 +146,7 @@ namespace METOOLS {
     // z(q^2,t0) and the regularised ratio z(q^2,a)/(a-q^2), which has
     // the finite analytic limit 1/(4(t_+-a)) at q^2=a. Needed by the
     // charm outer function, where several factors are individually
-    // 0/0 (note, text under Eq.(charmphi)).
+    // 0/0 (note, text under Eq. (25) [charmphi]).
     double Zvar(const double & q2,const double & t0,const double & tp) const;
     double ZOverDelta(const double & q2,const double & a,
                       const double & tp) const;

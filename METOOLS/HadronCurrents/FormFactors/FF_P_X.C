@@ -180,7 +180,10 @@ void FF_P_X::SetupZ(const double & m,double & tp,double & tm,
                     double & t0) const {
   tp = sqr(m_M+m);
   tm = sqr(m_M-m);
-  // Eq.(t0opt): the standard |z|_max-minimising choice.
+  // Eq. (23) [t0opt]: the standard |z|_max-minimising choice. It puts
+  // z = 0 in the middle of the physical range, so that z(0) = -z(t_-).
+  // For D0 -> K-: t_+ = 5.563, t_- = q^2_max = 1.880, t0 = 1.037 GeV^2,
+  // and z runs from +0.0515 at q^2 = 0 to -0.0515 at q^2_max.
   t0 = tp*(1.-sqrt(1.-tm/tp));
   // The user override is CACHED at construction. It must not be read
   // from p_model here: Current_Base::SetModelParameters takes its
@@ -193,7 +196,7 @@ void FF_P_X::SetupZ(const double & m,double & tp,double & tm,
 
 double FF_P_X::Zvar(const double & q2,const double & t0,
                     const double & tp) const {
-  // Eq.(zdef).
+  // Eq. (22) [zdef].
   double A = sqrt(Max(0.,tp-q2)), B = sqrt(Max(0.,tp-t0));
   if (A+B<1.e-12) return 0.;
   return (A-B)/(A+B);
@@ -204,7 +207,7 @@ double FF_P_X::ZOverDelta(const double & q2,const double & a,
   // z(q^2,a)/(a-q^2). Both numerator and denominator vanish at q^2=a;
   // the analytic limit is 1/(4(t_+-a)), which is exactly what the note
   // means by "evaluated by their analytic limits when numerator and
-  // denominator vanish simultaneously" (text under Eq.(charmphi)).
+  // denominator vanish simultaneously" (text under Eq. (25) [charmphi]).
   double d = a-q2;
   if (std::abs(d)<1.e-9*Max(1.,std::abs(tp))) return 1./(4.*(tp-a));
   return Zvar(q2,a,tp)/d;
@@ -212,7 +215,7 @@ double FF_P_X::ZOverDelta(const double & q2,const double & a,
 
 double FF_P_X::OuterPhiPlus(const double & q2,const double & t0,
                             const double & tp,const double & tm) const {
-  // Eq.(charmphi). NOTE: in the F(0)-normalised charm series below,
+  // Eq. (25) [charmphi]. NOTE: in the F(0)-normalised charm series below,
   // every q^2-INDEPENDENT prefactor of phi (including sqrt(pi m_c^2/3)
   // and (t_+-t_0)^{-1/4}) cancels identically between numerator and
   // denominator. They are kept here anyway so that this function is
@@ -279,6 +282,26 @@ double FF_P_X::Value(const double & q2,const double & mX) const {
   }
 
   case ffq2_shape::simple_pole: {
+    // Note Sec. 8.3: F(q^2) = F(0)/(1 - q^2/m_pole^2).
+    //
+    // Why a pole: in q^2 the form factor is an analytic function whose
+    // singularities are the c-qbar states the current can create (note
+    // Sec. 10). For f+ in D -> K that is a 1^- c-sbar state, the D_s*
+    // at 2.112 GeV, which lies just above the physical range
+    // (q^2_max = (M_D - m_K)^2 = 1.88 GeV^2 against m_Ds*^2 = 4.46
+    // GeV^2), followed by a cut from D K scattering states starting at
+    // t_+ = (M_D + m_K)^2 = 5.56 GeV^2. If the nearest pole dominated,
+    // MPOLE = m_Ds* would describe the data.
+    //
+    // It does not. The pole and the cut together make f+ rise faster
+    // than the pole alone, and a single "effective" pole can only mimic
+    // that by moving down. BESIII 2015 (arXiv:1508.07560, Table of form
+    // factor fits) find MPOLE = 1.921 GeV for D0 -> K- e+ nu and call the
+    // agreement with M_Ds* "extremely poor". At q^2_max the two choices
+    // give f+(q^2max)/f+(0) = 1.73 (D_s*) and 2.04 (fitted), so the
+    // nearest-pole rate falls about 30 percent short there. Shapes 3-6
+    // add a second effective pole; the z-expansions (11-15) handle
+    // the pole and the cut properly.
     if (m_mpole2<=0.) return m_F0;
     return m_F0/(1.-q2/m_mpole2);
   }
@@ -350,12 +373,27 @@ double FF_P_X::Value(const double & q2,const double & mX) const {
   }
 
   case ffq2_shape::charm_series: {
-    // F(q^2) = F(0) P(0)phi(0)[1+sum r_n z(q^2)^n]
-    //          / { P(q^2)phi(q^2)[1+sum r_n z(0)^n] }.
+    // Note Eq. (26):
+    //   F(q^2) = F(0) P(0)phi(0)[1+sum r_n z(q^2)^n]
+    //            / { P(q^2)phi(q^2)[1+sum r_n z(0)^n] }.
     // This is the parametrization the BESIII "2-parameter series"
     // fits in the note's experimental tables actually use, with the
     // single shape parameter r_1. It is NOT a BCL b_1 and not the
-    // a_1 of Eq.(SSE) - do not transplant values between them.
+    // a_1 of Eq. (29) [SSE] - do not transplant values between them.
+    //
+    // The idea, in three pieces:
+    //   P(q^2)   the Blaschke factor, Eq. (24): removes the known pole
+    //            (the D_s* for D -> K, set by NBLASCHKE/mR0) exactly,
+    //            instead of approximating it as in shapes 2-6;
+    //   phi      the "outer function", Eq. (25): a fixed, known function
+    //            chosen so that unitarity bounds the coefficients,
+    //            sum_n a_n^2 <~ 1 (here r_n = a_n/a_0);
+    //   z(q^2)   Eq. (22), which maps the whole cut q^2 plane into the
+    //            unit disc. For D -> K the physical range only covers
+    //            |z| < 0.052, so the power series converges very fast and
+    //            ONE coefficient (r_1) already describes the data.
+    // Because F(0) is factored out, Fplus_F0 sets the normalisation and
+    // Fplus_r1 alone sets the shape.
     SetupZ(m,tp,tm,t0);
     double z   = Zvar(q2,t0,tp);
     double z00 = Zvar(0.,t0,tp);
@@ -371,7 +409,7 @@ double FF_P_X::Value(const double & q2,const double & mX) const {
   }
 
   case ffq2_shape::BCL_plus: {
-    // Eq.(BCLplus). m_an = b_0..b_{N-1}; the n/N z^N subtraction
+    // Eq. (27) [BCLplus]. m_an = b_0..b_{N-1}; the n/N z^N subtraction
     // enforces the correct threshold behaviour.
     SetupZ(m,tp,tm,t0);
     int N = int(m_an.size());
@@ -389,7 +427,7 @@ double FF_P_X::Value(const double & q2,const double & mX) const {
   }
 
   case ffq2_shape::BCL_zero: {
-    // Eq.(BCLzero). B_0=1, or 1-q^2/m_{0^+}^2 if a scalar pole is
+    // Eq. (28) [BCLzero]. B_0=1, or 1-q^2/m_{0^+}^2 if a scalar pole is
     // factored out explicitly.
     SetupZ(m,tp,tm,t0);
     double z = Zvar(q2,t0,tp), zn = 1., sum = 0.;
@@ -400,7 +438,7 @@ double FF_P_X::Value(const double & q2,const double & mX) const {
   }
 
   case ffq2_shape::SSE: {
-    // Eq.(SSE): F=sum a_n [z(q^2,t0)-z(0,t0)]^n /(1-q^2/m_R^2), with
+    // Eq. (29) [SSE]: F=sum a_n [z(q^2,t0)-z(0,t0)]^n /(1-q^2/m_R^2), with
     // a_0=F(0) by construction of the shifted variable. This is the
     // note's own recommended "cleanest implementation-ready choice".
     SetupZ(m,tp,tm,t0);

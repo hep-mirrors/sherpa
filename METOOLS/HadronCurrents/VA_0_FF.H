@@ -7,7 +7,32 @@ namespace METOOLS {
   //////////////////////////////////////////////////////////////////////////
   /// Elementary fermion-antifermion V-A current
   ///
-  ///     J^mu = ubar(p_0) gamma^mu [ v - a gamma_5 ] u(p_1).
+  ///     J^mu = i ubar(p_0) gamma^mu [ v + a gamma_5 ] u(p_1)
+  ///          = ubar(p_0) gamma^mu [ cR P_R + cL P_L ] u(p_1),
+  ///     cR = i(v+a), cL = i(v-a),  P_{R,L} = (1 +- gamma_5)/2.
+  ///
+  /// The defaults v = 1, a = -1 give cR = 0, i.e. i gamma^mu (1-gamma_5):
+  /// the purely left-handed Standard-Model current. (An earlier version
+  /// of this comment wrote [v - a gamma_5], which with these defaults
+  /// would be right-handed; the code has always been left-handed.) The
+  /// global i is a convention shared with the hadronic currents and
+  /// cancels in every rate.
+  ///
+  /// IN A SEMILEPTONIC D DECAY, e.g. D0 -> K- nu_e e+ with flavour list
+  /// "-321,12,-11" (leg 0 = D0, 1 = K-, 2 = nu_e, 3 = e+), the block
+  ///
+  ///     J1: {Type: VA_0_FF, Indices: [2, 3]}
+  ///
+  /// builds the lepton current L^mu = ubar(nu_e) gamma^mu (1-gamma_5)
+  /// v(e+) of the note's Sec. 1, one four-vector per combination of the
+  /// two lepton helicities (2 x 2 = 4 entries). Exchange_ME contracts it
+  /// with the hadronic J2 (VA_P_P etc.) and supplies G_F/sqrt(2). Slot 0
+  /// must be the barred spinor (here the outgoing neutrino), slot 1 the
+  /// unbarred one (the outgoing positron, a v spinor); CheckTopology
+  /// throws on a swapped pair. The lepton mass is kept exactly (XYZFunc
+  /// takes it from the momenta), which is what lets the f0 term of the
+  /// hadronic current show up for muons. Nothing here is a tuning
+  /// parameter for D decays: v and a are fixed by the Standard Model.
   ///
   /// NAMING. This directory's convention is <in>_<out>: VA_0_PP is
   /// "nothing in, two pseudoscalars out", VA_P_V is "pseudoscalar in,

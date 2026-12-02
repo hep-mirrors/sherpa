@@ -120,6 +120,13 @@ void VA_P_X_Base::ReadCommonParameters(GeneralModel & model) {
   m_epssign     = model("EPS_SIGN",1.);
   m_dynamicmass = (model("DYNAMIC_MASS",0.)>0.5);
   m_q2min       = model("Q2MIN",1.e-8);
+  // m_norm multiplies the whole current. Everything in it is a pure
+  // number, so in the rate it is completely degenerate with the F(0) of
+  // the form factors: only V_cq * F(0) is observable (note Sec. 12.1).
+  //   Vcq     : the CKM element; defaults to V_cs or V_cd from the
+  //             flavours (DefaultVcq), but the decay table always sets it.
+  //   ISOSPIN : a Clebsch-Gordan factor, e.g. 1/sqrt(2) for the pi0 in
+  //             D+ -> pi0 l nu (its u ubar component only).
   m_norm        = m_Vcq*m_isospin;
   // K_S/K_L are strangeness-eigenstate MIXTURES; the weak current only
   // ever produces one flavour eigenstate, so projecting onto K_S or
@@ -131,6 +138,11 @@ void VA_P_X_Base::ReadCommonParameters(GeneralModel & model) {
 double VA_P_X_Base::
 RegularisedOverQ2(const std::function<double(double)> & N,
                   const double & q2) const {
+  // Note Sec. 14, item 1: never evaluate N(q^2)/q^2 naively at q^2 = 0.
+  // In practice the physical range starts at q^2 = m_l^2 (2.6e-7 GeV^2
+  // for an electron), above the default Q2MIN of 1e-8, so a real
+  // semileptonic event always takes the first branch; the limit below
+  // is a safety net for massless-lepton tests and off-shell checks.
   if (std::abs(q2)>m_q2min) return N(q2)/q2;
   // N(0)=0 holds analytically by the q^2=0 kinematic constraint
   // (f+(0)=f0(0), A_0(0)=A_3(0), V_0(0)=V_3(0)), so the limit is
@@ -167,7 +179,7 @@ void VA_P_X_Base::
 EffectiveTensorPolarizations(const ATOOLS::Vec4D & pX,
                              const ATOOLS::Vec4D & pD,
                              std::vector<ATOOLS::Vec4C> & epsT) const {
-  // eps_T^mu = eps*^{mu nu} p_nu / M, Eq.(effectiveT).
+  // eps_T^mu = eps*^{mu nu} p_nu / M, Eq. (16) [effectiveT].
   //
   // This used to assemble the rank-2 tensor by hand from the spin-1
   // basis with 1 (x) 1 -> 2 Clebsch-Gordan coefficients, because the
@@ -200,13 +212,33 @@ EffectiveTensorPolarizations(const ATOOLS::Vec4D & pX,
 
 Vec4C VA_P_X_Base::ScalarKernel(const Vec4D & p,const Vec4D & Q,
                                 FF_P_X * fp,FF_P_X * f0) const {
+  // Note Eq. (1), for a 0^- (VA_P_P) or 0^+ (VA_P_S) final state:
+  //
+  //   H^mu = f+ [P^mu - (Delta/q^2) q^mu] + f0 (Delta/q^2) q^mu.
+  //
+  // Collecting the q^mu terms gives the equivalent basis the note
+  // quotes just below Eq. (1),
+  //
+  //   H^mu = f+ P^mu + f- q^mu,    f- = Delta (f0 - f+) / q^2,
+  //
+  // which is what is built here. It is the better form to code because
+  // the 1/q^2 then sits in ONE place, multiplying (f0 - f+), which
+  // vanishes at q^2 = 0 by the constraint f+(0) = f0(0).
+  //
+  // p = D momentum, Q = momentum of the recoiling hadronic system (one
+  // meson here; it is a sum for VA_P_PP), so q = p - Q is the lepton
+  // pair momentum.
   const Vec4D  q  = p-Q, P = p+Q;
   const double q2 = q.Abs2(), s = Q.Abs2();
   const double mX = sqrt(Max(0.,s));
-  // Delta = p^2 - Q^2 always from the momenta: it is the identity
-  // behind q_mu V^mu = f_0 Delta.
+  // Delta = M^2 - m^2 of the note, taken from the momenta rather than
+  // from the particle table: it is the identity behind q_mu H^mu =
+  // f0 Delta, which then holds exactly event by event.
   const double Delta = p.Abs2()-s;
   const double fpq = fp->Value(q2,mX);
+  // N(q^2) = Delta (f0 - f+), so f- = N/q^2. Passed as a function, not a
+  // number, because at q^2 -> 0 the ratio has to be taken as a limit
+  // (see RegularisedOverQ2).
   std::function<double(double)> N =
     [&](double x)->double { return Delta*(f0->Value(x,mX)-fp->Value(x,mX)); };
   const double fm = RegularisedOverQ2(N,q2);
@@ -224,7 +256,7 @@ Vec4C VA_P_X_Base::VectorKernel(const Vec4D & p,const Vec4D & Q,
   const double Mpm = M+m, Mmm = M-m;
   if (m<1.e-6 || Mpm<1.e-6) return Vec4C(0.,0.,0.,0.);
 
-  // A_0(0) from Eq.(A0constraint) with the GENERATED m, so that
+  // A_0(0) from Eq. (5) [A0constraint] with the GENERATED m, so that
   // G(0)=0 stays exact however the hadronic mass runs.
   const double A1_0 = A1->Value(0.,m), A2_0 = A2->Value(0.,m);
   const double A0_0 = (Mpm*A1_0-Mmm*A2_0)/(2.*m);
@@ -260,7 +292,7 @@ Vec4C VA_P_X_Base::AxialKernel(const Vec4D & p,const Vec4D & Q,
   if (m<1.e-6 || Mmm<1.e-4) return Vec4C(0.,0.,0.,0.);
 
   const double V1_0 = V1->Value(0.,m), V2_0 = V2->Value(0.,m);
-  const double V0_0 = (Mmm*V1_0-Mpm*V2_0)/(2.*m);      // Eq.(V0constraint)
+  const double V0_0 = (Mmm*V1_0-Mpm*V2_0)/(2.*m);      // Eq. (15) [V0constraint]
   const double V0s0 = V0->Value(0.,m);
   std::function<double(double)> V0f =
     [&](double x)->double {

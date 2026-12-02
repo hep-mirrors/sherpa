@@ -15,19 +15,38 @@ namespace METOOLS {
   //
   //     H^mu = <X(p_X,lambda)| qbar gamma^mu (1-gamma_5) c |D(p)>
   //
-  // of charm_semileptonic.tex. One derived class per J^P of X:
+  // of charm_semileptonic.tex ("Hadronic currents and form-factor
+  // parametrizations for exclusive semileptonic D0, D+, and Ds+
+  // decays", referred to below as "the note"). One derived class per
+  // J^P of X:
   //
-  //     VA_P_P   X = 0^-   (K, pi, eta, eta')
-  //     VA_P_S   X = 0^+   (K*_0(1430), f0(980), a0(980), f0(500))
-  //     VA_P_V   X = 1^-   (K*(892), rho, omega, phi)
-  //     VA_P_A   X = 1^+   (K_1(1270), K_1(1400))
-  //     VA_P_T   X = 2^+   (K*_2(1430))
+  //     VA_P_P   X = 0^-   (K, pi, eta, eta')       note Sec. 2
+  //     VA_P_S   X = 0^+   (K*_0(1430), f0(980), a0(980), f0(500))  Sec. 3
+  //     VA_P_V   X = 1^-   (K*(892), rho, omega, phi)               Sec. 4
+  //     VA_P_A   X = 1^+   (K_1(1270), K_1(1400))                   Sec. 5
+  //     VA_P_T   X = 2^+   (K*_2(1430))                             Sec. 6
+  //     VA_P_PP  X = two pseudoscalars summed coherently (K pi S+P+D)
+  //
+  // New to these currents? Read VA_P_P.H first: it is the simplest
+  // member and walks through the whole chain for D0 -> K- e+ nu.
   //
   // Internal index convention, matching the existing D-meson entries
   // in Decaydata.yaml:  p_i[0] = decaying pseudoscalar D, p_i[1] = X.
-  // The leptonic side is a separate VA_F_F current and the G_F/sqrt(2)
-  // prefactor is supplied by Current_ME - so what is built here is
-  // exactly V_cq H^mu, nothing more.
+  // The leptonic side is a separate current (VA_0_FF, both lepton legs
+  // outgoing) and the G_F/sqrt(2) prefactor and the contraction
+  // H_mu L^mu are supplied by Exchange_ME (or Current_ME) - so what is
+  // built here is exactly V_cq H^mu, nothing more.
+  //
+  // EQUATION NUMBERS. Comments in this family cite the note by the
+  // number printed in the compiled PDF, followed by the LaTeX label in
+  // brackets (labels survive a renumbering of the note, numbers are
+  // what a reader holding the PDF can find). The full map, including
+  // the files that still cite labels only:
+  //   Pcurrent (1)     Scurrent (2)     PVvector (3)    PVaxial (4)
+  //   A0constraint (5) PAvector (13)    PAaxial (14)    V0constraint (15)
+  //   effectiveT (16)  zdef (22)        t0opt (23)      charmphi (25)
+  //   BCLplus (27)     BCLzero (28)     SSE (29)
+  // The charm z-series used by the BESIII D -> K, pi fits is Eq. (26).
   //
   // The resonance X is produced ON its generated invariant mass and is
   // handed to Sherpa's decay handler as a normal unstable particle.
@@ -143,11 +162,11 @@ namespace METOOLS {
                                const ATOOLS::Vec4D & Q,
                                FF_P_X * fp,FF_P_X * f0) const;
 
-    /// 1^- / 2^+ structure, Eqs.(PVvector),(PVaxial). 'pol' is the
+    /// 1^- / 2^+ structure, Eqs. (3),(4) [PVvector, PVaxial]. 'pol' is the
     /// already-conjugated polarization-like four-vector: eps* for a
     /// vector, eps_T for a tensor, or a wave projector for a
     /// multi-hadron system. A_0(0) is fixed per call by
-    /// Eq.(A0constraint) using the generated sqrt(s).
+    /// Eq. (5) [A0constraint] using the generated sqrt(s).
     ATOOLS::Vec4C VectorKernel(const ATOOLS::Vec4D & p,
                                const ATOOLS::Vec4D & Q,
                                const ATOOLS::Vec4C & pol,
@@ -155,7 +174,7 @@ namespace METOOLS {
                                FF_P_X * A1,FF_P_X * A2,
                                const double & csign) const;
 
-    /// 1^+ structure, Eqs.(PAvector),(PAaxial): the parity flip of the
+    /// 1^+ structure, Eqs. (13),(14) [PAvector, PAaxial]: the parity flip of the
     /// above, with (M+m) and (M-m) interchanged.
     ATOOLS::Vec4C AxialKernel(const ATOOLS::Vec4D & p,
                               const ATOOLS::Vec4D & Q,
