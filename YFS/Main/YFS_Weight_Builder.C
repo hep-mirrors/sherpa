@@ -1065,11 +1065,17 @@ void YFS_Weight_Builder::ComputeFixedOrderColumn(AcraicColumns &c)
     const size_t nphot(m_h.p_acraic->NPhot());
     double yfo(m_h.m_ev.m_formfactor_sum + c.dyif_fo
                + m_h.p_dipoles->FormFactorShiftToRegion(0.5*sqrt(m_h.m_s)*m_h.m_isrcut));
-    // ACRAIC: FIXED_ORDER_EVENT_EXPONENT - a single-FSR-photon event is divided by
-    // its own exponent, which replaces the final-state part of the Born-point shift
+    /*
+      ACRAIC: FIXED_ORDER_EVENT_EXPONENT (default true): a one-FSR-photon event of
+      the fixed-order stream is divided by its own final-state exponent, the one
+      the generator weighted it with. Divided by the exponent at the Born point
+      instead (false), the hard tail tilts as (1 - x)^(-gamma_F) against the exact
+      tree.
+    */
     static const bool foevtexp(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                               ["FIXED_ORDER_EVENT_EXPONENT"].SetDefault(false).Get<bool>());
+                               ["FIXED_ORDER_EVENT_EXPONENT"].SetDefault(true).Get<bool>());
     const double yfo_born(yfo);
+    // only for a single FSR photon: its exponent replaces the final-state part of the Born-point shift
     if (foevtexp && nphot == 1 && m_h.p_fsr && m_h.p_fsr->YFSIR() > 0. && m_h.m_ev.m_FSRPhotons.size() == 1)
       yfo = yfo_born - m_h.p_dipoles->FormFactorShiftToRegionFinal(0.5*sqrt(m_h.m_s)*m_h.m_isrcut)
             + log(m_h.p_fsr->YFSIR());
@@ -1077,7 +1083,7 @@ void YFS_Weight_Builder::ComputeFixedOrderColumn(AcraicColumns &c)
     if (nphot == 0)
       rhofo = m_h.p_acraic->GetResult1() + (c.vext_fo + yfo)*m_h.p_acraic->GetResult0();
     else if (nphot == 1)
-      rhofo = m_h.p_acraic->GetResult1();
+      rhofo = OnePhotonFixedOrderRho();
     // dycross_fo: the generator's Poisson mean holds the radiating dipoles only
     c.corr_acraic_fo = exp(c.dyif_fo + c.dycross_fo - yfo)*rhofo/m_h.p_acraic->GetRhoCrude();
     if (IsBad(c.corr_acraic_fo)) c.corr_acraic_fo = 0.;
@@ -1089,6 +1095,24 @@ void YFS_Weight_Builder::ComputeFixedOrderColumn(AcraicColumns &c)
     if (IsBad(c.corr_acraic_fo2)) c.corr_acraic_fo2 = 0.;
     if (IsBad(c.corr_acraic_fo3)) c.corr_acraic_fo3 = 0.;
   }
+}
+
+/*
+  A one-photon event enters the O(alpha) column at tree level, |A_0 + beta_1|^2.
+  rho_1 holds ACRAIC's own virtual (ACRAIC_Virtual acraic, V in NLO_Part) on A_0
+  as well, an O(alpha^2) term: there the Born + real sum is taken instead. It is
+  a coherent partition sum, the same as rho_1 when the partitions are coherent
+  or there is one radiating side (one partition); otherwise the run stops.
+*/
+double YFS_Weight_Builder::OnePhotonFixedOrderRho() const
+{
+  if (!m_h.p_acraic->AcraicOwnVirtual()) return m_h.p_acraic->GetResult1();
+  if (!m_h.p_acraic->CoherentPartitions() && !m_h.p_acraic->SingleSided())
+    THROW(not_implemented, "ACRAIC: FIXED_ORDER_STREAM with ACRAIC's own virtual"
+          " (YFS: ACRAIC_Virtual acraic, V in NLO_Part) and incoherent partitions"
+          " (YFS or ACRAIC: IFI false) has no one-photon tree term. Use"
+          " YFS: ACRAIC_Virtual external.");
+  return m_h.p_acraic->GetResultBornReal();
 }
 
 // The YFS.* named weights, ratios to the nominal weight. w_lo: Born-level YFS

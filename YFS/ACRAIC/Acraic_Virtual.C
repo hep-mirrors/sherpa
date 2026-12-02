@@ -158,7 +158,10 @@ void Acraic_Base::InfraredSubtractedME_0_1() {
   }
 
   
-  const Complex LE(CnuA(m_s,  m_mass_I, m_mass_I) - 1.);
+  // without ISR (YFS: MODE FSR) the initial vertex is not used: its YFS
+  // subtraction is the initial-initial exponent, which that mode does not apply
+  const Complex LE(HasISR() ? CnuA(m_s,  m_mass_I, m_mass_I) - 1.
+                            : Complex(0., 0.));
   // without FSR (YFS: MODE ISR) the final vertex is not used, and CnuA would
   // refuse massless final-state fermions
   const Complex LF(HasFSR() ? CnuA(m_sQ, m_mass_F, m_mass_F) - 1.

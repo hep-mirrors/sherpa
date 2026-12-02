@@ -679,6 +679,8 @@ namespace YFS {
     double m_result0v = 0.;    //!< Re<A_0,A_v>/4
     inline int Order() const { return m_order; }
     inline double GetResult1() const { return m_result1; }
+    //! |A_0 + beta_1|^2: Born + real at tree level, no virtual
+    inline double GetResultBornReal() const { return m_resultbr; }
     inline double GetResult01Order1() const { return m_result01o1; }
     inline double GetResult02() const { return m_result02; }
     inline double GetResult12() const { return m_result12; }

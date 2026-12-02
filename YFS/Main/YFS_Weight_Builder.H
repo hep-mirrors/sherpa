@@ -60,6 +60,8 @@ namespace YFS {
     void ApplyIFFormFactorCut(AcraicColumns &c);
     //! ACRAIC: FIXED_ORDER_STREAM
     void ComputeFixedOrderColumn(AcraicColumns &c);
+    //! rho of a one-photon event in the O(alpha) column: tree level, no virtual
+    double OnePhotonFixedOrderRho() const;
     //! ACRAIC: FIXED_ORDER_STREAM at ORDER 2: the O(alpha^2) truncation of
     //! exp(Y(emin)) rho on an event with nphot photons
     double AcraicFixedOrder2(size_t nphot, double y, double v, double d2,
