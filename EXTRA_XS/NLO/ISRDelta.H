@@ -1,17 +1,48 @@
-// One-loop photonic ISR of l+ l- -> X for any X, relative to the Born, at x = |n.J|^2/|J|^2:
-// eq. (virt-isr) of PiPiVirtualPaper.H with cos^2 theta -> x. Used by ISRVirtual.C; checked
-// against PiPiVirtualPaper.H and PGammaISR.H by yfs-helpers/lowenergy-virtual/isr/generic-check.
+// One-loop photonic ISR of l+ l- -> X for any X, relative to the Born, at x = |n.J|^2/|J|^2.
+// Used by ISRVirtual.C.
 #ifndef ISR_DELTA_H
 #define ISR_DELTA_H
+#include <cmath>
+#include <complex>
 #include <utility>
-#include "PiPiVirtualPaper.H"
+#include "clooptools.h"
 namespace ISRDELTA {
-  //! delta_ISR and its 1/eps coefficient at x = cos^2 theta: eq. (virt-isr) of
-  //! PiPiVirtualPaper.H (counterterm included)
+
+  typedef std::complex<double> CX;
+
+  struct Master { CX fin = 0., pole = 0., irpole = 0.; };
+
+  //! c0 + c1 eps: a coefficient in D = 4 - 2 eps
+  struct Coef { double c0, c1; };
+  inline Coef InD(double a, double b) { return {a + 4.*b, -2.*b}; }
+
+  inline void Add(const Coef &c, const Master &m, bool photonmass, CX &fin, CX &pole)
+  {
+    const CX uvpole(photonmass ? m.pole - m.irpole : m.pole);
+    fin += c.c0*m.fin + c.c1*uvpole;
+    pole += c.c0*uvpole;
+  }
+
+  //! one LoopTools integral under the regulator (lam2 > 0: photon mass)
+  template <class F>
+  inline Master Eval(F f, double lam2, bool poles, bool needpole = false)
+  {
+    Master m;
+    const double oldl(getlambda());
+    clearcache(); setuvdiv(1); setlambda(lam2 > 0. ? lam2 : 0.);
+    m.fin = f();
+    if (poles || needpole || lam2 > 0.) {
+      clearcache(); setlambda(-1.); m.pole = f();
+      if (lam2 > 0.) { clearcache(); setuvdiv(0); m.irpole = f(); setuvdiv(1); }
+    }
+    clearcache(); setlambda(oldl);
+    return m;
+  }
+
+  //! delta_ISR and its 1/eps coefficient, counterterm included
   inline std::pair<double, double> DeltaISR(double s, double x, double alpha, double ml,
                                      double lam2, bool poles)
   {
-    using namespace PIPIPAPER;
     const bool pm(lam2 > 0.);
     const double ml2(ml * ml), be2(1. - 4. * ml2 / s);
     const double a2pi(alpha / (2. * M_PI)), a4pi(alpha / (4. * M_PI));

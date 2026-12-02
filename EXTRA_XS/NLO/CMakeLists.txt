@@ -8,7 +8,7 @@ set(ExtraXSNLO_SOURCES Logarithms.C
                 ppll1jet_CSS_approx.C
                 epe2jet_CSS_approx.C)
 
-set(ExtraXSNLO_HEADERS Logarithms.H PiPiVirtualPaper.H ISRDelta.H)
+set(ExtraXSNLO_HEADERS Logarithms.H ISRDelta.H)
 
 list(APPEND ExtraXSNLO_SOURCES ISRVirtual.C)
 

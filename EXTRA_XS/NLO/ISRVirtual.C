@@ -28,9 +28,7 @@ namespace EXTRAXS {
     a term multiplies the Born. The c (Pauli) term depends on the hadronic
     current J only through x = |n.J|^2/|J|^2 in the l+ l- rest frame, n the
     beam direction, summed over the final-state spins. YFS supplies x for every
-    event from probe evaluations of the Born (NLO_Base::CurrentAlignment). The
-    x dependence is that of eq. (virt-isr) of PiPiVirtualPaper.H, where
-    x = cos^2 theta.
+    event from probe evaluations of the Born (NLO_Base::CurrentAlignment).
 
     Complete at O(alpha) for YFS: MODE ISR, and for MODE ISRFSR when X is
     neutral. A charged X needs its FSR and initial-final loops (the channel
