@@ -13,7 +13,6 @@ set(Selectors_SOURCES Cut_Data.C
                       DIS_Selector.C
                       Decay_Selector.C
                       MinSelector.C
-                      MUonE_Tracks_Selector.C
                       DressedParticleSelector.C
                       Fastjet_Selector_Base.C
                       Fastjet_Finder.C
