@@ -295,13 +295,13 @@ double FF_P_X::Value(const double & q2,const double & mX) const {
     //
     // It does not. The pole and the cut together make f+ rise faster
     // than the pole alone, and a single "effective" pole can only mimic
-    // that by moving down. BESIII 2015 (arXiv:1508.07560, Table of form
-    // factor fits) find MPOLE = 1.921 GeV for D0 -> K- e+ nu and call the
-    // agreement with M_Ds* "extremely poor". At q^2_max the two choices
-    // give f+(q^2max)/f+(0) = 1.73 (D_s*) and 2.04 (fitted), so the
-    // nearest-pole rate falls about 30 percent short there. Shapes 3-6
-    // add a second effective pole; the z-expansions (11-15) handle
-    // the pole and the cut properly.
+    // that by moving down. Fitted to D0 -> K- e+ nu data, MPOLE comes
+    // out clearly below M_Ds*; BESIII 2015 (arXiv:1508.07560) call the
+    // agreement with M_Ds* "extremely poor". With MPOLE = M_Ds*,
+    // f+(q^2max)/f+(0) = 1.73, and the predicted rate at the top of the
+    // spectrum falls about 30 percent short of the data. Shapes 3-6 add
+    // a second effective pole; the z-expansions (11-15) handle the pole
+    // and the cut properly.
     if (m_mpole2<=0.) return m_F0;
     return m_F0/(1.-q2/m_mpole2);
   }
