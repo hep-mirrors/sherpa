@@ -1,0 +1,60 @@
+# Every D0, D+ and Ds+ semileptonic channel at once, as the decay table
+# has them, against the Rivet analyses below.
+#
+# This is a survey card: it checks the decay table's defaults across many
+# channels in one run. To work on ONE channel - change its model, tune
+# its form factor - use a forced-channel card such as
+# Sherpa.D0_K_e_nu.yaml, which puts every event into that channel and
+# runs far faster.
+#
+# HOW IT WORKS. The card makes charm, e+e- -> c cbar at 10.58 GeV, and
+# lets it hadronise. The D0, D+ and Ds+ mesons that come out decay through
+# HADRONS++/Decaydata.yaml, where each semileptonic channel declares its
+# currents (J1 = VA_0_FF for the lepton pair, J2 = VA_P_P, VA_P_V, ... for
+# the hadronic transition) and its form factors. Nothing is overridden
+# here. Charm production, rather than a decayer run, gives all three
+# parents in one sample; a decayer run (EVENT_TYPE: HadronDecay,
+# DECAYER: <kf>) handles one parent at a time.
+#
+# NORMALISATION. The heights ARE meaningful. Every analysis below either
+# normalises to unit area (marked "shape") or divides by the number of
+# parent D mesons it finds and by their lifetime (marked "per D"), so the
+# e+e- cross section never enters and each channel appears with its own
+# branching fraction as Sherpa computes it from the matrix element.
+#
+# STATISTICS AND TIME. Each channel receives only its branching fraction
+# of the D decays (D0 -> K- e+ nu: 3.5 percent; the Ds+ -> eta' modes:
+# well below 1 percent), and full e+e- events with hadronisation are
+# slow: about 0.2 s per event, so the 50k below take roughly 3 hours on
+# one core. Run it in the background, or split it into several jobs with
+# different RANDOM_SEED values and merge the outputs with rivet-merge.
+#
+# Run:  Sherpa -f Sherpa.all_semileptonic.yaml
+
+BEAMS: [11, -11]
+BEAM_ENERGIES: 5.29
+
+EVENTS: 50000
+
+HADRON_DECAYS:
+  Spin_Correlations: 1
+
+ANALYSIS: Rivet
+ANALYSIS_OUTPUT: D_all_semileptonic
+RIVET:
+  --analyses:
+  # D0 and D+
+  - BESIII_2024_I2819140      # D0 -> K- l+ nu, D+ -> K0bar l+ nu   (per D)
+  - BESIII_2015_I1391138      # D0 -> K-, pi- e+ nu                  (per D)
+  - BESIII_2018_I1697371      # D0 -> K- mu+ nu                      (shape)
+  - BESIII_2017_I1519425      # D+ -> K0bar, pi0 e+ nu               (shape)
+  - CLEO_2004_I654843         # D0 -> K-, pi- e+ nu                  (shape)
+  # Ds+: the eta and eta' modes probe the eta-eta' mixing that enters
+  # the transition form factor
+  - BESIII_2019_I1712742      # Ds+ -> eta, eta' e+ nu               (per D)
+  - BESIII_2023_I2667117      # Ds+ -> eta, eta' e+ nu               (per D)
+  - BESIII_2023_I2679776      # Ds+ -> eta, eta' mu+ nu              (per D)
+
+PROCESSES:
+- 11 -11 -> 4 -4:
+    Order: {QCD: 0, EW: 2}
