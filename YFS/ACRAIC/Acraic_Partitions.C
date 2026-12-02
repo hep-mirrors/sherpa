@@ -253,20 +253,18 @@ bool Acraic_Base::SingleFinalSystem(int stage) const
   return true;
 }
 
-namespace {
-  std::vector<size_t> NonEmptySubSystems(const size_t legs, const size_t nlegs)
-  {
-    std::vector<size_t> members;
-    for (size_t l(0); l < nlegs; ++l) if (HasLeg(legs, l)) members.push_back(l);
-    std::vector<size_t> subsystems;
-    for (size_t pick(1); pick < NumLegSubsets(members.size()); ++pick) {
-      size_t sub(0);
-      for (size_t j(0); j < members.size(); ++j)
-        if (HasLeg(pick, j)) sub = AddLeg(sub, members[j]);
-      subsystems.push_back(sub);
-    }
-    return subsystems;
+static std::vector<size_t> NonEmptySubSystems(const size_t legs, const size_t nlegs)
+{
+  std::vector<size_t> members;
+  for (size_t l(0); l < nlegs; ++l) if (HasLeg(legs, l)) members.push_back(l);
+  std::vector<size_t> subsystems;
+  for (size_t pick(1); pick < NumLegSubsets(members.size()); ++pick) {
+    size_t sub(0);
+    for (size_t j(0); j < members.size(); ++j)
+      if (HasLeg(pick, j)) sub = AddLeg(sub, members[j]);
+    subsystems.push_back(sub);
   }
+  return subsystems;
 }
 
 // YFS: IFI false. Vetoes keeping only the Comix diagrams in which each

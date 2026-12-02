@@ -112,20 +112,18 @@ YFS_Handler::~YFS_Handler()
   ReleaseAcraicObjects(false);
 }
 
-namespace {
-  // the flavours an ACRAIC store key ("11,2,11,2,") was made from
-  Flavour_Vector FlavoursOfAcraicKey(const std::string &key)
-  {
-    Flavour_Vector fl;
-    std::stringstream ss(key);
-    std::string code;
-    while (std::getline(ss, code, ','))
-      if (!code.empty()) {
-        const long kf(ATOOLS::ToType<long>(code));
-        fl.push_back(Flavour((kf_code)std::labs(kf), kf < 0));
-      }
-    return fl;
-  }
+// the flavours an ACRAIC store key ("11,2,11,2,") was made from
+static Flavour_Vector FlavoursOfAcraicKey(const std::string &key)
+{
+  Flavour_Vector fl;
+  std::stringstream ss(key);
+  std::string code;
+  while (std::getline(ss, code, ','))
+    if (!code.empty()) {
+      const long kf(ATOOLS::ToType<long>(code));
+      fl.push_back(Flavour((kf_code)std::labs(kf), kf < 0));
+    }
+  return fl;
 }
 
 void YFS_Handler::ReleaseAcraicObjects(const bool collective)
@@ -337,40 +335,38 @@ void YFS_Handler::InitializeACRAIC(const ATOOLS::Flavour_Vector &fl) {
   SetAcraicChannelProcs(fl);
 }
 
-namespace {
-  /*
-    The member of a process group whose flavours are those of the channel
-    fl plus nextra photons: the Comix amplitudes of a group exist only for its
-    members. A single process, or a group of one, is returned as it is.
-  */
-  PHASIC::Process_Base *ChannelOf(PHASIC::Process_Base *group,
-                                  const ATOOLS::Flavour_Vector &fl,
-                                  const size_t nextra,
-                                  const ATOOLS::Flavour &photon
-                                  = ATOOLS::Flavour(kf_photon))
-  {
-    if (group == nullptr || !group->IsGroup() || group->Size() < 2) return group;
-    for (size_t i(0); i < group->Size(); ++i) {
-      PHASIC::Process_Base *c(ChannelOf((*group)[i], fl, nextra, photon));
-      if (c->IsGroup()) continue;
-      const ATOOLS::Flavour_Vector &cf(c->Flavours());
-      if (cf.size() != fl.size() + nextra) continue;
-      bool same(true);
-      std::multiset<long> a, b;
-      for (size_t j(0); j < fl.size(); ++j) {
-        if (j < 2 && cf[j] != fl[j]) same = false;
-        if (j >= 2) { a.insert((long)fl[j]); b.insert((long)cf[j]); }
-      }
-      for (size_t j(0); j < nextra; ++j) a.insert((long)photon);
-      for (size_t j(0); j < nextra; ++j) b.insert((long)cf[fl.size() + j]);
-      if (same && a == b) return c;
+/*
+  The member of a process group whose flavours are those of the channel
+  fl plus nextra photons: the Comix amplitudes of a group exist only for its
+  members. A single process, or a group of one, is returned as it is.
+*/
+static PHASIC::Process_Base *ChannelOf(PHASIC::Process_Base *group,
+                                       const ATOOLS::Flavour_Vector &fl,
+                                       const size_t nextra,
+                                       const ATOOLS::Flavour &photon
+                                       = ATOOLS::Flavour(kf_photon))
+{
+  if (group == nullptr || !group->IsGroup() || group->Size() < 2) return group;
+  for (size_t i(0); i < group->Size(); ++i) {
+    PHASIC::Process_Base *c(ChannelOf((*group)[i], fl, nextra, photon));
+    if (c->IsGroup()) continue;
+    const ATOOLS::Flavour_Vector &cf(c->Flavours());
+    if (cf.size() != fl.size() + nextra) continue;
+    bool same(true);
+    std::multiset<long> a, b;
+    for (size_t j(0); j < fl.size(); ++j) {
+      if (j < 2 && cf[j] != fl[j]) same = false;
+      if (j >= 2) { a.insert((long)fl[j]); b.insert((long)cf[j]); }
     }
-    std::string name;
-    for (const ATOOLS::Flavour &f : fl) name += ATOOLS::ToString((long)f) + " ";
-    THROW(fatal_error, "YFS: no channel of " + group->Name()
-                       + " has the flavours " + name);
-    return nullptr;
+    for (size_t j(0); j < nextra; ++j) a.insert((long)photon);
+    for (size_t j(0); j < nextra; ++j) b.insert((long)cf[fl.size() + j]);
+    if (same && a == b) return c;
   }
+  std::string name;
+  for (const ATOOLS::Flavour &f : fl) name += ATOOLS::ToString((long)f) + " ";
+  THROW(fatal_error, "YFS: no channel of " + group->Name()
+                     + " has the flavours " + name);
+  return nullptr;
 }
 
 void YFS_Handler::SetAcraicChannelProcs(const ATOOLS::Flavour_Vector &fl) {
@@ -893,38 +889,34 @@ void YFS_Handler::CalculateCoulomb() {
   }
 }
 
-namespace {
-
-  /*
-    The momenta of the underlying 2 -> 2 Born from those of the event: the
-    beams as they are, and the quark pair of `born` back to back in the rest
-    frame of the event's final state Q along the direction of p_q - p_qbar,
-    on shell. Written covariantly (n is the unit space-like vector orthogonal
-    to Q), so it commutes with every Lorentz transform and can be applied in
-    each frame the event is held in.
-  */
-  Vec4D_Vector ProjectToUnderlyingBorn(const Vec4D_Vector &p, const Flavour_Vector &fl,
-                                       const Flavour_Vector &born)
-  {
-    Vec4D Q, quark, antiquark;
-    bool hasquark(false), hasantiquark(false);
-    for (size_t i(2); i < p.size(); ++i) {
-      Q += p[i];
-      if (!hasquark && fl[i] == born[2]) { quark = p[i]; hasquark = true; }
-      else if (!hasantiquark && fl[i] == born[3]) { antiquark = p[i]; hasantiquark = true; }
-    }
-    if (!hasquark || !hasantiquark)
-      THROW(fatal_error, "YFS: the event has no " + born[2].IDName() + " "
-            + born[3].IDName() + " pair for its underlying Born.");
-    const double Q2(Q.Abs2());
-    const Vec4D d(quark - antiquark);
-    const Vec4D dperp(d - (d*Q)/Q2*Q);
-    const Vec4D n(dperp/sqrt(-dperp.Abs2()));
-    const double m2(sqr(born[2].Mass()));
-    const double k(sqrt(Q2/4. - m2));
-    return Vec4D_Vector{p[0], p[1], 0.5*Q + k*n, 0.5*Q - k*n};
+/*
+  The momenta of the underlying 2 -> 2 Born from those of the event: the
+  beams as they are, and the quark pair of `born` back to back in the rest
+  frame of the event's final state Q along the direction of p_q - p_qbar,
+  on shell. Written covariantly (n is the unit space-like vector orthogonal
+  to Q), so it commutes with every Lorentz transform and can be applied in
+  each frame the event is held in.
+*/
+static Vec4D_Vector ProjectToUnderlyingBorn(const Vec4D_Vector &p, const Flavour_Vector &fl,
+                                            const Flavour_Vector &born)
+{
+  Vec4D Q, quark, antiquark;
+  bool hasquark(false), hasantiquark(false);
+  for (size_t i(2); i < p.size(); ++i) {
+    Q += p[i];
+    if (!hasquark && fl[i] == born[2]) { quark = p[i]; hasquark = true; }
+    else if (!hasantiquark && fl[i] == born[3]) { antiquark = p[i]; hasantiquark = true; }
   }
-
+  if (!hasquark || !hasantiquark)
+    THROW(fatal_error, "YFS: the event has no " + born[2].IDName() + " "
+          + born[3].IDName() + " pair for its underlying Born.");
+  const double Q2(Q.Abs2());
+  const Vec4D d(quark - antiquark);
+  const Vec4D dperp(d - (d*Q)/Q2*Q);
+  const Vec4D n(dperp/sqrt(-dperp.Abs2()));
+  const double m2(sqr(born[2].Mass()));
+  const double k(sqrt(Q2/4. - m2));
+  return Vec4D_Vector{p[0], p[1], 0.5*Q + k*n, 0.5*Q - k*n};
 }
 
 void YFS_Handler::GenerateWeight() {

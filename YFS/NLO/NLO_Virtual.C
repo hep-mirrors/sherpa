@@ -41,15 +41,13 @@ using namespace MODEL;
 using namespace ATOOLS;
 using namespace std;
 
-namespace {
-  // YFS: VIRTUAL_FRACTION f: the loop on a hashed fraction f, control variate around v0
-  double VirtualFraction()
-  {
-    static const double f(ATOOLS::Settings::GetMainSettings()["YFS"]
-                          ["VIRTUAL_FRACTION"].SetDefault(1.).Get<double>());
-    if (!(f > 0.) || f > 1.) THROW(fatal_error, "YFS: VIRTUAL_FRACTION must be in (0, 1].");
-    return f;
-  }
+// YFS: VIRTUAL_FRACTION f: the loop on a hashed fraction f, control variate around v0
+static double VirtualFraction()
+{
+  static const double f(ATOOLS::Settings::GetMainSettings()["YFS"]
+                        ["VIRTUAL_FRACTION"].SetDefault(1.).Get<double>());
+  if (!(f > 0.) || f > 1.) THROW(fatal_error, "YFS: VIRTUAL_FRACTION must be in (0, 1].");
+  return f;
 }
 
 /*

@@ -143,18 +143,14 @@ Complex YFS::TwoLoopPhotonicN(bool same, double x)
 }
 
 
-namespace {
-
-  //! the e+e- -> l+l- boxes cite their source once, when first applied
-  void CiteLeptonPairBoxes(const Photonic_Factors &f)
-  {
-    static bool done(false);
-    if (done || f.boxd2.empty()) return;
-    done = true;
-    rpa->gen.AddCitation(1, "The photonic two-loop boxes of e+e- -> l+l- (YFS: BETA0_2 two_loop) use the"
-                         " massless QED helicity amplitudes of \\cite{Dave:2024ewl}.");
-  }
-
+//! the e+e- -> l+l- boxes cite their source once, when first applied
+static void CiteLeptonPairBoxes(const Photonic_Factors &f)
+{
+  static bool done(false);
+  if (done || f.boxd2.empty()) return;
+  done = true;
+  rpa->gen.AddCitation(1, "The photonic two-loop boxes of e+e- -> l+l- (YFS: BETA0_2 two_loop) use the"
+                       " massless QED helicity amplitudes of \\cite{Dave:2024ewl}.");
 }
 
 
@@ -202,46 +198,42 @@ void YFS::AddPhotonicTwoLoopBoxes(Photonic_Factors &f, const Flavour_Vector &fl,
 }
 
 
-namespace {
+//! Catmull-Rom interpolation of v[0 .. n-1] on the uniform grid y0 + i dy
+static double CatmullRom(const double *v, int n, double y0, double dy, double y)
+{
+  const double u(Max(0., Min(double(n - 1), (y - y0)/dy)));
+  const int i(Min(n - 2, int(u)));
+  const double t(u - i);
+  const double p0(v[Max(0, i - 1)]), p1(v[i]), p2(v[i + 1]), p3(v[Min(n - 1, i + 2)]);
+  return p1 + 0.5*t*(p2 - p0 + t*(2.*p0 - 5.*p1 + 4.*p2 - p3
+                                  + t*(3.*(p1 - p2) + p3 - p0)));
+}
 
-  //! Catmull-Rom interpolation of v[0 .. n-1] on the uniform grid y0 + i dy
-  double CatmullRom(const double *v, int n, double y0, double dy, double y)
-  {
-    const double u(Max(0., Min(double(n - 1), (y - y0)/dy)));
-    const int i(Min(n - 2, int(u)));
-    const double t(u - i);
-    const double p0(v[Max(0, i - 1)]), p1(v[i]), p2(v[i + 1]), p3(v[Min(n - 1, i + 2)]);
-    return p1 + 0.5*t*(p2 - p0 + t*(2.*p0 - 5.*p1 + 4.*p2 - p3
-                                    + t*(3.*(p1 - p2) + p3 - p0)));
+//! one column of Beta0_2_Boxes_MuE_Table.H at (s, nu), s = s/M^2: Catmull-Rom
+//! in nu, linear between the s nodes, both clamped to the grid
+static double MuETable(const double (*col)[B02MuETable::s_nnu], double s, double nu)
+{
+  using namespace B02MuETable;
+  const double sc(Max(s_s[0], Min(s_s[s_ns - 1], s)));
+  int j(0);
+  while (j < s_ns - 2 && sc > s_s[j + 1]) ++j;
+  const double w((sc - s_s[j])/(s_s[j + 1] - s_s[j]));
+  return (1. - w)*CatmullRom(col[j], s_nnu, s_nu0, s_dnu, nu)
+    + w*CatmullRom(col[j + 1], s_nnu, s_nu0, s_dnu, nu);
+}
+
+//! the leg indices of l e -> l e: {e in, l in, e out, l out}, or empty
+static std::vector<size_t> MuELegs(const Flavour_Vector &fl)
+{
+  if (fl.size() != 4) return {};
+  auto light = [](const Flavour &f) { return f.Kfcode() == kf_e; };
+  auto heavy = [](const Flavour &f) { return f.Kfcode() == kf_mu || f.Kfcode() == kf_tau; };
+  for (size_t ei : {0, 1}) for (size_t eo : {2, 3}) {
+    const size_t li(1 - ei), lo(5 - eo);
+    if (light(fl[ei]) && fl[eo] == fl[ei] && heavy(fl[li]) && fl[lo] == fl[li])
+      return {ei, li, eo, lo};
   }
-
-  //! one column of Beta0_2_Boxes_MuE_Table.H at (s, nu), s = s/M^2: Catmull-Rom
-  //! in nu, linear between the s nodes, both clamped to the grid
-  double MuETable(const double (*col)[B02MuETable::s_nnu], double s, double nu)
-  {
-    using namespace B02MuETable;
-    const double sc(Max(s_s[0], Min(s_s[s_ns - 1], s)));
-    int j(0);
-    while (j < s_ns - 2 && sc > s_s[j + 1]) ++j;
-    const double w((sc - s_s[j])/(s_s[j + 1] - s_s[j]));
-    return (1. - w)*CatmullRom(col[j], s_nnu, s_nu0, s_dnu, nu)
-      + w*CatmullRom(col[j + 1], s_nnu, s_nu0, s_dnu, nu);
-  }
-
-  //! the leg indices of l e -> l e: {e in, l in, e out, l out}, or empty
-  std::vector<size_t> MuELegs(const Flavour_Vector &fl)
-  {
-    if (fl.size() != 4) return {};
-    auto light = [](const Flavour &f) { return f.Kfcode() == kf_e; };
-    auto heavy = [](const Flavour &f) { return f.Kfcode() == kf_mu || f.Kfcode() == kf_tau; };
-    for (size_t ei : {0, 1}) for (size_t eo : {2, 3}) {
-      const size_t li(1 - ei), lo(5 - eo);
-      if (light(fl[ei]) && fl[eo] == fl[ei] && heavy(fl[li]) && fl[lo] == fl[li])
-        return {ei, li, eo, lo};
-    }
-    return {};
-  }
-
+  return {};
 }
 
 

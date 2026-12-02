@@ -25,28 +25,24 @@
 using namespace YFS;
 using namespace ATOOLS;
 
-namespace {
-
-  /*!
-    The provider's (n+1)-leg labels as a packed index: the fermion legs as
-    LoopHelicityToAcraic packs them (bit Bit(i) set for helicity -1), the
-    photon in bit nlg (set for -1). -1 if a label has no place.
-  */
-  int PackedLabels(const std::vector<int> &h, size_t nl, int nlg)
-  {
-    if (h.size() != nl + 1) return -1;
-    int b(0);
-    for (size_t i(0); i < nl; ++i) {
-      const int bit(Amplitude::Bit(i));
-      if (bit < 0) { if (h[i] != 0) return -1; continue; }
-      if (h[i] == 0) return -1;
-      if (h[i] < 0) b |= (1 << bit);
-    }
-    if (h[nl] == 0) return -1;
-    if (h[nl] < 0) b |= (1 << nlg);
-    return b;
+/*!
+  The provider's (n+1)-leg labels as a packed index: the fermion legs as
+  LoopHelicityToAcraic packs them (bit Bit(i) set for helicity -1), the
+  photon in bit nlg (set for -1). -1 if a label has no place.
+*/
+static int PackedLabels(const std::vector<int> &h, size_t nl, int nlg)
+{
+  if (h.size() != nl + 1) return -1;
+  int b(0);
+  for (size_t i(0); i < nl; ++i) {
+    const int bit(Amplitude::Bit(i));
+    if (bit < 0) { if (h[i] != 0) return -1; continue; }
+    if (h[i] == 0) return -1;
+    if (h[i] < 0) b |= (1 << bit);
   }
-
+  if (h[nl] == 0) return -1;
+  if (h[nl] < 0) b |= (1 << nlg);
+  return b;
 }
 
 

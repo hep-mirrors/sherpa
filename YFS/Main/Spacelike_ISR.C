@@ -133,10 +133,8 @@ double Spacelike_ISR::PhotonDot(const Vec4D &a, const Vec4D &k)
   return k[0] * (m2 / (a[0] + A) + 0.5 * A * d.Sqr());
 }
 
-namespace {
-  // the part of a transverse to the unit vector n
-  Vec3D Transverse(const Vec3D &a, const Vec3D &n) { return a - (a * n) * n; }
-}
+// the part of a transverse to the unit vector n
+static Vec3D Transverse(const Vec3D &a, const Vec3D &n) { return a - (a * n) * n; }
 
 double Spacelike_ISR::Eikonal(const Vec4D &k, const Vec4D &a, const Vec4D &b)
 {
@@ -171,33 +169,29 @@ double Spacelike_ISR::EikonalRatio(const Vec4D_Vector &photons,
   return ratio;
 }
 
-namespace {
-
-  // Gauss-Legendre nodes and weights on [-1, 1]
-  void GaussLegendre(int n, std::vector<double> &x, std::vector<double> &w)
-  {
-    x.assign(n, 0.);
-    w.assign(n, 0.);
-    for (int i(0); i < (n + 1) / 2; ++i) {
-      double z(std::cos(M_PI * (i + 0.75) / (n + 0.5))), pp(0.);
-      for (int it(0); it < 100; ++it) {
-        double p1(1.), p2(0.);
-        for (int j(0); j < n; ++j) {
-          const double p3(p2);
-          p2 = p1;
-          p1 = ((2. * j + 1.) * z * p2 - j * p3) / (j + 1.);
-        }
-        pp = n * (z * p1 - p2) / (z * z - 1.);
-        const double z1(z);
-        z = z1 - p1 / pp;
-        if (std::abs(z - z1) < 1e-15) break;
+// Gauss-Legendre nodes and weights on [-1, 1]
+static void GaussLegendre(int n, std::vector<double> &x, std::vector<double> &w)
+{
+  x.assign(n, 0.);
+  w.assign(n, 0.);
+  for (int i(0); i < (n + 1) / 2; ++i) {
+    double z(std::cos(M_PI * (i + 0.75) / (n + 0.5))), pp(0.);
+    for (int it(0); it < 100; ++it) {
+      double p1(1.), p2(0.);
+      for (int j(0); j < n; ++j) {
+        const double p3(p2);
+        p2 = p1;
+        p1 = ((2. * j + 1.) * z * p2 - j * p3) / (j + 1.);
       }
-      x[i] = -z;
-      x[n - 1 - i] = z;
-      w[i] = w[n - 1 - i] = 2. / ((1. - z * z) * pp * pp);
+      pp = n * (z * p1 - p2) / (z * z - 1.);
+      const double z1(z);
+      z = z1 - p1 / pp;
+      if (std::abs(z - z1) < 1e-15) break;
     }
+    x[i] = -z;
+    x[n - 1 - i] = z;
+    w[i] = w[n - 1 - i] = 2. / ((1. - z * z) * pp * pp);
   }
-
 }
 
 double Spacelike_ISR::SoftFrameShift(const Vec4D &p, const Vec4D &pout,

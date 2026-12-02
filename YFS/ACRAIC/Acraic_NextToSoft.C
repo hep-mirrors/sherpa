@@ -401,25 +401,21 @@ bool Acraic_Base::NextToSoftReal(const Vec4D_Vector &pb, const PropShifts *shift
   return true;
 }
 
-namespace {
+static Complex Dot(const Vec4D &p, const Vec4C &e)
+{ return p[0]*e[0] - p[1]*e[1] - p[2]*e[2] - p[3]*e[3]; }
 
-  Complex Dot(const Vec4D &p, const Vec4C &e)
-  { return p[0]*e[0] - p[1]*e[1] - p[2]*e[2] - p[3]*e[3]; }
+//! the Minkowski product of two complex vectors, no conjugation
+static Complex Dot(const Vec4C &a, const Vec4C &b)
+{ return a[0]*b[0] - a[1]*b[1] - a[2]*b[2] - a[3]*b[3]; }
 
-  //! the Minkowski product of two complex vectors, no conjugation
-  Complex Dot(const Vec4C &a, const Vec4C &b)
-  { return a[0]*b[0] - a[1]*b[1] - a[2]*b[2] - a[3]*b[3]; }
-
-  //! F p = eps (p.k) - k (p.eps), the photon field strength on a momentum
-  Vec4C FieldStrengthOn(const Vec4D &p, const Vec4D &k, const Vec4C &e)
-  {
-    const double pk(p*k);
-    const Complex pe(Dot(p, e));
-    Vec4C f;
-    for (int mu(0); mu < 4; ++mu) f[mu] = e[mu]*pk - k[mu]*pe;
-    return f;
-  }
-
+//! F p = eps (p.k) - k (p.eps), the photon field strength on a momentum
+static Vec4C FieldStrengthOn(const Vec4D &p, const Vec4D &k, const Vec4C &e)
+{
+  const double pk(p*k);
+  const Complex pe(Dot(p, e));
+  Vec4C f;
+  for (int mu(0); mu < 4; ++mu) f[mu] = e[mu]*pk - k[mu]*pe;
+  return f;
 }
 
 /*

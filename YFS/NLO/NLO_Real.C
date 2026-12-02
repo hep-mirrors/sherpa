@@ -1081,26 +1081,24 @@ double NLO_Base::BornPhotonSym(size_t nextra) const {
   G = 1 when no other assignment passes the cuts, so soft photons and
   processes without Born photons are untouched.
 */
-namespace {
-  // The generator's reduced Born point of a final state: beams back to back
-  // along the lab axis in the final state's rest frame (pure boost), the
-  // final legs as they are.
-  bool GeneratorPointOf(const ATOOLS::Flavour_Vector &fl, const Vec4D_Vector &fin,
-                        double zsign, Vec4D_Vector &p) {
-    Vec4D Q;
-    for (const Vec4D &q : fin) Q += q;
-    const double s2(Q.Abs2());
-    const double m1(fl[0].Mass()), m2(fl[1].Mass());
-    if (!(s2 > sqr(m1 + m2)) || !(Q[0] > 0.)) return false;
-    const double lam(0.5*sqrt(Max(0., sqr(s2 - m1*m1 - m2*m2) - 4.*m1*m1*m2*m2)/s2));
-    Vec4D b0(sqrt(lam*lam + m1*m1), 0., 0.,  zsign*lam);
-    Vec4D b1(sqrt(lam*lam + m2*m2), 0., 0., -zsign*lam);
-    Poincare fromQ(Q);
-    fromQ.BoostBack(b0); fromQ.BoostBack(b1);
-    p.clear(); p.push_back(b0); p.push_back(b1);
-    for (const Vec4D &q : fin) p.push_back(q);
-    return true;
-  }
+// The generator's reduced Born point of a final state: beams back to back
+// along the lab axis in the final state's rest frame (pure boost), the
+// final legs as they are.
+static bool GeneratorPointOf(const ATOOLS::Flavour_Vector &fl, const Vec4D_Vector &fin,
+                             double zsign, Vec4D_Vector &p) {
+  Vec4D Q;
+  for (const Vec4D &q : fin) Q += q;
+  const double s2(Q.Abs2());
+  const double m1(fl[0].Mass()), m2(fl[1].Mass());
+  if (!(s2 > sqr(m1 + m2)) || !(Q[0] > 0.)) return false;
+  const double lam(0.5*sqrt(Max(0., sqr(s2 - m1*m1 - m2*m2) - 4.*m1*m1*m2*m2)/s2));
+  Vec4D b0(sqrt(lam*lam + m1*m1), 0., 0.,  zsign*lam);
+  Vec4D b1(sqrt(lam*lam + m2*m2), 0., 0., -zsign*lam);
+  Poincare fromQ(Q);
+  fromQ.BoostBack(b0); fromQ.BoostBack(b1);
+  p.clear(); p.push_back(b0); p.push_back(b1);
+  for (const Vec4D &q : fin) p.push_back(q);
+  return true;
 }
 
 double NLO_Base::BornPhotonChannelSum(const Vec4D_Vector &lab,

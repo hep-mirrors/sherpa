@@ -9,176 +9,172 @@
 
 using namespace YFS;
 
-namespace {
-
-  std::string Lower(std::string s)
-  {
-    std::transform(s.begin(), s.end(), s.begin(),
-                   [](unsigned char c) { return std::tolower(c); });
-    return s;
-  }
-
-  bool ParseInteger(const std::string &tag, int &value)
-  {
-    if (tag.empty()) return false;
-    char *end(nullptr);
-    const long v(std::strtol(tag.c_str(), &end, 10));
-    if (end == tag.c_str() || *end != '\0') return false;
-    value = (int)v;
-    return true;
-  }
-
-  std::string NameList(const std::vector<Option_Name> &names)
-  {
-    std::string list;
-    for (const Option_Name &n : names) {
-      int dummy;
-      if (ParseInteger(n.name, dummy)) continue;   // integer aliases
-      if (!list.empty()) list += ", ";
-      list += std::string(n.name) + " (" + std::to_string(n.value) + ")";
-    }
-    return list;
-  }
-
-  template <typename Code>
-  std::istream &ReadOption(std::istream &str, Code &code,
-                           const std::vector<Option_Name> &names,
-                           const char *option)
-  {
-    std::string tag;
-    str >> tag;
-    code = static_cast<Code>(ParseOptionName(tag, names, option));
-    return str;
-  }
-
-  template <typename Code>
-  std::ostream &WriteOption(std::ostream &str, const Code &code,
-                            const std::vector<Option_Name> &names)
-  {
-    return str << OptionName(static_cast<int>(code), names);
-  }
-
-  // The names of every option, in the enum's order; the first name of a
-  // value is the one printed.
-
-  const std::vector<Option_Name> s_tristate{
-    {"auto", tristate::automatic}, {"off", tristate::off}, {"on", tristate::on},
-    {"false", tristate::off}, {"true", tristate::on}};
-
-  const std::vector<Option_Name> s_namedweights{
-    {"none", namedweights::none}, {"minimal", namedweights::minimal},
-    {"full", namedweights::full},
-    {"false", namedweights::none}, {"true", namedweights::minimal}};
-
-  const std::vector<Option_Name> s_sub8fsrlegs{
-    {"generation", sub8fsrlegs::generation},
-    {"post_emission", sub8fsrlegs::post_emission},
-    {"event_density", sub8fsrlegs::event_density},
-    {"point_density", sub8fsrlegs::point_density}};
-
-  const std::vector<Option_Name> s_realcombine{
-    {"auto", realcombine::automatic}, {"sum", realcombine::sum},
-    {"product", realcombine::product}};
-
-  const std::vector<Option_Name> s_virtualcombine{
-    {"sum", virtualcombine::sum}, {"product", virtualcombine::product}};
-
-  const std::vector<Option_Name> s_ewhigherorder{
-    {"none", ewhigherorder::none}, {"griffin", ewhigherorder::griffin}};
-
-  const std::vector<Option_Name> s_coulombho{
-    {"none", coulombho::none}, {"all", coulombho::all}};
-
-  const std::vector<Option_Name> s_beta02{
-    {"none", beta02::none}, {"llnll", beta02::llnll},
-    {"two_loop", beta02::two_loop}};
-
-  const std::vector<Option_Name> s_isrsprimechannels{
-    {"all", isrsprimechannels::all}, {"leading_log", isrsprimechannels::leading_log}};
-
-  const std::vector<Option_Name> s_beta02on{
-    {"born", beta02on::born}, {"beta1", beta02on::beta1},
-    {"beta1_rv_squared", beta02on::beta1_rv_squared}};
-
-  const std::vector<Option_Name> s_beta2virtual{
-    {"none", beta2virtual::none}, {"factorised", beta2virtual::factorised}};
-
-  const std::vector<Option_Name> s_beta02higher{
-    {"none", beta02higher::none}, {"exponentiated", beta02higher::exponentiated}};
-
-  const std::vector<Option_Name> s_nophotonregion{
-    {"smeared", nophotonregion::smeared}, {"point", nophotonregion::point}};
-
-  const std::vector<Option_Name> s_dysonvp{
-    {"none", dysonvp::none}, {"false", dysonvp::none},
-    {"resummed", dysonvp::resummed}, {"true", dysonvp::resummed},
-    {"complete", dysonvp::complete}};
-  const std::vector<Option_Name> s_dysonvpleptons{
-    {"one_loop", dysonvpleptons::one_loop}, {"two_loop", dysonvpleptons::two_loop}};
-  const std::vector<Option_Name> s_beta02vp{
-    {"none", beta02vp::none}, {"vertex_box", beta02vp::vertex_box}};
-  const std::vector<Option_Name> s_beta02vphad{
-    {"none", beta02vphad::none}, {"vertex_box", beta02vphad::vertex_box}};
-
-  const std::vector<Option_Name> s_m1square{
-    {"averaged", m1square::averaged}, {"helicity", m1square::helicity}};
-
-  const std::vector<Option_Name> s_ewhohel{
-    {"averaged", ewhohel::averaged}, {"helicity", ewhohel::helicity}};
-
-  const std::vector<Option_Name> s_virtmassif{
-    {"off", virtmassif::off}, {"electrons", virtmassif::electrons},
-    {"leptons", virtmassif::leptons}, {"light_fermions", virtmassif::light_fermions},
-    {"light_fermions_charm", virtmassif::light_fermions_charm},
-    {"false", virtmassif::off}, {"true", virtmassif::leptons}};
-
-  const std::vector<Option_Name> s_rvphotonct{
-    {"calibrated", rvphotonct::calibrated}, {"analytic", rvphotonct::analytic}};
-
-  const std::vector<Option_Name> s_fluxmode{
-    {"event", fluxmode::event}, {"mapped", fluxmode::mapped},
-    {"average", fluxmode::average}};
-
-  const std::vector<Option_Name> s_crudegen{
-    {"auto", crudegen::automatic}, {"off", crudegen::off},
-    {"on", crudegen::on}};
-
-  const std::vector<Option_Name> s_tchmultiphoton{
-    {"partition_legs", tchmultiphoton::partition_legs},
-    {"factorised", tchmultiphoton::factorised}};
-
-  const std::vector<Option_Name> s_multiphotonscheme{
-    {"partition_shifts", multiphotonscheme::partition_shifts},
-    {"balanced_factorised", multiphotonscheme::balanced_factorised}};
-
-  const std::vector<Option_Name> s_crudebornlegs{
-    {"reduced", crudebornlegs::reduced}, {"generator", crudebornlegs::generator},
-    {"stage", crudebornlegs::stage}};
-
-  const std::vector<Option_Name> s_acraicrv{
-    {"off", acraicrv::off}, {"factorisable", acraicrv::factorisable},
-    {"averaged", acraicrv::averaged}, {"auto", acraicrv::automatic},
-    {"helicity", acraicrv::helicity}, {"isr_nll", acraicrv::isr_nll},
-    {"hybrid", acraicrv::hybrid}};
-
-  const std::vector<Option_Name> s_beta1legs{
-    {"physical", beta1legs::physical}, {"balanced", beta1legs::balanced}};
-
-  const std::vector<Option_Name> s_beta1belowxcut{
-    {"flux", beta1belowxcut::flux}, {"next_to_soft", beta1belowxcut::next_to_soft}};
-  const std::vector<Option_Name> s_beta2belowxcut{
-    {"none", beta2belowxcut::none}, {"next_to_soft", beta2belowxcut::next_to_soft}};
-
-  const std::vector<Option_Name> s_acraicresexp{
-    {"none", acraicresexp::none}, {"greco", acraicresexp::greco},
-    {"auto", acraicresexp::automatic}};
-
-  const std::vector<Option_Name> s_tnpifivirtual{
-    {"auto", tnpifivirtual::automatic}, {"none", tnpifivirtual::none}};
-  const std::vector<Option_Name> s_tnpifisplit{
-    {"stage", tnpifisplit::stage}, {"line", tnpifisplit::line}};
-
+static std::string Lower(std::string s)
+{
+  std::transform(s.begin(), s.end(), s.begin(),
+                 [](unsigned char c) { return std::tolower(c); });
+  return s;
 }
+
+static bool ParseInteger(const std::string &tag, int &value)
+{
+  if (tag.empty()) return false;
+  char *end(nullptr);
+  const long v(std::strtol(tag.c_str(), &end, 10));
+  if (end == tag.c_str() || *end != '\0') return false;
+  value = (int)v;
+  return true;
+}
+
+static std::string NameList(const std::vector<Option_Name> &names)
+{
+  std::string list;
+  for (const Option_Name &n : names) {
+    int dummy;
+    if (ParseInteger(n.name, dummy)) continue;   // integer aliases
+    if (!list.empty()) list += ", ";
+    list += std::string(n.name) + " (" + std::to_string(n.value) + ")";
+  }
+  return list;
+}
+
+template <typename Code>
+static std::istream &ReadOption(std::istream &str, Code &code,
+                                const std::vector<Option_Name> &names,
+                                const char *option)
+{
+  std::string tag;
+  str >> tag;
+  code = static_cast<Code>(ParseOptionName(tag, names, option));
+  return str;
+}
+
+template <typename Code>
+static std::ostream &WriteOption(std::ostream &str, const Code &code,
+                                 const std::vector<Option_Name> &names)
+{
+  return str << OptionName(static_cast<int>(code), names);
+}
+
+// The names of every option, in the enum's order; the first name of a
+// value is the one printed.
+
+const std::vector<Option_Name> s_tristate{
+  {"auto", tristate::automatic}, {"off", tristate::off}, {"on", tristate::on},
+  {"false", tristate::off}, {"true", tristate::on}};
+
+const std::vector<Option_Name> s_namedweights{
+  {"none", namedweights::none}, {"minimal", namedweights::minimal},
+  {"full", namedweights::full},
+  {"false", namedweights::none}, {"true", namedweights::minimal}};
+
+const std::vector<Option_Name> s_sub8fsrlegs{
+  {"generation", sub8fsrlegs::generation},
+  {"post_emission", sub8fsrlegs::post_emission},
+  {"event_density", sub8fsrlegs::event_density},
+  {"point_density", sub8fsrlegs::point_density}};
+
+const std::vector<Option_Name> s_realcombine{
+  {"auto", realcombine::automatic}, {"sum", realcombine::sum},
+  {"product", realcombine::product}};
+
+const std::vector<Option_Name> s_virtualcombine{
+  {"sum", virtualcombine::sum}, {"product", virtualcombine::product}};
+
+const std::vector<Option_Name> s_ewhigherorder{
+  {"none", ewhigherorder::none}, {"griffin", ewhigherorder::griffin}};
+
+const std::vector<Option_Name> s_coulombho{
+  {"none", coulombho::none}, {"all", coulombho::all}};
+
+const std::vector<Option_Name> s_beta02{
+  {"none", beta02::none}, {"llnll", beta02::llnll},
+  {"two_loop", beta02::two_loop}};
+
+const std::vector<Option_Name> s_isrsprimechannels{
+  {"all", isrsprimechannels::all}, {"leading_log", isrsprimechannels::leading_log}};
+
+const std::vector<Option_Name> s_beta02on{
+  {"born", beta02on::born}, {"beta1", beta02on::beta1},
+  {"beta1_rv_squared", beta02on::beta1_rv_squared}};
+
+const std::vector<Option_Name> s_beta2virtual{
+  {"none", beta2virtual::none}, {"factorised", beta2virtual::factorised}};
+
+const std::vector<Option_Name> s_beta02higher{
+  {"none", beta02higher::none}, {"exponentiated", beta02higher::exponentiated}};
+
+const std::vector<Option_Name> s_nophotonregion{
+  {"smeared", nophotonregion::smeared}, {"point", nophotonregion::point}};
+
+const std::vector<Option_Name> s_dysonvp{
+  {"none", dysonvp::none}, {"false", dysonvp::none},
+  {"resummed", dysonvp::resummed}, {"true", dysonvp::resummed},
+  {"complete", dysonvp::complete}};
+const std::vector<Option_Name> s_dysonvpleptons{
+  {"one_loop", dysonvpleptons::one_loop}, {"two_loop", dysonvpleptons::two_loop}};
+const std::vector<Option_Name> s_beta02vp{
+  {"none", beta02vp::none}, {"vertex_box", beta02vp::vertex_box}};
+const std::vector<Option_Name> s_beta02vphad{
+  {"none", beta02vphad::none}, {"vertex_box", beta02vphad::vertex_box}};
+
+const std::vector<Option_Name> s_m1square{
+  {"averaged", m1square::averaged}, {"helicity", m1square::helicity}};
+
+const std::vector<Option_Name> s_ewhohel{
+  {"averaged", ewhohel::averaged}, {"helicity", ewhohel::helicity}};
+
+const std::vector<Option_Name> s_virtmassif{
+  {"off", virtmassif::off}, {"electrons", virtmassif::electrons},
+  {"leptons", virtmassif::leptons}, {"light_fermions", virtmassif::light_fermions},
+  {"light_fermions_charm", virtmassif::light_fermions_charm},
+  {"false", virtmassif::off}, {"true", virtmassif::leptons}};
+
+const std::vector<Option_Name> s_rvphotonct{
+  {"calibrated", rvphotonct::calibrated}, {"analytic", rvphotonct::analytic}};
+
+const std::vector<Option_Name> s_fluxmode{
+  {"event", fluxmode::event}, {"mapped", fluxmode::mapped},
+  {"average", fluxmode::average}};
+
+const std::vector<Option_Name> s_crudegen{
+  {"auto", crudegen::automatic}, {"off", crudegen::off},
+  {"on", crudegen::on}};
+
+const std::vector<Option_Name> s_tchmultiphoton{
+  {"partition_legs", tchmultiphoton::partition_legs},
+  {"factorised", tchmultiphoton::factorised}};
+
+const std::vector<Option_Name> s_multiphotonscheme{
+  {"partition_shifts", multiphotonscheme::partition_shifts},
+  {"balanced_factorised", multiphotonscheme::balanced_factorised}};
+
+const std::vector<Option_Name> s_crudebornlegs{
+  {"reduced", crudebornlegs::reduced}, {"generator", crudebornlegs::generator},
+  {"stage", crudebornlegs::stage}};
+
+const std::vector<Option_Name> s_acraicrv{
+  {"off", acraicrv::off}, {"factorisable", acraicrv::factorisable},
+  {"averaged", acraicrv::averaged}, {"auto", acraicrv::automatic},
+  {"helicity", acraicrv::helicity}, {"isr_nll", acraicrv::isr_nll},
+  {"hybrid", acraicrv::hybrid}};
+
+const std::vector<Option_Name> s_beta1legs{
+  {"physical", beta1legs::physical}, {"balanced", beta1legs::balanced}};
+
+const std::vector<Option_Name> s_beta1belowxcut{
+  {"flux", beta1belowxcut::flux}, {"next_to_soft", beta1belowxcut::next_to_soft}};
+const std::vector<Option_Name> s_beta2belowxcut{
+  {"none", beta2belowxcut::none}, {"next_to_soft", beta2belowxcut::next_to_soft}};
+
+const std::vector<Option_Name> s_acraicresexp{
+  {"none", acraicresexp::none}, {"greco", acraicresexp::greco},
+  {"auto", acraicresexp::automatic}};
+
+const std::vector<Option_Name> s_tnpifivirtual{
+  {"auto", tnpifivirtual::automatic}, {"none", tnpifivirtual::none}};
+const std::vector<Option_Name> s_tnpifisplit{
+  {"stage", tnpifisplit::stage}, {"line", tnpifisplit::line}};
 
 int YFS::ParseOptionName(const std::string &tag,
                          const std::vector<Option_Name> &names,

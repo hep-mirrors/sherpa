@@ -15,18 +15,13 @@
 using namespace YFS;
 using namespace ATOOLS;
 
-namespace {
-
-  /*!
-    Flat Spin_Amplitudes index: bit i = leg i (0 -> +1, 1 -> -1), photons
-    above the fermion legs. Same packing as Amplitude::Idx, so relabelling a
-    set of legs is one FlipLegs.
-  */
-  inline size_t FlatIndex(size_t ferm, int hg, int nlegs)
-  { return JoinLegs(ferm, (size_t)hg, nlegs); }
-
-
-}
+/*!
+  Flat Spin_Amplitudes index: bit i = leg i (0 -> +1, 1 -> -1), photons
+  above the fermion legs. Same packing as Amplitude::Idx, so relabelling a
+  set of legs is one FlipLegs.
+*/
+static inline size_t FlatIndex(size_t ferm, int hg, int nlegs)
+{ return JoinLegs(ferm, (size_t)hg, nlegs); }
 
 
 

@@ -22,16 +22,12 @@
 using namespace YFS;
 using namespace ATOOLS;
 
-namespace {
+static Settings &Main() { return Settings::GetMainSettings(); }
 
-  Settings &Main() { return Settings::GetMainSettings(); }
-
-  //! the coupling of delta_f: alpha(0) as YFS reads it
-  double Beta02Alpha()
-  {
-    return 1./Main()["YFS"]["1/ALPHAQED(0)"].SetDefault(137.03599976).Get<double>();
-  }
-
+//! the coupling of delta_f: alpha(0) as YFS reads it
+static double Beta02Alpha()
+{
+  return 1./Main()["YFS"]["1/ALPHAQED(0)"].SetDefault(137.03599976).Get<double>();
 }
 
 

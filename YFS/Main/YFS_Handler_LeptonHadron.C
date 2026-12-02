@@ -32,16 +32,14 @@
 using namespace ATOOLS;
 using namespace YFS;
 
-namespace {
-  double Uniform() { return ran->Get(); }
+static double Uniform() { return ran->Get(); }
 
-  // 2 lambda^1/2(s, m_a^2, m_b^2): the inverse flux of a + b
-  double FluxFactor(const Vec4D &a, const Vec4D &b)
-  {
-    const double s((a + b).Abs2()), ma2(std::max(0., a.Abs2()));
-    const double mb2(std::max(0., b.Abs2()));
-    return 2. * std::sqrt(std::max(0., sqr(s - ma2 - mb2) - 4. * ma2 * mb2));
-  }
+// 2 lambda^1/2(s, m_a^2, m_b^2): the inverse flux of a + b
+static double FluxFactor(const Vec4D &a, const Vec4D &b)
+{
+  const double s((a + b).Abs2()), ma2(std::max(0., a.Abs2()));
+  const double mb2(std::max(0., b.Abs2()));
+  return 2. * std::sqrt(std::max(0., sqr(s - ma2 - mb2) - 4. * ma2 * mb2));
 }
 
 bool YFS_Handler::LeptonHadronNLO() const
@@ -379,33 +377,31 @@ bool YFS_Handler::RemapLeptonHadronRecord(const Flavour_Vector &fl,
   return true;
 }
 
-namespace {
-  /*
-    Massless partons with total X put onto the total target: in X's rest
-    frame every momentum is scaled by M_target/M_X (each stays massless, the
-    sum is at rest with mass M_target), then boosted along the target.
-  */
-  bool RescaleMasslessSystem(const Vec4D_Vector &partons, const Vec4D &target,
-                             Vec4D_Vector &out)
-  {
-    Vec4D X;
-    for (const Vec4D &h : partons) {
-      if (std::abs(h.Abs2()) > 1e-10 * sqr(h[0])) return false;
-      X += h;
-    }
-    const double M2(X.Abs2()), Mt2(target.Abs2());
-    if (!(M2 > 0.) || !(Mt2 > 0.) || !(target[0] > 0.)) return false;
-    const double scale(std::sqrt(Mt2 / M2));
-    const Poincare fromX(X), toT(target);
-    out.clear();
-    for (Vec4D h : partons) {
-      fromX.Boost(h);
-      h *= scale;
-      toT.BoostBack(h);
-      out.push_back(h);
-    }
-    return true;
+/*
+  Massless partons with total X put onto the total target: in X's rest
+  frame every momentum is scaled by M_target/M_X (each stays massless, the
+  sum is at rest with mass M_target), then boosted along the target.
+*/
+static bool RescaleMasslessSystem(const Vec4D_Vector &partons, const Vec4D &target,
+                                  Vec4D_Vector &out)
+{
+  Vec4D X;
+  for (const Vec4D &h : partons) {
+    if (std::abs(h.Abs2()) > 1e-10 * sqr(h[0])) return false;
+    X += h;
   }
+  const double M2(X.Abs2()), Mt2(target.Abs2());
+  if (!(M2 > 0.) || !(Mt2 > 0.) || !(target[0] > 0.)) return false;
+  const double scale(std::sqrt(Mt2 / M2));
+  const Poincare fromX(X), toT(target);
+  out.clear();
+  for (Vec4D h : partons) {
+    fromX.Boost(h);
+    h *= scale;
+    toT.BoostBack(h);
+    out.push_back(h);
+  }
+  return true;
 }
 
 /*

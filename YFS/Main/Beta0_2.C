@@ -17,154 +17,150 @@
 using namespace YFS;
 using namespace ATOOLS;
 
-namespace {
+static const double s_zeta2(M_PI*M_PI/6.);
+static const double s_zeta3(1.2020569031595942854);
 
-  const double s_zeta2(M_PI*M_PI/6.);
-  const double s_zeta3(1.2020569031595942854);
+//! Z_i = theta_i Q_i with theta = +1 for the nin incoming legs
+static double SignedCharge(const Flavour &fl, size_t i, size_t nin)
+{ return (i < nin ? 1. : -1.)*fl.Charge(); }
 
-  //! Z_i = theta_i Q_i with theta = +1 for the nin incoming legs
-  double SignedCharge(const Flavour &fl, size_t i, size_t nin)
-  { return (i < nin ? 1. : -1.)*fl.Charge(); }
+static bool s_cite_vertex(false), s_cite_vpinsertion(false), s_cite_vphadrons(false);
 
-  bool s_cite_vertex(false), s_cite_vpinsertion(false), s_cite_vphadrons(false);
+//! adds a citation the first time a source is used (done is that source's flag)
+static void CiteOnce(bool &done, const char *text)
+{
+  if (done) return;
+  done = true;
+  rpa->gen.AddCitation(1, text);
+}
 
-  //! adds a citation the first time a source is used (done is that source's flag)
-  void CiteOnce(bool &done, const char *text)
-  {
-    if (done) return;
-    done = true;
-    rpa->gen.AddCitation(1, text);
-  }
+static void CiteHadronicInsertions()
+{
+  CiteOnce(s_cite_vphadrons, "The hadronic vacuum-polarisation insertions in the one-loop"
+           " vertices and boxes (YFS: BETA0_2_VP_HADRONS) use the dispersive method of"
+           " \\cite{Barbieri:1974nc,Fael:2019nsf}, with an R(s) of a finite-width rho pion form"
+           " factor \\cite{Gounaris:1968mw}, narrow resonances and perturbative QCD, fitted to"
+           " the hadronic Delta alpha(t) of hadr5x \\cite{Jegerlehner:2017zsb}.");
+}
 
-  void CiteHadronicInsertions()
-  {
-    CiteOnce(s_cite_vphadrons, "The hadronic vacuum-polarisation insertions in the one-loop"
-             " vertices and boxes (YFS: BETA0_2_VP_HADRONS) use the dispersive method of"
-             " \\cite{Barbieri:1974nc,Fael:2019nsf}, with an R(s) of a finite-width rho pion form"
-             " factor \\cite{Gounaris:1968mw}, narrow resonances and perturbative QCD, fitted to"
-             " the hadronic Delta alpha(t) of hadr5x \\cite{Jegerlehner:2017zsb}.");
-  }
+//! one current producing or annihilating f fbar on one side
+static bool SameSideVertex(const Flavour &a, const Flavour &b, double ma, double mb)
+{ return a == b.Bar() && ma == mb; }
 
-  //! one current producing or annihilating f fbar on one side
-  bool SameSideVertex(const Flavour &a, const Flavour &b, double ma, double mb)
-  { return a == b.Bar() && ma == mb; }
+/*!
+  The other line of a 2 -> 2 whose line i (incoming) -> j (outgoing) passes
+  through: its incoming leg k and outgoing leg l. False unless n = 4, nin = 2.
+*/
+static bool OtherLine(size_t n, size_t nin, size_t i, size_t j, size_t &k, size_t &l)
+{
+  if (n != 4 || nin != 2 || i >= nin || j < nin) return false;
+  k = 1 - i;
+  l = (j == 2 ? 3 : 2);
+  return true;
+}
 
-  /*!
-    The other line of a 2 -> 2 whose line i (incoming) -> j (outgoing) passes
-    through: its incoming leg k and outgoing leg l. False unless n = 4, nin = 2.
-  */
-  bool OtherLine(size_t n, size_t nin, size_t i, size_t j, size_t &k, size_t &l)
-  {
-    if (n != 4 || nin != 2 || i >= nin || j < nin) return false;
-    k = 1 - i;
-    l = (j == 2 ? 3 : 2);
-    return true;
-  }
+/*!
+  The two-loop constant of the line i -> j through a space-like 2 -> 2,
+  the exact massive vertex at any -t, in (alpha/pi)^2 Q^4, net of the NLL term
+  C (nu A - 1) that the line already carries: with it the line has exactly
+  the massive vertex X of Beta0_2_Vertex.H.
+*/
+static double ExactCrossedLineConstant(const Flavour_Vector &fl, const Vec4D_Vector &p,
+                                       size_t n, size_t nin, size_t i, size_t j,
+                                       double cnuA)
+{
+  size_t k(0), l(0);
+  const bool other(OtherLine(n, nin, i, j, k, l));
+  const double x(CrossedLineTwoLoop(p[i], p[j], fl[i].Mass(), other,
+                                    other ? p[k] : p[i], other ? p[l] : p[j],
+                                    other ? fl[k].Mass() : 0.));
+  return x - Beta02NLLCoefficient()*(cnuA - 1.);
+}
 
-  /*!
-    The two-loop constant of the line i -> j through a space-like 2 -> 2,
-    the exact massive vertex at any -t, in (alpha/pi)^2 Q^4, net of the NLL term
-    C (nu A - 1) that the line already carries: with it the line has exactly
-    the massive vertex X of Beta0_2_Vertex.H.
-  */
-  double ExactCrossedLineConstant(const Flavour_Vector &fl, const Vec4D_Vector &p,
-                                  size_t n, size_t nin, size_t i, size_t j,
-                                  double cnuA)
-  {
-    size_t k(0), l(0);
-    const bool other(OtherLine(n, nin, i, j, k, l));
-    const double x(CrossedLineTwoLoop(p[i], p[j], fl[i].Mass(), other,
-                                      other ? p[k] : p[i], other ? p[l] : p[j],
-                                      other ? fl[k].Mass() : 0.));
-    return x - Beta02NLLCoefficient()*(cnuA - 1.);
-  }
-
-  /*
-    Whether a flavour that is both incoming and outgoing is one fermion line
-    through a space-like vertex (mu e -> mu e): no same-side f fbar pair and
-    no flavour twice on one side, and no external photon (a line with a
-    photon on it, Compton, is not one current). Bhabha (s- and t-channel
-    vertices, of which only the s-channel ones are counted) and Moller (two
-    possible lines per electron) are excluded.
-  */
-  bool UniqueCrossedLines(const Flavour_Vector &fl, size_t n, size_t nin)
-  {
-    for (size_t i(0); i < n; ++i) {
-      if (fl[i].IsPhoton()) return false;
-      if (fl[i].Charge() == 0.) continue;
-      for (size_t j(i+1); j < n; ++j) {
-        if (fl[j].Charge() == 0. || (i < nin) != (j < nin)) continue;
-        if (fl[i] == fl[j] || fl[i] == fl[j].Bar()) return false;
-      }
+/*
+  Whether a flavour that is both incoming and outgoing is one fermion line
+  through a space-like vertex (mu e -> mu e): no same-side f fbar pair and
+  no flavour twice on one side, and no external photon (a line with a
+  photon on it, Compton, is not one current). Bhabha (s- and t-channel
+  vertices, of which only the s-channel ones are counted) and Moller (two
+  possible lines per electron) are excluded.
+*/
+static bool UniqueCrossedLines(const Flavour_Vector &fl, size_t n, size_t nin)
+{
+  for (size_t i(0); i < n; ++i) {
+    if (fl[i].IsPhoton()) return false;
+    if (fl[i].Charge() == 0.) continue;
+    for (size_t j(i+1); j < n; ++j) {
+      if (fl[j].Charge() == 0. || (i < nin) != (j < nin)) continue;
+      if (fl[i] == fl[j] || fl[i] == fl[j].Bar()) return false;
     }
-    return true;
   }
+  return true;
+}
 
-  //! (1/2) delta_f^2
-  Complex LeadingLog(const Photonic_Factors &f)
-  { return 0.5*f.deltaf*f.deltaf; }
+//! (1/2) delta_f^2
+static Complex LeadingLog(const Photonic_Factors &f)
+{ return 0.5*f.deltaf*f.deltaf; }
 
-  //! exp(delta_f)(1 + NLL) - 1 - delta_f
-  Complex Exponentiated(const Photonic_Factors &f)
-  { return exp(f.deltaf)*(1. + f.nll) - 1. - f.deltaf; }
+//! exp(delta_f)(1 + NLL) - 1 - delta_f
+static Complex Exponentiated(const Photonic_Factors &f)
+{ return exp(f.deltaf)*(1. + f.nll) - 1. - f.deltaf; }
 
-  //! the two_loop delta^(2) before the w terms
-  Complex TwoLoopDelta(const Photonic_Factors &f, const Beta02_Config &cfg)
-  {
-    Complex d2(LeadingLog(f) + f.nll + f.cst);
-    // BETA0_2_HIGHER exponentiated: the factorisable exponent beyond
-    // O(alpha^2), exp(delta_f)(1 + NLL) - 1 - delta_f - [delta_f^2/2 + NLL]
-    if (cfg.higher == beta02higher::exponentiated)
-      d2 += Exponentiated(f) - LeadingLog(f) - f.nll;
-    return d2;
+//! the two_loop delta^(2) before the w terms
+static Complex TwoLoopDelta(const Photonic_Factors &f, const Beta02_Config &cfg)
+{
+  Complex d2(LeadingLog(f) + f.nll + f.cst);
+  // BETA0_2_HIGHER exponentiated: the factorisable exponent beyond
+  // O(alpha^2), exp(delta_f)(1 + NLL) - 1 - delta_f - [delta_f^2/2 + NLL]
+  if (cfg.higher == beta02higher::exponentiated)
+    d2 += Exponentiated(f) - LeadingLog(f) - f.nll;
+  return d2;
+}
+
+/*
+  The factors without the NLL terms of the pairs across two lines (the mu-e
+  pairs of l e -> l e). Those terms are mixed-class O(alpha^2), which the
+  l e -> l e remainder D (Beta0_2_Boxes.H) already holds in full.
+*/
+static Photonic_Factors WithoutTwoLineNLL(const Photonic_Factors &f)
+{
+  Photonic_Factors r(f);
+  for (size_t d(0); d < r.n.size() && d < r.twolines.size(); ++d) {
+    if (!r.twolines[d]) continue;
+    r.nll -= r.n[d];
+    r.n[d] = Complex(0., 0.);
   }
+  return r;
+}
 
-  /*
-    The factors without the NLL terms of the pairs across two lines (the mu-e
-    pairs of l e -> l e). Those terms are mixed-class O(alpha^2), which the
-    l e -> l e remainder D (Beta0_2_Boxes.H) already holds in full.
-  */
-  Photonic_Factors WithoutTwoLineNLL(const Photonic_Factors &f)
-  {
-    Photonic_Factors r(f);
-    for (size_t d(0); d < r.n.size() && d < r.twolines.size(); ++d) {
-      if (!r.twolines[d]) continue;
-      r.nll -= r.n[d];
-      r.n[d] = Complex(0., 0.);
-    }
-    return r;
+//! delta^(2) for a delta_f and a w of the same kind (both complex or both real)
+static Complex Assemble(const Photonic_Factors &f, const Complex &w,
+                        const Beta02_Config &cfg)
+{
+  Complex d2(0., 0.);
+  switch (cfg.mode) {
+  case beta02::none:  return d2;
+  case beta02::llnll: d2 = LeadingLog(f) + f.nll; break;
+  case beta02::two_loop:
+    d2 = TwoLoopDelta(f.mueboxapplied ? WithoutTwoLineNLL(f) : f, cfg);
+    break;
   }
+  d2 += w*f.deltaf;
+  // the O(alpha^2) term of exp(w): with it delta^(2) = delta^2/2 + log terms
+  d2 += 0.5*w*w;
+  return d2;
+}
 
-  //! delta^(2) for a delta_f and a w of the same kind (both complex or both real)
-  Complex Assemble(const Photonic_Factors &f, const Complex &w,
-                   const Beta02_Config &cfg)
-  {
-    Complex d2(0., 0.);
-    switch (cfg.mode) {
-    case beta02::none:  return d2;
-    case beta02::llnll: d2 = LeadingLog(f) + f.nll; break;
-    case beta02::two_loop:
-      d2 = TwoLoopDelta(f.mueboxapplied ? WithoutTwoLineNLL(f) : f, cfg);
-      break;
-    }
-    d2 += w*f.deltaf;
-    // the O(alpha^2) term of exp(w): with it delta^(2) = delta^2/2 + log terms
-    d2 += 0.5*w*w;
-    return d2;
-  }
-
-  //! the same factors with every imaginary part dropped
-  Photonic_Factors RealPart(const Photonic_Factors &f)
-  {
-    Photonic_Factors r(f);
-    r.deltaf = Complex(f.deltaf.real(), 0.);
-    r.nll    = Complex(f.nll.real(), 0.);
-    for (Complex &x : r.f) x = Complex(x.real(), 0.);
-    for (Complex &x : r.n) x = Complex(x.real(), 0.);
-    r.cst = Complex(f.cst.real(), 0.);
-    return r;
-  }
-
+//! the same factors with every imaginary part dropped
+static Photonic_Factors RealPart(const Photonic_Factors &f)
+{
+  Photonic_Factors r(f);
+  r.deltaf = Complex(f.deltaf.real(), 0.);
+  r.nll    = Complex(f.nll.real(), 0.);
+  for (Complex &x : r.f) x = Complex(x.real(), 0.);
+  for (Complex &x : r.n) x = Complex(x.real(), 0.);
+  r.cst = Complex(f.cst.real(), 0.);
+  return r;
 }
 
 

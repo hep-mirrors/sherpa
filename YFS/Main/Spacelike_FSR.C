@@ -9,19 +9,15 @@
 using namespace ATOOLS;
 using namespace YFS;
 
-namespace {
+static double OneMinusBeta(const Vec4D &p)
+{
+  const double E(p[0]), P(p.PSpat()), m2(std::max(0., p.Abs2()));
+  return (E > 0. && E + P > 0.) ? m2 / (E * (E + P)) : 1. - P / E;
+}
 
-  double OneMinusBeta(const Vec4D &p)
-  {
-    const double E(p[0]), P(p.PSpat()), m2(std::max(0., p.Abs2()));
-    return (E > 0. && E + P > 0.) ? m2 / (E * (E + P)) : 1. - P / E;
-  }
-
-  double Kallen(double a, double b, double c)
-  {
-    return a * a + b * b + c * c - 2. * (a * b + a * c + b * c);
-  }
-
+static double Kallen(double a, double b, double c)
+{
+  return a * a + b * b + c * c - 2. * (a * b + a * c + b * c);
 }
 
 Spacelike_FSR::Spacelike_FSR(double alpha, double eps, Random ran)
@@ -72,38 +68,34 @@ Vec4D_Vector Spacelike_FSR::QFramePhotons(const Vec4D_Vector &yhat, double s,
   return k;
 }
 
-namespace {
-
-  double Determinant(std::vector<std::vector<double>> a)
-  {
-    const size_t n(a.size());
-    double det(1.);
-    for (size_t c(0); c < n; ++c) {
-      size_t piv(c);
-      for (size_t r(c + 1); r < n; ++r)
-        if (std::abs(a[r][c]) > std::abs(a[piv][c])) piv = r;
-      if (piv != c) { std::swap(a[piv], a[c]); det = -det; }
-      if (a[c][c] == 0.) return 0.;
-      det *= a[c][c];
-      for (size_t r(c + 1); r < n; ++r) {
-        const double f(a[r][c] / a[c][c]);
-        for (size_t j(c); j < n; ++j) a[r][j] -= f * a[c][j];
-      }
+static double Determinant(std::vector<std::vector<double>> a)
+{
+  const size_t n(a.size());
+  double det(1.);
+  for (size_t c(0); c < n; ++c) {
+    size_t piv(c);
+    for (size_t r(c + 1); r < n; ++r)
+      if (std::abs(a[r][c]) > std::abs(a[piv][c])) piv = r;
+    if (piv != c) { std::swap(a[piv], a[c]); det = -det; }
+    if (a[c][c] == 0.) return 0.;
+    det *= a[c][c];
+    for (size_t r(c + 1); r < n; ++r) {
+      const double f(a[r][c] / a[c][c]);
+      for (size_t j(c); j < n; ++j) a[r][j] -= f * a[c][j];
     }
-    return det;
   }
+  return det;
+}
 
-  // null photons from their 3-vectors
-  Vec4D_Vector Null(const std::vector<double> &x)
-  {
-    Vec4D_Vector y;
-    for (size_t i(0); i + 2 < x.size(); i += 3)
-      y.push_back(Vec4D(std::sqrt(x[i] * x[i] + x[i + 1] * x[i + 1]
-                                  + x[i + 2] * x[i + 2]),
-                        x[i], x[i + 1], x[i + 2]));
-    return y;
-  }
-
+// null photons from their 3-vectors
+static Vec4D_Vector Null(const std::vector<double> &x)
+{
+  Vec4D_Vector y;
+  for (size_t i(0); i + 2 < x.size(); i += 3)
+    y.push_back(Vec4D(std::sqrt(x[i] * x[i] + x[i + 1] * x[i + 1]
+                                + x[i + 2] * x[i + 2]),
+                      x[i], x[i + 1], x[i + 2]));
+  return y;
 }
 
 double Spacelike_FSR::PhotonMeasure(const Vec4D_Vector &yhat, double s)

@@ -27,27 +27,23 @@
 using namespace YFS;
 using namespace ATOOLS;
 
-namespace {
-
-  //! the provider's (n+np)-leg labels packed: fermion legs as for the
-  //! (n+1)-point, photon q in bit nlg+q (set for -1)
-  int PackedLabelsN(const std::vector<int> &h, size_t nl, int nlg, size_t np)
-  {
-    if (h.size() != nl + np) return -1;
-    int b(0);
-    for (size_t i(0); i < nl; ++i) {
-      const int bit(Amplitude::Bit(i));
-      if (bit < 0) { if (h[i] != 0) return -1; continue; }
-      if (h[i] == 0) return -1;
-      if (h[i] < 0) b |= (1 << bit);
-    }
-    for (size_t q(0); q < np; ++q) {
-      if (h[nl + q] == 0) return -1;
-      if (h[nl + q] < 0) b |= (1 << (nlg + (int)q));
-    }
-    return b;
+//! the provider's (n+np)-leg labels packed: fermion legs as for the
+//! (n+1)-point, photon q in bit nlg+q (set for -1)
+static int PackedLabelsN(const std::vector<int> &h, size_t nl, int nlg, size_t np)
+{
+  if (h.size() != nl + np) return -1;
+  int b(0);
+  for (size_t i(0); i < nl; ++i) {
+    const int bit(Amplitude::Bit(i));
+    if (bit < 0) { if (h[i] != 0) return -1; continue; }
+    if (h[i] == 0) return -1;
+    if (h[i] < 0) b |= (1 << bit);
   }
-
+  for (size_t q(0); q < np; ++q) {
+    if (h[nl + q] == 0) return -1;
+    if (h[nl + q] < 0) b |= (1 << (nlg + (int)q));
+  }
+  return b;
 }
 
 

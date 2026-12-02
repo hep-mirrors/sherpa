@@ -30,50 +30,46 @@
 using namespace YFS;
 using namespace ATOOLS;
 
-namespace {
-
-  /*!
-    The final legs of q put back on their mass shells m2 with total momentum
-    P: boosted to their rest frame, 3-momenta scaled by one factor until the
-    energies sum to sqrt(P^2), boosted onto P.
-  */
-  bool FinalStateOnShell(Vec4D_Vector &q, size_t first, const std::vector<double> &m2,
-                         const Vec4D &P)
-  {
-    Vec4D Q;
-    for (size_t i(first); i < q.size(); ++i) Q += q[i];
-    if (!(Q.Abs2() > 0.) || !(P.Abs2() > 0.)) return false;
-    const double M(P.Mass());
-    Poincare rest(Q);
-    std::vector<Vec3D> p3;
-    for (size_t i(first); i < q.size(); ++i) {
-      Vec4D v(q[i]);
-      rest.Boost(v);
-      p3.push_back(Vec3D(v));
-    }
-    double xi(1.);
-    for (int it(0); it < 50; ++it) {
-      double E(0.), dE(0.);
-      for (size_t i(0); i < p3.size(); ++i) {
-        const double p2(p3[i].Sqr()), e(sqrt(xi*xi*p2 + m2[first + i]));
-        E += e;
-        dE += xi*p2/e;
-      }
-      if (!(dE > 0.)) return false;
-      const double step((E - M)/dE);
-      xi -= step;
-      if (std::abs(step) < 1e-15) break;
-    }
-    Poincare toP(P);
-    for (size_t i(0); i < p3.size(); ++i) {
-      const Vec3D v3(xi*p3[i]);
-      Vec4D v(sqrt(v3.Sqr() + m2[first + i]), v3);
-      toP.BoostBack(v);
-      q[first + i] = v;
-    }
-    return true;
+/*!
+  The final legs of q put back on their mass shells m2 with total momentum
+  P: boosted to their rest frame, 3-momenta scaled by one factor until the
+  energies sum to sqrt(P^2), boosted onto P.
+*/
+static bool FinalStateOnShell(Vec4D_Vector &q, size_t first, const std::vector<double> &m2,
+                              const Vec4D &P)
+{
+  Vec4D Q;
+  for (size_t i(first); i < q.size(); ++i) Q += q[i];
+  if (!(Q.Abs2() > 0.) || !(P.Abs2() > 0.)) return false;
+  const double M(P.Mass());
+  Poincare rest(Q);
+  std::vector<Vec3D> p3;
+  for (size_t i(first); i < q.size(); ++i) {
+    Vec4D v(q[i]);
+    rest.Boost(v);
+    p3.push_back(Vec3D(v));
   }
-
+  double xi(1.);
+  for (int it(0); it < 50; ++it) {
+    double E(0.), dE(0.);
+    for (size_t i(0); i < p3.size(); ++i) {
+      const double p2(p3[i].Sqr()), e(sqrt(xi*xi*p2 + m2[first + i]));
+      E += e;
+      dE += xi*p2/e;
+    }
+    if (!(dE > 0.)) return false;
+    const double step((E - M)/dE);
+    xi -= step;
+    if (std::abs(step) < 1e-15) break;
+  }
+  Poincare toP(P);
+  for (size_t i(0); i < p3.size(); ++i) {
+    const Vec3D v3(xi*p3[i]);
+    Vec4D v(sqrt(v3.Sqr() + m2[first + i]), v3);
+    toP.BoostBack(v);
+    q[first + i] = v;
+  }
+  return true;
 }
 
 bool NLO_Base::NextToSoftShiftedLegs(const Vec4D_Vector &p, Vec4D_Vector &pt) const
@@ -141,42 +137,38 @@ bool NLO_Base::NextToSoftRealVirtualFactor(const Vec4D_Vector &p, double &v1)
   return !IsBad(v1);
 }
 
-namespace {
+/*!
+  The leg function of the one-loop soft function: 2 - 2 ln(rho) for
+  rho << 1 (arXiv:2112.07570 eq. (A.2b)), 5/4 - ln(rho) for rho >> 1 (from
+  hep-ph/0109279 eqs. (2.18), (2.36)), and between them the interpolation
+  of REPORT-rv-soft-function Section 2.4, which is not derived. theta = -1
+  for an incoming leg, +1 for an outgoing one.
+*/
+static double SoftFunctionLeg(double rho, double theta)
+{
+  const double lr(log(rho)), d(1. + theta*rho);
+  // ln(rho)/(1 - rho) is regular at rho = 1
+  const double t(std::abs(d) < 1e-6 && theta < 0. ? -1. + 0.5*(rho - 1.) : lr/d);
+  return 1.25 - lr - t + 0.75/(1. + rho);
+}
 
-  /*!
-    The leg function of the one-loop soft function: 2 - 2 ln(rho) for
-    rho << 1 (arXiv:2112.07570 eq. (A.2b)), 5/4 - ln(rho) for rho >> 1 (from
-    hep-ph/0109279 eqs. (2.18), (2.36)), and between them the interpolation
-    of REPORT-rv-soft-function Section 2.4, which is not derived. theta = -1
-    for an incoming leg, +1 for an outgoing one.
-  */
-  double SoftFunctionLeg(double rho, double theta)
-  {
-    const double lr(log(rho)), d(1. + theta*rho);
-    // ln(rho)/(1 - rho) is regular at rho = 1
-    const double t(std::abs(d) < 1e-6 && theta < 0. ? -1. + 0.5*(rho - 1.) : lr/d);
-    return 1.25 - lr - t + 0.75/(1. + rho);
-  }
-
-  /*!
-    The real finite part F_2 of the I_2 integral of arXiv:2112.07570 eq.
-    (A.2e), in units where Re I_2 = 4 F_2/(16 pi^2 s_ij v_ij), for emitter i
-    with lmu = ln(mu^2/m_i^2), rho = 2|p_i.k|/m_i^2, and the pair's velocity
-    v = sqrt(1 - m_i^2 m_j^2/(P_i.P_j)^2), chi = (1 - v)/(1 + v). The Coulomb
-    constant is +pi^2 for two incoming legs and -pi^2 for two outgoing legs
-    (the Coulomb phase pole times the phase of an outgoing emitter), derived in
-    REPORT-rv-soft-function-I2 (yfs-helpers/nlp-power-corrections).
-  */
-  double SoftFunctionI2(double lmu, double rho, double v, bool bothin, bool bothout)
-  {
-    const double chi((1. - v)/(1. + v)), lc(log(chi));
-    double f(0.5*lc*(lmu - 2.*log(rho)) - M_PI*M_PI/6. - 0.25*lc*lc
-             + log(1. - chi)*lc + DiLog(chi));
-    if (bothin) f += M_PI*M_PI;
-    if (bothout) f -= M_PI*M_PI;
-    return f;
-  }
-
+/*!
+  The real finite part F_2 of the I_2 integral of arXiv:2112.07570 eq.
+  (A.2e), in units where Re I_2 = 4 F_2/(16 pi^2 s_ij v_ij), for emitter i
+  with lmu = ln(mu^2/m_i^2), rho = 2|p_i.k|/m_i^2, and the pair's velocity
+  v = sqrt(1 - m_i^2 m_j^2/(P_i.P_j)^2), chi = (1 - v)/(1 + v). The Coulomb
+  constant is +pi^2 for two incoming legs and -pi^2 for two outgoing legs
+  (the Coulomb phase pole times the phase of an outgoing emitter), derived in
+  REPORT-rv-soft-function-I2 (yfs-helpers/nlp-power-corrections).
+*/
+static double SoftFunctionI2(double lmu, double rho, double v, bool bothin, bool bothout)
+{
+  const double chi((1. - v)/(1. + v)), lc(log(chi));
+  double f(0.5*lc*(lmu - 2.*log(rho)) - M_PI*M_PI/6. - 0.25*lc*lc
+           + log(1. - chi)*lc + DiLog(chi));
+  if (bothin) f += M_PI*M_PI;
+  if (bothout) f -= M_PI*M_PI;
+  return f;
 }
 
 /*

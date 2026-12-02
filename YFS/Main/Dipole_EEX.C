@@ -22,12 +22,10 @@ using namespace YFS;
 extern double delf;
 extern double deli;
 
-namespace {
-  // Orders for the subtraction terms inside Beta3. Any value below 2 disables the
-  // virtual dressing in Hard() and the delta factors in Beta1/Beta2.
-  constexpr int SUBTRACTION_ORDER_BETA2 = -1;
-  constexpr int SUBTRACTION_ORDER_BETA1 = -2;
-}
+// Orders for the subtraction terms inside Beta3. Any value below 2 disables the
+// virtual dressing in Hard() and the delta factors in Beta1/Beta2.
+constexpr int SUBTRACTION_ORDER_BETA2 = -1;
+constexpr int SUBTRACTION_ORDER_BETA1 = -2;
 
 double Dipole::EEX(const int betaorder){
   double real=0;

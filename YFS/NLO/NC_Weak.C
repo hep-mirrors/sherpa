@@ -13,16 +13,14 @@
 using namespace ATOOLS;
 using namespace YFS;
 
-namespace {
-  bool IsChargedLepton(const Flavour &f)
-  {
-    return f.Kfcode() == kf_e;
-  }
+static bool IsChargedLepton(const Flavour &f)
+{
+  return f.Kfcode() == kf_e;
+}
 
-  bool IsWeakQuark(const Flavour &f)
-  {
-    return f.IsQuark() && f.Kfcode() >= kf_d && f.Kfcode() <= kf_b;
-  }
+static bool IsWeakQuark(const Flavour &f)
+{
+  return f.IsQuark() && f.Kfcode() >= kf_d && f.Kfcode() <= kf_b;
 }
 
 bool NC_Weak::Available()
@@ -63,17 +61,15 @@ NC_Weak::NC_Weak():
 }
 
 #ifdef YFS_WEAK_LOOPTOOLS
-namespace {
-  EQWEAK::Params WeakParams(double mz, double mw, double mh, double mt, double mb)
-  {
-    EQWEAK::Params p;
-    p.MZ = mz;
-    p.MW = mw;
-    p.MH = mh;
-    p.MT = mt;
-    p.MB = mb;
-    return p;
-  }
+static EQWEAK::Params WeakParams(double mz, double mw, double mh, double mt, double mb)
+{
+  EQWEAK::Params p;
+  p.MZ = mz;
+  p.MW = mw;
+  p.MH = mh;
+  p.MT = mt;
+  p.MB = mb;
+  return p;
 }
 
 void NC_Weak::FillMasters(double s, double t)

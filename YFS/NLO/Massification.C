@@ -14,16 +14,14 @@
 using namespace YFS;
 using namespace ATOOLS;
 
-namespace {
-  // bound on 4 m^2/s of a massified species, closer to the pair threshold
-  // (Coulomb) the massless limit does not hold
-  const double s_max_4m2_over_s = 1e-3;
-  // |t| (or |s_ij|) below this many m^2 counts as forward, where m^2 << |t| fails
-  const double s_forward_m2 = 100.;
-  // the double pole is analytic in both the provider and Z: a relative
-  // mismatch above this is reported
-  const double s_double_pole_tolerance = 1e-8;
-}
+// bound on 4 m^2/s of a massified species, closer to the pair threshold
+// (Coulomb) the massless limit does not hold
+const double s_max_4m2_over_s = 1e-3;
+// |t| (or |s_ij|) below this many m^2 counts as forward, where m^2 << |t| fails
+const double s_forward_m2 = 100.;
+// the double pole is analytic in both the provider and Z: a relative
+// mismatch above this is reported
+const double s_double_pole_tolerance = 1e-8;
 
 bool Massification::Enabled()
 {
@@ -44,22 +42,20 @@ virtmassif::code Massification::Mode()
   return mode;
 }
 
-namespace {
-  //! whether YFS: VIRTUAL_MASSIFICATION makes this species massless
-  bool Massified(const kf_code kf, const virtmassif::code mode)
-  {
-    switch (mode) {
-    case virtmassif::off:            return false;
-    case virtmassif::electrons:      return kf == kf_e;
-    case virtmassif::leptons:        return kf == kf_e || kf == kf_mu;
-    case virtmassif::light_fermions: return kf == kf_e || kf == kf_mu ||
-                                            kf == kf_u || kf == kf_d || kf == kf_s;
-    case virtmassif::light_fermions_charm:
-                                     return kf == kf_e || kf == kf_mu || kf == kf_u ||
-                                            kf == kf_d || kf == kf_s || kf == kf_c;
-    }
-    return false;
+//! whether YFS: VIRTUAL_MASSIFICATION makes this species massless
+static bool Massified(const kf_code kf, const virtmassif::code mode)
+{
+  switch (mode) {
+  case virtmassif::off:            return false;
+  case virtmassif::electrons:      return kf == kf_e;
+  case virtmassif::leptons:        return kf == kf_e || kf == kf_mu;
+  case virtmassif::light_fermions: return kf == kf_e || kf == kf_mu ||
+                                          kf == kf_u || kf == kf_d || kf == kf_s;
+  case virtmassif::light_fermions_charm:
+                                   return kf == kf_e || kf == kf_mu || kf == kf_u ||
+                                          kf == kf_d || kf == kf_s || kf == kf_c;
   }
+  return false;
 }
 
 Massification::Massification(const Flavour_Vector &flavs, const std::string &what) :

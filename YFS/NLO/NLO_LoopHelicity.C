@@ -25,22 +25,18 @@
 using namespace YFS;
 using namespace ATOOLS;
 
-namespace {
-
-  Complex LoopCnuA(double svar, double m1, double m2)
-  {
-    const double mm(m1*m2);
-    const Complex Mas12(mm, 0.), Nu((-svar + m1*m1 + m2*m2)/2., 0.);
-    const Complex xlam(sqrt((Nu - Mas12)*(Nu + Mas12)));
-    const Complex z(svar > 0. ? Mas12/(Nu - xlam) : (Nu + xlam)/Mas12);
-    const Complex lz((z.imag() == 0. && z.real() <= 0.)
-                     ? log(-z) + Complex(0., M_PI) : log(z));
-    return Nu/xlam * lz;
-  }
-
-  Settings &Main() { return Settings::GetMainSettings(); }
-
+static Complex LoopCnuA(double svar, double m1, double m2)
+{
+  const double mm(m1*m2);
+  const Complex Mas12(mm, 0.), Nu((-svar + m1*m1 + m2*m2)/2., 0.);
+  const Complex xlam(sqrt((Nu - Mas12)*(Nu + Mas12)));
+  const Complex z(svar > 0. ? Mas12/(Nu - xlam) : (Nu + xlam)/Mas12);
+  const Complex lz((z.imag() == 0. && z.real() <= 0.)
+                   ? log(-z) + Complex(0., M_PI) : log(z));
+  return Nu/xlam * lz;
 }
+
+static Settings &Main() { return Settings::GetMainSettings(); }
 
 
 bool NLO_Base::LoopHelicityIR(const Vec4D_Vector &p, double alpha, double mu2,

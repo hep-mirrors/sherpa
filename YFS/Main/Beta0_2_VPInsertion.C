@@ -19,22 +19,18 @@
 using namespace YFS;
 using namespace ATOOLS;
 
-namespace {
-
-  //! Catmull-Rom interpolation of a column on the uniform grid l0 + i dl (inside it)
-  double Interpolate(const double *v, int n, double l0, double dl, double l)
-  {
-    const double u(Max(0., Min(double(n - 1), (l - l0)/dl)));
-    const int i(Min(n - 2, int(u)));
-    const double t(u - i);
-    const double p0(v[Max(0, i - 1)]), p1(v[i]), p2(v[i + 1]), p3(v[Min(n - 1, i + 2)]);
-    return p1 + 0.5*t*(p2 - p0 + t*(2.*p0 - 5.*p1 + 4.*p2 - p3
-                                    + t*(3.*(p1 - p2) + p3 - p0)));
-  }
-
-  bool SameMass(double a, double b) { return std::abs(a - b) <= 1e-6*b; }
-
+//! Catmull-Rom interpolation of a column on the uniform grid l0 + i dl (inside it)
+static double Interpolate(const double *v, int n, double l0, double dl, double l)
+{
+  const double u(Max(0., Min(double(n - 1), (l - l0)/dl)));
+  const int i(Min(n - 2, int(u)));
+  const double t(u - i);
+  const double p0(v[Max(0, i - 1)]), p1(v[i]), p2(v[i + 1]), p3(v[Min(n - 1, i + 2)]);
+  return p1 + 0.5*t*(p2 - p0 + t*(2.*p0 - 5.*p1 + 4.*p2 - p3
+                                  + t*(3.*(p1 - p2) + p3 - p0)));
 }
+
+static bool SameMass(double a, double b) { return std::abs(a - b) <= 1e-6*b; }
 
 
 bool YFS::VPInsertionMassesMatch()

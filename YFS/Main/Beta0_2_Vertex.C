@@ -14,33 +14,29 @@
 using namespace YFS;
 using namespace ATOOLS;
 
-namespace {
+//! Catmull-Rom interpolation of one table column at l = ln q2 (inside the grid)
+static double Interpolate(const double *v, double l)
+{
+  using namespace B02VertexTable;
+  const double u(Max(0., Min(double(s_n - 1), (l - s_l0)/s_dl)));
+  const int i(Min(s_n - 2, int(u)));
+  const double t(u - i);
+  const double p0(v[Max(0, i - 1)]), p1(v[i]), p2(v[i + 1]),
+               p3(v[Min(s_n - 1, i + 2)]);
+  return p1 + 0.5*t*(p2 - p0 + t*(2.*p0 - 5.*p1 + 4.*p2 - p3
+                                  + t*(3.*(p1 - p2) + p3 - p0)));
+}
 
-  //! Catmull-Rom interpolation of one table column at l = ln q2 (inside the grid)
-  double Interpolate(const double *v, double l)
-  {
-    using namespace B02VertexTable;
-    const double u(Max(0., Min(double(s_n - 1), (l - s_l0)/s_dl)));
-    const int i(Min(s_n - 2, int(u)));
-    const double t(u - i);
-    const double p0(v[Max(0, i - 1)]), p1(v[i]), p2(v[i + 1]),
-                 p3(v[Min(s_n - 1, i + 2)]);
-    return p1 + 0.5*t*(p2 - p0 + t*(2.*p0 - 5.*p1 + 4.*p2 - p3
-                                    + t*(3.*(p1 - p2) + p3 - p0)));
-  }
+static double TableLmax()
+{
+  using namespace B02VertexTable;
+  return s_l0 + (s_n - 1)*s_dl;
+}
 
-  double TableLmax()
-  {
-    using namespace B02VertexTable;
-    return s_l0 + (s_n - 1)*s_dl;
-  }
-
-  //! C L + K of hep-ph/0508127, the q2 -> infinity limit of [ln F1]^(2)
-  double HighEnergyLnF1(double l)
-  {
-    return Beta02NLLCoefficient()*(l - 1.) + Beta02TwoLoopConstant();
-  }
-
+//! C L + K of hep-ph/0508127, the q2 -> infinity limit of [ln F1]^(2)
+static double HighEnergyLnF1(double l)
+{
+  return Beta02NLLCoefficient()*(l - 1.) + Beta02TwoLoopConstant();
 }
 
 
