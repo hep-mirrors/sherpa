@@ -58,7 +58,6 @@ namespace YFS {
     //! a b -> a b gamma (different charged leptons) one common factor
     VP_Factors Factors(const ATOOLS::Flavour_Vector &fl,
                        const ATOOLS::Vec4D_Vector &p) const;
-    inline double DeltaR() const { return m_deltar; }
     std::string Describe() const;
   private:
     double m_alpha0, m_deltar, m_mz, m_gz, m_alphas;

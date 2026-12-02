@@ -245,7 +245,6 @@ double NLO_Base::CalculateVirtual() {
                   << "Sherpa/One-Loop = " << yfspole / p1 << std::endl;
       return 0;
     } else {
-      int i = 0;
       msg_Debugging() << std::setprecision(32);
       msg_Debugging() << "Poles cancel in YFS Virtuals to " << ncorrect
                       << " digits" << std::endl

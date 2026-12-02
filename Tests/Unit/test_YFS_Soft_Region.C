@@ -27,7 +27,6 @@ TEST_CASE("SoftRegion lab: energies are the given components", "[YFS][SoftRegion
   CHECK(E1 == p1[0]);
   CHECK(E2 == p2[0]);
   CHECK(p1p2 == p1*p2);
-  CHECK(r.PhotonEnergy(Vec4D(1., 0., 0., 1.)) == 1.);
 }
 
 TEST_CASE("SoftRegion rest_of: covariant under a common boost", "[YFS][SoftRegion]") {
@@ -44,10 +43,6 @@ TEST_CASE("SoftRegion rest_of: covariant under a common boost", "[YFS][SoftRegio
   CHECK(E2L == Catch::Approx(E2).epsilon(1e-12));
   // in V's rest frame the two legs of a pair are back to back with E = sqrt(s)/2
   CHECK(E1 + E2 == Catch::Approx(std::sqrt(V.Abs2())).epsilon(1e-12));
-  // a photon's energy in the region's frame is k.V/sqrt(V^2), in any frame
-  const Vec4D k(2., 0.6, -1.2, 1.5);
-  CHECK(rL.PhotonEnergy(Boosted(L, k)) ==
-        Catch::Approx(k*V/std::sqrt(V.Abs2())).epsilon(1e-12));
 }
 
 TEST_CASE("SoftRegion rest_of equals lab in the vector's rest frame", "[YFS][SoftRegion]") {

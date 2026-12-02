@@ -359,10 +359,8 @@ Real_Correction::ComixAmplitudes(const ATOOLS::Vec4D_Vector &p,
   m_keepamps = true;
   Cluster_Amplitude *ampl(CreateAmplitude(p));
   const int rmode(128 + 2 + 1);
-  Weights_Map w(p_proc->DifferentialWithPropScale(
-                  *ampl, Variations_Mode::nominal_only, rmode,
-                  propscale, decscale, ToProcessMask(deccid)));
-  m_lastcomix = w.Nominal();
+  p_proc->DifferentialWithPropScale(*ampl, Variations_Mode::nominal_only, rmode,
+                                    propscale, decscale, ToProcessMask(deccid));
   m_spinamps.clear();
   std::vector<std::vector<Complex> > cols;
   p_proc->FillAmplitudes(m_spinamps, cols);
@@ -380,8 +378,7 @@ Real_Correction::ComixAmplitudesProjected(const ATOOLS::Vec4D_Vector &p)
   m_keepamps = true;
   Cluster_Amplitude *ampl(CreateAmplitude(p));
   const int rmode(128 + 2 + 1);
-  Weights_Map w(p_proc->Differential(*ampl, Variations_Mode::nominal_only, rmode));
-  m_lastcomix = w.Nominal();
+  p_proc->Differential(*ampl, Variations_Mode::nominal_only, rmode);
   m_spinamps.clear();
   std::vector<std::vector<Complex> > cols;
   p_proc->FillAmplitudes(m_spinamps, cols);
@@ -403,9 +400,8 @@ Real_Correction::ComixAmplitudesShifts(const ATOOLS::Vec4D_Vector &p,
   // the masks are ACRAIC's, in YFS leg order
   PHASIC::Process_Base::Prop_Shifts pshifts(shifts);
   for (std::pair<size_t, Vec4D> &s : pshifts) s.first = ToProcessMask(s.first);
-  Weights_Map w(p_proc->DifferentialWithPropShifts(
-                  *ampl, Variations_Mode::nominal_only, rmode, pshifts));
-  m_lastcomix = w.Nominal();
+  p_proc->DifferentialWithPropShifts(*ampl, Variations_Mode::nominal_only, rmode,
+                                     pshifts);
   m_spinamps.clear();
   std::vector<std::vector<Complex> > cols;
   p_proc->FillAmplitudes(m_spinamps, cols);

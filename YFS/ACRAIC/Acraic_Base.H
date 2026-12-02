@@ -230,11 +230,9 @@ namespace YFS {
     //! production stage, final-stage diagrams vetoed (AddPlacementVetoes), no IF
     //! boxes, no greco. Set per process in BuildStages.
     bool m_isronly = false;
-    inline bool IsrOnly() const { return m_isronly; }
     //! YFS: MODE FSR with charged initial-state particles: the mirror of
     //! m_isronly (initial-stage diagrams vetoed, initial legs carry weight 0).
     bool m_fsronly = false;
-    inline bool FsrOnly() const { return m_fsronly; }
     //! one radiating side only (MODE ISR or MODE FSR with both sides charged)
     inline bool SingleSided() const { return m_isronly || m_fsronly; }
     //! ACRAIC: RESONANCE_EXPONENTIATION (greco, Acraic_Resonance.C) is on

@@ -404,27 +404,6 @@ void FSR::RescalePhotons() {
   } 
 }
 
-Vec4D FSR::ScalePhoton(const int &i) {
-  Vec4D k = m_photonspreboost[i];
-  Vec4D sumk;
-  for(auto _k: m_photonspreboost) sumk+=_k;
-  double x = 1. / (1. - k[0]);
-  double yy = 1. / (1. + k[0]*m_xfact);
-  double sprim = m_dip_sp * yy;
-  double ener = sqrt(sprim) / 2.;
-  return k*ener*x;
-}
-
-double FSR::ScalePhoton(const Vec4D & _k) {
-  Vec4D k = _k;
-  k = k/m_scalek;
-  double x;
-  double yy = 1. / (1. + k[0]);
-  double sprim = m_dip_sp * yy;
-  double ener = sqrt(sprim) / 2.;
-  return ener;
-}
-
 
 bool FSR::F() {
   double del1, del2;
@@ -433,8 +412,6 @@ bool FSR::F() {
   double am2 = sqr(m_mass[1]/ener);
   m_eta1 = (m_sprim + m_dipole[0].Abs2() - m_dipole[1].Abs2()) / m_sprim;
   m_eta2 = (m_sprim - m_dipole[0].Abs2() + m_dipole[1].Abs2()) / m_sprim;
-  Vec4D p1 = m_dipole[0];
-  Vec4D p2 = m_dipole[1];
   double betan = sqrt((m_sprim - pow(m_mass[0] - m_mass[1], 2)) * (m_sprim - pow(m_mass[0] + m_mass[1], 2))) / m_sprim;
   CalculateBetaBar();
   for (size_t i = 0; i < m_photons.size(); ++i)
@@ -511,11 +488,9 @@ bool FSR::YFS_FORM(){
          their threshold) for the crude, of the flavour masses for the exact
          B-tilde.
   */
-  const SoftRegion regX(SoftRegion::Lab(m_Emin, "P"));
-  const SoftRegion regQghost(SoftRegion::PairRest(m_sQ, m_EminQ, true, "Q"));
-  const SoftRegion regQ(SoftRegion::PairRest(m_sQ, m_EminQ, false, "Q"));
-  p_dipole->SetGenRegion(regQghost);
-  p_dipole->SetExpRegion(m_hidephotons ? regX : regQ);
+  const SoftRegion regX(SoftRegion::Lab(m_Emin));
+  const SoftRegion regQghost(SoftRegion::PairRest(m_sQ, m_EminQ, true));
+  const SoftRegion regQ(SoftRegion::PairRest(m_sQ, m_EminQ, false));
 
   m_bvrA = p_fsrFormFact->A(m_q1q2,m_mass[0],m_mass[1]);
   double YFS_IR = -2.*m_alpi*std::abs(m_QF2)*(m_q1q2*p_fsrFormFact->A(m_dipole[0],m_dipole[1])-1.)*log(1/Delta);
@@ -649,8 +624,6 @@ void FSR::MakePair(double cms, Vec4D &p1, Vec4D &p2) {
   double mass2 = p2.Mass();
   double beta2 = (s - sqr(mass1 - mass2)) * (s - sqr(mass1 + mass2)) / (s * s);
   double beta =  sqrt(beta2);
-  double eta1 = (s + sqr(mass1) - sqr(mass2)) / s;
-  double eta2 = (s - sqr(mass1) + sqr(mass2)) / s;
   double lamCM = 0.5*sqrt(MySqLam(s,mass1*mass1,mass2*mass2)/s);
   double E1 = lamCM*sqrt(1+mass1*mass1/sqr(lamCM));
   double E2 = lamCM*sqrt(1+mass2*mass2/sqr(lamCM));

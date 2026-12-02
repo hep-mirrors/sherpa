@@ -7,7 +7,6 @@
 #include <optional>
 #include "METOOLS/Loops/Divergence_Array.H"
 #include "YFS/NLO/Virtual.H"
-#include "YFS/Main/Soft_Region.H"
 #include <vector>
 #include <cmath>
 
@@ -48,16 +47,16 @@ namespace YFS{
         Vec4D_Vector m_dipolePhotons, m_dipolePhotonsEEX;
         std::vector<std::string> m_names;
         double m_QiQj, m_Qi, m_Qj, m_thetai, m_thetaj, m_thetaij, m_sp, m_b1, m_b2, m_gamma, m_gammap, m_alp, m_alpi,m_rescale_alpha;
-        SoftRegion m_genregion, m_expregion;
-        bool m_hasgenregion = false, m_hasexpregion = false;
         bool m_irfinite;
 
         // m_real_only and m_resonance are initialised as the constructor reads them.
         int m_Nphotons = 0, m_resonance = 0, m_leftfl, m_rightfl, m_real_only = 0;
+        // m_ranPhi and m_ranTheta are no longer read, but they are drawn from the
+        // random stream: removing the draws would change the events of a seed.
         double m_ranPhi, m_ranTheta, m_born, m_photonscale, m_u;
         dipoletype::code m_type;
         // m_oldmomenta is the momenta as constructed, never rewritten.
-        Vec4D_Vector m_momenta, m_bornmomenta, m_oldmomenta, m_newmomenta, m_ghost, m_eikmomentum,m_mephotons;
+        Vec4D_Vector m_momenta, m_bornmomenta, m_oldmomenta, m_newmomenta, m_ghost, m_eikmomentum;
         Flavour_Vector m_flavs;
         Vec4D m_photonSum, m_QFrame;
         //! The boost into the dipole rest frame, rebuilt per emission and
@@ -100,7 +99,6 @@ namespace YFS{
         void MakePair(double cms, Vec4D &p1, Vec4D &p2);
         void Boost(Vec4D &p);
         void BoostNLO(Vec4D &p);
-        void RandomRotate(Vec4D &p);
         void BoostToQFM(bool boostback);
         void CalculateGamma();
         void Clean();
@@ -134,17 +132,6 @@ namespace YFS{
         inline void SetBoost(Poincare &boost) { p_boost = boost;}
         inline dipoletype::code Type() const {return m_type;}
         inline double Sprime() const {return m_sp;}
-        /*!
-          The region ledger (Soft_Region.H): the soft region the dipole's
-          photons were generated outside of (ISR: beam-CMS sphere of
-          IR_CUTOFF/2; FSR: Q-frame sphere of EminQ) and that of its exponent.
-        */
-        inline void SetGenRegion(const SoftRegion &r) { m_genregion = r; m_hasgenregion = true; }
-        inline void SetExpRegion(const SoftRegion &r) { m_expregion = r; m_hasexpregion = true; }
-        inline bool HasGenRegion() const { return m_hasgenregion; }
-        inline bool HasExpRegion() const { return m_hasexpregion; }
-        inline const SoftRegion &GenRegion() const { return m_genregion; }
-        inline const SoftRegion &ExpRegion() const { return m_expregion; }
         inline void SetAlpha(double alp) { m_alp=alp; m_alpi=alp/M_PI;}
         inline void SetNPhoton(int N) {m_Nphotons = N; }
         inline void SetBorn(double B) {m_born = B; }
@@ -152,8 +139,6 @@ namespace YFS{
         inline void SetResonance(bool res) { m_resonance=res;}
         inline double ChargeNorm() const {return -m_QiQj*m_thetaij;}
         inline void SetPhotonScale(double &scale) {m_photonscale = scale;}
-        inline void SetMEPhotons(Vec4D_Vector &k) {m_mephotons = k;}
-        inline Vec4D_Vector GetMEPhotons() {return m_mephotons;}
         inline bool IsFinite() {return m_irfinite;}
         inline int Left() const {return m_leftfl;}
         inline int Right() const {return m_rightfl;}

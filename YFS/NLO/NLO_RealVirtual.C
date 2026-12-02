@@ -497,7 +497,6 @@ bool NLO_Base::BuildLoopNSetFactors(const std::vector<size_t> &S, LoopNHelicityF
   if (np < 2 || rv == NULL || !m_lhelok || !m_vborn_own_ok) return false;
   for (size_t g : S) out.ks.push_back(m_photons[g].K());
   out.k1 = out.ks[0]; out.k2 = out.ks[1];
-  const Vec4D ki(out.k1), kj(out.k2);
   // the set's (n+|S|)-point in the lab (EventSetPoint); no record if it fails
   Vec4D_Vector P;
   if (!EventSetPoint(S, P) || !CheckMomentumConservation(P)) return false;

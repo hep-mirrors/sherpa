@@ -26,7 +26,6 @@ namespace YFS {
     double Delta(const ATOOLS::Flavour &lepton, const ATOOLS::Flavour &parton,
                  const ATOOLS::Vec4D &pin, const ATOOLS::Vec4D &pq,
                  const ATOOLS::Vec4D &pout);
-    double AlphaGmu() const { return m_alpha; }
 
   private:
     double m_mz, m_mw, m_mh, m_mt, m_mb;

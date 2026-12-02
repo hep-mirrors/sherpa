@@ -1,5 +1,6 @@
 #include <sstream>
 #include "YFS/Main/Define_Dipoles.H"
+#include "YFS/Main/Soft_Region.H"
 #include "PHASIC++/Process/Virtual_ME2_Base.H"
 #include "ATOOLS/Math/Poincare.H"
 #include "ATOOLS/Org/Exception.H"
@@ -55,9 +56,6 @@ void Define_Dipoles::MakeDipolesII(ATOOLS::Flavour_Vector const &fl, ATOOLS::Vec
   m_set.BuildInitial(fl, mom, born, m_alpha);
   // BuildInitial leaves no dipole if the initial state carries no charge.
   if (m_set.HasII()) { m_g = m_set.II().m_gamma; m_gp = m_set.II().m_gammap; }
-  // the ISR crude's region: photons kept above IR_CUTOFF/2 in P (ISR.C)
-  if (m_set.HasII())
-    m_set.II().SetGenRegion(SoftRegion::Lab(0.5*sqrt(m_s)*m_isrcut, "P"));
 }
 
 
@@ -303,30 +301,6 @@ double Define_Dipoles::CalculateVirtualSubEps() {
   return sub.Finite();
 }
 
-double Define_Dipoles::CalculateRealVirtualSubEps(const Vec4D &k) {
-  // Virtual YFS B-hat in dim-reg at the reduced kinematics. Uses the same BVV
-  // function as CalculateVirtualSubEps so beta_1^1 vanishes in the soft limit.
-  DivArrD sub(0);
-  for (auto &D : m_set.ByType(dipoletype::initial)) {
-    sub += D.ChargeNorm()*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3);
-  }
-  for (auto &D : m_set.FF()) {
-    if(D.IsFinite()) continue;
-    if(m_mode==yfsmode::fsr) sub += -D.m_QiQj*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3);
-    else sub += D.ChargeNorm()*p_yfsFormFact->BVV_full_eps(D, sqrt(m_s) / 2., 3);
-  }
-
-  for (auto &D : m_set.IF()){
-    // Born momenta are redefined for IFI terms.
-    if(D.IsFinite()) continue;
-    sub += D.ChargeNorm()*IFVirtualBEps(D);
-  }
-  m_virtSub=sub;
-  return sub.Finite();
-}
-
-
-
 double Define_Dipoles::FormFactorSumFinalLegs(){
   double form = 0;
   for(auto &D: m_set.FF()){
@@ -436,7 +410,7 @@ double Define_Dipoles::FormFactorSumIF(){
   the region on the dipole).
 */
 double Define_Dipoles::FormFactorShiftToRegion(double emin){
-  const SoftRegion gen(SoftRegion::Lab(emin, "P-gen"));
+  const SoftRegion gen(SoftRegion::Lab(emin));
   auto real = [this](const YFS::Dipole &D, const SoftRegion &reg) {
     Vec4D p1, p2;
     D.LegsBeforeRadiation(p1, p2);
@@ -454,7 +428,7 @@ double Define_Dipoles::FormFactorShiftToRegion(double emin){
 
 
 double Define_Dipoles::FormFactorShiftToRegionFinal(double emin){
-  const SoftRegion gen(SoftRegion::Lab(emin, "P-gen"));
+  const SoftRegion gen(SoftRegion::Lab(emin));
   auto real = [this](const YFS::Dipole &D, const SoftRegion &reg) {
     Vec4D p1, p2;
     D.LegsBeforeRadiation(p1, p2);
@@ -470,7 +444,7 @@ double Define_Dipoles::FormFactorShiftToRegionFinal(double emin){
 
 double Define_Dipoles::FormFactorShiftNonRadiating(double emin){
   if (!m_ifi) return 0.;   // no interference between emitters: nothing explicit to match
-  const SoftRegion gen(SoftRegion::Lab(emin, "P-gen"));
+  const SoftRegion gen(SoftRegion::Lab(emin));
   double shift(0.);
   for (auto &D : m_set.FF()) {
     if (Radiates(D)) continue;
@@ -823,12 +797,10 @@ double Define_Dipoles::ResonantDist(YFS::Dipole &D){
 dipoletype::code Define_Dipoles::WhichResonant(const Vec4D &k){
   if(!HasFSR()) return dipoletype::initial;
   if(!HasISR()) return dipoletype::final;
-  double mdistisr(10000), mdistfsr(100000),mdistifi(100000);
-  double mindis(10000);
+  double mdistisr(10000), mdistfsr(100000);
   dipoletype::code min(dipoletype::initial);
   for(auto &D: m_set.ByType(dipoletype::initial)){
     mdistisr = ResonantDist(D,k);
-    mindis = mdistisr;
     min = dipoletype::initial;
   }
   for(auto &D: m_set.FF()){

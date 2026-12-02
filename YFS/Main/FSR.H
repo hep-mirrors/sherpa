@@ -78,8 +78,6 @@ namespace YFS {
       void RejectEvent();
       bool YFS_FORM();
       void RescalePhotons();
-      double ScalePhoton(const Vec4D &k);
-      Vec4D ScalePhoton(const int &i);
   };
 
 }

@@ -136,16 +136,8 @@ void Debug::FillHist(const Vec4D_Vector &plab, YFS::ISR *p_isr, YFS::FSR *p_fsr,
 	if (m_fsr_debug && HasFSR()) {
 		Vec4D_Vector FSRPhotons = p_fsr->p_dipole->GetPhotons();
 		Vec4D photonSumFSR = p_fsr->p_dipole->GetPhotonSum();
-		double sq = (p_fsr->m_dipole[0] + p_fsr->m_dipole[1]).Abs2();
 		double Q0 = (plab[2] + plab[3] + photonSumFSR).E();
-		double msq = (plab[2] + plab[3]).Mass();
 		double pt = (plab[2] + plab[3]).PPerp();
-		double k0(0);
-		double ph_pt = photonSumFSR.PPerp();
-		int nrem = p_fsr->m_n - FSRPhotons.size();
-		for (auto k : FSRPhotons) k0 += k.E();
-		double hidecut = 1;
-		if (msq > 5) hidecut = 0;
 		if (p_fsr->m_fsrWeight != 0 && p_fsr->m_cut == 1) {
 			m_histograms_FSR["massSQ"]->Insert(sqrt(p_fsr->m_sQ),W);
 			m_histograms_FSR["QQk"]->Insert(sqrt(p_fsr->m_Q * p_fsr->m_photonSum),W);
@@ -252,7 +244,6 @@ void Debug::FillHist(const Vec4D_Vector &plab, YFS::ISR *p_isr, YFS::FSR *p_fsr,
 
 void Debug::FillHist(const std::string &name, const double &x, double weight){
 	auto itisr = m_histograms_ISR.find(name);
-	if(m_fsr_debug) auto itfsr = m_histograms_FSR.find(name);
 	if(m_isr_debug){
 		if(itisr != m_histograms_ISR.end()) {
 			m_histograms_ISR[name]->Insert(x,weight);

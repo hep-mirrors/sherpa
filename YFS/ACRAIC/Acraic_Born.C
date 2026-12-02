@@ -19,7 +19,6 @@ using namespace YFS;
 
 void Acraic_Base::BornAmplitude(const Vec4D_Vector &k, Amplitude &M,
                              double Mf3, double Mf4, int slot) {
-  Complex amp;
   int hel1, hel2, hel3, hel4;
   const double m1(m_flavs[0].Mass());
   const size_t i1(k.size() > 4 ? m_if1 : 2), i2(k.size() > 4 ? m_if2 : 3);

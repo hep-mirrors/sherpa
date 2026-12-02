@@ -110,7 +110,6 @@ void YFS_Weight_Builder::CalculateBeta() {
   m_h.m_ev.m_nlo_vxr = 0.;
   m_h.m_ev.m_nlo_real_ifisoft = 0.;
   if(!m_h.m_rmode && !m_h.m_int_nlo) return;
-  double realISR(0), realFSR(0);
   if (m_h.m_betaorder > 0) {
     if(m_h.m_real_only) {
       if(!m_h.m_no_born) m_h.m_ev.m_real = m_h.p_dipoles->CalculateEEX()+1;
@@ -1545,7 +1544,7 @@ bool YFS_Weight_Builder::FillNLOBreakdownColumns(ATOOLS::Weights &wyfs, double w
   if (!(m_h.m_ev.m_nlo_current && m_h.m_nlotype != nlo_type::born && !IsZero(m_h.m_ev.m_real) &&
       (m_h.p_nlo->HasNLO() || m_h.p_nlo->HasNNLO())))
     return false;
-  auto ratio = [this](double term, double denom) -> double {
+  auto ratio = [](double term, double denom) -> double {
     return term / denom;
   };
   /*

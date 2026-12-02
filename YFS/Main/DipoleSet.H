@@ -121,7 +121,6 @@ namespace YFS {
     // Electron-ion running: QED on the lepton line only, so strongly
     // interacting legs never enter a dipole.
     void SetLeptonLineOnly(bool on) { m_leptonlineonly = on; }
-    bool LeptonLineOnly() const { return m_leptonlineonly; }
     Dipole       &II();
     const Dipole &II() const;
 

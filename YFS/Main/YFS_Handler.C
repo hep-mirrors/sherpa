@@ -257,7 +257,6 @@ void YFS_Handler::SetFlavours(const ATOOLS::Flavour_Vector &flavs) {
   m_particles.clear();
   m_flavs.clear();
   m_mass.clear();
-  bool qed(false);
   for(size_t i = 0; i < flavs.size(); ++i) {
     m_flavs.push_back(flavs[i]);
     // the parton out of the PDF does not radiate, so it may be massless
@@ -271,9 +270,6 @@ void YFS_Handler::SetFlavours(const ATOOLS::Flavour_Vector &flavs) {
           i, m_flavs[i], ATOOLS::Vec4D{0, 0, 0, 0}, i < 2 ? 'i' : 'f'));
       m_particles.push_back(m_particle_store.back().get());
       m_particles[i]->ResetCounter();
-    if (i >= 2) {
-      if (flavs[i].IsQED()) qed = true;
-    }
   }
   m_setparticles = true;
   if (m_useacraic && !m_hidephotons)

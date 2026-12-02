@@ -59,7 +59,6 @@ namespace YFS {
       //! of that subtraction (dim-reg finite part: lambda^2 = 4 pi mu^2/eps).
       double RealSoftSum(double K);
       double CalculateVirtualSubEps();
-      double CalculateRealVirtualSubEps(const Vec4D &k);
       double CalculateEEX();
       double CalculateEEXVirtual();
       double CalculateEEXVirtual(int betaorder);

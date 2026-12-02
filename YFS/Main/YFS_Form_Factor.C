@@ -35,13 +35,9 @@ YFS_Form_Factor::~YFS_Form_Factor() {
 
 double YFS_Form_Factor::BVR_full(double p1p2, double E1, double E2,
                                  double Mas1, double Mas2, double Kmax, double MasPhot, int mode) {
-  double alpi = m_alpi;
   double m12 = Mas1 * Mas2;
   double t1, t2, AA4;
   if (p1p2 - m12 < 1e-10) return 0;
-  double beta1 = sqrt(1. - sqr(Mas1 / E1));
-  double beta2 = sqrt(1. - sqr(Mas2 / E2));
-  double rho = sqrt(1 - sqr(m12 / p1p2));
   t1 = (p1p2 * A(p1p2, Mas1, Mas2) - 1) * log(4 * sqr(Kmax / MasPhot));
   if ( mode == 0 ) {
     t2 = p1p2 * A4(p1p2, Leg(E1, Mas1), Leg(E2, Mas2));
@@ -85,14 +81,10 @@ DivArrD YFS_Form_Factor::BVR_full_eps(YFS::Dipole &d,  double Kmax, int mode) {
   const double E2 = p2.E();
   const double Mas1 = d.GetMass(0);//p1.Mass();
   const double Mas2 = d.GetMass(1);//p2.Mass();
-  const double alpi = m_alpi;
   const double m12 = Mas1 * Mas2;
   DivArrD t1; 
   double t2, AA4;
   if (p1p2 - m12 < 1e-10) return 0;
-  const double beta1 = sqrt(1. - sqr(Mas1 / E1));
-  const double beta2 = sqrt(1. - sqr(Mas2 / E2));
-  const double rho = sqrt(1 - sqr(m12 / p1p2));
   // mu_IR in GeV; BVR_full_eps only feeds printed checks
   const double irloop(100.);
   const double epsloop = (p_virt?p_virt->Eps_Scheme_Factor({p1,p2}):4*M_PI);
@@ -190,15 +182,14 @@ SoftRegion YFS_Form_Factor::ExponentRegion(const YFS::Dipole &d, double omega) c
   if (d.Type() == dipoletype::final) {
     Vec4D p1, p2;
     d.LegsBeforeRadiation(p1, p2);
-    return SoftRegion::RestOf(p1 + p2, omega, "pair-X");
+    return SoftRegion::RestOf(p1 + p2, omega);
   }
-  return SoftRegion::Lab(omega, "P");
+  return SoftRegion::Lab(omega);
 }
 
 double YFS_Form_Factor::BVR_full(YFS::Dipole &d, const SoftRegion &reg) {
   Vec4D p1, p2;
   d.LegsBeforeRadiation(p1, p2);
-  d.SetExpRegion(reg);
   const double omega(reg.Emin());
   const double R(BVR_full(reg, p1, p2, p1.Mass(), p2.Mass(), m_photonMass, 0));
   // FULL_FORM >= 2: the dipole's own virtual B, in dim. reg. when a loop provider
@@ -274,7 +265,6 @@ double YFS_Form_Factor::A(double p1p2, double m1, double m2) {
 
 double YFS_Form_Factor::A(Vec4D p1, Vec4D p2) {
   double m12 = p1.Mass() * p2.Mass();
-  double p12 = p1*p2;
   if ((p1*p2 - m12) < 1e-10) return 0;
   double xlam = sqrt((p1*p2 - m12) * (p1*p2 + m12));
   double BVR_A = 1. / xlam * log((p1*p2 + xlam) / m12);
@@ -446,20 +436,13 @@ DivArrD YFS_Form_Factor::BVV_full_eps(YFS::Dipole &d, double Kmax, int mode){
   double Mas1 = d.GetMass(0);
   double Mas2 = d.GetMass(1);
   double m12 = Mas1*Mas2;
-  double E1 = p1.E();
-  double E2 = p2.E();
   double p1p2 = p1 * p2;
   double rho = sqrt((p1p2 - m12) * (p1p2 + m12)) / p1p2;
   double s = (p1 + p2).Abs2();
   double zeta1 = 2 * p1p2 * rho / (sqr(Mas1) + p1p2 * (1. + rho));
   double zeta2 = 2 * p1p2 * rho / (sqr(Mas2) + p1p2 * (1. + rho));
-  double beta1 = sqrt(1. - sqr(Mas1 / E1));
-  double beta2 = sqrt(1. - sqr(Mas2 / E2));
-  double betat = 0.382;
-  double beta  = sqrt(1. - 2 * (Mas1 + Mas2) / s + sqr((Mas1 - Mas2) / s));
   double irloop = p_virt->IRscale();
   double epsloop = p_virt->Eps_Scheme_Factor({p1,p2});
-  double logarg = (p1p2 * (1. + rho) / m12) / rho;
   t1 = (p1p2 * A(p1p2, Mas1, Mas2) -1.) *  (massph+log(4.*M_PI*sqr(irloop)/m12/epsloop));
   t2 = p1p2 * rho / s * log(p1p2 * (1. + rho) / m12) + (Mas1 * Mas1 - Mas2 * Mas2) / (2.*s) * log(Mas1 / Mas2) - 1;
 
@@ -503,9 +486,6 @@ double YFS_Form_Factor::WW_t(double t, double m, double M, double k) {
 
 double YFS_Form_Factor::WW_s(Vec4D p1, Vec4D p2) {
   double betat = 0.382;
-  double alpi = m_alpha / M_PI;
-  double E1 = p1.E();
-  double E2 = p2.E();
   double am1s = p1.Abs2();
   double am2s = p2.Abs2();
   double am1  = sqrt(am1s);
@@ -515,10 +495,7 @@ double YFS_Form_Factor::WW_s(Vec4D p1, Vec4D p2) {
   double s    = 2 * p1p2 + am1s + am2s;
   double beta = sqrt( 1 - 2 * (am1s + am2s) / s + sqr((am1s - am2s) / s) );
   double rho   = sqrt( (1 + am12 / p1p2) * (1 - am12 / p1p2) );
-  double pro   = 2 * p1p2 * rho;
   double opr   = p1p2 * (1 + rho);
-  double oprm1 = opr + am1s;
-  double oprm2 = opr + am2s;
   double Bigl  = log(opr / am12);
   double t1 = (Bigl / rho - 1.) * log(m_photonMass * m_photonMass / am12) + p1p2 * rho / s * log(p1p2 * (1 + rho) / am12) + (am1s - am2s) / (2 * s) * log(am1 / am2);
   double t2 = sqr(M_PI) / 2. - 0.5 * log(p1p2 * (1. + rho) / am1s) * log(p1p2 * (1. + rho) / am2s) - 0.5 * sqr(log((am1s + p1p2 * (1 + rho)) / (am2s + p1p2 * (1 + rho))));
@@ -551,7 +528,6 @@ double YFS_Form_Factor::BVV_WW(const ATOOLS::Vec4D_Vector born, const ATOOLS::Ve
   m_ww_u = m_ww_t = 0;
   m_beam1 = born[1];//e-
   m_beam2 = born[0];//e+
-  double s = (m_beam1 + m_beam2).Abs2();
   m_ww_s = exp(BVR_full(p1 * p2, p1.E(), p2.E(), p1.Mass(), p2.Mass(), Kmax, MasPhot, 0));
   m_ww_s *= WW_s(p1, p2);
   m_t1 = (m_beam1 - m_wm).Abs2();
@@ -573,14 +549,8 @@ double YFS_Form_Factor::BVV_WW(const ATOOLS::Vec4D_Vector born, const ATOOLS::Ve
 
 
   double weik = 1;
-  double eikii, eikff, eikif, eikfi, eikffff, eikaC, eikbD, eikaD, eikbC;
+  double eikii, eikff, eikif;
 
-  double p1p2 = m_beam1 * m_beam2;
-  double p1q1 = m_beam1 * m_wm;
-  double p2q1 = m_beam2 * m_wm;
-  double p1q2 = m_beam1 * m_wp;
-  double p2q2 = m_beam2 * m_wp;
-  double q1q2 = m_wm * m_wp;
   // calculate eikonals for ee->ww
   if (k.size() != 0) {
     weik = 1;
@@ -696,13 +666,12 @@ DivArrD YFS_Form_Factor::BVirtTExact_eps(YFS::Dipole &d) {
 
 
 double YFS_Form_Factor::IFForFac(YFS::Dipole &d, double omega){
-  return IFForFac(d, SoftRegion::Lab(omega, "P"));
+  return IFForFac(d, SoftRegion::Lab(omega));
 }
 
 double YFS_Form_Factor::IFForFac(YFS::Dipole &d, const SoftRegion &reg){
   ATOOLS::Vec4D p1 = d.GetBornMomenta(1);
   ATOOLS::Vec4D p2 = d.GetBornMomenta(0);
-  d.SetExpRegion(reg);
   double Breal = BVR_full(reg, p1, p2, p1.Mass(), p2.Mass(), m_photonMass, 0);
   const double Bvirt(BVirtTExact(p1, p2, p1.Mass(), p2.Mass()));
   return Breal + Bvirt;

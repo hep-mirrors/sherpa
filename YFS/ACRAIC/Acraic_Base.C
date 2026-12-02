@@ -338,7 +338,6 @@ void Acraic_Base::Init(const Vec4D_Vector &p)
   m_momenta = p;
   m_cms = Poincare(m_momenta[0] + m_momenta[1]);
   Poincare cms = m_cms;
-  Poincare Rot = Poincare(Vec4D(0., 0., 0., 1.));
   for (size_t i(0); i < p.size(); ++i) {
     cms.Boost(m_momenta[i]);
   }

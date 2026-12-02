@@ -153,13 +153,6 @@ double NLO_Base::VOneLoop() const
 }
 
 
-double NLO_Base::Beta02External() const
-{
-  if (!m_b02.ok || !m_b02acraic.On()) return 0.;
-  return Beta02DeltaReal(m_b02, 0.5*VOneLoop(), m_b02acraic);
-}
-
-
 double NLO_Base::Beta02SquaredLevel() const
 {
   if (!m_b02.ok || !m_b02nlo.On()) return 0.;

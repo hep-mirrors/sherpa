@@ -121,12 +121,8 @@ void Dipole::Boost() {
     }
     Vec4D Q;
     Q = m_bornmomenta[0] + m_bornmomenta[1] - m_photonSum;
-    double sp = Q * Q;
-    double zz = sqrt(sp) / 2.;
-    double z = zz * sqrt((sp - sqr(m_masses[0] - m_masses[1])) * (sp - sqr(m_masses[0] + m_masses[1]))) / sp;
     double m1 = m_masses[0];
     double m2 = m_masses[1];
-    double signz = m_bornmomenta[0][3]>0?1:-1;
     double lamCM = 0.5*sqrt(Lambda(Q.Abs2(),m1*m1,m2*m2)/Q.Abs2());
     double E1 = lamCM*sqrt(1+m1*m1/sqr(lamCM));
     double E2 = lamCM*sqrt(1+m2*m2/sqr(lamCM));
@@ -223,9 +219,6 @@ bool Dipole::BoostNLO() {
     }
     Vec4D Q;
     Q = m_bornmomenta[0] + m_bornmomenta[1] - m_photonSum;
-    double sp = Q * Q;
-    double zz = sqrt(sp) / 2.;
-    double z = zz * sqrt((sp - sqr(m_masses[0] - m_masses[1])) * (sp - sqr(m_masses[0] + m_masses[1]))) / sp;
     double m1 = m_masses[0];
     double m2 = m_masses[1];
     double signz = m_bornmomenta[0][3]>0?1:-1;
@@ -253,15 +246,11 @@ bool Dipole::BoostNLO() {
     m_photonSum*=0;
     for(auto &k: m_dipolePhotons) m_photonSum+=k;
     m_ranPhi = ran->Get()*2.*M_PI;
-    double s = (m_momenta[0]+m_momenta[1]).Abs2();
-    double t = (m_momenta[0]-m_momenta[0]).Abs2();
     Vec4D Q = m_bornmomenta[0]+m_bornmomenta[1];
     m_ranTheta = acos((m_bornmomenta[0]+m_bornmomenta[1]).CosTheta());
     Poincare boost(m_bornmomenta[0]+m_bornmomenta[1]);
-    double x = 1./(1-m_photonSum.E());
     double y = 1./(1. + m_photonSum.E()/m_photonscale + 0.25*m_photonSum*m_photonSum/m_photonscale/m_photonscale);
     double sprim =(Q).Abs2()*y;
-    Vec4D preboostk = m_photonSum;
     MakePair(sqrt(sprim), m_momenta[0], m_momenta[1]);
     Vec4D qqk = m_momenta[0] + m_momenta[1] + m_photonSum;
     p_Pboost.emplace(qqk);
@@ -298,15 +287,10 @@ bool Dipole::BoostNLO() {
 
 
 void Dipole::MakePair(double cms, Vec4D &p1, Vec4D &p2) {
-  double E = cms / 2.;
   double s = sqr(cms);
   Vec4D P = {cms,0,0,0};
   double mass1 = p1.Mass();
   double mass2 = p2.Mass();
-  double beta2 = (s - sqr(mass1 - mass2)) * (s - sqr(mass1 + mass2)) / (s * s);
-  double beta =  sqrt(beta2);
-  double eta1 = (s + sqr(mass1) - sqr(mass2)) / s;
-  double eta2 = (s - sqr(mass1) + sqr(mass2)) / s;
   double lamCM = 0.5*sqrt(Lambda(s,mass1*mass1,mass2*mass2)/s);
   double E1 = lamCM*sqrt(1+mass1*mass1/sqr(lamCM));
   double E2 = lamCM*sqrt(1+mass2*mass2/sqr(lamCM));
@@ -316,27 +300,6 @@ void Dipole::MakePair(double cms, Vec4D &p1, Vec4D &p2) {
   boost.Boost(m_photonSum);
 }
 
-
-void Dipole::RandomRotate(Vec4D &p){
-    double x = p[1], y = p[2], z = p[3];
-
-  // --- First: Rotate around X-axis (θ = m_ranTheta)
-  // Affects Y and Z
-  double cx = cos(m_ranTheta), sx = sin(m_ranTheta);
-  double y1 = cx * y - sx * z;
-  double z1 = sx * y + cx * z;
-
-  // --- Then: Rotate around Z-axis (ϕ = m_ranPhi)
-  // Affects X and new Y
-  double cz = cos(m_ranPhi), sz = sin(m_ranPhi);
-  double x1 = cz * x - sz * y1;
-  double y2 = sz * x + cz * y1;
-
-  // Set rotated components back into the vector
-  p[1] = x1;
-  p[2] = y2;
-  p[3] = z1; // from the X rotation
-}
 
 void Dipole::BoostToQFM(bool boostback) {
   m_QFrame = m_bornmomenta[0] + m_bornmomenta[1];
@@ -572,7 +535,6 @@ EmissionResult Dipole::GenerateEmissions(ISR *isr, FSR *fsr,
     res.me_photons.push_back(Photon(g, this));
   }
   AddPhotonsToDipole(k);
-  SetMEPhotons(me_acc);
   Boost();
   if (!fsr->YFS_FORM()) { res.fail = EmissionResult::Failure::formfactor; return res; }
   fsr->HidePhotons();

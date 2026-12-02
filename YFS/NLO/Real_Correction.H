@@ -129,8 +129,6 @@ public:
   ComixAmplitudesShifts(const ATOOLS::Vec4D_Vector &p,
                         const PHASIC::Process_Base::Prop_Shifts &shifts);
 
-  //! Nominal weight of the last ComixAmplitudes() evaluation.
-  double m_lastcomix = 0.;
 
   /*!
     YFS order is m_flavs: the Born legs, then the photons. The process's legs

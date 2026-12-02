@@ -4,8 +4,6 @@
 #include "ATOOLS/Math/Vector.H"
 #include "ATOOLS/Math/Poincare.H"
 #include "ATOOLS/Math/MathTools.H"
-#include <string>
-#include <sstream>
 
 namespace YFS {
 
@@ -30,20 +28,17 @@ namespace YFS {
     ATOOLS::Vec4D m_frame;      //!< rest_of: the vector whose rest frame it is
     double      m_s = 0.;       //!< pair_rest: the pair's invariant mass^2
     bool        m_threshold_fallback = false;  //!< pair_rest: E = sqrt(s)/2 below threshold
-    std::string m_tag;          //!< for Describe()
 
-    static SoftRegion Lab(double emin, const std::string &tag = "P") {
-      SoftRegion r; r.m_kind = kind::lab; r.m_emin = emin; r.m_tag = tag; return r;
+    static SoftRegion Lab(double emin) {
+      SoftRegion r; r.m_kind = kind::lab; r.m_emin = emin; return r;
     }
-    static SoftRegion RestOf(const ATOOLS::Vec4D &V, double emin,
-                             const std::string &tag = "rest") {
+    static SoftRegion RestOf(const ATOOLS::Vec4D &V, double emin) {
       SoftRegion r; r.m_kind = kind::rest_of; r.m_frame = V; r.m_emin = emin;
-      r.m_tag = tag; return r;
+      return r;
     }
-    static SoftRegion PairRest(double s, double emin, bool threshold_fallback,
-                               const std::string &tag = "Q") {
+    static SoftRegion PairRest(double s, double emin, bool threshold_fallback) {
       SoftRegion r; r.m_kind = kind::pair_rest; r.m_s = s; r.m_emin = emin;
-      r.m_threshold_fallback = threshold_fallback; r.m_tag = tag; return r;
+      r.m_threshold_fallback = threshold_fallback; return r;
     }
 
     double Emin() const { return m_emin; }
@@ -71,29 +66,6 @@ namespace YFS {
         E2 = (m_s + m2*m2 - m1*m1)/(2.*sqrt(m_s));
         return;
       }
-    }
-
-    //! a photon's energy in the region's frame (the ledger check)
-    double PhotonEnergy(const ATOOLS::Vec4D &k) const {
-      switch (m_kind) {
-      case kind::lab: return k[0];
-      case kind::rest_of: {
-        ATOOLS::Vec4D r(k);
-        if (m_frame.Abs2() > 0. && !ATOOLS::IsZero(m_frame.PSpat()/m_frame[0], 1e-14)) {
-          ATOOLS::Poincare rest(m_frame); rest.Boost(r);
-        }
-        return r[0];
-      }
-      case kind::pair_rest: return -1.;   // no vector: not checkable per photon
-      }
-      return -1.;
-    }
-
-    std::string Describe() const {
-      std::ostringstream o;
-      o<<m_tag<<(m_kind == kind::lab ? "-sphere" : m_kind == kind::rest_of ? "-rest-sphere"
-                 : "-pair-sphere")<<" Emin="<<m_emin;
-      return o.str();
     }
   };
 

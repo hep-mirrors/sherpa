@@ -352,7 +352,6 @@ namespace YFS {
         // The beam that carries a PDF in electron-ion running, -1 without one.
         // QED is then on the lepton line only.
         void SetHadronBeam(int beam);
-        inline int  HadronBeam() const { return m_hadronbeam; }
         inline bool LeptonHadron() const { return m_hadronbeam >= 0; }
         /*!
           MC@NLO with lepton-line QED: hand over the lepton-line Born process

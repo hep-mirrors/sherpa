@@ -75,7 +75,6 @@ public:
   inline ATOOLS::Vec4D_Vector GetPhotons() { return m_photons; }
   inline double  GetN() { return m_n; }
   inline void  SetV(double v) { m_v = v; }
-  inline int  GetCut() { return m_cut; }
 
 
 };

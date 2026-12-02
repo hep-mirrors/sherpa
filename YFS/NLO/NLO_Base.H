@@ -671,8 +671,6 @@ public:
   inline const YFS::Photonic_Factors &Beta02Factors() const { return m_b02; }
   inline const YFS::Beta02_Config &Beta02Acraic() const { return m_b02acraic; }
   inline const YFS::Beta02_Config &Beta02Nlo()  const { return m_b02nlo; }
-  //! ACRAIC with an external virtual: the real delta^(2) of delta = v1/2
-  double Beta02External() const;
   //! YFS.NLO, relative to the Born: (1 + v1/2 + d2)^2 - 1 - v1 with
   //! d2 = delta^(2) of delta = v1/2 (the squared-level |1 + delta + d2|^2)
   double Beta02SquaredLevel() const;

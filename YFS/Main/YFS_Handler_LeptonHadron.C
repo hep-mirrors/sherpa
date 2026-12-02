@@ -216,7 +216,7 @@ bool YFS_Handler::MakeLeptonHadronPhotons(const Vec4D_Vector &p)
   // Y: soft real below Emin in the P^ frame, the frame shift of the FSR
   // set's region, and the spacelike virtual (KKMC's TBvirt)
   p_yfsFormFact->SetCharge(1.);
-  const double Breal(p_yfsFormFact->BVR_full(SoftRegion::RestOf(Phat, m_lh.emin, "P^"),
+  const double Breal(p_yfsFormFact->BVR_full(SoftRegion::RestOf(Phat, m_lh.emin),
                                              pe, rf.pout, pe.Mass(), rf.pout.Mass(),
                                              m_photonMass, 0));
   const double Bvirt(p_yfsFormFact->BVirtT(pe, rf.pout));

@@ -36,8 +36,6 @@ VirtualVirtual::VirtualVirtual(const PHASIC::Process_Info& pi)
           loop_pi.m_fi.GetExternal(),
           loop_pi.m_maxcpl);
 
-    double sym  = ATOOLS::Flavour::FSSymmetryFactor(args.m_outflavs);
-    sym *= ATOOLS::Flavour::ISSymmetryFactor(args.m_inflavs);
     p_loop_me->SetCouplings(m_cpls);
     m_factor = p_loop_me->AlphaQED()/2.0/M_PI;
   }
