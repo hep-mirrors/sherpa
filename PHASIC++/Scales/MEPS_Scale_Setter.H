@@ -30,7 +30,7 @@ namespace PHASIC {
     int    m_cmode, m_nmin;
     int    m_rproc, m_sproc, m_rsproc, m_vproc, m_nproc;
 
-    static int s_nfgsplit, s_allowuo, s_nlocpl;
+    static int s_nfgsplit, s_allowuo, s_nlocpl, s_ccfmkfac;
 
     int Select(const PDF::ClusterInfo_Vector &ccs,
 	       const Int_Vector &on,const int mode=0) const;

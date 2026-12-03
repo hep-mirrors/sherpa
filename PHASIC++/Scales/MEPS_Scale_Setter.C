@@ -42,6 +42,7 @@ PrintInfo(std::ostream &str,const size_t width) const
 int MEPS_Scale_Setter::s_nfgsplit(-1);
 int MEPS_Scale_Setter::s_allowuo(0);
 int MEPS_Scale_Setter::s_nlocpl(-1);
+int MEPS_Scale_Setter::s_ccfmkfac(0);
 
 MEPS_Scale_Setter::MEPS_Scale_Setter
 (const Scale_Setter_Arguments &args,const int mode):
@@ -58,11 +59,12 @@ MEPS_Scale_Setter::MEPS_Scale_Setter
     s_csmode=s["MEPS_COLORSET_MODE"].GetScalarWithOtherDefault<int>(0);
     s_core=s["CORE_SCALE"].GetScalarWithOtherDefault<std::string>("Default");
     s_allowuo=s["ALLOW_SCALE_UNORDERING"].GetScalarWithOtherDefault<int>(1);
+    s_ccfmkfac=s["USE_CCFM_KFAC"].GetScalarWithOtherDefault<int>(1);
     s_uoscale=s["UNORDERED_SCALE"].GetScalarWithOtherDefault<std::string>("None");
     s_nfgsplit=Settings::GetMainSettings()["DIPOLES"]["NF_GSPLIT"].Get<int>();
     s_kfac = Settings::GetMainSettings()["SHOWER"]["KFACTOR_SCHEME"].Get<int>();
   }
-  if (s_allowuo) m_reqkfac="CCFM";
+  if (s_ccfmkfac && s_allowuo) m_reqkfac="CCFM";
   m_scale.resize(2*stp::size);
   std::string tag(args.m_scale), core(s_core), uoscale(s_uoscale);
   m_nproc=!(p_proc->Info().m_fi.NLOType()==nlo_type::lo);
