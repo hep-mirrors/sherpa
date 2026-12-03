@@ -49,12 +49,10 @@ namespace METOOLS
     ATOOLS::Vec4D m_beta;
     double m_M2;
     bool m_anti, m_out;
-    //typedef std::vector<Polarization_Spinor> SpinorBasis;
 
     void Init(ATOOLS::Vec4D p, ATOOLS::Vec4D ref_mom); //default vector prüfen
     void FillComponents();   // schreibt m_u[0..3] aus m_p, m_ref, m_M2, m_hel
-    //void FillComponentsTriad();
-    
+
     SpinorType SP(const ATOOLS::Vec4D &p, int h) const;
  
   public:
@@ -65,7 +63,6 @@ namespace METOOLS
     Polarization_Spinor(ATOOLS::Vec4D p, double M2, int h, ATOOLS::Vec4D ref_mom=ATOOLS::Vec4D(1.0,SQRT_05,SQRT_05,0.0), bool anti=false, bool out=false);
     void Test(ATOOLS::Vec4D p=ATOOLS::Vec4D(3.0399e+00, 1.7523e+00,-1.4883e-01, 3.1938e-01));
 
-    //static bool s_triad;
     int Hel() const {return m_hel; }
     void BoostBack(const ATOOLS::Vec4D& beta);
 
@@ -74,7 +71,6 @@ namespace METOOLS
 
     const ATOOLS::Vec4D& Momentum() const { return m_p; }
     double Mass2() const { return m_M2; }
-    //std::vector<std::vector<Complex>> BasisTrafo_Spinor(const SpinorBasis& old_basis, bool pol_checks=0) const;
     
   };
 
@@ -92,24 +88,22 @@ public:
     static Polarization_Spinor_Basis HelicityBasis(const ATOOLS::Vec4D& p_frame, double M2,
                                                int masssign, bool anti, bool out);
     void ApplyRigidityPhase(const ATOOLS::Vec4D& p_frame);
-
-    std::vector<std::vector<Complex>> BasisTrafoTensor(const Polarization_Spinor_Basis& old, bool chk) const;
-
+    
     // Konstruktor ohne expliziten Referenzimpuls
     Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,double M2,bool anti = false,bool out = false);
-
     // Konstruktor mit explizitem Referenzimpuls
     Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,double M2,const ATOOLS::Vec4D& ref_mom,bool anti = false,bool out = false);
 
     size_t size() const { return m_s.size(); }
 
     Polarization_Spinor& operator[](size_t i) { return m_s[i]; }
-
     const Polarization_Spinor& operator[](size_t i) const {return m_s[i]; }
     void BoostBack(const ATOOLS::Vec4D& beta);
     // Selbsttest: Starrheit der Basis unter Drehung um die z-Achse
-    static void SelfTestRigidity(const ATOOLS::Vec4D& p, double M2, bool anti);
+    //static void SelfTestRigidity(const ATOOLS::Vec4D& p, double M2, bool anti);
 
+    // maybe I can put these together
+    //std::vector<std::vector<Complex>> BasisTrafoTensor(const Polarization_Spinor_Basis& old, bool chk) const;
     std::vector<std::vector<Complex>> BasisTrafo(const Polarization_Spinor_Basis& old_basis,bool pol_checks = false) const;
 
 };

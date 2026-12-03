@@ -58,7 +58,7 @@ public:
 Hard_Decay_Handler::Hard_Decay_Handler() :
   p_newsublist(NULL), m_resultdir(""), m_offshell(""),
   m_decay_tau(false), m_set_widths(false),
-  m_br_weights(true), m_usemass(true), m_min_prop_width(0.0), m_apply_decay(false)
+  m_br_weights(true), m_usemass(true), m_min_prop_width(0.0), m_apply_decay(true)
 {
   auto& s = Settings::GetMainSettings();
   auto ds = s["HARD_DECAYS"];

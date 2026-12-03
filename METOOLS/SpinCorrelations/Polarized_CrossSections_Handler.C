@@ -41,7 +41,8 @@ void Polarized_CrossSections_Handler::InitPolSettings() {
   m_refsystem = pol["Reference_System"].SetDefault(std::vector<std::string>(1, "Lab"))
     .GetVector<std::string>();
   m_trans_mode = pol["Transverse_Weights_Mode"].SetDefault("1").Get<int>();
-
+  m_apply_decays = pol["Apply_Decay"].SetDefault("true").Get<bool>();
+  std::cout << "DEBUG Apply_Decay = " << m_apply_decays << std::endl;
   // read in specified desired custom weights:
   // maximum number of custom weights is 12 (Weight0-Weight10 + Weight)
   // but can be increased by Number_Of_Custom_Weights setting in YAML-File
@@ -136,7 +137,7 @@ const{
       beta = Beta(signalblob, prod_amps, current_refsystem);
     }
     polweights.push_back(Calculation(signalblob, prod_amps, decay_matrices, default_polarization_vectors,
-                                     default_spinors, beta, current_refsystem, apply_decays));
+                                     default_spinors, beta, current_refsystem, m_apply_decays));
   }
   return polweights;
 }
@@ -249,12 +250,17 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
                                                              std::map<int, METOOLS::Polarization_Vector>& default_polarization_vectors,
                                                              //std::map<int, METOOLS::Polarization_Spinor_Basis>& default_spinors,
                                                              SpinorMap& default_spinors,
-                                                             ATOOLS::Vec4D beta, std::string refsystem, bool apply_decays) const {
+                                                             ATOOLS::Vec4D beta, std::string refsystem, bool m_apply_decays) const {
 
   //apply_decays = true; //TODO: has to be changed by a proper flag? or in case of keyword in the runcard set it to false
   // maybe change the name, because its better to copy the production matrix at a point and leave the rest as it is
   METOOLS::Amplitude2_Tensor* pol_amps = new METOOLS::Amplitude2_Tensor(*prod_amps);
   std::vector<METOOLS::Decay_Matrix> trafo_decay_matrices = std::vector<METOOLS::Decay_Matrix>();
+  bool apply_decays = m_apply_decays;
+  if (!apply_decays) {
+    std::cout << "Decay_Matrix is not multiplied" << std::endl;
+    apply_decays = false;  // hier redundant
+  }
   
   ATOOLS::Vec4D new_ref_mom(m_new_refmom);
   bool require_trafo = false;
@@ -268,7 +274,6 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
     std::vector<std::vector<std::vector<Complex>>> coeff_vec;
     std::vector<std::vector<std::vector<Complex>>> conj_coeff_vec;
 
-    //std::vector<SpinorChk> chk;
     do {
       if (tmp_amps->SpinDegreesofFreedom() != 3 && tmp_amps->SpinDegreesofFreedom() != 1
       && !(tmp_amps->CurrentParticle().Flav().IsFermion() && (refsystem == "Lab" || refsystem == "COM" )))
@@ -313,9 +318,12 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
                                                  METOOLS::Polarization_Vector(mom, m_old_refmom));
         }
       }
-      //hier werden default_spinors befüllt
+      // filling default spinors - currently done with method Polarisation_Spinor_Basis::FromComix
+      // which fills the vector of spinors with CSpinors like its done in Comix thus they should be the same 
+      // as used in comix for the matrix element calculation
       if (spin == 0.5) {
-        apply_decays = false; // sollte auch für vektorbosonen möglich sein, damit ich mir auch qutrit/qutrit anschauen könnte
+         std::cout << "befülle default spinors" << std::endl;
+        //apply_decays = false; // sollte auch für vektorbosonen möglich sein, damit ich mir auch qutrit/qutrit anschauen könnte
         const int number = tmp_amps->CurrentParticle().Number();
         const ATOOLS::Flavour fl = tmp_amps->CurrentParticle().Flav(); 
 
@@ -375,15 +383,16 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         // building new spinors with reference momentum
          // mom liegt hier schon im Referenzsystem F
          // only need ref_mom for custom spinbasis
+          std::cout << "erstelle neues spinor paar" << std::endl;
         METOOLS::Polarization_Spinor_Basis new_spinor_pair = m_helicitybasis
             ? METOOLS::Polarization_Spinor_Basis::HelicityBasis(mom, M2, ms, anti, out)
             : METOOLS::Polarization_Spinor_Basis(mom, M2, new_ref_mom, anti, out);
-    
+         std::cout << "vor boostback" << std::endl;
         if (beta != ATOOLS::Vec4D(0.0, 0.0, 0.0, 0.0)) {
           new_spinor_pair.BoostBack(beta);
           momboost.BoostBack(mom);    
         }
-
+         std::cout << "nach boostback" << std::endl;
         auto it = default_spinors.find(number);
 
         if (it == default_spinors.end()) {
@@ -391,8 +400,9 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
           "default_spinors: no basis found for particle number");
         }
         // basis transformation
-        coeff_in = new_spinor_pair.BasisTrafoTensor(it->second, m_pol_checks);
-        
+         std::cout << "vor trafo" << std::endl;
+        coeff_in = new_spinor_pair.BasisTrafo(it->second, m_pol_checks);
+         std::cout << "nach trafo" << std::endl;
         const auto& old_basis = default_spinors.at(number);
           
         /*if (m_pol_checks) {
@@ -481,8 +491,9 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
       }
 
   // change the flag and do it properly, introduce a flag in the runcard
-  if (apply_decays && !decay_matrices.empty()) {
+  if (m_apply_decays && !decay_matrices.empty()) {
   for (const auto & current_trafo_decay_matrix : trafo_decay_matrices) {
+    std::cout << "Decay_Matrix is applied" << std::endl;
     METOOLS::Decay_Matrix* pointer_to_Decay_Matrix = new METOOLS::Decay_Matrix(current_trafo_decay_matrix);
     pol_amps->Multiply(pointer_to_Decay_Matrix);
     delete pointer_to_Decay_Matrix;
@@ -492,7 +503,7 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
   // Labeling the polarized matrix elements and storing results in p_polweights
   PolWeights_Map* polWeightMap = new METOOLS::PolWeights_Map(pol_amps, m_trans_mode, m_customweights,
                                                              m_singlepol_channel, m_pol_checks && apply_decays);
-  //bool m_pol_checks=true;
+  //bool m_pol_checks=true; sollte nicht von apply_decay abhängen
   if (m_pol_checks && apply_decays) Tests((*signalblob)["ATensor"]->Get<METOOLS::Amplitude2_Tensor*>(), pol_amps);
   delete pol_amps;
   return polWeightMap;

@@ -33,7 +33,7 @@ namespace METOOLS {
     ATOOLS::Vec4D m_new_refmom;
     bool m_helicitybasis;
     bool m_pol_checks;
-    bool apply_decays =true;
+    bool m_apply_decays;
 
     void InitPolSettings();
     void InitRefMoms();
@@ -45,7 +45,7 @@ namespace METOOLS {
                                          //std::map<int, METOOLS::Polarization_Spinor_Basis>& default_spinors, 
                                          SpinorMap& default_spinors,
                                          ATOOLS::Vec4D beta,
-                                         std::string refsystem, bool apply_decays) const;
+                                         std::string refsystem, bool m_apply_decays) const;
     void Tests(const METOOLS::Amplitude2_Tensor* amps, const METOOLS::Amplitude2_Tensor* trafo_pol_amps) const;
 
   public:
@@ -129,6 +129,12 @@ namespace METOOLS {
   \var Polarized_CrossSections_Handler::m_pol_checks
   \brief Boolean specifies whether polarization consistency checks should be done (especially unpol=polsum+int and
    checks whether transformation works properly and is unitary)
+  */
+  /*!
+  \var Polarized_CrossSections_Handler::m_apply_decays
+  \brief Boolean that specifies whether the decay matrix is multiplied in the end or not. Hence if it is set to false 
+  in the RunCard ("Apply_Decay") the polarization weights given back by sherpa are production matrix only, this is 
+  especially important for polarized crosssections with fermions and study of spincorrelation.
   */
   /*!
   \fn Polarized_CrossSections_Handler::Polarized_CrossSections_Handler()
