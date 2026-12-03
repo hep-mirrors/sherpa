@@ -1372,33 +1372,35 @@ std::string Matrix_Element_Handler::MakeOrderString(Scoped_Settings&& s) const
 std::string Matrix_Element_Handler::MakeNLOOrderString(Scoped_Settings&& s) const
 {
   auto orderkeys = s.GetKeys();
-  int items(s.GetItemsCount()); // 0 if NLO orders input as single list
-  std::vector<std::vector<std::string>> ordervalues(items?items:1, std::vector<std::string>(orderkeys.size(),"-1"));
+  auto items(s.GetItems()); // 0 if NLO orders input as single list
+  std::vector<std::vector<std::string>> ordervalues(items.size()?items.size():1, std::vector<std::string>(orderkeys.size(),"0"));
   for (auto orderkey : orderkeys) {
-    int itemnum(0);
-    if (items) for (auto s_item : s.GetItems()) {
-      const auto order = s_item[orderkey]
-        .SetDefault("-1")
-        .SetReplacementList(String_Map{{"Any", "-1"}})
-        .Get<std::string>();
-      const auto orderidx = p_model->IndexOfOrderKey(orderkey);
-      
-      if (itemnum + 1 > ordervalues.size()) ordervalues.resize(itemnum + 1, std::vector<std::string>(orderkeys.size(),"-1"));
-      if (orderidx + 1 > ordervalues[itemnum].size()) ordervalues[itemnum].resize(orderidx + 1, "-1");
-      ordervalues[itemnum][orderidx] = order;
-      itemnum++;
+    if (items.size()) {
+      // multiple sets of NLO orders
+      for (size_t i(0); i<items.size(); ++i) {
+        const auto order = items[i][orderkey]
+          .SetDefault("0")
+          .SetReplacementList(String_Map{{"Any", "0"}})
+          .Get<std::string>();
+        const auto orderidx = p_model->IndexOfOrderKey(orderkey);
+        
+        if (i + 1 > ordervalues.size()) ordervalues.resize(i + 1, std::vector<std::string>(orderkeys.size(),"0"));
+        if (orderidx + 1 > ordervalues[i].size()) ordervalues[i].resize(orderidx + 1, "0");
+        ordervalues[i][orderidx] = order;
+      }
     }
     else {
+      // one set of NLO orders
       const auto order = s[orderkey]
-        .SetDefault("-1")
-        .SetReplacementList(String_Map{{"Any", "-1"}})
+        .SetDefault("0")
+        .SetReplacementList(String_Map{{"Any", "0"}})
         .Get<std::string>();
       const auto orderidx = p_model->IndexOfOrderKey(orderkey);
-      if (orderidx + 1 > ordervalues[0].size()) ordervalues[0].resize(orderidx + 1, "-1");
+      if (orderidx + 1 > ordervalues[0].size()) ordervalues[0].resize(orderidx + 1, "0");
       ordervalues[0][orderidx]=order;
     }
   }
-  std::vector<std::string> orderstrings(ordervalues.size(),"-1");
+  std::vector<std::string> orderstrings(ordervalues.size(),"0");
   for (int i(0); i<ordervalues.size(); i++) {
     // add separator between each set of orders
     if (i < ordervalues.size()-1) ordervalues[i].push_back(";");

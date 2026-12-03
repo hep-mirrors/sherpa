@@ -121,10 +121,15 @@ std::vector<std::string> Yaml_Reader::GetKeys(const Settings_Keys& scopekeys)
   const auto node = NodeForKeys(scopekeys);
   if (node.IsNull())
     return keys;
-  assert(node.IsMap());
-  for (const auto& subnode : node) {
-    if (!subnode && subnode.first) keys.push_back(subnode.first.as<std::string>());
-    else { // if input is list of lists, need to break down subnodes further
+  if (node.IsMap()) {
+    for (const auto& subnode : node) {
+      keys.push_back(subnode.first.as<std::string>());
+    }
+  }
+  else {
+    // allow list of mappings
+    for (const auto& subnode : node) {
+      assert(subnode.IsMap());
       for (const auto& subsubnode : subnode) {
         std::string keystring(subsubnode.first.as<std::string>());
         if (std::find(keys.begin(), keys.end(), keystring)==keys.end()) keys.push_back(keystring);

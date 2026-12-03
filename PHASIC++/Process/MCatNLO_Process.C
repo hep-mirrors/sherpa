@@ -102,7 +102,7 @@ void MCatNLO_Process::Init(const Process_Info &pi,
   for (size_t i(0);i<pi.m_fi.m_nlocpl.size();++i) {
     if      (pi.m_fi.m_nlocpl[i][0]==1. && pi.m_fi.m_nlocpl[i][1]==0.) m_qcd=true;
     else if (pi.m_fi.m_nlocpl[i][0]==0. && pi.m_fi.m_nlocpl[i][1]==1.) m_ew=true;
-    else msg_Error() << "Ignoring invalid NLO order " << m_pinfo.m_fi.m_nlocpl[i] << '\n';
+    else msg_Error() << "Ignoring invalid NLO order " << pi.m_fi.m_nlocpl[i] << '\n';
   }
   if (!m_qcd && !m_ew) THROW(fatal_error, "No valid NLO orders found");
   if (p_read && m_ew) THROW(not_implemented, "HDF5 readin is only available for MC@NLO QCD");
