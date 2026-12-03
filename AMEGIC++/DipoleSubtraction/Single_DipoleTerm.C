@@ -134,10 +134,7 @@ Single_DipoleTerm::Single_DipoleTerm(const Process_Info &pinfo,
                                                    p_int->ISR(),
                                                    p_int->YFS(),
                                                    m_stype);
-    // The MHV dipole amplitudes insert the QCD colour correlator between
-    // emitter and spectator. A QED dipole needs the plain Born instead,
-    // which Single_LOProcess provides.
-    else if (!(m_stype&sbt::qed) && CF.MHVCalculable(lopi))
+    else if (CF.MHVCalculable(lopi))
       p_LO_process = new Single_LOProcess_MHV(lopi,
                                               p_int->Beam(),
                                               p_int->ISR(),

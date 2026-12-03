@@ -158,7 +158,6 @@ int Single_LOProcess_MHV::InitAmplitude(Amegic_Model * model,Topology* top,
 					std::vector<ATOOLS::Vec4D>* epol,std::vector<double> * pfactors)
 {
   m_type = 11;
-  if (m_stype&sbt::qed) THROW(fatal_error,"MHV cannot cope with EW.");
   if (!model->p_model->CheckFlavours(m_nin,m_nout,&m_flavs.front())) return 0;
   model->p_model->GetCouplings(m_cpls);
   
@@ -190,6 +189,7 @@ int Single_LOProcess_MHV::InitAmplitude(Amegic_Model * model,Topology* top,
   if (cnt!=11) THROW(critical_error,"misstaged process "+m_name);
   m_emitgluon = m_flavs[m_emit].IsGluon();
   m_name+= "_S"+ToString((int)m_emit)+"_"+ToString((int)m_spect);
+  if (m_stype==sbt::qed) m_name+="_"+ToString(m_stype);
 
   if (m_flavs[m_emit].IsGluon()) {
     p_pl[m_emit]=Pol_Info();
@@ -217,7 +217,12 @@ int Single_LOProcess_MHV::InitAmplitude(Amegic_Model * model,Topology* top,
   int *plist = new int[m_nin+m_nout];
   for (size_t i=0;i<m_nin;i++) plist[i]=fl[i];
   for (size_t i=m_nin;i<m_nin+m_nout;i++) plist[i]=-fl[i];
-  p_MHVamp = FullAmplitude_MHV_Handler(model->p_model,&m_cpls,m_nin+m_nout,plist,p_momlist,m_ownamps,m_emit,m_spect); 
+  // A QCD dipole needs the colour-correlated Born <B|T_emit.T_spect|B>, a QED
+  // dipole the plain Born (the dipole applies the charge factor itself).
+  if (m_stype==sbt::qed)
+    p_MHVamp = FullAmplitude_MHV_Handler(model->p_model,&m_cpls,m_nin+m_nout,plist,p_momlist,m_ownamps);
+  else
+    p_MHVamp = FullAmplitude_MHV_Handler(model->p_model,&m_cpls,m_nin+m_nout,plist,p_momlist,m_ownamps,m_emit,m_spect);
 
   delete [] plist;
   //////////////////////////////////////////////
@@ -242,7 +247,7 @@ int Single_LOProcess_MHV::InitAmplitude(Amegic_Model * model,Topology* top,
     if (m_allowmap && FlavCompare(links[j]) && p_ampl->CompareAmplitudes(links[j]->GetAmplitudeHandler(),m_sfactor,cplmap)) {
       if (p_hel->Compare(links[j]->GetHelicity(),m_nin+m_nout)) {
 	Single_LOProcess_MHV *pp=dynamic_cast<Single_LOProcess_MHV*>(links[j]);
-	if (m_emit!=pp->m_emit || m_spect!=pp->m_spect ||
+	if (m_stype!=pp->m_stype || m_emit!=pp->m_emit || m_spect!=pp->m_spect ||
 	    p_sub->m_ijt!=pp->p_sub->m_ijt || p_sub->m_kt!=pp->p_sub->m_kt ||
 	    p_sub->m_i!=pp->p_sub->m_i || p_sub->m_j!=pp->p_sub->m_j || p_sub->m_k!=pp->p_sub->m_k) continue;
 	m_sfactor = sqr(m_sfactor);

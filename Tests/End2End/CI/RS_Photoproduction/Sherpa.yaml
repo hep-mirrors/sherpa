@@ -1,11 +1,11 @@
 # Real-subtracted (RS) part of direct photoproduction of jets in the gamma g ->
 # u ub channel. Its real emission gamma g -> u ub g has an initial-state
 # gamma -> q qbar QED dipole, whose reduced Born (qbar g -> qbar g) is a pure QCD
-# process. AMEGIC must evaluate that Born without the colour insertion of its QCD
-# dipoles; it used to take it from its MHV amplitudes, which insert one. The run
-# is made once with AMEGIC and once with Comix (ME_GENERATORS on the command
-# line), and the two cross sections must agree, see compare.sh. AMEGIC's MHV
-# amplitudes stay enabled, since only they showed the problem.
+# process. AMEGIC takes it from its MHV amplitudes and must evaluate it without
+# the colour insertion of its QCD dipoles; it used to insert one. The run is
+# made once with AMEGIC and once with Comix (ME_GENERATORS on the command line),
+# and the two cross sections must agree, see compare.sh. AMEGIC's MHV amplitudes
+# stay enabled, since only they showed the problem.
 # The test also runs Comix with METS scales and the CS shower (command line),
 # once with SHOWER: {EW_MODE: true}. METS must cluster the real emission with
 # the gamma -> q qbar splitting even when the shower does not emit photons, so
