@@ -123,12 +123,13 @@ std::shared_ptr<Shower_Enhancement> Shower::EFacFunction(const std::string &sfk)
   return nullptr;
 }
 
-bool Shower::EvolveShower(Singlet * actual,const size_t &maxem,size_t &nem)
+bool Shower::EvolveShower(Singlet * actual,const size_t &maxem,size_t &nem,
+                         bool veto_extra_partons)
 {
   m_weightsmap.Clear();
   m_weightsmap["Sudakov"] = Weights {Variations_Type::qcd};
   m_weightsmap["QCUT"] = Weights {Variations_Type::qcut};
-  return EvolveSinglet(actual,maxem,nem);
+  return EvolveSinglet(actual,maxem,nem,veto_extra_partons);
 }
 
 double Shower::GetXBj(Parton *const p) const
@@ -438,7 +439,8 @@ void Shower::MakeTransition(Parton *split, const ATOOLS::Flavour &fla,
   spect->SetMomentum(pspect);
 }
 
-bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
+bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem,
+                           bool veto_extra_partons)
 {
   p_actual=act;
 
@@ -520,6 +522,10 @@ bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
       }
       return true;
     } else if (split->Transition() && m_flavC == (ATOOLS::Flavour)(kf_none)) {
+      if (veto_extra_partons) {
+        msg_Debugging()<<"CKKW veto of shower quarkonium transition\n";
+        return false;
+      }
       // Handles transitions
       const double tr_weight {split->Weight()};
       msg_IODebugging() << "Transition " << m_flavA << " -> " << m_flavB << "  ("
@@ -564,7 +570,7 @@ bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
 	p_actual->SetNSkip(p_actual->NSkip()-1);
 	continue;
       }
-      if (p_actual->JF() && p_actual->NMax() &&
+      if (!veto_extra_partons && p_actual->JF() && p_actual->NMax() &&
 	  (p_actual->GetSplit()==NULL ||
 	   (p_actual->GetSplit()->Stat()&part_status::code::decayed))) {
 	msg_Debugging()<<"Highest Multi -> Disable jet veto\n";
@@ -575,11 +581,31 @@ bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
 	  sing->SetJF(NULL);
 	}
       }
+      const auto qcd_parton = [](const Flavour &flav) {
+        return int(flav.IsQuark() || flav.IsGluon());
+      };
+      const bool adds_parton = veto_extra_partons &&
+        qcd_parton(m_flavC) +
+        (split->GetType() == pst::FS ? qcd_parton(m_flavB) - qcd_parton(m_flavA) : 0) > 0;
+      const auto quarkonium = [](const Flavour &flav) {
+        return flav.IsQuarkonia() || flav.IsOctetMeson();
+      };
+      const bool changes_quarkonium = veto_extra_partons &&
+        (quarkonium(m_flavC) ||
+         (m_flavA != m_flavB && (quarkonium(m_flavA) || quarkonium(m_flavB))));
       double jcv(0.0);
       int kstat(MakeKinematics(split,m_flavA,m_flavB,m_flavC,jcv,
 			       p_actual->NME()+nem>=m_maxpart));
       msg_Debugging()<<"stat = "<<kstat<<"\n";
       if (kstat<0) continue;
+      if (kstat>0 && changes_quarkonium) {
+        msg_Debugging()<<"CKKW veto of shower quarkonium splitting\n";
+        return false;
+      }
+      if (kstat>0 && adds_parton) {
+        msg_Debugging()<<"CKKW veto of extra shower parton\n";
+        return false;
+      }
       if (p_actual->NLO()&64) {
 	msg_Debugging()<<"UNLOPS veto\n";
 	p_actual->Reduce();

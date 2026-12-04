@@ -53,7 +53,7 @@ namespace CSSHOWER {
     double GetXBj(Parton *const p) const;
     int    SetXBj(Parton *const p) const;
     Parton *SelectSplitting(double &);
-    bool   EvolveSinglet(Singlet *,const size_t &,size_t &);
+    bool   EvolveSinglet(Singlet *,const size_t &,size_t &,bool);
     bool   PerformSplitting();
     bool   TrialEmission(double &,Parton *);
     int    RemnantTest(Parton *const p,const ATOOLS::Poincare_Sequence *lt);
@@ -72,7 +72,7 @@ namespace CSSHOWER {
   public:
     Shower(PDF::ISR_Handler *,const int qcd,const int qed, int type);
     ~Shower();
-    bool   EvolveShower(Singlet *,const size_t &,size_t &);
+    bool   EvolveShower(Singlet *,const size_t &,size_t &,bool veto_extra_partons=false);
     int    ReconstructDaughters(Singlet *const split,double &jcv,
 				Parton *const pi,Parton *const pj);
     double Reweight(ATOOLS::QCD_Variation_Params*, Parton& splitter,

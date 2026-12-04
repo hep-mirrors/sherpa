@@ -75,6 +75,7 @@ Sherpa Shower options
 .. index:: IS_AS_FAC
 .. index:: FS_AS_FAC
 .. index:: MAXEM
+.. index:: CKKW_VETO_EXTRA_PARTONS
 
 Sherpa's default shower module is based on :cite:`Schumann2007mg`.  A
 new ordering parameter for initial state splitters was introduced in
@@ -98,6 +99,16 @@ evolution at the Nth emission. Note that in this case not all of the
 Sudakov weights might be computed correctly. On the other hand, the
 use of CS Shower in the METS scale setter is not affected,
 cf. :ref:`SCALES`.
+
+For LO CKKW production with CSS, ``SHOWER: {CKKW_VETO_EXTRA_PARTONS: true}``
+rejects an event when the shower generates an additional outgoing QCD parton,
+including in the highest matrix-element multiplicity and below the merging
+cut. It also rejects shower splittings that emit a quarkonium or change a
+quarkonium flavour, and discrete gluon-to-octet transitions. Enabled
+quarkonium shower kernels contribute to the no-emission probability.
+The shower runs to its usual cutoffs on events with no vetoed branchings.
+The merging cut continues to separate the matrix-element multiplicities.
+The default is ``false``.
 
 The parton shower coupling scales, PDF scales and PDF themselves
 can be varied on-the-fly, along with the on-the-fly variations

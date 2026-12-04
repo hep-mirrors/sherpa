@@ -34,6 +34,8 @@ CS_Shower::CS_Shower(PDF::ISR_Handler* const _isr,
     (1,"The Catani-Seymour subtraction based shower is published under \\cite{Schumann:2007mg}.");
 
   m_maxem = pss["MAXEM"].Get<size_t>();
+  m_ckkw_veto_extra_partons = !type &&
+    pss["CKKW_VETO_EXTRA_PARTONS"].SetDefault(false).Get<bool>();
 
   SF_Lorentz::SetKappa(s["DIPOLES"]["KAPPA"].Get<double>());
 
@@ -67,6 +69,7 @@ CS_Shower::~CS_Shower()
 int CS_Shower::PerformShowers(const size_t &maxem,size_t &nem)
 {
   if (!p_shower || !m_on) return 1;
+  const bool veto_extra_partons = VetoExtraPartons(p_rampl);
   m_weightsmap.Clear();
   Singlet *ls(NULL);
   for (All_Singlets::const_iterator sit(m_allsinglets.begin());
@@ -105,7 +108,7 @@ int CS_Shower::PerformShowers(const size_t &maxem,size_t &nem)
         if (*it != d[0] && *it != d[1]) (*it)->SetStart(0.0);
     }
     size_t pem(nem);
-    if (!p_shower->EvolveShower(*sit, maxem, nem)) return 0;
+    if (!p_shower->EvolveShower(*sit, maxem, nem, veto_extra_partons)) return 0;
     m_weightsmap["Sudakov"] *= p_shower->WeightsMap().at("Sudakov");
     m_weightsmap["QCUT"] *= p_shower->WeightsMap().at("QCUT");
     m_allsinglets = *p_next;
@@ -177,6 +180,7 @@ bool CS_Shower::ExtractPartons(Blob_List *const blist) {
 
 void CS_Shower::CleanUp()
 {
+  p_rampl = nullptr;
   m_nem = 0;
   for (All_Singlets::const_iterator
 	 sit(m_allsinglets.begin());sit!=m_allsinglets.end();++sit) {
@@ -255,7 +259,8 @@ void CS_Shower::GetKT2Min(Cluster_Amplitude* const ampl, KT2X_Map& kt2xmap)
   for (; rampl->Next(); rampl = rampl->Next()) {
     if (!(rampl->Flag() & 1)) break;
   }
-  bool smin(rampl->Legs().size() - rampl->NIn() == campl->Leg(0)->NMax());
+  const bool smin = !VetoExtraPartons(ampl) &&
+    rampl->Legs().size() - rampl->NIn() == campl->Leg(0)->NMax();
   for (KT2X_Map::iterator kit(kt2xmap.begin()); kit != kt2xmap.end(); ++kit)
     if (aset.find(kit->first) == aset.end()) {
       if (smin) kit->second.first=ckt2min;
@@ -271,6 +276,13 @@ void CS_Shower::GetKT2Min(Cluster_Amplitude* const ampl, KT2X_Map& kt2xmap)
   msg_Debugging() << "}\n";
 }
 
+bool CS_Shower::VetoExtraPartons(const Cluster_Amplitude *ampl) const
+{
+  if (!m_ckkw_veto_extra_partons || !ampl || !ampl->JF<PHASIC::Jet_Finder>()) return false;
+  const auto *proc = ampl->Proc<PHASIC::Process_Base>();
+  return proc && proc->Info().m_ckkw && proc->Info().m_nlomode == nlo_mode::none;
+}
+
 bool CS_Shower::PrepareShower(Cluster_Amplitude* const ampl, const bool& soft)
 {
   return PrepareStandardShower(ampl);
@@ -282,6 +294,13 @@ bool CS_Shower::PrepareStandardShower(Cluster_Amplitude* const ampl)
   CleanUp();
   DEBUG_FUNC("");
   p_rampl = ampl;
+  if (msg_LevelIsDebugging() && ampl->Next() && VetoExtraPartons(ampl)) {
+    const auto *core = ampl->Last();
+    msg_Debugging()<<"CKKW reconstructed core:";
+    for (const auto *leg : core->Legs())
+      msg_Debugging()<<" "<<leg->Flav().Kfcode();
+    msg_Debugging()<<"\n";
+  }
   p_ms = ampl->MS();
   KT2X_Map kt2xmap;
   GetKT2Min(ampl, kt2xmap);

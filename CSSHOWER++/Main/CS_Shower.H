@@ -42,6 +42,7 @@ namespace CSSHOWER {
     int m_kmode, m_type, m_jetcrit;
     bool m_cluster_qed;
     bool m_respectq2;
+    bool m_ckkw_veto_extra_partons;
     size_t m_maxem, m_nem, m_recocheck;
 
     Shower          * p_shower;
@@ -51,7 +52,7 @@ namespace CSSHOWER {
 
     ATOOLS::Mass_Selector *p_ms;
 
-    ATOOLS::Cluster_Amplitude *p_rampl;
+    ATOOLS::Cluster_Amplitude *p_rampl{nullptr};
 
     void   GetKT2Min(ATOOLS::Cluster_Amplitude *const ampl,const size_t &id,
 		     KT2X_Map &kt2xmap,std::set<size_t> &aset);
@@ -68,6 +69,7 @@ namespace CSSHOWER {
 				const KT2X_Map &kt2xmap);
 
     bool PrepareStandardShower(ATOOLS::Cluster_Amplitude *const ampl);
+    bool VetoExtraPartons(const ATOOLS::Cluster_Amplitude *ampl) const;
     int  PerformShowers(const size_t &maxem,size_t &nem);
 
     double Qij2(const ATOOLS::Vec4D &pi,const ATOOLS::Vec4D &pj,
