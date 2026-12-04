@@ -1169,6 +1169,17 @@ bool XS_qg_q1S0_oct::SetColours(const Vec4D_Vector& mom)
   return true;
 }
 
+void XS_qg_q1S0_oct::FillCombinations(
+    std::set<std::pair<size_t,size_t>> &combinations,
+    std::map<size_t,Flavour_Vector> &flavours)
+{
+  const size_t initial = 1 << m_q;
+  const size_t recoil = 1 << (5 - Q.index);
+  combinations.insert({initial, recoil});
+  combinations.insert({recoil, initial});
+  flavours[initial | recoil] = {Flavour(kf_gluon)};
+}
+
 DECLARE_TREEME2_GETTER(EXTRAXS::XS_qqbar_g1S0_oct,"1XS_qqbar_g1S0_oct")
 Tree_ME2_Base *ATOOLS::Getter<PHASIC::Tree_ME2_Base,
 			      PHASIC::External_ME_Args,EXTRAXS::XS_qqbar_g1S0_oct>::
@@ -1256,6 +1267,19 @@ bool XS_gg_g1S0_oct::SetColours(const Vec4D_Vector& mom)
 {
   Quarkonium::ColourFlowSetter::gg_gOctet(Q.index, m_colours);
   return true;
+}
+
+void XS_gg_g1S0_oct::FillCombinations(
+    std::set<std::pair<size_t,size_t>> &combinations,
+    std::map<size_t,Flavour_Vector> &flavours)
+{
+  const size_t recoil = 1 << (5 - Q.index);
+  for (const size_t emitter : {size_t(1), size_t(2), size_t(1) << Q.index}) {
+    combinations.insert({emitter, recoil});
+    combinations.insert({recoil, emitter});
+    flavours[emitter | recoil] = {
+        Flavour(emitter < 4 ? kf_gluon : kf_1S0_c)};
+  }
 }
 
 //////////////////////////////////////////////////////////////////////////

@@ -244,6 +244,8 @@ namespace EXTRAXS {
         XS_qg_q1S0_oct(const PHASIC::External_ME_Args& args);
         double operator()(const ATOOLS::Vec4D_Vector& mom);
         bool SetColours(const ATOOLS::Vec4D_Vector& mom);
+        void FillCombinations(std::set<std::pair<size_t,size_t>> &combinations,
+                              std::map<size_t,ATOOLS::Flavour_Vector> &flavours) override;
   };
 
   class XS_qg_q3S1_oct : public ME2_Base {
@@ -353,6 +355,8 @@ namespace EXTRAXS {
         XS_gg_g1S0_oct(const PHASIC::External_ME_Args& args);
         double operator()(const ATOOLS::Vec4D_Vector& mom);
         bool SetColours(const ATOOLS::Vec4D_Vector& mom);
+        void FillCombinations(std::set<std::pair<size_t,size_t>> &combinations,
+                              std::map<size_t,ATOOLS::Flavour_Vector> &flavours) override;
   };
 
   class XS_gg_g3S1_oct : public ME2_Base {
