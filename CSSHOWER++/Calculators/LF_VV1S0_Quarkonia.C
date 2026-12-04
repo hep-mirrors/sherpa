@@ -432,11 +432,13 @@ double LF_VV1S0_Quarkonia_II::OverIntegrated(
   // Same per-colour-connection normalization as IF; do not count the
   // second incoming leg here. L, spin and evolution constants enter once.
   const double prefactor = VV1S0Prefactor(m_flavs[2]);
-  if (m_pdfproposal && Q2>0. && recoil<1.) {
+  if (Q2>0. && recoil<1.) {
     // At the exact massive II endpoint the final hard system and octet
     // are both at rest in their common centre-of-mass frame.
     m_zmax=std::min(m_zmax,recoil*Q2/sqr(sqrt(Q2)+m_flavs[2].Mass(true)));
     if (m_zmin>=m_zmax) return 0.;
+  }
+  if (m_pdfproposal && Q2>0. && recoil<1.) {
     const double old=p_sf->GetXPDF(m_pdfscale,xbj,m_flavs[1],m_beam);
     if (!(old>0. && PDFValueAllowedAsDenominator(old,xbj))) return 0.;
     const double integral=m_proposal.Prepare(m_zmin,m_zmax,xbj,recoil,
