@@ -253,7 +253,8 @@ void Color_Setter::SetColors(ATOOLS::Cluster_Amplitude *ampl)
     fl[i]=i<ampl->NIn()?l->Flav().Bar():l->Flav();
   }
   Flav_ME_Map::const_iterator xit(m_xsmap.find(fl));
-  if (xit==m_xsmap.end() && ampl->Legs().size()==4) {
+  const bool onium_born = fl.size()==3 && ampl->NIn()==2 && fl[2].IsQuarkonia();
+  if (xit==m_xsmap.end() && (fl.size()==4 || onium_born)) {
     Process_Info pi;
     pi.m_megenerator="Internal";
     pi.m_maxcpl[0]=pi.m_mincpl[0]=ampl->OrderQCD();

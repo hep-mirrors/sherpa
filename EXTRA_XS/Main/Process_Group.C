@@ -37,6 +37,7 @@ bool EXTRAXS::Process_Group::FillIntegrator
   msg_Out()<<METHOD<<" for "<<m_procs.size()<<" processes.\n";
   Multi_Channel *mc(psh->FSRIntegrator());
   mc->DropAllChannels();
+  if (m_nout==1) return false;
   size_t sintt(0);
   for (size_t i(0);i<m_procs.size();++i)
     if (m_procs[i]->Get<EXTRAXS::Single_Process>()->GetME()) 
