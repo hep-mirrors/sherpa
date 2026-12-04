@@ -460,10 +460,8 @@ bool Single_Real_Correction::SameCuts(const Vec4D_Vector &moms)
 {
   // The partner's last results can be reused only if the cuts of this
   // process, evaluated with its own flavours, accept the same real event
-  // and the same dipoles.
-  if (!m_no_tree &&
-      p_tree_process->Trigger(moms)!=(p_partner->m_realseltrig!=0))
-    return false;
+  // and the same dipoles. As in operator(), the real event comes last,
+  // such that the state of the selectors is that of the real event.
   if (m_cutfls.size()!=p_partner->m_subtermlist.size())
     THROW(fatal_error,"Internal error");
   for (size_t i=0;i<p_partner->m_subtermlist.size();++i) {
@@ -472,7 +470,8 @@ bool Single_Real_Correction::SameCuts(const Vec4D_Vector &moms)
 	dt->CutTrigger(Selector(),&m_cutfls[i].front())!=dt->SelectorTrigger())
       return false;
   }
-  return true;
+  return m_no_tree ||
+    p_tree_process->Trigger(moms)==(p_partner->m_realseltrig!=0);
 }
 
 double Single_Real_Correction::Partonic(const ATOOLS::Vec4D_Vector &moms,
@@ -571,7 +570,10 @@ double Single_Real_Correction::operator()(const ATOOLS::Vec4D_Vector &_mom,const
       alltrg|=m_subevtlist[i]->m_trig;
     }
     if (res && alltrg) {
+      p_tree_process->ScaleSetter()->SetSelector
+	(p_cutproc->p_tree_process->Selector());
       p_tree_process->ScaleSetter()->CalculateScale(_mom,m_cmode);
+      p_tree_process->ScaleSetter()->SetSelector(NULL);
       m_realevt.m_mu2[stp::fac]=p_tree_process->ScaleSetter()->Scale(stp::fac);
       m_realevt.m_mu2[stp::ren]=p_tree_process->ScaleSetter()->Scale(stp::ren);
       m_realevt.m_mu2[stp::res]=p_tree_process->ScaleSetter()->Scale(stp::res);

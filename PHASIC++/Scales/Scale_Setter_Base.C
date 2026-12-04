@@ -21,7 +21,7 @@ using namespace ATOOLS;
 
 Scale_Setter_Base::Scale_Setter_Base
 (const Scale_Setter_Arguments &args):
-  p_proc(args.p_proc),
+  p_proc(args.p_proc), p_sel(NULL),
   p_model(args.p_model), p_cpls(args.p_cpls), p_subs(NULL),
   m_scale(stp::size), m_coupling(args.m_coupling), m_reqkfac("None"),
   m_nin(args.m_nin), m_nout(args.m_nout),
@@ -52,6 +52,11 @@ Scale_Setter_Base::Scale_Setter_Base
 bool Scale_Setter_Base::Initialize()
 {
   return true;
+}
+
+Combined_Selector *Scale_Setter_Base::Selector() const
+{
+  return p_sel?p_sel:p_proc->Selector();
 }
 
 void Scale_Setter_Base::SetCouplings()

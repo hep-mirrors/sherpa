@@ -669,9 +669,12 @@ double Single_DipoleTerm::operator()(const ATOOLS::Vec4D * mom,
     double a=m_smth>0.0?p_dipole->KT2():p_dipole->LastAlpha();
     if (a<dabs(m_smth)) calc=m_subevt.p_real->m_trig;
   }
+  // the LO partner calculates the scales, with the selectors applied here
+  p_scale->SetSelector(p_cutsel?p_cutsel:p_LO_process->Selector());
   double M2 = calc ? p_LO_process->operator()
     (p_LO_labmom,p_LO_mom,p_dipole->GetFactors(),
      p_dipole->GetDiPolarizations(),mode) : 0.0;
+  p_scale->SetSelector(NULL);
 
   if (m_subevt.p_ampl) m_subevt.p_ampl->Delete();
   m_subevt.p_ampl=NULL;

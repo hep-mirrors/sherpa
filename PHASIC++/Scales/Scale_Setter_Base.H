@@ -14,6 +14,7 @@ namespace MODEL { class Model_Base; }
 namespace PHASIC {
 
   class Process_Base;
+  class Combined_Selector;
 
   struct Scale_Setter_Arguments {
     Process_Base *p_proc;
@@ -37,6 +38,8 @@ namespace PHASIC {
   protected:
 
     Process_Base *p_proc;
+    // selectors applied at the current point, see SetSelector
+    Combined_Selector *p_sel;
 
     MODEL::Model_Base   *p_model;
     MODEL::Coupling_Map *p_cpls;
@@ -93,6 +96,15 @@ namespace PHASIC {
     inline const std::vector<double> &FixedScales() const { return m_escale; }
 
     inline Process_Base *Process() const { return p_proc; }
+
+    // The selectors applied at the current point. Setters that read the
+    // state a selector computes in its Trigger, like the jet finder's Q_cut,
+    // must take it from these. By default they are those of the process of
+    // this setter. Who applies other selectors and then calculates scales
+    // with this setter, like a process mapped onto that process, passes
+    // them here before and NULL afterwards.
+    inline void SetSelector(Combined_Selector *const sel) { p_sel=sel; }
+    Combined_Selector *Selector() const;
 
     inline ATOOLS::ClusterAmplitude_Vector &Amplitudes() { return m_ampls; }
 

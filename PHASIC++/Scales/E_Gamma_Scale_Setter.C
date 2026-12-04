@@ -441,7 +441,7 @@ double E_Gamma_Scale_Setter::Calculate
   ampl->SetOrderQCD(p_proc->Caller()->MaxOrder(0));
   for (size_t i(1);i<p_proc->Caller()->MaxOrders().size();++i)
     ampl->SetOrderEW(ampl->OrderEW()+p_proc->Caller()->MaxOrder(i));
-  ampl->SetJF(p_proc->Selector()->GetSelector("Jetfinder"));
+  ampl->SetJF(Selector()->GetSelector("Jetfinder"));
   if (p_ci != nullptr) {
     Int_Vector ci(p_ci->I()), cj(p_ci->J());
     for (size_t i(0);i<m_p.size();++i) {
