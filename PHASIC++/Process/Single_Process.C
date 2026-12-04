@@ -544,6 +544,7 @@ Weights_Map Single_Process::Differential(const Vec4D_Vector& p,
   if (IsMapped()) {
     // NOTE: this needs to be reset before returning
     p_mapproc->SetCaller(this);
+    ScaleSetter(1)->SetSelector(Selector());
   }
 
   Scale_Setter_Base* scales {ScaleSetter(1)};
@@ -675,6 +676,7 @@ Weights_Map Single_Process::Differential(const Vec4D_Vector& p,
   if (IsMapped()) {
     // NOTE: here we reset the mapped process caller we have modified above
     p_mapproc->SetCaller(p_mapproc);
+    ScaleSetter(1)->SetSelector(NULL);
   }
 
   UpdateMEWeightInfo(scales);

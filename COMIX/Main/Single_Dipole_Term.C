@@ -77,7 +77,9 @@ double COMIX::Single_Dipole_Term::Partonic(const Vec4D_Vector &p,
   if (!p_bg->RSTrigger(Selector(),m_mcmode,
 		       p_proc->IsMapped()?p_proc->GetSubevtList():NULL))
     return m_lastxs=0.0;
+  sp->p_scale->SetSelector(Selector());
   sp->p_scale->CalculateScale(p);
+  sp->p_scale->SetSelector(NULL);
   if (m_mcmode==1) p_rsint->ColorIntegrator()->GeneratePoint();
   m_w=p_bg->KT2Trigger(p_sub,m_mcmode);
   if (m_w) sp->p_bg->Differential(p_sub);

@@ -160,7 +160,7 @@ double DYNNLO_KFactor::KFactor(QCD_Variation_Params* params, const int& mode)
     return 1.0;
   }
   QT_Selector *jf=(QT_Selector*)
-    p_proc->Selector()->GetSelector("NNLOqT_Selector");
+    p_proc->ScaleSetter()->Selector()->GetSelector("NNLOqT_Selector");
   if (jf==NULL) THROW(fatal_error,"Must use selector \"NNLOqT\"");
   const Vec4D_Vector &p(p_proc->Integrator()->Momenta());
   Vec4D hfs;
@@ -257,7 +257,7 @@ double DYNLO_KFactor::KFactor(QCD_Variation_Params* params, const int& mode)
     return params?1.0:weight;
   }
   QT_Selector *jf=(QT_Selector*)
-    p_proc->Selector()->GetSelector("NNLOqT_Selector");
+    p_proc->ScaleSetter()->Selector()->GetSelector("NNLOqT_Selector");
   if (jf==NULL) THROW(fatal_error,"Must use selector \"NNLOqT\"");
   const Vec4D_Vector &p(p_proc->Integrator()->Momenta());
   Cluster_Amplitude *ampl(NULL);

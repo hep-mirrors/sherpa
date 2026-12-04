@@ -219,7 +219,7 @@ double HNNLO_KFactor::KFactor(QCD_Variation_Params* params, const int& mode)
     return params?1.0:(1+2.0*corr1)*norm;
   }
   QT_Selector *jf=(QT_Selector*)
-    p_proc->Selector()->GetSelector("NNLOqT_Selector");
+    p_proc->ScaleSetter()->Selector()->GetSelector("NNLOqT_Selector");
   if (jf==NULL) THROW(fatal_error,"Must use selector \"NNLOqT\"");
   DEBUG_VAR(muf);
   DEBUG_VAR(Q);
@@ -445,7 +445,7 @@ double HNLO_KFactor::KFactor(QCD_Variation_Params* params, const int& mode)
   }
   DEBUG_FUNC(p_proc->Name());
   QT_Selector *jf=(QT_Selector*)
-    p_proc->Selector()->GetSelector("NNLOqT_Selector");
+    p_proc->ScaleSetter()->Selector()->GetSelector("NNLOqT_Selector");
   if (jf==NULL) THROW(fatal_error,"Must use selector \"NNLOqT\"");
   Cluster_Amplitude *ampl(NULL);
   if (sc->Amplitudes().size()) ampl=sc->Amplitudes().front();
