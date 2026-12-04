@@ -124,6 +124,22 @@ bool AMEGIC::Process_Base::FillIntegrator(Phase_Space_Handler *const psh)
   return false;
 }
 
+bool AMEGIC::Process_Base::FillIntegratorFromPartner
+(Phase_Space_Handler *const psh)
+{
+  // A mapped process integrated on its own, outside a group, has no channels
+  // of its own: it uses those of its partner. The partner is integrated
+  // first, which builds its channel library. Without channels no point passes
+  // the cuts, so stop if there are none (a 2->1 process needs none).
+  const std::list<std::string> *const names(Partner()->GetChannelLibNames());
+  if (names->empty() && NOut()>1)
+    THROW(fatal_error,"No integration channels from partner '"
+          +Partner()->Name()+"' of '"+Name()+"'");
+  *p_channellibnames=*names;
+  RequestVariables(psh);
+  return Process_Base::FillIntegrator(psh);
+}
+
 double AMEGIC::Process_Base::SymmetryFactors()
 {
   return 1./m_pinfo.m_fi.FSSymmetryFactor();

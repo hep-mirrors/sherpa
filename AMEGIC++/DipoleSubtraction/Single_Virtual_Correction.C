@@ -501,7 +501,7 @@ bool AMEGIC::Single_Virtual_Correction::NewLibs()
 bool AMEGIC::Single_Virtual_Correction::FillIntegrator
 (PHASIC::Phase_Space_Handler *const psh)
 {
-  if (p_partner!=this) return true;
+  if (p_partner!=this) return FillIntegratorFromPartner(psh);
   if (p_LO_process!=p_LO_process->Partner()) return 1;
   My_In_File::OpenDB(rpa->gen.Variable("SHERPA_CPP_PATH")+"/Process/Amegic/");
   if (!SetUpIntegrator()) THROW(fatal_error,"No integrator");
@@ -589,9 +589,10 @@ double Single_Virtual_Correction::Partonic(const Vec4D_Vector &moms,
   if (mode==1) THROW(fatal_error,"Invalid call");
   if (!Selector()->Result()) return m_lastxs = m_lastdxs = m_lastbxs = m_lastbxsvalue = 0.0;
   // The partner's last results belong to this phase-space point only if
-  // the partner passed its own cuts here.
-  return DSigma(moms,m_lookup && p_partner->Selector()->Result(),
-		varmode,mode);
+  // the partner was evaluated here, in the same group, and passed its own
+  // cuts.
+  return DSigma(moms,m_lookup && p_partner->LookUp() &&
+		p_partner->Selector()->Result(),varmode,mode);
 }
 
 double Single_Virtual_Correction::DSigma(const Vec4D_Vector &_moms,
@@ -633,7 +634,13 @@ double Single_Virtual_Correction::DSigma(const Vec4D_Vector &_moms,
     else {
       p_LO_process->Integrator()->SetMomenta(p_int->Momenta());
       if (!m_loopmapped) p_partner->SetCalcV(0);
+      // the partner dices the KP momentum fractions with the variables of
+      // this process's integrator, which differs from its own if this
+      // process is integrated on its own, outside the partner's group
+      Multi_Channel *const fsmc(p_partner->p_fsmc);
+      if (p_fsmc) p_partner->p_fsmc=p_fsmc;
       m_lastdxs = m_Norm*p_partner->operator()(_moms,varmode,mode)*m_sfactor;
+      p_partner->p_fsmc=fsmc;
       p_partner->SetCalcV(1);
       m_lastbxs = p_partner->m_lastbxs*m_sfactor;
       m_lastbxsvalue = p_partner->m_lastbxsvalue*m_sfactor;

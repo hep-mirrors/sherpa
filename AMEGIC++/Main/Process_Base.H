@@ -72,6 +72,8 @@ namespace AMEGIC {
     virtual bool IsFreeOfFourVertex(AMEGIC::Point * _p) { return 1; }
 
     bool FillIntegrator(PHASIC::Phase_Space_Handler *const psh);
+    // for a mapped process integrated on its own, outside a group
+    bool FillIntegratorFromPartner(PHASIC::Phase_Space_Handler *const psh);
 
     // inline functions
     inline std::list<std::string> *GetChannelLibNames() const 

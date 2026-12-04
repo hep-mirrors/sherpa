@@ -190,6 +190,38 @@ if (SHERPA_ENABLE_INTEGRATION_TESTS)
              )
   set_tests_properties( Main${test}part2 PROPERTIES DEPENDS "Main${test}mappingtruepart1;Main${test}mappingfalsepart1")
 
+  # Integrate Drell-Yan from d and from s quarks in separate process blocks,
+  # with and without AMEGIC's process mapping: the s processes are mapped onto
+  # the d ones but integrated on their own, outside a group (part4). A mapped
+  # process without phase-space channels never passes the cuts, hence the
+  # timeout.
+  set(card ${PROJECT_SOURCE_DIR}/Tests/End2End/CI/Mapped_Process_Blocks/Sherpa.yaml)
+  set(test test-Amegic-Mapped_Process_Blocks)
+  foreach(mapping 1 0)
+    set(dir ${CMAKE_CURRENT_BINARY_DIR}/${test}/mapping${mapping})
+    file(MAKE_DIRECTORY ${dir})
+    set(args "AMEGIC: {ALLOW_MAPPING: ${mapping}}")
+    add_test( NAME Main${test}mapping${mapping}part1 COMMAND Sherpa ${card} ${args}
+                                  WORKING_DIRECTORY ${dir}
+               )
+    add_test( NAME Main${test}mapping${mapping}part2 COMMAND ${makelibsscript}
+                                  WORKING_DIRECTORY ${dir}
+               )
+    add_test( NAME Main${test}mapping${mapping}part3 COMMAND Sherpa ${card} ${args} "LOG_FILE: run.log"
+                                  WORKING_DIRECTORY ${dir}
+               )
+    SET_TESTS_PROPERTIES( Main${test}mapping${mapping}part1 Main${test}mapping${mapping}part2 Main${test}mapping${mapping}part3
+                          PROPERTIES ENVIRONMENT "${STANDARDENVIRONMENT}")
+    set_tests_properties( Main${test}mapping${mapping}part2 PROPERTIES DEPENDS Main${test}mapping${mapping}part1)
+    set_tests_properties( Main${test}mapping${mapping}part3 PROPERTIES DEPENDS Main${test}mapping${mapping}part2
+                                                                       TIMEOUT 600)
+  endforeach()
+  add_test( NAME Main${test}part4 COMMAND sh ${PROJECT_SOURCE_DIR}/Tests/End2End/CI/KP_Photoproduction/compare.sh
+                                mapping1/run.log mapping0/run.log
+                                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}
+             )
+  set_tests_properties( Main${test}part4 PROPERTIES DEPENDS "Main${test}mapping1part3;Main${test}mapping0part3")
+
 
   set(test test-LO_Z)
   file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test})
