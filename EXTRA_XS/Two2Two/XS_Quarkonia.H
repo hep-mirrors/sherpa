@@ -187,6 +187,8 @@ namespace EXTRAXS {
         XS_gg_g1S0(const PHASIC::External_ME_Args& args);
         double operator()(const ATOOLS::Vec4D_Vector& mom);
         bool SetColours(const ATOOLS::Vec4D_Vector& mom);
+        void FillCombinations(std::set<std::pair<size_t,size_t>> &combinations,
+                              std::map<size_t,ATOOLS::Flavour_Vector> &flavours) override;
   };
 
   class XS_gg_g3S1 : public ME2_Base {

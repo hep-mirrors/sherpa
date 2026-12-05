@@ -596,6 +596,18 @@ bool XS_gg_g1S0::SetColours(const Vec4D_Vector& mom)
   return true;
 }
 
+void XS_gg_g1S0::FillCombinations(
+    std::set<std::pair<size_t,size_t>> &combinations,
+    std::map<size_t,Flavour_Vector> &flavours)
+{
+  const size_t recoil = 1 << (5 - Q.index);
+  for (const size_t emitter : {size_t(1), size_t(2)}) {
+    combinations.insert({emitter, recoil});
+    combinations.insert({recoil, emitter});
+    flavours[emitter | recoil] = {Flavour(kf_gluon)};
+  }
+}
+
 //////////////////////////////////////////////////////////////////////////
 //
 // Singlet production of 3S1 states (3S1 = 443, 553)
