@@ -26,10 +26,13 @@ namespace EXTRAXS {
       const double mass = m_octet ? 2.0 * Flavour(kf_c).Mass(true) : onium.Mass();
       const double alpha_s = MODEL::s_model->ScalarConstant("alpha_S");
       // Cho and Leibovich, hep-ph/9511315, Eq. (2.24), for the octet.
-      // The singlet coefficient follows from Petrelli et al., hep-ph/9707223,
-      // Eq. (251), with the flux and on-shell phase space stripped off.
+      // Petrelli et al., hep-ph/9707223, Eq. (251), uses the singlet
+      // LDME |R(0)|^2/(4*pi). Sherpa stores 9*|R(0)|^2/(2*pi),
+      // as used by the singlet 2 -> 2 processes and VV1S0 kernels.
+      // The octet LDME needs no conversion (Petrelli et al., Eq. (236)).
       const double coefficient = m_octet ? 5.0 / 192.0 : 1.0 / 12.0;
-      m_born = coefficient * sqr(4.0 * M_PI * alpha_s) * ldme / mass;
+      const double production_ldme = m_octet ? ldme : ldme / 18.0;
+      m_born = coefficient * sqr(4.0 * M_PI * alpha_s) * production_ldme / mass;
     }
 
     double operator()(const Vec4D_Vector &) override

@@ -175,26 +175,19 @@ namespace Quarkonium{
       double qqbar_g1S0(const double & s, const double & t, const double & u, const double & mass2){
           return 4./27./sqrt(mass2)*(sqr(s-mass2)-2.*t*u)/(s*sqr(s-mass2));
       }
-      double gg_g1S0(const double & s, const double & t, const double & u, const double & mass2){
-          double sM = s-mass2, sM2 = sqr(s-mass2);
-          double tM = t-mass2, tM2 = sqr(t-mass2);
-          double uM = u-mass2, uM2 = sqr(u-mass2);
-          double stu  = s*t*u, sum2 = sqr(s)+sqr(t)+sqr(u), mass4 = sqr(mass2);
-          double mix2 = sqr(s*t)+sqr(s*u)+sqr(t*u);           // dim = GeV^8
-          double fac  = 1./(stu*sM2*tM2*uM2);                 // dim = 1/GeV^18
-          double sbit = ( pow(s,4)*sM2 * (sM2+2.*mass4) -     // dim = GeV^16 
-              stu * (4./3.  * sum2 * sM*tM*uM +   // dim = GeV^6 * GeV^10
-              16./3. * mass2 * mix2 +    // dim = GeV^6 * GeV^10
-              28./3. * mass4 * stu) );     // dim = GeV^6 * GeV^10
-          double tbit = ( pow(t,4)*sM2 * (tM2+2.*mass4) -
-              stu * (4./3.  * sum2 * sM*tM*uM +
-              16./3. * mass2 * mix2 +
-              28./3. * mass4 * stu) );
-          double ubit = ( pow(u,4)*uM2 * (uM2+2.*mass4) -
-              stu * (4./3.  * sum2 * sM*tM*uM +
-              16./3. * mass2 * mix2 +
-              28./3. * mass4 * stu) );
-          return 1./8./sqrt(mass2)*fac*(sbit+tbit+ubit);
+      double gg_g1S0(const double &s, const double &t, const double &u,
+                     const double &mass2)
+      {
+        // Sum the helicities in Meijer, Smith and van Neerven,
+        // arXiv:0710.3090, Eqs. (7)-(8). Use the wave-function
+        // normalization of Baier and Rückl, Z. Phys. C 19 (1983) 251,
+        // Eq. (A13), as for the other singlet real-emission channels.
+        const double pair_sum = s*(t+u)+t*u;
+        const double shifted_product = (t+u)*(s+u)*(s+t);
+        const double helicity_sum = sqr(sqr(s))+sqr(sqr(t))+sqr(sqr(u))
+          + sqr(sqr(mass2));
+        return sqr(pair_sum/shifted_product)*helicity_sum
+          / (2.*sqrt(mass2)*s*t*u);
       }
       double gg_g3S1(const double & s, const double & t, const double & u, const double & mass2){
           double M2 = mass2, sM2 = sqr(s-M2), tM2 = sqr(t-M2),  uM2 = sqr(u-M2);
@@ -585,7 +578,7 @@ XS_gg_g1S0::XS_gg_g1S0(const External_ME_Args& args):
     m_colours[i][0] = m_colours[i][1] = 0;
   }
   m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
-  m_pref   = 4*sqr(4.*M_PI)*pow(m_alphaS,3)*Q.R02;
+  m_pref   = sqr(4.*M_PI)*pow(m_alphaS,3)*Q.R02;
 }
 
 double XS_gg_g1S0::operator()(const Vec4D_Vector& mom) 
