@@ -804,7 +804,7 @@ int Sudakov::Generate(Parton *split,Parton *spect,
           }
 
           const int beamIdx = p_spect->Beam();
-          const double pdf_scale = p_split->Momentum().PPerp2();
+          const double pdf_scale =  sqrt( sqr(tr_mass) + p_split->Momentum().PPerp2());
           const double num = transit->GetXPDF(pdf_scale,
                                             (1 + sqr(tr_mass) / tr_Q2) * eta ,
                                             spec_fl,
@@ -827,7 +827,7 @@ int Sudakov::Generate(Parton *split,Parton *spect,
         // Temporary hard/shower comparison: use the converting gluon's beam
         // pT, not the mass threshold that orders the transition. With Born
         // dijets and METS{H_T2/4}, this equals the hard-event mu_R^2.
-        const double coupling_scale = p_split->Momentum().PPerp2();
+        const double coupling_scale =   sqrt( sqr(tr_mass) + p_split->Momentum().PPerp2());
         if (IsBad(coupling_scale) || coupling_scale <= 0.) continue;
         const double alpha_s = (*MODEL::as)(coupling_scale);
         const double physical_arg = tr_phw * transit->SudArg() * alpha_s;
