@@ -382,6 +382,47 @@ The targeted numerical accuracy can be specified through
 have to be reduced if gauge tests fail for numerical reasons.  The
 default is ``1E-10``.
 
+.. _CHECK_MASS_SHELL:
+
+CHECK_MASS_SHELL
+================
+
+.. index:: CHECK_MASS_SHELL
+
+Sherpa checks that the final-state particles of each event are on their
+mass shell.  A final-state particle fails the check if
+
+* its momentum is not finite;
+
+* it is spacelike, :math:`p^2 < -\epsilon`;
+
+* its width is negligible and :math:`p^2` is neither at its hadron nor
+  at its pole mass squared.  :math:`p^2 = 0` is accepted for particles
+  that are massless in the matrix element or the parton shower, e.g.
+  the scattered lepton in DIS or light quarks in parton-level runs.
+
+The tolerance :math:`\epsilon = 10^{-11}\,E^2 + 10^{-14}\,E_\text{max}^2`,
+with :math:`E` the energy of the particle and :math:`E_\text{max}` the
+largest energy of the particles of the blob that produced it, covers the
+rounding of :math:`E^2-|\vec{p}|^2` after boosts.  A particle carries the
+rounding of the frames it was boosted through, which is set by the energy
+of the whole blob rather than by its own, e.g. for soft partons from the
+parton shower or soft photons from hadron decays.
+
+``CHECK_MASS_SHELL`` takes the values
+
+* ``0``: no check;
+
+* ``1`` (default): report the first five failures per type of the blob
+  that produced the particle, and the number of failures at the end of
+  the run;
+
+* ``2``: report as for ``1`` and reject the event, as for a failure of
+  four-momentum conservation.
+
+The check runs for all event types (see :ref:`EVENT_TYPE`), but not for
+events read from a file.
+
 .. _SHERPA_CPP_PATH:
 
 SHERPA_CPP_PATH
