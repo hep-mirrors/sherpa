@@ -350,8 +350,10 @@ bool Kinematics_Generator::CheckDIS(const size_t &beam) {
   std::vector<Vec4D> moms;
   std::vector<Particle *> parts;
   std::vector<double> masses;
-  Vec4D tot = (ExtractColourfulFS(beam, moms, masses, parts) +
-               ExtractSpectators(beam, moms, masses, parts));
+  // ExtractColourfulFS resets m_mass_sum and spreads the kt of the shower
+  // initiator over all entries of moms, so it must come first.
+  Vec4D tot = ExtractColourfulFS(beam, moms, masses, parts);
+  tot += ExtractSpectators(beam, moms, masses, parts);
   // If there is no solution, do not even try
   if (tot.Abs2() < sqr(m_mass_sum))
     return false;
