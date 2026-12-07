@@ -400,6 +400,173 @@ void VA_N_NPi::Calc(const ATOOLS::Vec4D_Vector& moms, bool anti)
         if (m_boson!=kf_photon)
           J += Complex(-FR,0.)*( L+(((m4-m2)*Y+2.*X)/(2.*(Q2+m_mpole2)))*q );
       }
+
+
+      // // SPIN 3/2 currents
+      // // TODO: add spin-3/2 s- and u-channel J^mu pieces here (using Y, Y5, X, X5, L, L5, W, W5)
+      // // written separatly as s-channel (CN) and u-channel (CNP)
+      // // The current is broken down into 7 parts for both
+      // // (Vector terms) 1. G1 g_muv    2. G1 gamma_mu gamma_v    3. G2 q.pr (g_muv G1 part 1)  4. G2 pr^mu (g_muv G1 part 2)   5. G2 gamma_mu gamma_v
+      // // (Axial terms)  6. F_A g_muv    7. F_A gamma_mu gamma_v 
+      // // The currents are written out without form factors or specific constants (e.g. h_D, F_pi, I_CG, f_pi, m_delta...) 
+      // // or the constants required for the different W and Z interctions (cos(theta_W), sin^2(theta_W)...)
+      
+      
+      // // CN (s-channel) N(p2) + X(q) -> N*(p) -> N(p4) + pi(p5)
+      // mR = mass of resonance (aquire from p_masses[?])
+      // // q, p, pc, p4, p2, p5, m2, m4, m5^2 defined as above
+
+      // const double p2p4 = p2 * p4;
+      // const double p2p5 = p2 * p5;
+      // const double p4p5 = p4 * p5;
+      // const double p5q  = p5 * q;
+      // const double pq   = p * q;
+      // const double pp   = p * p;
+      // const double p4q  = p4 * q;
+      // const double p4pc = p4 * pc;
+      // const double p5pc = p5 * pc;
+      // const double pcq  = pc * q;
+      // const double pcpc = pc * pc;
+      // const double qpc  = q * pc;
+      // const double qq   = q * q;
+
+      // const Vec4C p4C(p4);
+      // const Vec4C p2C(p2);
+      // const Vec4C p5C(p5);
+      // const Vec4C pC(p);
+      // const Vec4C pcC(pc);
+      // const Complex im(0., 1.);
+      
+      // // Vector terms
+      // // 1. G1 g_muv
+      // const Vec4C  As = Vec4C(pq * p5 - (p5q) * p);
+      // const Vec4C  Bs = Vec4C((p5 * p) * p - pp * p5);
+      // const double Cs = p5q*pp - (p5 * p)*pq;
+      // Vec4C J1s =
+      //     mR * (As*(m4*Y5 + X5) + Bs*((m4+m2)*Y5 + X5) + Cs*L5)
+      //     - As*(m4*X5 + mpi2*Y5)
+      //     - Bs*(m4*X5 + mpi2*Y5)
+      //     + Bs*(2.*p2p5*Y5 + m2*X5)
+      //     - Cs*W5
+      //     + As*((-sqr(m4) - 2.*p4p5)*Y5 + m4*X5)
+      //     + Bs*(((m4*m2) - sqr(m4) + 2.*p2p4 - 2.*p4p5)*Y5 + m4*X5)
+      //     + Cs*(-2.*Y5*p4C + m4*L5);
+      
+      // // 2. G1 gamma_mu gamma_v
+      // const Complex Ds = 2.*im*(m4*(mpi2 + p4p5) + mR*p4p5);
+      // const Complex Es = -2.*im*(sqr(m4) + p4p5 + m4*mR);
+      // Vec4C J2s =
+      //     Ds * ((-p2C*m4 + m2*(p4C - p5C))*Y5 + m2*W5 - p2C*X5 + (p2*(p4+p5) - m2*m4)*L5)
+      //   + Es * (-p2C*(2.*p4p5 + mpi2)*Y5 + 2.*p5C*(p2*(p4+p5) + m2*m4)*Y5
+      //           + m4*p2C*X5 + m2*(p4C + p5C)*X5 - (p2*(p4+p5) + m2*m4)*W5 - m2*(2.*p4p5 + mpi2)*L5);
+
+      // // 3. G2 q.pr (g_muv G1 part 1)
+      // Vec4C J3s = pq*(mR*(p4p5*L5 - p4C*X5 + m4*W5 - m4*p5C*Y5)
+      //                   + (p4p5 + sqr(m4))*W5 - (mpi2*p4C + sqr(m4)*p5C)*Y5
+      //                   + m4*(p4p5 + mpi2)*L5 - m4*(p4C + p5C)*X5);
+
+      // // 4. G2 pr^mu (g_muv G1 part 2)
+      // Vec4C J4s = pC* (mR*((m4*p2p5-m2*p4p5)*Y5 + (m2*m4 - p2p4)*X5)
+      //             -(p2p4*mpi2 - 2.*p4p5*p2p5 - p2p5*sqr(m4) + p4p5*m4*m2 + m2*m4*mpi2)*Y5
+      //             - (m4*p2p4 + m4*p2p5 - m2*p4p5 - m2*sqr(m4))*X5);
+
+      // // 5. G2 gamma_mu gamma_v
+      // Vec4C J5s = Ds*(pq*L5 - pC*((m4+m2)*Y5 + X5))
+      //           + Es*(2.*pq*p5C*Y5 - pq*W5 - pC*((2.*p4p5+mpi2)*Y5 + (m2-m4)*X5));
+
+      // // Total Vector current
+      // Vec4C JVs = im*G1*J1s - (1./3.)*G1*J2s + im*G2*J3s + im*G2*J4s - G2*(1./3.)*J5s;
+
+
+      // // Axial terms
+      // // 6. F_A g_muv
+      // Vec4C J6s = (2.*(sqr(m4) + p4p5) + m4*mR)*p5C*X
+      //       + (3.*m4*sqr(m4) + 4.*m4*p4p5 + m4*mpi2 + 3.*mR*sqr(m4) + 2.*mR*p4p5)*p5C*Y
+      //       + (sqr(m4) + m4*mR - mpi2)*p4C*X
+      //       - (2.*m4*(mpi2+p4p5) + mR*mpi2 + 2.*mR*p4p5)*p4C*Y
+      //       - ((m4+mR)*(sqr(m4) + p4p5) + m4*(p4p5 + mpi2))*W
+      //       + (mpi2*(sqr(m4)+p4p5) - (p4p5 + mpi2)*(2.*p4p5 + sqr(m4) + m4*mR))*L;
+
+      // // 7. F_A gamma_mu gamma_v
+      // const double S = -2.*(p4p5*(m4+mR) + m4*mpi2);
+      // const double T = 2.*(p4p5 + sqr(m4) + m4*mR);
+      // Vec4C J7s = 2.*S*(W + (p4C - p5C)*Y - m4*L)
+      //       + T*(2.*(p5C + p4C)*X - 2.*(mpi2 + 2.*p4p5)*L + 4.*m4*p5C*Y - 2.*m4*W);
+
+      // // Total Axial current
+      // Vec4C JAs = J6s - (1./3.)*J7s;
+
+      // // Total NC current
+      // // likely have an if photon, Z or W and form factors
+      // Vec4C Js = $consts$ * JVs - im*  $consts$ * JAs;    
+
+
+
+
+      // // NPC (u-channel) N(p2) -> N*(pc) + pi(p5), then N*(pc) + X(q) -> N(p4)      
+      // // mR = mass of resonance (aquire from p_masses[?])
+      // // q, p, pc, p4, p2, p5, m2, m4, m5^2 defined as above
+
+      // // Vector terms
+      // // 1. G1 g_muv
+      // const Vec4C  Au = Vec4C(pcq * p5 - (p5q) * pc);
+      // const Vec4C  Bu = Vec4C(p5pc * pc - pcpc * p5);
+      // const double Cu = p5q*pcpc - p5pc*pcq;
+      // Vec4C J1u =
+      //     mR * (Au*(-m2*Y5 - X5) + Bu*((m4+m2)*Y5 + X5) + Cu*L5)
+      //   + Au*pcpc*Y5
+      //   + Bu*((m4*(m4+m2) - qq)*Y5 + m4*X5)
+      //   + Cu*(m2*L5 + 2.*pcC*Y5 + W5);
+
+      // // 2. G1 gamma_mu gamma_v
+      // const Complex Du = -2.*im*(m2*mpi2 -(m2+mR)*p2p5);
+      // const Complex Eu = -2.*im*(sqr(m2) - p2p5 + m2*mR);
+      // Vec4C J2u =
+      //     Du * ((p4*(p2-p5) - m2*m4)*L5 + (p4C*m2 + m4*(p5C - p2C))*Y5 - m4*W5 + p4C*X5)
+      //   + Eu * (p4C*(2.*p2p5 - mpi2)*Y5 + (m2*p4C + m4*(pcC))*X5 
+      //            + (-p4pc - m2*m4)*W5 + m4*(-2.*p2p5 + mpi2)*L5);
+
+      // // 3. G2 q.pr (g_muv G1 part 1)
+      // Vec4C J3u = qpc*((m2*(m2 + mR) - p2p5)*W5 + ((m2+mR)*p2p5 - m2*mpi2)*L5
+      //             -((m2+mR)*X5 + mpi2*Y5)*p2C + ((2.*p2p5 - m2*(m2+mR))*Y5 +m2*X5)*p5C);
+
+      // // 4. G2 pr^mu (g_muv G1 part 2)
+      // Vec4C J4u = pcC* (((m2 + mR)*p2p4 - m2*p4p5 + m4*p2p5 - m4*m2*(m2+mR))*X5
+      //                   +(p2p4*mpi2 +m2*(mR + m2)*p4p5 - (2.*p4p5 +m4*(m2+mR))*p2p5 + m4*m2*mpi2)*Y5);
+
+      // // 5. G2 gamma_mu gamma_v
+      // Vec4C J5u = Du*((m4+m2)*pcC*Y5 - qpc*L5 + pcC*X5)
+      //           + Eu*((2.*p2p5 -mpi2)*pcC*Y5 + qpc*W5 + pcC*(m2-m4)*X5);
+
+      // // Total Vector current
+      // Vec4C JVu = im*G1*J1u - (1./3.)*G1*J2u + im*G2*J3u + im*G2*J4u - G2*(1./3.)*J5u;
+
+
+      // // Axial terms
+      // // 6. F_A g_muv
+      // Vec4C J6u = mR * ((p2C*(mpi2 - 2.*p2p5) + p5C*sqr(m2))*Y + m2*pcC*X
+      //               +(sqr(m2) - p2p5)*W + m2*(mpi2 - p2p5)*L)
+      //               +(p2C*(2.*m2*mpi2 - 2.*m2*p2p5) + p5C*m2*(sqr(m2) - mpi2))*Y
+      //               +(p2C*(sqr(m2) - mpi2) - p5C*(2.*sqr(m2) - 2.*p2p5))*X
+      //               +m2*(sqr(m2) + mpi2 -2.*p2p5)*W + p2p5*(2.*p2p5 -sqr(m2) - mpi2)*L;
+
+      // // 7. F_A gamma_mu gamma_v
+      // const double F = -2.*(m2*mpi2 - p2p5*(m2+mR));
+      // const double G = -2.*(-p2p5 + sqr(m2) + m2*mR);
+      // Vec4C J7u = 2.*F*(-W -pcC*Y + m2*L)
+      //       + G*(2.*pcC*X + 2.*(mpi2 - 2.*p2p5)*L + 2.*m2*W);
+
+      // // Total Axial current
+      // Vec4C JAu = J6u - (1./3.)*J7u;
+
+      // // Total NPC current
+      // // likely have an if photon, Z or W
+      // Vec4C Ju = $consts$ * JVu - im*  $consts$ * JAu;  
+      
+      
+      
+
+
       amp[h0][h1] = m_norm*J;
       vector<pair<int,int> > spins;
       spins.push_back(make_pair(0,h0));
