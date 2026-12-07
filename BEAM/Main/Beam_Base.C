@@ -88,3 +88,21 @@ Beam_Base::Beam_Base(beamspectrum _type, const ATOOLS::Flavour& _beam,
   m_bunches.resize(m_Nbunches, m_beam);
   m_vecouts.resize(m_Nbunches, m_lab);
 }
+
+void Beam_Base::SetExchangeMomenta(const ATOOLS::Vec4D& out)
+{
+  // The beam particle P emits an exchange (bunch 0) and survives (bunch 1).
+  // out = x P_L is the collinear exchange of the hard process; it has t = 0,
+  // outside the physical region t <= t_min = -x^2 m^2/(1-x), so P - out is
+  // off the mass shell, (P - out)^2 = (1-x) m^2.  Instead, the beam particle
+  // keeps p_T = 0 and the light-cone momentum P_L - out_L along the beam and
+  // goes on its mass shell.  The exchange q = P - P' then has t = t_min and
+  // the same light-cone momentum as out, which is all the hard process sees
+  // of it (BEAM::LightCone in ISR_Handler::MakeISR).  The remnant of the
+  // exchange starts from q and absorbs the difference q - out.
+  const double pl(m_dir > 0 ? m_lab.PPlus() - out.PPlus()
+                            : m_lab.PMinus() - out.PMinus());
+  const double ps(pl > 0. ? m_lab.Abs2() / pl : 0.);
+  m_vecouts[1] = 0.5 * ATOOLS::Vec4D(pl + ps, 0., 0., m_dir * (pl - ps));
+  m_vecouts[0] = m_lab - m_vecouts[1];
+}

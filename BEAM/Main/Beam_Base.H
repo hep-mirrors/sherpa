@@ -24,6 +24,8 @@ namespace BEAM {
     Transverse_Profile m_transverse_profile;
     double m_eran;
 
+    void SetExchangeMomenta(const ATOOLS::Vec4D& out);
+
   public:
     Beam_Base(beamspectrum type,const ATOOLS::Flavour& _beam,
 	      const double _energy,const double _polarisation,
