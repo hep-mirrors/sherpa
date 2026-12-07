@@ -88,3 +88,15 @@ Beam_Base::Beam_Base(beamspectrum _type, const ATOOLS::Flavour& _beam,
   m_bunches.resize(m_Nbunches, m_beam);
   m_vecouts.resize(m_Nbunches, m_lab);
 }
+
+void Beam_Base::SetExchangeMomenta(const ATOOLS::Vec4D& out)
+{
+  // Puts the surviving beam particle P' (bunch 1) on its mass shell with
+  // p_T = 0 and light-cone momentum P_L - out_L. The exchange (bunch 0) is
+  // q = P - P', at t = t_min, with the light-cone momentum of out.
+  const double pl(m_dir > 0 ? m_lab.PPlus() - out.PPlus()
+                            : m_lab.PMinus() - out.PMinus());
+  const double ps(pl > 0. ? m_lab.Abs2() / pl : 0.);
+  m_vecouts[1] = 0.5 * ATOOLS::Vec4D(pl + ps, 0., 0., m_dir * (pl - ps));
+  m_vecouts[0] = m_lab - m_vecouts[1];
+}

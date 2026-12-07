@@ -71,8 +71,7 @@ bool Reggeon::CalculateWeight(double x, double q2)
 
 void Reggeon::SetOutMomentum(const ATOOLS::Vec4D& out)
 {
-  m_vecouts[0] = out;
-  m_vecouts[1] = m_lab - out;
+  SetExchangeMomenta(out);
 }
 
 void Reggeon::FixPosition() {
