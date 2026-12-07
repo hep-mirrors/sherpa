@@ -59,8 +59,9 @@ namespace SHERPA {
                                const bool subtract=false);
     int  IterateEventPhases(eventtype::code & mode);
     std::string MassShellProblem(const ATOOLS::Particle *part,
-                                 double &dev) const;
+                                 const double &emax) const;
     bool FinalStateOnMassShell();
+    bool MassShellCheck();
 
     void MPISync();
 

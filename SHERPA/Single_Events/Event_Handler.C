@@ -63,40 +63,65 @@ Event_Handler::~Event_Handler()
 // - non-finite momentum;
 // - spacelike, p^2 < -tol: never physical; with pT ~ 0 it also means
 //   E < |pz|, i.e. a NaN rapidity in analyses;
-// - colourless particles with negligible width: p^2 neither at the
-//   (hadron or pole) mass squared nor at 0 (massless matrix-element
-//   particles, e.g. the scattered lepton in DIS, are accepted).
-// Partons and diquarks (parton-level runs) and broad resonances are not
-// checked for their mass.
-// tol = 1e-11 E^2 + 1e-10 GeV^2 covers the rounding of E^2-|p|^2 after
-// boosts.
+// - particles with negligible width: p^2 neither at the hadron nor at the
+//   pole mass squared; p^2 = 0 is accepted only for particles that are
+//   massless in the matrix element or the shower (not massive), e.g. the
+//   scattered lepton in DIS or light quarks.
+// Broad resonances are not checked for their mass.
+// tol = 1e-11 E^2 + 1e-14 Emax^2 covers the rounding of E^2-|p|^2 after
+// boosts. Emax is the largest energy of the production blob: a particle
+// carries the rounding of the frames it was boosted through, which is set
+// by the energy of the whole blob, not by its own. Partons from the shower
+// reach 5 eps Emax^2 (eps = 2.2e-16, Emax up to 6.5 TeV), soft photons from
+// B* -> B gamma 1e-14 GeV^2; the bugs this check found are at 200 eps Emax^2
+// and above.
 std::string Event_Handler::MassShellProblem(const Particle *part,
-                                            double &dev) const
+                                            const double &emax) const
 {
   const Vec4D &mom(part->Momentum());
   for (size_t i(0);i<4;++i)
-    if (!std::isfinite(mom[i])) { dev=mom[i]; return "non-finite momentum"; }
+    if (!std::isfinite(mom[i])) return "non-finite momentum";
   const Flavour &fl(part->Flav());
-  if (fl.Strong() || fl.IsDiQuark()) return "";
   const double p2(mom.Abs2()), m2(sqr(fl.HadMass()));
-  const double tol(1.0e-11*sqr(mom[0])+1.0e-10);
-  dev=p2-m2;
+  const double tol(1.0e-11*sqr(mom[0])+1.0e-14*sqr(emax));
   if (p2<-tol) return "spacelike";
   if (fl.Width()>1.0e-6*fl.HadMass()) return "";
   if (std::abs(p2-m2)<=tol || std::abs(p2-sqr(fl.Mass(true)))<=tol ||
-      std::abs(p2)<=tol) return "";
+      (!fl.IsMassive() && std::abs(p2)<=tol)) return "";
   return "off shell";
+}
+
+// CHECK_MASS_SHELL, in all event types: false if the event is to be
+// rejected (mode 2)
+bool Event_Handler::MassShellCheck()
+{
+  if (!m_checkmassshell || FinalStateOnMassShell()) return true;
+  if (m_checkmassshell<2) return true;
+  msg_Error()<<METHOD<<"(): "
+             <<"Final state not on its mass shell. Rejecting event.\n";
+  return false;
 }
 
 bool Event_Handler::FinalStateOnMassShell()
 {
   bool ok(true);
   for (Blob *blob : m_blobs) {
+    // the tolerance grows with Emax: compute Emax only for a blob with a
+    // particle that fails without it
+    double emax(-1.0);
     for (int i(0);i<blob->NOutP();++i) {
       Particle *part(blob->OutParticle(i));
       if (part->DecayBlob()!=NULL) continue;
-      double dev(0.0);
-      const std::string problem(MassShellProblem(part,dev));
+      std::string problem(MassShellProblem(part,0.0));
+      if (problem.empty()) continue;
+      if (emax<0.0) {
+        emax=0.0;
+        for (int j(0);j<blob->NInP();++j)
+          emax=std::max(emax,blob->InParticle(j)->Momentum()[0]);
+        for (int j(0);j<blob->NOutP();++j)
+          emax=std::max(emax,blob->OutParticle(j)->Momentum()[0]);
+      }
+      problem=MassShellProblem(part,emax);
       if (problem.empty()) continue;
       ok=false;
       std::ostringstream typestr;
@@ -104,9 +129,12 @@ bool Event_Handler::FinalStateOnMassShell()
       std::string type(typestr.str());
       type.erase(type.find_last_not_of(' ')+1);
       if (++m_massshellfails[type]<=5) {
+        std::ostringstream mom;
+        mom.precision(12);
+        mom<<part->Momentum()<<" (p^2 = "<<part->Momentum().Abs2()
+           <<", m = "<<part->Flav().HadMass()<<")";
         msg_Error()<<"Event_Handler: "<<problem<<" final-state "
-                   <<part->Flav()<<" "<<part->Momentum()
-                   <<" (p^2-m^2 = "<<dev<<") from "<<type<<" ["
+                   <<part->Flav()<<" "<<mom.str()<<" from "<<type<<" ["
                    <<blob->ShortProcessName()<<"] ("
                    <<m_massshellfails[type]<<")\n";
       }
@@ -464,12 +492,7 @@ bool Event_Handler::GenerateStandardPerturbativeEvent(eventtype::code &mode)
 	return false;
       }
     }
-    if (m_checkmassshell && !FinalStateOnMassShell() &&
-        m_checkmassshell>1) {
-      msg_Error()<<METHOD<<"(): "
-                 <<"Final state not on its mass shell. Rejecting event.\n";
-      return false;
-    }
+    if (!MassShellCheck()) return false;
   }
 
   double trials((*p_signal)["Trials"]->Get<double>());
@@ -520,6 +543,8 @@ bool Event_Handler::GenerateMinimumBiasEvent(eventtype::code & mode) {
       break;
     }
   } while (run);
+
+  if (!MassShellCheck()) return false;
 
   Weights_Map wgtmap((*p_signal)["WeightsMap"]->Get<Weights_Map>());
   m_n++;
@@ -578,6 +603,8 @@ bool Event_Handler::GenerateHadronDecayEvent(eventtype::code & mode) {
       break;
     }
   } while (run);
+
+  if (!MassShellCheck()) return false;
 
   return AnalyseEvent();
 }
