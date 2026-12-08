@@ -672,8 +672,8 @@ double Single_Virtual_Correction::Calc_V(const ATOOLS::Vec4D_Vector &mom,
         }
       }
       else {
-	p_partner->m_cmur[0]+=-m_singlepole+bornorderqcd*beta0qcd*m_lastb*cplfac;
-	p_partner->m_cmur[1]+=-m_doublepole;
+	p_partner->m_cmur[0]+=-p_partner->m_singlepole+bornorderqcd*beta0qcd*m_lastb*cplfac;
+	p_partner->m_cmur[1]+=-p_partner->m_doublepole;
       }
     }
   }
@@ -692,8 +692,8 @@ double Single_Virtual_Correction::Calc_V(const ATOOLS::Vec4D_Vector &mom,
         }
       }
       else {
-	p_partner->m_cmur[0]+=-m_singlepole+bornorderqcd*beta0qcd*m_lastb*cplfac;
-	p_partner->m_cmur[1]+=-m_doublepole;
+	p_partner->m_cmur[0]+=-p_partner->m_singlepole+bornorderqcd*beta0qcd*m_lastb*cplfac;
+	p_partner->m_cmur[1]+=-p_partner->m_doublepole;
       }
     }
   }
