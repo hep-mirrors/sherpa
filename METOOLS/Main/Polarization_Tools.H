@@ -78,8 +78,8 @@ namespace METOOLS
   class Polarization_Spinor_Basis {
 
     std::vector<Polarization_Spinor> m_s;
-    explicit Polarization_Spinor_Basis(std::vector<Polarization_Spinor> s)
-    : m_s(std::move(s)) {}
+    explicit Polarization_Spinor_Basis(std::vector<Polarization_Spinor> s) : m_s(std::move(s)) {}
+    std::complex<double> RigidPhase(const std::complex<double> u[4], const ATOOLS::Vec4D& p);
 
 public:
     // Comix-Spinoren (Helizitätsbasis im Labor), Reihenfolge [h=-1, h=+1]
@@ -87,7 +87,9 @@ public:
                                              int masssign, bool anti, bool out);
     static Polarization_Spinor_Basis HelicityBasis(const ATOOLS::Vec4D& p_frame, double M2,
                                                int masssign, bool anti, bool out);
+    static Polarization_Spinor_Basis FixedAxisBasis(const ATOOLS::Vec4D& p, double M2, bool anti, const ATOOLS::Vec3D& axis);
     void ApplyRigidityPhase(const ATOOLS::Vec4D& p_frame);
+    //static void SelfTestRotationInvariance(const ATOOLS::Vec4D& p, double M2, int ms_t, int ms_tb);
     
     // Konstruktor ohne expliziten Referenzimpuls
     Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,double M2,bool anti = false,bool out = false);

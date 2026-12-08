@@ -380,19 +380,24 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         const ATOOLS::Flavour fl = tmp_amps->CurrentParticle().Flav();
         const double M2 =ATOOLS::sqr(fl.Mass()); //like in Comix
         const int ms = fl.MassSign();
+
+        static bool done = false;
+//if (!done && fl.Mass() > 1.0) { done = true;
+//  METOOLS::Polarization_Spinor_Basis::SelfTestRotationInvariance(mom, ATOOLS::sqr(fl.Mass()), fl.MassSign(), fl.MassSign());
+//}
         // building new spinors with reference momentum
          // mom liegt hier schon im Referenzsystem F
          // only need ref_mom for custom spinbasis
-          std::cout << "erstelle neues spinor paar" << std::endl;
+      
         METOOLS::Polarization_Spinor_Basis new_spinor_pair = m_helicitybasis
             ? METOOLS::Polarization_Spinor_Basis::HelicityBasis(mom, M2, ms, anti, out)
-            : METOOLS::Polarization_Spinor_Basis(mom, M2, new_ref_mom, anti, out);
-         std::cout << "vor boostback" << std::endl;
+            : METOOLS::Polarization_Spinor_Basis::FixedAxisBasis(mom, M2, anti, new_ref_mom);//here should be fixed axis
+        
         if (beta != ATOOLS::Vec4D(0.0, 0.0, 0.0, 0.0)) {
           new_spinor_pair.BoostBack(beta);
           momboost.BoostBack(mom);    
         }
-         std::cout << "nach boostback" << std::endl;
+        
         auto it = default_spinors.find(number);
 
         if (it == default_spinors.end()) {
@@ -400,9 +405,9 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
           "default_spinors: no basis found for particle number");
         }
         // basis transformation
-         std::cout << "vor trafo" << std::endl;
+        // std::cout << "vor trafo" << std::endl;
         coeff_in = new_spinor_pair.BasisTrafo(it->second, m_pol_checks);
-         std::cout << "nach trafo" << std::endl;
+        // std::cout << "nach trafo" << std::endl;
         const auto& old_basis = default_spinors.at(number);
           
         /*if (m_pol_checks) {
@@ -491,6 +496,7 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
       }
 
   // change the flag and do it properly, introduce a flag in the runcard
+  m_apply_decays=false;
   if (m_apply_decays && !decay_matrices.empty()) {
   for (const auto & current_trafo_decay_matrix : trafo_decay_matrices) {
     std::cout << "Decay_Matrix is applied" << std::endl;
