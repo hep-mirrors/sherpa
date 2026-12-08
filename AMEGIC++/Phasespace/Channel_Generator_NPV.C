@@ -223,7 +223,7 @@ int Channel_Generator_NPV::MakeChannel(int& echflag,int n,string& path,string& p
      <<"  class "<<name<<" : public Single_Channel {"<<endl;
 
   //actual Channel
-  chf <<"    double m_thexp;"<<endl;
+  chf <<"    double m_thexp,m_speak;"<<endl;
   if (tcount>0) chf <<"    double m_alpha,m_ctmax,m_ctmin;"<<endl;
   if (m_idc.size()>0) {
     chf <<"    Info_Key ";
@@ -300,7 +300,8 @@ int Channel_Generator_NPV::MakeChannel(int& echflag,int n,string& path,string& p
 	<<"  m_name = std::string(\""<<name<<"\");"<<endl
 	<<"  m_rannum = "<<rannumber<<";"<<endl
 	<<"  p_rans  = new double[m_rannum];"<<endl
-	<<"  m_thexp = s[\"THRESHOLD_EXPONENT\"].Get<double>();"<<endl;
+	<<"  m_thexp = s[\"THRESHOLD_EXPONENT\"].Get<double>();"<<endl
+	<<"  m_speak = s[\"SCHANNEL_PEAK\"].Get<double>();"<<endl;
   if (tcount>0) {
     chf	<<"  m_alpha = .5;"<<endl
 	<<"  m_ctmax = 1.;"<<endl
@@ -812,7 +813,7 @@ void Channel_Generator_NPV::GenerateMassFwd(int flag,Point* p,int& rannum,ofstre
     }
     else {
       sf<<"  SHERPA_MAYBE_UNUSED double s"<<mummy<<" = CE.MasslessPropMomenta(1.,s"<<mummy<<"_min,"
-	<<"s"<<mummy<<"_max,ran["<<rannum<<"]);"<<endl;
+	<<"s"<<mummy<<"_max,m_speak,ran["<<rannum<<"]);"<<endl;
     }
     rannum++;
     break;
@@ -830,7 +831,7 @@ void Channel_Generator_NPV::GenerateMassFwd(int flag,Point* p,int& rannum,ofstre
     }
     else {
       sf<<"  wt *= CE.MasslessPropWeight(1.,s"<<mummy<<"_min,"
-	<<"s"<<mummy<<"_max,s"<<mummy<<",p_rans["<<rannum<<"]);"<<endl;
+	<<"s"<<mummy<<"_max,s"<<mummy<<",m_speak,p_rans["<<rannum<<"]);"<<endl;
     }
     rannum++;
   }
