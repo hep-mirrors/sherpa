@@ -164,8 +164,8 @@ void Hadronisation_Parameters::ReadClusterToMesonPSParameters()
   auto s = Settings::GetMainSettings()["AHADIC"];
   m_parametermap_vecs[string("mass_exponent")]          =
     s["MASS_EXPONENT"].SetDefault<double>({0.0}).GetVector<double>();
-  m_parametermap_vecs[string("prompt_decay_exponent")]          =
-    s["PROMPT_DECAY_EXPONENT"].SetDefault<double>({-1.0}).GetVector<double>();
+  m_parametermap_vecs[string("prompt_decay_width")]          =
+    s["PROMPT_DECAY_WIDTH"].SetDefault<double>({0.0}).GetVector<double>();
 }
 
 void Hadronisation_Parameters::ReadMesonWeights()

@@ -17,7 +17,7 @@ COLOUR_RECONNECTIONS:
 
 AHADIC:
   KT_ORDER:              1
-  PROMPT_DECAY_EXPONENT: -1.   # negative decay exponent switches off direct random cluster decays
+  PROMPT_DECAY_WIDTH:    0.    # zero width switches off direct random cluster decays
   DECAY_THRESHOLD:       0.5
   DIRECT_TRANSITIONS:    1     # switching on direct transitions of clusters to hadrons
   TRANSITION_THRESHOLD:  0.5

@@ -34,7 +34,7 @@ void Soft_Cluster_Handler::Init() {
   m_ktmax              = hadpars->Get("kT_max");
   m_ktorder            = (hadpars->Switch("KT_Ordering")>0);
   m_direct_transition  = (hadpars->Switch("direct_transition")>0);
-  m_zeta               = p_reweighting->GetVariationVector("prompt_decay_exponent");
+  m_zeta               = p_reweighting->GetVariationVector("prompt_decay_width");
   m_n_promptdecay_variations = p_reweighting->NumberOfPromptDecayVariations();
   m_probs.resize(Max(m_n_soft_variations,m_n_promptdecay_variations));
 }
@@ -53,18 +53,20 @@ bool Soft_Cluster_Handler::MustPromptDecay(Cluster * cluster) {
   // two hadrons
   double m_thres1 = TransitionThreshold(m_flavs.first,m_flavs.second);
   double m_thres2 = DecayThreshold(m_flavs.first,m_flavs.second);
+  if (m_mass < m_thres1 || m_mass < m_thres2) return true;
   if (m_zeta[0]>0.) {
-    // Bernoulli decision with p(decay) = 1 - exp(-zeta*(m/m_thres2-1))
-    const bool mustdecay = exp(-m_zeta[0]*(m_mass/m_thres2-1.)) < ran->Get();
+    // above the thresholds the cluster still decays with
+    // p = exp(-(m/m_thres - 1)/zeta), zeta is the width of the smoothing
+    const double x = m_mass/Max(m_thres1,m_thres2)-1.;
+    const bool mustdecay = ran->Get() < exp(-x/m_zeta[0]);
     if (p_reweighting->Active() && m_n_promptdecay_variations > 1) {
-      for (size_t i=0; i<m_n_promptdecay_variations; ++i) {
-	      m_probs[i] = Max(0., 1.-exp(-m_zeta[i]*(m_mass/m_thres2-1.)));
-      }
+      for (size_t i=0; i<m_n_promptdecay_variations; ++i)
+        m_probs[i] = m_zeta[i]>0. ? exp(-x/m_zeta[i]) : 0.;
       p_reweighting->PromptDecayReweighting(mustdecay, m_probs);
     }
     return mustdecay;
   }
-  return (m_mass < m_thres1 || m_mass < m_thres2);
+  return false;
 }
 
 bool Soft_Cluster_Handler::PromptTransit(Cluster * cluster,ATOOLS::Flavour & had) {

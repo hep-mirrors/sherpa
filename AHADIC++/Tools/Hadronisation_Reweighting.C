@@ -43,7 +43,7 @@ void Hadronisation_Reweighting::Initialize() {
     "alphaH","betaH","gammaH",
     "kT_max",
     "mass_exponent",
-    "prompt_decay_exponent",
+    "prompt_decay_width",
     "Singlet_Suppression",
     "Mixing_Angle_0+",
     "Mixing_Angle_1-",
@@ -134,7 +134,7 @@ void Hadronisation_Reweighting::Initialize() {
 
   m_n_promptdecay_variations = 1;
   static const std::vector<std::string> promptdecay_variation_keys = {
-    "prompt_decay_exponent"
+    "prompt_decay_width"
   };
   for (const auto& key : promptdecay_variation_keys) {
     m_n_promptdecay_variations = std::max(m_n_promptdecay_variations,
@@ -252,15 +252,11 @@ void Hadronisation_Reweighting::CheckVariationGuards() {
       }
     }
   }
-  const std::vector<double>& zeta = m_variation_vectors["prompt_decay_exponent"];
-  for (size_t ivar=1; ivar<m_n_promptdecay_variations; ++ivar) {
-    if ((zeta[0] > 0.) != (zeta[ivar] > 0.)) {
-      THROW(fatal_error, std::string("Reweighting of AHADIC prompt-decay exponent only possible within the stochastic mode (zeta > 0).\n")
-                        + "Found PROMPT_DECAY_EXPONENT variation " + std::to_string(ivar) + " = "
-                        + std::to_string(zeta[ivar]) + " with nominal "
-                        + std::to_string(zeta[0]) + ".\n"
-                        + "Please adjust your parameter variation settings.");
-    }
+  const std::vector<double>& zeta = m_variation_vectors["prompt_decay_width"];
+  if (m_n_promptdecay_variations > 1 && zeta[0] <= 0.) {
+    THROW(fatal_error, std::string("Reweighting of AHADIC prompt-decay width needs the stochastic mode (width > 0) in the nominal run.\n")
+                      + "Found nominal PROMPT_DECAY_WIDTH = " + std::to_string(zeta[0]) + ".\n"
+                      + "Please adjust your parameter variation settings.");
   }
 }
 

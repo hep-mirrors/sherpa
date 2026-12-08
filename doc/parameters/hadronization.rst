@@ -293,7 +293,7 @@ Cluster transition and decay weights
 ------------------------------------
 
 .. index:: MASS_EXPONENT
-.. index:: PROMPT_DECAY_EXPONENT
+.. index:: PROMPT_DECAY_WIDTH
 
 The probability for a cluster C to be transformed into a hadron H is given by
 a combination of weights, obtained from the overlap with the flavour part of
@@ -308,11 +308,15 @@ factor are relevant.  Here, yet another tuning parameter enters,
 
 * ``MASS_EXPONENT`` (default 0.0),
 
-which partially compensates phase space effects favouring light hadrons. A
-related exponent enters the kinematic weight for a cluster's direct, prompt
-transition onto a single hadron (cf. ``DIRECT_TRANSITIONS`` above),
+which partially compensates phase space effects favouring light hadrons.
 
-* ``PROMPT_DECAY_EXPONENT`` (default -1.0).
+A cluster lighter than its heaviest single-hadron transition or two-hadron
+decay (cf. ``TRANSITION_THRESHOLD`` and ``DECAY_THRESHOLD``) decays directly.
+Above, it still decays directly with probability
+:math:`\exp(-(m/m_\mathrm{thr}-1)/\zeta)`, with the width
+
+* ``PROMPT_DECAY_WIDTH`` (default 0.0); zero or below gives the sharp
+  threshold.
 
 Cluster decays - kinematics
 ---------------------------
