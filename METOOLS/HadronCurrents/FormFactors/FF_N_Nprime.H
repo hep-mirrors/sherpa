@@ -18,14 +18,10 @@ namespace METOOLS {
 //   F1prime, F2prime : photon F^N, Z T3 F^V - 2 s_W^2 F^N, W F^V = F^p - F^n,
 //                      with F^p (F^n) the p -> R+ (n -> R0) transition (CVC).
 //   FAprime          : photon 0, Z T3 F_A, W F_A
-//   FPprime          : PCAC, (m_R+m_N)(m_R +- m_N)/(Q^2+m_pi^2) F_A, +- = parity
-// F_A (PCAC, derived in the rotated basis of implementation_res.tex):
-//   F_A(0) = 2 f_pi F_piNR/(m_R+m_N)  (reduces to g_A for R = N),
-//   dipole in MA_R (default 1.0 GeV; approach of Lalakulich, Paschos,
-//   Piranishvili, PRD 74 (2006) 014009, arXiv:hep-ph/0602210).
-//   F_piNR is read from the model key GPINR, set by VA_N_NPi.
-// FORM_FACTOR: 0 zero, 1 point; vector 10 MAID2009_1440, 20 MAID2009_1535;
-//   axial 30 PCAC_Dipole.
+//   FPprime          : PCAC, (m_R+m_N)(+-m_R + m_N)/(Q^2+m_pi^2) F_A, +- = parity
+//                      (ubar_R pslash_R = +-m_R ubar_R in the rotated basis)
+// FORM_FACTOR: 0 zero, 1 point; vector 10 MAID2009_1440, 11 LPP2006_1440,
+//   20 MAID2009_1535, 21 LPP2006_1535; axial 30 PCAC_Dipole, 31 LPP2006_Axial.
 // To add a model: add an enum entry, a case in ValidateModel(),
 // and implement the model in Vector() or Axial().
 //////////////////////////////////////////////////////////////////////////
@@ -36,13 +32,13 @@ namespace METOOLS {
       // none sets all to 0, pointlike sets F1p=1, F_A=g_A, all else 0
       None = 0, Point = 1,
       // N1440 10-19
-      MAID2009_1440 = 10,
+      MAID2009_1440 = 10, LPP2006_1440 = 11,
 
       // N1535 20-29
-      MAID2009_1535 = 20,
+      MAID2009_1535 = 20, LPP2006_1535 = 21,
 
       // axial 30-39
-      PCAC_Dipole = 30
+      PCAC_Dipole = 30, LPP2006_Axial = 31
     };
   protected:
     Model GetModel() const { return ModelAs<Model>(); }
@@ -54,9 +50,12 @@ namespace METOOLS {
           return;
         case Model::MAID2009_1440:
         case Model::MAID2009_1535:
+        case Model::LPP2006_1440:
+        case Model::LPP2006_1535:
           if (!axial) return;
           break;
         case Model::PCAC_Dipole:
+        case Model::LPP2006_Axial:
           if (axial) return;
           break;
       }
@@ -77,6 +76,7 @@ namespace METOOLS {
     void   MAID2009_1440_n(const double & Q2,double & F1,double & F2) const;
     void   MAID2009_1535_p(const double & Q2,double & F1,double & F2) const;
     void   MAID2009_1535_n(const double & Q2,double & F1,double & F2) const;
+    void   LPP2006_p(const double & Q2,double & F1,double & F2,const bool pos) const;
 
     void   Vector(const double & Q2,double & F1primep,double & F2primep,
                   double & F1primen,double & F2primen) const;

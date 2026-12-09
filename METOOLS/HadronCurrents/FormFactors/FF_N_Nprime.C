@@ -64,9 +64,12 @@ void FF_N_Nprime::FixMode(const GeneralModel & md)
 
 double FF_N_Nprime::Axial(const double & Q2) const
 {
+  // Q^2 shape of Lalakulich, Paschos, Piranishvili, Eqs. (IV.30), (IV.34)
+  const double shape(std::pow(1.+Q2/sqr(m_MA),-2)/(1.+Q2/(3.*sqr(m_MA))));
   switch (GetModel()) {
     case Model::Point:       return m_FA0;
-    case Model::PCAC_Dipole: return m_FA0*std::pow(1.+Q2/sqr(m_MA),-2);
+    case Model::PCAC_Dipole: return m_FA0*shape;
+    case Model::LPP2006_Axial: return (m_pos ? 0.51 : 0.21)*shape;
     default:                 return 0.;
   }
 }
@@ -183,6 +186,30 @@ void FF_N_Nprime::MAID2009_1535_n(const double & Q2,double & F1,double & F2) con
 
 
 ////////////////////////////////////////////////////////////////////////////
+// Vector models. LPP2006, p -> R+ (F^n = -F^p), rotated basis
+////////////////////////////////////////////////////////////////////////////
+
+void FF_N_Nprime::LPP2006_p(const double & Q2,double & F1,double & F2,const bool pos) const
+{
+  // Lalakulich, Paschos, Piranishvili, PRD 74 (2006) 014009,
+  // arXiv:hep-ph/0602210, Eqs. (IV.21), (IV.31); pos: N(1440), else N(1535),
+  // whose g2 sign is already flipped to our rotated basis.
+  const double MV2(sqr(0.84)), DV(sqr(1.+Q2/MV2)), L(std::log(1.+Q2));
+  double g1, g2;
+  if (pos) {
+    g1 = 2.3/(DV*(1.+Q2/(4.3*MV2)));
+    g2 = -0.76*(1.-2.8*L)/DV;
+  }
+  else {
+    g1 = 2.0*(1.+7.2*L)/(DV*(1.+Q2/(1.2*MV2)));
+    g2 = -0.84*(1.+0.11*L)/DV;
+  }
+  F1 = Q2/sqr(m_N+m_R)*g1;
+  F2 = g2;
+}
+
+
+////////////////////////////////////////////////////////////////////////////
 // Model switches: the only place a new model number is wired in.
 ////////////////////////////////////////////////////////////////////////////
 void FF_N_Nprime::Vector(const double & Q2,double & F1primep,double & F2primep,
@@ -192,7 +219,13 @@ void FF_N_Nprime::Vector(const double & Q2,double & F1primep,double & F2primep,
   switch (GetModel()) {
     case Model::Point: F1primep = 1.; return;
     case Model::MAID2009_1440: MAID2009_1440_p(Q2,F1primep,F2primep); MAID2009_1440_n(Q2,F1primen,F2primen); return;
-    case Model::MAID2009_1535: MAID2009_1535_p(Q2,F1primep,F2primep); MAID2009_1535_n(Q2,F1primen,F2primen); return;
+    case Model::MAID2009_1535: MAID2009_1535_p(Q2,F1primep,F2primep); MAID2009_1535_n(Q2,F1primen,F2primen);
+      // MAID is unrotated: F2 -> -F2 for the 1/2- rotated basis
+      F2primep = -F2primep; F2primen = -F2primen; return;
+    case Model::LPP2006_1440:
+    case Model::LPP2006_1535:
+      LPP2006_p(Q2,F1primep,F2primep,GetModel()==Model::LPP2006_1440);
+      F1primen = -F1primep; F2primen = -F2primep; return;
     default: return;
   }
 }
@@ -242,6 +275,9 @@ void FF_N_Nprime::CreateF1F2Histogram() const
   switch (GetModel()) {
     case Model::Point:    modelName = "Point"; break;
     case Model::MAID2009_1440: modelName = "MAID2009_1440"; break;
+    case Model::MAID2009_1535: modelName = "MAID2009_1535"; break;
+    case Model::LPP2006_1440:  modelName = "LPP2006_1440"; break;
+    case Model::LPP2006_1535:  modelName = "LPP2006_1535"; break;
     default:
       msg_Error() << "FF_N_Nprime: No histogram implementation for model "
                   << m_ffmodel << std::endl;
@@ -264,6 +300,7 @@ void FF_N_Nprime::CreateF1F2Histogram() const
     return;
   }
 
+  // A1/2, S1/2 use the 1/2+ relations (MAID2009_1440_p); not valid for N(1535)
   protonFile << "# Q2_GeV2 F1primep F2primep A1/2 S1/2\n";
   neutronFile << "# Q2_GeV2 F1primen F2primen A1/2 S1/2\n";
 

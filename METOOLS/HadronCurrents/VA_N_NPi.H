@@ -12,11 +12,12 @@ namespace METOOLS {
   class VA_N_NPi : public Current_Base {
   private:
     // one spin-1/2 resonance: NR and CNR vertices (F1', F2', FA', FP'),
-    // lineshapes of the charge states in NR and CNR
+    // - lineshapes of the charge states in NR and CNR withvertex cutoff lambda
+    // - vsign of the vector FFs allows us to set the sign, where it is not set by theory or experiment (e.g. N(1440) 1/2+).
     struct NStar {
       kf_code kf;
       bool    pos;
-      double  mR, gpiNR;
+      double  mR, gpiNR, lambda, vsign;
       Total_Width_Base *lsNP, *lsCNP;
       FF_N_Nprime      *NP[4], *CNP[4];
     };
@@ -25,11 +26,11 @@ namespace METOOLS {
     ATOOLS::Flavour_Vector m_ffflavs;
     kf_code m_boson;
     std::vector<NStar> m_res;
-    int     m_pipolearg;
+    int     m_pipolearg, m_lstype;
     double  m_mN, m_norm, m_s2, m_gA, m_fpi;
     double  m_mNP, m_mCNP, m_mex2, m_mpole2;
     double  m_cNP, m_cCNP, m_cPF, m_cX, m_cCT;
-    bool    m_born, m_onPF, m_wardcheck;
+    bool    m_born, m_onPF, m_wardcheck, m_crossing;
 
     double CPi(const int Qin,const int Qout) const;
     template <class FF>
@@ -113,8 +114,8 @@ namespace METOOLS {
 ///    full current:
 ///      J_NP = G D [ F1 P(Y5,L5,W5) - FA P(Y,L,W) + F2/(2m_N) [F2 bracket]
 ///                   - FP/(2m_N) (A Y - B X) q^mu ]
-///    in Calc, one Pole per NP-type diagram (d.B = B, d.GD = G D, d.F1..d.FP = F1..FP,
-///    d.den = 2m_N, m_mNP = m, d.tr = false):
+///    in Calc, one Pole per NP-type diagram (d.B = B, d.GD = G*D, d.F1 ... d.FP = F1 ... FP,
+///    d.den = 2m_N, m_mNP = m, d.tr = false): (d.den since we use same loops to calculate N*)
 ///      P   = -A*l + (2.*B*y)*p5 - B*w
 ///      sig = (A*Y5-B*X5)*q + m2*P(Y5,L5,W5)
 ///            - ( A*((2.*Y5)*p4-m4*L5) + B*((-2.*X5)*p4+2.*p4p5*L5-m4*((2.*Y5)*p5-W5)) )
@@ -219,11 +220,19 @@ namespace METOOLS {
 ///                 Inclusive  Born + every implemented resonance
 ///                 kf codes   202112/202212 N(1440) 1/2+, 102112/102212 N(1535) 1/2-
 ///               e.g. RESONANCE: [Born, 202212]. Without Born only NR, CNR are kept.
-///   RESONANCE_FF_<kf>  FF_N_Nprime vector model (default 10 N(1440), 20 N(1535))
-///   RESONANCE_AXIAL_FF FF_N_Nprime axial model, Z and W (default 30, PCAC dipole)
-///   MA_R               its axial mass (1.0 GeV)
-///   GPINR_<kf>         override of g_piNR (default from the width and BR(N pi)),
-///                      <kf> the neutral code
+///   RESONANCE_FF_<kf>  FF_N_Nprime vector model: 10 MAID (default), 11 LPP for
+///                      N(1440); 20 MAID (default), 21 LPP for N(1535)
+///   RESONANCE_AXIAL_FF FF_N_Nprime axial model, Z and W: 30 PCAC (default),
+///                      31 LPP F_A(0)
+///   MA_R               their axial mass (1.05 GeV)
+///   GPINR_<kf>         override of g_piNR = F' (M = m_R + m_N; default from the
+///                      width and BR(N pi)), <kf> the neutral code
+///   RESONANCE_LINESHAPE   vertex f_R: 0 none (default), 1 dipole, 2 Gaussian,
+///                         3 Gaussian x dipole
+///   RESONANCE_CROSSING    1: fhat on NR and CNR (default), 0: f_R(s), f_R(u)
+///   RESONANCE_LAMBDA_<kf> cutoff of f_R (1.2 GeV, spin 1/2; arXiv:1612.05511)
+///   RESONANCE_VSIGN_<kf>  sign of F1', F2' relative to the pion coupling,
+///                         +1 (default) or -1
 ///   VECTOR_FF, AXIAL_FF   as for VA_N_N (FF_N_N models)
 ///   PION_NN_FF  FF_N_NPi FpiNN model (default 1, Goldberger-Treiman)
 ///   PIPOLE_FF      FF_N_NPi FPiPole model: 0, 1, 11 rho dominance (default), 12 F1V

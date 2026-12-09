@@ -27,11 +27,11 @@ VA_N_NPi::VA_N_NPi(const ATOOLS::Flavour_Vector& flavs,
                    const std::string& name) :
   Current_Base(flavs,indices,name),
   p_F1V(NULL), p_gpiNN(NULL), p_FPiPole(NULL),
-  m_boson(kf_photon), m_pipolearg(0),
+  m_boson(kf_photon), m_pipolearg(0), m_lstype(0),
   m_mN(0.), m_norm(1.), m_s2(0.), m_gA(0.), m_fpi(0.),
   m_mNP(0.), m_mCNP(0.), m_mex2(0.), m_mpole2(0.),
   m_cNP(0.), m_cCNP(0.), m_cPF(0.), m_cX(0.), m_cCT(0.),
-  m_born(false), m_onPF(false), m_wardcheck(true)
+  m_born(false), m_onPF(false), m_wardcheck(true), m_crossing(true)
 {
   for (size_t k(0);k<4;++k) p_NP[k] = p_CNP[k] = NULL;
   if (p_i.size()!=3)
@@ -125,6 +125,10 @@ void VA_N_NPi::SetResonances(const GeneralModel & model,const int QR,
   if (kfs.empty()) return;
 
   if (LineShapes==NULL) { LineShapes = new Line_Shapes(); LineShapes->Init(); }
+  // vertex lineshape f_R: type (0 none (f_R=1), 1 dipole, 2 Gaussian, 3 both),
+  // crossing 1: f_hat(f_R(s),f_R(u)) on NR and CNR, 0: f_R(s) on NR, f_R(u) on CNR
+  m_lstype   = int(model("RESONANCE_LINESHAPE",0.)+0.5);
+  m_crossing = model("RESONANCE_CROSSING",1.)>0.5;
   const double mpi(Flavour(kf_pi).HadMass());
   for (const kf_code kf : kfs) {
     NStar R;
@@ -147,7 +151,13 @@ void VA_N_NPi::SetResonances(const GeneralModel & model,const int QR,
     const double g((mR+mN)/(mR+sg*mN)*
                    sqrt(4.*M_PI*mR*Flavour(kf).Width()*NStar_BRNPi(kf)
                         /(3.*k*(EN-sg*mN))));
-    R.gpiNR = model("GPINR_"+ToString(kf),g);
+    R.gpiNR = model("GPINR_"+ToString(kf),g); // default from PDG BR(N pi) and Gamma_R
+    // Lambda = 1.2 GeV for spin 1/2 (arXiv:1612.05511), vsign = +-1
+    R.lambda = model("RESONANCE_LAMBDA_"+ToString(kf),1.2);
+    R.vsign  = model("RESONANCE_VSIGN_"+ToString(kf),1.);
+    if (R.vsign!=1. && R.vsign!=-1.)
+      THROW(fatal_error,"Current "+m_name+": RESONANCE_VSIGN_"+ToString(kf)+
+            " must be +1 or -1.");
     GeneralModel mR_(mX);
     mR_["GPINR"] = R.gpiNR;
     const int rff(int(model("RESONANCE_FF_"+ToString(kf),R.pos ? 10. : 20.)+0.5));
@@ -169,7 +179,9 @@ void VA_N_NPi::SetResonances(const GeneralModel & model,const int QR,
     msg_Tracking()<<"### "<<m_name<<": resonance "<<Flavour(kf)<<" ("
                   <<(R.pos ? "1/2+" : "1/2-")<<"), m = "<<R.mR<<", Gamma = "
                   <<Flavour(kf).Width()<<", g_piNR = "<<R.gpiNR<<", NR "
-                  <<(R.NP[0]!=NULL)<<", CNR "<<(R.CNP[0]!=NULL)<<"\n";
+                  <<(R.NP[0]!=NULL)<<", CNR "<<(R.CNP[0]!=NULL)<<", f_R type "
+                  <<m_lstype<<" (crossing "<<m_crossing<<"), Lambda = "<<R.lambda
+                  <<", vsign = "<<R.vsign<<"\n";
   }
 }
 
@@ -318,15 +330,17 @@ void VA_N_NPi::Calc(const ATOOLS::Vec4D_Vector& moms, bool anti)
     cnp.push_back(d);
   }
   // Resonances NR, CNR: m = sg m_R, sg = +1 (1/2+) or -1 (1/2-),
-  // G D = c_pi g_piNR/(m_N+m_R)/(x - m_R^2 + i m_R Gamma_R(x)), x = s or u,
-  // F2' -> sg F2' (MAID is written unrotated).
+  // G D = c_pi g_piNR f/(m_N+m_R)/(x - m_R^2 + i m_R Gamma_R(x)), x = s or u,
+  // f = f_R(x) or fhat (Line_Shapes.H); F1', F2' (rotated basis) x vsign.
   for (const NStar & R : m_res) {
-    const double sg(R.pos ? 1. : -1.);
+    const double sg(R.pos ? 1. : -1.), mR2(sqr(R.mR));
+    double fs(f_R(s,mR2,R.lambda,m_lstype)), fu(f_R(u,mR2,R.lambda,m_lstype));
+    if (m_crossing) fs = fu = fhat(fs,fu);
     if (R.NP[0]) {
       Pole d;
       d.B   = m4+sg*R.mR;
-      d.GD  = m_cNP*R.gpiNR/(m_mN+R.mR)/Complex(s-sqr(R.mR),R.mR*(*R.lsNP)(s));
-      d.F1  = R.NP[0]->FF_Assigner(Q2);  d.F2 = sg*R.NP[1]->FF_Assigner(Q2);
+      d.GD  = m_cNP*R.gpiNR*fs/(m_mN+R.mR)/Complex(s-mR2,R.mR*(*R.lsNP)(s));
+      d.F1  = R.vsign*R.NP[0]->FF_Assigner(Q2);  d.F2 = R.vsign*R.NP[1]->FF_Assigner(Q2);
       d.FA  = R.NP[2]->FF_Assigner(Q2);  d.FP = R.NP[3]->FF_Assigner(Q2);
       d.den = m_mN+R.mR;
       d.tr  = true;
@@ -335,8 +349,8 @@ void VA_N_NPi::Calc(const ATOOLS::Vec4D_Vector& moms, bool anti)
     if (R.CNP[0]) {
       Pole d;
       d.B   = -(sg*R.mR+m2);
-      d.GD  = m_cCNP*R.gpiNR/(m_mN+R.mR)/Complex(u-sqr(R.mR),R.mR*(*R.lsCNP)(u));
-      d.F1  = R.CNP[0]->FF_Assigner(Q2);  d.F2 = sg*R.CNP[1]->FF_Assigner(Q2);
+      d.GD  = m_cCNP*R.gpiNR*fu/(m_mN+R.mR)/Complex(u-mR2,R.mR*(*R.lsCNP)(u));
+      d.F1  = R.vsign*R.CNP[0]->FF_Assigner(Q2);  d.F2 = R.vsign*R.CNP[1]->FF_Assigner(Q2);
       d.FA  = R.CNP[2]->FF_Assigner(Q2);  d.FP = R.CNP[3]->FF_Assigner(Q2);
       d.den = m_mN+R.mR;
       d.tr  = true;
@@ -347,6 +361,7 @@ void VA_N_NPi::Calc(const ATOOLS::Vec4D_Vector& moms, bool anti)
   const double F1V((m_onPF || m_cCT!=0.) ? p_F1V->FF_Assigner(Q2) : 0.);
   const double GPF(m_onPF ? m_cPF*p_gpiNN->FF_Assigner(-t)/m2N*(m4+m2)
                             /(t-m_mex2)*m_cX*F1V : 0.);
+                            
   // CT: Kroll-Ruderman, and for Z, W the axial + pion-pole terms (F_PiPole)
   const double KR(m_cCT*m_gA/m_fpi*F1V*(m_boson==kf_Z ? 1.-2.*m_s2 : 1.));
   const double FR((m_cCT!=0. && m_boson!=kf_photon) ?
@@ -403,7 +418,6 @@ void VA_N_NPi::Calc(const ATOOLS::Vec4D_Vector& moms, bool anti)
 
 
       // // SPIN 3/2 currents
-      // // TODO: add spin-3/2 s- and u-channel J^mu pieces here (using Y, Y5, X, X5, L, L5, W, W5)
       // // written separatly as s-channel (CN) and u-channel (CNP)
       // // The current is broken down into 7 parts for both
       // // (Vector terms) 1. G1 g_muv    2. G1 gamma_mu gamma_v    3. G2 q.pr (g_muv G1 part 1)  4. G2 pr^mu (g_muv G1 part 2)   5. G2 gamma_mu gamma_v
@@ -628,7 +642,9 @@ PrintInfo(std::ostream &st,const size_t width) const {
     <<"flight, contact term; spin-1/2 resonances N(1440), N(1535). \n\n"
     <<"Parameters: {\\tt RESONANCE} (required: Born, Inclusive, or a list "
     <<"with kf codes), {\\tt BOSON}, {\\tt VECTOR\\_FF}, {\\tt AXIAL\\_FF}, "
-    <<"{\\tt PION\\_NN\\_FF}, {\\tt PIPOLE\\_FF}, {\\tt PIPOLE\\_FF\\_ARG}. \n"
+    <<"{\\tt PION\\_NN\\_FF}, {\\tt PIPOLE\\_FF}, {\\tt PIPOLE\\_FF\\_ARG}, "
+    <<"{\\tt RESONANCE\\_LINESHAPE}, {\\tt RESONANCE\\_CROSSING}, "
+    <<"{\\tt RESONANCE\\_LAMBDA\\_<kf>}, {\\tt RESONANCE\\_VSIGN\\_<kf>}. \n"
     <<"The nucleon beam needs {\\tt PDF\\_SET: Intact}. \n"
     <<std::endl;
 }
