@@ -1351,63 +1351,41 @@ std::string Matrix_Element_Handler::MakeString
   return out;
 }
 
-std::string Matrix_Element_Handler::MakeOrderString(Scoped_Settings&& s) const
+std::string Matrix_Element_Handler::MakeOrderString(Scoped_Settings&& s,
+                                                   const std::string& def) const
 {
   auto orderkeys = s.GetKeys();
-  std::vector<std::string> ordervalues(orderkeys.size(), "-1");
+  std::vector<std::string> ordervalues(orderkeys.size(), def);
   for (auto orderkey : orderkeys) {
     const auto order = s[orderkey]
-      .SetDefault("-1")
-      .SetReplacementList(String_Map{{"Any", "-1"}})
+      .SetDefault(def)
+      .SetReplacementList(String_Map{{"Any", def}})
       .Get<std::string>();
     const auto orderidx = p_model->IndexOfOrderKey(orderkey);
     if (orderidx + 1 > ordervalues.size())
-      ordervalues.resize(orderidx + 1, "-1");
+      ordervalues.resize(orderidx + 1, def);
     ordervalues[orderidx] = order;
   }
   return MakeString(ordervalues);
 }
 
-
 std::string Matrix_Element_Handler::MakeNLOOrderString(Scoped_Settings&& s) const
 {
-  auto orderkeys = s.GetKeys();
-  auto items(s.GetItems()); // 0 if NLO orders input as single list
-  std::vector<std::vector<std::string>> ordervalues(items.size()?items.size():1, std::vector<std::string>(orderkeys.size(),"0"));
-  for (auto orderkey : orderkeys) {
-    if (items.size()) {
-      // multiple sets of NLO orders
-      for (size_t i(0); i<items.size(); ++i) {
-        const auto order = items[i][orderkey]
-          .SetDefault("0")
-          .SetReplacementList(String_Map{{"Any", "0"}})
-          .Get<std::string>();
-        const auto orderidx = p_model->IndexOfOrderKey(orderkey);
-        
-        if (i + 1 > ordervalues.size()) ordervalues.resize(i + 1, std::vector<std::string>(orderkeys.size(),"0"));
-        if (orderidx + 1 > ordervalues[i].size()) ordervalues[i].resize(orderidx + 1, "0");
-        ordervalues[i][orderidx] = order;
-      }
-    }
-    else {
-      // one set of NLO orders
-      const auto order = s[orderkey]
-        .SetDefault("0")
-        .SetReplacementList(String_Map{{"Any", "0"}})
-        .Get<std::string>();
-      const auto orderidx = p_model->IndexOfOrderKey(orderkey);
-      if (orderidx + 1 > ordervalues[0].size()) ordervalues[0].resize(orderidx + 1, "0");
-      ordervalues[0][orderidx]=order;
-    }
+  // NLO_Order is either a single mapping, e.g. {QCD: 1, EW: 0}, or (for
+  // MC@NLO QCD+EW) a list of mappings, e.g. [{QCD: 1, EW: 0}, {QCD: 0, EW: 1}];
+  // unset orders default to 0; the sets are separated by ';' in the output
+  if (s.IsMap()) return MakeOrderString(std::move(s), "0");
+  if (!s.IsList())
+    THROW(fatal_error, "NLO_Order must be a mapping or a list of mappings.");
+  std::string out;
+  for (auto item : s.GetItems()) {
+    if (!item.IsMap())
+      THROW(fatal_error, "Each item of an NLO_Order list must be a mapping.");
+    const auto set = MakeOrderString(std::move(item), "0");
+    if (set.empty()) THROW(fatal_error, "Empty item in NLO_Order list.");
+    out += (out.empty() ? "" : " ; ") + set;
   }
-  std::vector<std::string> orderstrings(ordervalues.size(),"0");
-  for (int i(0); i<ordervalues.size(); i++) {
-    // add separator between each set of orders
-    if (i < ordervalues.size()-1) ordervalues[i].push_back(";");
-    orderstrings[i]=MakeString(ordervalues[i]);
-  }
-  // each set of orders separated by ';', QCD/EW separated by ' '
-  return MakeString(orderstrings);
+  return out;
 }
 
 double Matrix_Element_Handler::GetWeight

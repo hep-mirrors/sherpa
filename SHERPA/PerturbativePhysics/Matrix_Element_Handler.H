@@ -122,7 +122,8 @@ namespace SHERPA {
     };
     void BuildSingleProcessList(Single_Process_List_Args&);
 
-    std::string MakeOrderString(ATOOLS::Scoped_Settings&&) const;
+    std::string MakeOrderString(ATOOLS::Scoped_Settings&&,
+                                const std::string& def = "-1") const;
     std::string MakeNLOOrderString(ATOOLS::Scoped_Settings&&) const;
     std::string MakeString(const std::vector<std::string>&) const;
 
