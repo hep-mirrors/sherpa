@@ -31,7 +31,7 @@ FF_N_N::FF_N_N(const FF_Parameters & params) :
   m_mpi = Flavour(kf_pi).HadMass(); // make this available from the runcard for specific pion masses
   m_s2  = std::abs(MODEL::s_model->ComplexConstant(string("csin2_thetaW")));
   m_T3  = (m_vertex==FF_N_N_vertex::Z_p) ? 0.5 : -0.5;
-  m_gA  = md("GA",1.2754);
+  m_gA  = md("gA",Tools::gA);
 
   // p_model dangles once the owning current's setup returns, as in FF_P_X.
   p_model = NULL;
@@ -64,7 +64,7 @@ void FF_N_N::Dipole_p(const double & Q2,double & F1,double & F2) const
   // Standard dipole + Galster baseline 
   // S. Galster, H. Klein, J. Moritz, K. H. Schmidt, D. Wegener and J. Bleckwenn, 
   // Nucl. Phys. B32 (1971) 221–237, doi:10.1016/0550-3213(71)90068-X.
-  const double mu_p(2.793);
+  const double mu_p(Tools::mu_p);
   const double tau(Q2/(4.*sqr(m_mN)));
   const double GD(std::pow((1 + (Q2/0.71)), -2));
   const double GE(GD);
@@ -79,7 +79,7 @@ void FF_N_N::Dipole_n(const double & Q2,double & F1,double & F2) const
   // Standard dipole + Galster baseline 
   // S. Galster, H. Klein, J. Moritz, K. H. Schmidt, D. Wegener and J. Bleckwenn, 
   // Nucl. Phys. B32 (1971), doi:10.1016/0550-3213(71)90068-X.
-  const double mu_n(-1.913);
+  const double mu_n(Tools::mu_n);
   const double tau(Q2/(4.*sqr(m_mN)));
   const double GD(std::pow((1 + (Q2/0.71)), -2));
   const double GM(mu_n*GD);
@@ -92,7 +92,7 @@ void FF_N_N::Dipole_n(const double & Q2,double & F1,double & F2) const
 void FF_N_N::Kelly_p(const double & Q2,double & F1,double & F2) const
 {
   // Kelly, PRC 70 (2004) 068202, doi:10.1103/PhysRevC.70.068202
-  const double mu_p(2.793);
+  const double mu_p(Tools::mu_p);
   const double tau(Q2/(4.*sqr(m_mN)));
   const double GE((1.-0.24*tau)/(1.+tau*(10.98+tau*(12.82+tau*21.97))));
   const double GM(mu_p*(1.+0.12*tau)/(1.+tau*(10.97+tau*(18.86+tau*6.55))));
@@ -103,7 +103,7 @@ void FF_N_N::Kelly_p(const double & Q2,double & F1,double & F2) const
 void FF_N_N::Kelly_n(const double & Q2,double & F1,double & F2) const
 {
   // Kelly, PRC 70 (2004) 068202; G_E^n Galster-like A tau/(1+B tau) G_D
-  const double mu_n(-1.913), A(1.7), B(3.3), L2(0.7174);
+  const double mu_n(Tools::mu_n), A(1.7), B(3.3), L2(0.7174);
   const double tau(Q2/(4.*sqr(m_mN)));
   const double GE(A*tau/(1.+B*tau)/sqr(1.+Q2/L2));
   const double GM(mu_n*(1.+2.33*tau)/(1.+tau*(14.72+tau*(24.2+tau*84.1))));
@@ -117,7 +117,7 @@ void FF_N_N::BBBA05_p(const double & Q2,double & F1,double & F2) const
   // Bradford, R. and Bodek, A. and Budd, H. and Arrington, J.
   // Nuclear Physics B 159 (2006)
   // dio: 10.1016/j.nuclphysbps.2006.08.028},
-  const double mu_p(2.793);
+  const double mu_p(Tools::mu_p);
   const double tau(Q2/(4.*sqr(m_mN)));
   const double GE((1.-0.0578*tau)/(1.+tau*(11.1+tau*(13.6+tau*33.0))));
   const double GM(mu_p*(1.+0.150*tau)/(1.+tau*(11.1+tau*(19.6+tau*7.54))));
@@ -130,7 +130,7 @@ void FF_N_N::BBBA05_n(const double & Q2,double & F1,double & F2) const
   // Bradford, R. and Bodek, A. and Budd, H. and Arrington, J.
   // Nuclear Physics B 159 (2006)
   // dio: 10.1016/j.nuclphysbps.2006.08.028},
-  const double mu_n(-1.913);
+  const double mu_n(Tools::mu_n);
   const double tau(Q2/(4.*sqr(m_mN)));
   const double GE((tau*(1.25+tau*1.3))/(1.+tau*(-9.86+tau*(305+tau*(-758+tau*802)))));
   const double GM(mu_n*(1.+1.81*tau)/(1.+tau*(14.1+tau*(20.7+tau*68.7))));
@@ -144,7 +144,7 @@ void FF_N_N::Ye2018_p(const double & Q2,double & F1,double & F2) const
   // Ye, Zhihong and Arrington, John and Hill, Richard J. and Lee, Gabriel
   // Physics Letters B 777 (2018)
   // dio: 10.1016/j.physletb.2017.11.023
-  const double mu_p(2.793);
+  const double mu_p(Tools::mu_p);
   const double tau(Q2/(4.*sqr(m_mN)));
 
   const double tc(0.0779191396), t0(-0.7);
@@ -180,7 +180,7 @@ void FF_N_N::Ye2018_n(const double & Q2,double & F1,double & F2) const
   // Ye, Zhihong and Arrington, John and Hill, Richard J. and Lee, Gabriel
   // Physics Letters B 777 (2018)
   // dio: 10.1016/j.physletb.2017.11.023
-  const double mu_n(-1.913);
+  const double mu_n(Tools::mu_n);
   const double tau(Q2/(4.*sqr(m_mN)));
 
   const double tc(0.0779191396), t0(-0.7);

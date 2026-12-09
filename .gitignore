@@ -84,6 +84,11 @@ Examples/*/*/Results.zip
 Examples/*/*/Results.zip~
 Examples/*/*/rivet*
 Examples/*/*/Analysis*
+Examples/*/*/*.yoda.gz
+Examples/*/*/*.sh
+Examples/*/*/*.log
+Examples/*/*/*.dat
+Examples/*/*/Results*.*
 
 Examples/*/*/*/Process
 Examples/*/*/*/makelibs
@@ -93,6 +98,68 @@ Examples/*/*/*/Results.zip
 Examples/*/*/*/Results.zip~
 Examples/*/*/*/rivet*
 Examples/*/*/*/Analysis*
+Examples/*/*/*/*.yoda.gz
+Examples/*/*/*/*.sh
+Examples/*/*/*/*.log
+Examples/*/*/*/*.dat
+Examples/*/*/*/Results*.*
+
+Examples/*/*/*/*/Process
+Examples/*/*/*/*/makelibs
+Examples/*/*/*/*/References.tex
+Examples/*/*/*/*/Settings_Report
+Examples/*/*/*/*/Results.zip
+Examples/*/*/*/*/Results.zip~
+Examples/*/*/*/*/rivet*
+Examples/*/*/*/*/Analysis*
+Examples/*/*/*/*/*.yoda.gz
+Examples/*/*/*/*/*.sh
+Examples/*/*/*/*/*.log
+Examples/*/*/*/*/*.dat
+Examples/*/*/*/*/Results*.*
+
+Examples/*/*/*/*/*/Process
+Examples/*/*/*/*/*/makelibs
+Examples/*/*/*/*/*/References.tex
+Examples/*/*/*/*/*/Settings_Report
+Examples/*/*/*/*/*/Results.zip
+Examples/*/*/*/*/*/Results.zip~
+Examples/*/*/*/*/*/rivet*
+Examples/*/*/*/*/*/Analysis*
+Examples/*/*/*/*/*/*.yoda.gz
+Examples/*/*/*/*/*/*.sh
+Examples/*/*/*/*/*/*.log
+Examples/*/*/*/*/*/*.dat
+Examples/*/*/*/*/*/Results*.*
+
+Examples/*/*/*/*/*/*/Process        
+Examples/*/*/*/*/*/*/makelibs       
+Examples/*/*/*/*/*/*/References.tex 
+Examples/*/*/*/*/*/*/Settings_Report
+Examples/*/*/*/*/*/*/Results.zip    
+Examples/*/*/*/*/*/*/Results.zip~   
+Examples/*/*/*/*/*/*/rivet*         
+Examples/*/*/*/*/*/*/Analysis*
+Examples/*/*/*/*/*/*/*.yoda.gz
+Examples/*/*/*/*/*/*/*.sh
+Examples/*/*/*/*/*/*/*.log
+Examples/*/*/*/*/*/*/*.dat
+Examples/*/*/*/*/*/*/Results*.*
+
+Examples/*/*/*/*/*/*/*/Process
+Examples/*/*/*/*/*/*/*/makelibs
+Examples/*/*/*/*/*/*/*/References.tex
+Examples/*/*/*/*/*/*/*/Settings_Report
+Examples/*/*/*/*/*/*/*/Results.zip
+Examples/*/*/*/*/*/*/*/Results.zip~
+Examples/*/*/*/*/*/*/*/rivet*
+Examples/*/*/*/*/*/*/*/Analysis*
+Examples/*/*/*/*/*/*/*/*.yoda.gz
+Examples/*/*/*/*/*/*/*/*.sh
+Examples/*/*/*/*/*/*/*/*.log
+Examples/*/*/*/*/*/*/*/*.dat
+Examples/*/*/*/*/*/*/*/Results*.*
+                                  
 
 Examples/update_decay_currents/eePiPiPi/SN*/*
 Examples/update_decay_currents/eePiPiPi/BABAR*/*
@@ -102,6 +169,9 @@ Examples/update_decay_currents/*/*MIN*/*
 Examples/update_decay_currents/*/JEFF*/*
 Examples/update_decay_currents/*/*JEFF*/*
 Examples/update_decay_currents/*/SLAC*/*
+Examples/update_decay_currents/eNeNpi/MAMI_energy_run/*
+Examples/update_decay_currents/*/*/MC_LEPTONNUCLEON/*
+Examples/update_decay_currents/*/MC_LEPTONNUCLEON/*
 
 
 # (local) make install targets
@@ -111,3 +181,5 @@ Examples/update_decay_currents/*/SLAC*/*
 /lib/
 /share/
 *.DS_Store
+.gitignore
+Examples/update_decay_currents/eNeNpi/JLAB_2014_I625669.pdf

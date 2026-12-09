@@ -15,15 +15,16 @@ namespace METOOLS {
   /// FORM_FACTOR:
   ///   FpiNN   : 0 zero, 1 point (Goldberger-Treiman g_A m_N/f_pi),
   ///             10 PionDipole,
-  ///             20-25 PCAC, (m_N/f_pi) F_A(x) with F_A from FF_N_N (same
-  ///             numbers as AXIAL_FF there).
+  ///             20-25 PCAC, gpiNN F_A(x)/F_A(0) with F_A from FF_N_N (same
+  ///             numbers as AXIAL_FF there); = (m_N/f_pi) F_A(x) for the GT gpiNN.
+  ///             Every FpiNN model is normalised to g_piNN(0) = gpiNN.
   ///   FPiPole : 0 zero, 1 point (= 1),
   ///             11 rho dominance, m_rho^2/(m_rho^2 + x) (default),
   ///             12 F1V(x) = F1^p - F1^n from FF_N_N (VECTOR_FF model).
   /// The m_pi pair must be a proton and a neutron index, so that the
   /// internal FF_N_N ("FA" or "F1") is built as the charged-current (bare)
   /// form factor; p_model must then carry BOSON 24. VA_N_NPi arranges both.
-  /// Parameters: GA (1.2754), fpi (0.093), gpiNN (GT value).
+  /// Parameters: gA (Tools::gA), fpi (Tools::fpi, f_pi+ convention; f_pi = fpi/sqrt(2) internally), gpiNN (GT value).
   /// To add a model: add an enum entry, a case in ValidateModel(), a
   /// self-contained function, and a case in FF_Assigner().
   //////////////////////////////////////////////////////////////////////////

@@ -59,7 +59,7 @@ ANALYSIS: Rivet
 ANALYSIS_OUTPUT: Analysis_test_$(neutrino)_$(nucleon_in)_to_$(lepton)_$(nucleon_out)_$(pion)_Born
 
 RIVET:
-  --analyses: [MC_FSPARTICLES, my_MC_FSPARTICLES, MC_XS]
+  --analyses: [MC_FSPARTICLES, my_MC_FSPARTICLES, MC_XS, MC_LEPTONNUCLEON]
   --pwd: /Users/tvcr49@durham.ac.uk/code_analysis/MyRivetAnalyses
   --ignore_beams: 1
 

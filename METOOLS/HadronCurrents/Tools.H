@@ -130,6 +130,9 @@ namespace METOOLS {
     //@}
 
     static const double GF;
+    static const double gA;  // nucleon axial coupling
+    static const double fpi; // pion decay constant, 131 MeV convention
+    static const double mu_p, mu_n; // nucleon magnetic moments [mu_N], G_M(0)
   }; 
 }
 

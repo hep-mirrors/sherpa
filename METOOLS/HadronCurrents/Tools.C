@@ -19,7 +19,7 @@ PHASIC::Decay_Table * Tools::partonic_b =
 PHASIC::Decay_Table * Tools::partonic_c = 
   new PHASIC::Decay_Table(Flavour(kf_c),NULL);
 
-const double Tools::Vud = 0.97377;
+const double Tools::Vud = 0.97377; // note that this is different to the internal sherpa SM value CKM_0_0
 const double Tools::Vus = 0.2257;
 const double Tools::Vub = 4.31e-3;
 const double Tools::Vcd = 0.225;
@@ -29,6 +29,10 @@ const double Tools::Vtd = 7.4e-3;
 const double Tools::Vts = Tools::Vtd/0.208;
 const double Tools::Vtb = 1.0;
 const double Tools::GF = 1.16639e-5;
+const double Tools::gA = 1.2754;  // PDG 2024, neutron beta decay
+const double Tools::mu_p = 2.793;   // PDG 2024, units of mu_N
+const double Tools::mu_n = -1.913;  // PDG 2024, units of mu_N
+const double Tools::fpi = 0.1302;  // GeV, PDG 2024 f_pi+; f_pi/sqrt(2) = 92.1 MeV = other convention
 
 std::map<kf_code, kf_code> Tools::aliases;
 

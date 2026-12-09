@@ -30,8 +30,8 @@ FF_N_Nprime::FF_N_Nprime(const FF_Parameters & params) :
   m_mpi = Flavour(kf_pi).HadMass();
   m_s2  = std::abs(MODEL::s_model->ComplexConstant(string("csin2_thetaW")));
   m_T3  = (m_vertex==FF_N_Nprime_vertex::Z_p) ? 0.5 : -0.5;
-  m_FA0 = 2.*md("fpi",0.093)*md("GPINR",0.)/(m_R+m_N);
-  m_MA  = md("MA_R",1.0);
+  m_FA0 = 2.*md("fpi",Tools::fpi)/sqrt(2.)*md("gpiNR",0.)/(m_R+m_N);
+  m_MA  = md("MA_R",1.05); // default from Lalakulich
 
   // p_model dangles once the owning current's setup returns, as in FF_P_X.
   p_model = NULL;

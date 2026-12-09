@@ -1,0 +1,160 @@
+# e N -> e N pi: VA_N_NPi, Indices [N_out, N_in, pion]. For a pi0 only the
+# two nucleon-pole diagrams contribute; a charged pion (e.g. 2212 -> 2112 211)
+# adds pion-in-flight and contact. The first photon event prints a Ward check.
+#   AFF is ignored at the photon vertex (no axial coupling); it acts on Z and W,
+#   and sets g_piNN for PIFF 2, so it is passed to the photon current too.
+#   PIFF (VA_N_NPi g_piNN, FF_N_NPi): 0 off, 1 Goldberger-Treiman (default),
+#                        2 PCAC with the AFF model, 10 pion dipole
+#   PPFF (VA_N_NPi pion-pole part of the contact term, Z and W only):
+#                        0 off, 1 point, 11 rho dominance (default), 12 F1V (VFF model)
+#
+# Nucleon options (VA_N_N and VA_N_NPi; all written out below):
+#   BOSON  22, 23, 24: the boson of this Exchange block (default 24 if the
+#          nucleon charge changes, else 22); must match the Exchange Boson.
+#   VFF    VECTOR_FF (FF_N_N): 0 zero, 1 point, 10 dipole (default), 11 Kelly,
+#          12 BBBA05, 13 Ye2018
+#   AFF    AXIAL_FF  (FF_N_N): 0 zero, 1 point g_A, 20 dipole (default), 21 Meyer,
+#          22 BBBA07, 23 MINERvA, 24 lattice, 25 Djukanovic lattice
+#   gA     gA: axial coupling g_A (default Tools::gA = 1.2754), FF_N_N, FF_N_NPi
+#   fpi    fpi: pion decay constant f_pi+ [GeV] (default Tools::fpi = 0.1302);
+#          the nucleon code uses f_pi = fpi/sqrt(2), in g_piNN (GT) and N* F_A(0)
+#   PPARG  PIPOLE_FF_ARG (VA_N_NPi): argument of PIPOLE_FF, 0 Q^2 (default), 1 -t (HNV)
+#   gpiNN  (FF_N_NPi): pi N N coupling g_piNN(0); every PION_NN_FF model is
+#          normalised to it (the model only sets the shape). NOT set below: default
+#          is Goldberger-Treiman sqrt(2) gA m_N/fpi; add e.g. "gpiNN: 13.1" to a VA_N_NPi J2.
+#
+# Lepton current (VA_F_F) options, NOT set below because their defaults depend
+# on the lepton and boson (Exchange_ME sets the SM values):
+#   v, a   vector and axial couplings, J1 ~ gamma^mu (v + a gamma5)
+#          (W: v = 1, a = -1; Z: v = T3 - 2Q s_W^2, a = -T3; photon: v = Q, a = 0)
+#   V_A_FORM_FACTOR   only 1 (no form factor) is implemented
+#   res  (VA_N_NPi RESONANCE): 102212 = N(1535), the 1/2- N*; RESONANCE below
+#        is [Born, $(res)]; use [$(res)] for the resonance diagrams alone.
+#        Also: Born (nucleon diagrams only), Inclusive (Born + every N*),
+#        202212 = N(1440), the 1/2+ N*.
+#
+# N* options (all set to their defaults below). Per-resonance keys take the
+# NEUTRAL kf code: 102112 for N(1535), 202112 for N(1440).
+#   RVFF   RESONANCE_VECTOR_FF_<kf>: vector FFs, 20 MAID (default), 21 LPP for N(1535);
+#                             10 MAID (default), 11 LPP for N(1440)
+#   RAFF   RESONANCE_AXIAL_FF: axial FFs (Z, W only), 30 PCAC with
+#          F_A(0) = sqrt(2) fpi gpiNR/(m_R+m_N) (default), 31 LPP F_A(0) = 0.21 (0.51 N(1440))
+#   MAR    MA_R: axial mass of both axial models [GeV] (default 1.05)
+#   fpi    fpi: pion decay constant [GeV], enters F_A(0) of model 30 (default Tools::fpi = 0.1302)
+#   LS     RESONANCE_LINESHAPE: vertex f_R, 0 none (default), 1 dipole,
+#          2 Gaussian, 3 Gaussian x dipole
+#   CROSS  RESONANCE_CROSSING: 1 fhat = f_R(s)+f_R(u)-f_R(s)f_R(u) on NR and CNR
+#          (default), 0 f_R(s) on NR, f_R(u) on CNR
+#   LAM    RESONANCE_LAMBDA_<kf>: cutoff of f_R [GeV] (default 1.2, arXiv:1612.05511)
+#   VSIGN  RESONANCE_VSIGN_<kf>: sign of F1', F2' relative to the pion coupling, +1 or -1
+#   RVFF1440, LAM1440, VSIGN1440: the same three for N(1440) (keys _202112); only
+#          read when RESONANCE contains N(1440) (202212 or Inclusive)
+#   gpiNR_<kf>: pi N R coupling F' (M = m_R+m_N). NOT set below: by default it is
+#          derived from Gamma_R and BR(N pi) (value printed in the tracking output);
+#          add e.g. "gpiNR_102112: 2.68" (Lalakulich) to J2 to override.
+
+# anti-nu: vbar(nu) IN  v(e+) OUT        non-anti-nu: ubar(e-) out, u(nu) in, i.e. swap 0 and 2 in lepton current.
+
+TAGS: {VFF: 11, AFF: 21, PIFF: 10, PPFF: 11, lepton_in: 12,lepton_out: 11, nucleon_in: 2112, nucleon_out: 2212, pion: 111, res: 102212,
+       gA: 1.2754, PPARG: 0,
+       RVFF: 20, RAFF: 30, MAR: 1.05, fpi: 0.1302, LS: 0, CROSS: 1, LAM: 1.2, VSIGN: 1,
+       RVFF1440: 10, LAM1440: 1.2, VSIGN1440: 1}
+
+EVENTS: 10k
+
+BEAMS: [$(lepton_in), $(nucleon_in)]
+BEAM_ENERGIES: [3.6, 0.0] # sherpa will set any energy below rest mass to the rest mass.
+PDF_SET: [None, Intact] 
+
+PARTICLE_DATA:
+  11: {Massive: true}
+  211: {Massive: true}
+  111: {Massive: true}
+  2212: {Massive: true}
+  2112: {Massive: true}
+
+ME_GENERATORS: [Internal]
+
+SELECTORS:
+- [Q2, $(lepton_in), $(lepton_out), 0.001, 1e12] #[observable, flavor1, flavor2, min, max]
+- [Mass, $(nucleon_in), $(pion), 1.077, 1.8]  # W = m(p pi0) between threshold and 1.8 GeV, covers N(1535)
+
+RESULT_DIRECTORY: Results_$(lepton_in)_$(nucleon_in)_to_$(lepton_out)_$(nucleon_out)_$(pion)_$(res)
+
+PROCESSES:
+- $(lepton_in) $(nucleon_in) -> $(lepton_out) $(nucleon_out):        
+    Sort_Flavors: 0
+    Order: {QCD: 0, EW: 2}
+    Currents:
+      Exchange:
+      - Boson: 22
+        J1: {Type: VA_F_F, Indices: [2, 0]}   
+        J2: {Type: VA_N_N, Indices: [3, 1],
+              BOSON: 22, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), gA: $(gA)}
+      - Boson: 23
+        J1: {Type: VA_F_F, Indices: [2, 0]}
+        J2: {Type: VA_N_N, Indices: [3, 1],
+              BOSON: 23, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), gA: $(gA)}
+      - Boson: 24
+        J1: {Type: VA_F_F, Indices: [2, 0]}
+        J2: {Type: VA_N_N, Indices: [3, 1],
+              BOSON: 24, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), gA: $(gA)}
+- $(lepton_in) $(nucleon_in) -> $(lepton_out) $(nucleon_out) $(pion):        
+    Sort_Flavors: 0
+    Order: {QCD: 0, EW: 2}
+    Currents:
+      Exchange:
+      - Boson: 24
+        J1: {Type: VA_F_F, Indices: [2, 0]}
+        J2: {Type: VA_N_NPi, Indices: [3, 1, 4], 
+              BOSON: 24, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), gA: $(gA), fpi: $(fpi),
+              PION_NN_FF: $(PIFF), PIPOLE_FF: $(PPFF), PIPOLE_FF_ARG: $(PPARG),
+              RESONANCE: $(res),
+              RESONANCE_VECTOR_FF_102112: $(RVFF), RESONANCE_AXIAL_FF: $(RAFF), MA_R: $(MAR),
+              RESONANCE_LINESHAPE: $(LS), RESONANCE_CROSSING: $(CROSS),
+              RESONANCE_LAMBDA_102112: $(LAM), RESONANCE_VSIGN_102112: $(VSIGN),
+              RESONANCE_VECTOR_FF_202112: $(RVFF1440),
+              RESONANCE_LAMBDA_202112: $(LAM1440), RESONANCE_VSIGN_202112: $(VSIGN1440)}
+      - Boson: 22
+        J1: {Type: VA_F_F, Indices: [2, 0]}    # electron [out in]
+        J2: {Type: VA_N_NPi, Indices: [3, 1, 4],    # nucleon [out in], pion last
+              BOSON: 22, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), gA: $(gA), fpi: $(fpi),
+              PION_NN_FF: $(PIFF), PIPOLE_FF: $(PPFF), PIPOLE_FF_ARG: $(PPARG),
+              RESONANCE: $(res),
+              RESONANCE_VECTOR_FF_102112: $(RVFF), RESONANCE_AXIAL_FF: $(RAFF), MA_R: $(MAR),
+              RESONANCE_LINESHAPE: $(LS), RESONANCE_CROSSING: $(CROSS),
+              RESONANCE_LAMBDA_102112: $(LAM), RESONANCE_VSIGN_102112: $(VSIGN),
+              RESONANCE_VECTOR_FF_202112: $(RVFF1440),
+              RESONANCE_LAMBDA_202112: $(LAM1440), RESONANCE_VSIGN_202112: $(VSIGN1440)}
+      - Boson: 23
+        J1: {Type: VA_F_F, Indices: [2, 0]}
+        J2: {Type: VA_N_NPi, Indices: [3, 1, 4],
+              BOSON: 23, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), gA: $(gA), fpi: $(fpi),
+              PION_NN_FF: $(PIFF), PIPOLE_FF: $(PPFF), PIPOLE_FF_ARG: $(PPARG),
+              RESONANCE: $(res),
+              RESONANCE_VECTOR_FF_102112: $(RVFF), RESONANCE_AXIAL_FF: $(RAFF), MA_R: $(MAR),
+              RESONANCE_LINESHAPE: $(LS), RESONANCE_CROSSING: $(CROSS),
+              RESONANCE_LAMBDA_102112: $(LAM), RESONANCE_VSIGN_102112: $(VSIGN),
+              RESONANCE_VECTOR_FF_202112: $(RVFF1440),
+              RESONANCE_LAMBDA_202112: $(LAM1440), RESONANCE_VSIGN_202112: $(VSIGN1440)}
+
+# settings for now for low energies
+
+SHOWER_GENERATOR: None
+SCALES: VAR{-Abs2(p[0]-p[2])}  # need if turning off shower
+
+FRAGMENTATION: None
+BEAM_REMNANTS: false
+MI_HANDLER: None
+HADRON_DECAYS:
+  Model: None
+YFS: {MODE: None}
+
+ANALYSIS: Rivet
+ANALYSIS_OUTPUT: Analysis_$(lepton_in)_$(nucleon_in)_to_$(lepton_out)_$(nucleon_out)_$(pion)_$(res)
+
+RIVET:
+  --analyses: [MC_FSPARTICLES, my_MC_FSPARTICLES, MC_XS, MC_LEPTONNUCLEON]
+  --pwd: /Users/tvcr49@durham.ac.uk/code_analysis/MyRivetAnalyses
+  --ignore_beams: 1
+

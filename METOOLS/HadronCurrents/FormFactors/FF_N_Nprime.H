@@ -20,6 +20,21 @@ namespace METOOLS {
 //   FAprime          : photon 0, Z T3 F_A, W F_A
 //   FPprime          : PCAC, (m_R+m_N)(+-m_R + m_N)/(Q^2+m_pi^2) F_A, +- = parity
 //                      (ubar_R pslash_R = +-m_R ubar_R in the rotated basis)
+// All models return the form factors in the rotated basis of
+// implementation_res.tex: MAID is written unrotated, so its 1/2- F2 is
+// flipped in Vector() (-g5 sigma g5 = -sigma; F1 unchanged).
+// F_A, both with Q^2 shape [(1+Q^2/MA^2)^2 (1+Q^2/(3 MA^2))]^-1, MA = MA_R
+// (default 1.05 GeV), Lalakulich, Paschos, Piranishvili, PRD 74 (2006)
+// 014009, arXiv:hep-ph/0602210, Eqs. (IV.30), (IV.34):
+//   30 PCAC_Dipole:   F_A(0) = 2 f_pi F'/(m_R+m_N) (reduces to g_A for R = N),
+//                     F' = F_piNR for M = m_R+m_N, model key gpiNR set by VA_N_NPi
+//   31 LPP2006_Axial: F_A(0) = +0.51 (N(1440)), +0.21 (N(1535))
+// Vector LPP2006 (same reference, Eqs. (IV.21), (IV.31)), mu = m_N+m_R,
+//   F1p = Q^2/mu^2 g1, F2p = g2, F^n = -F^p (isoscalar part neglected),
+//   D_V = (1+Q^2/M_V^2)^2, M_V = 0.84 GeV, L = ln(1+Q^2/GeV^2):
+//   N(1440): g1 = 2.3/(D_V (1+Q^2/(4.3 M_V^2))),        g2 = -0.76 (1-2.8L)/D_V
+//   N(1535): g1 = 2.0 (1+7.2L)/(D_V (1+Q^2/(1.2 M_V^2))), g2 = -0.84 (1+0.11L)/D_V
+//   (N(1535) g2 already converted to the rotated basis.)
 // FORM_FACTOR: 0 zero, 1 point; vector 10 MAID2009_1440, 11 LPP2006_1440,
 //   20 MAID2009_1535, 21 LPP2006_1535; axial 30 PCAC_Dipole, 31 LPP2006_Axial.
 // To add a model: add an enum entry, a case in ValidateModel(),

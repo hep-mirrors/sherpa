@@ -21,8 +21,8 @@ FF_N_NPi::FF_N_NPi(const FF_Parameters & params) :
   GeneralModel empty;
   const GeneralModel & md = p_model ? *p_model : empty;
   m_mN    = 0.5*(m_masses[m_pi[0]]+m_masses[m_pi[1]]);
-  m_gA    = md("GA",1.2754);
-  m_fpi   = md("fpi",0.093);
+  m_gA    = md("gA",Tools::gA);
+  m_fpi   = md("fpi",Tools::fpi)/sqrt(2.);
   m_gpiNN = md("gpiNN",m_gA*m_mN/m_fpi);  // Goldberger-Treiman
   m_mrho2 = sqr(Flavour(kf_rho_770).HadMass());
 
@@ -100,7 +100,7 @@ double FF_N_NPi::FF_Assigner(const double & x) const
     case Model::PionDipole: return PionDipole(x);
     case Model::Rho:        return Rho(x);
     case Model::F1V:        return p_NN->FF_Assigner(x);
-    default:                return m_mN/m_fpi*p_NN->FF_Assigner(x); // PCAC
+    default:                return m_gpiNN*p_NN->FF_Assigner(x)/p_NN->FF_Assigner(0.); // PCAC shape, g_piNN(0) = gpiNN
   }
 }
 

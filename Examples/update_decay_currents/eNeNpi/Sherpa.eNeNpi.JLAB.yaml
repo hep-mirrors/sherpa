@@ -1,0 +1,73 @@
+# e N -> e N pi: VA_N_NPi, Indices [N_out, N_in, pion]. For a pi0 only the
+# two nucleon-pole diagrams contribute; a charged pion (e.g. 2212 -> 2112 211)
+# adds pion-in-flight and contact. The first photon event prints a Ward check.
+#   AFF is ignored at the photon vertex (no axial coupling); it acts on Z and W,
+#   and sets g_piNN for PIFF 2, so it is passed to the photon current too.
+#   PIFF (VA_N_NPi g_piNN, FF_N_NPi): 0 off, 1 Goldberger-Treiman (default),
+#                        2 PCAC with the AFF model, 10 pion dipole
+#   PPFF (VA_N_NPi pion-pole part of the contact term, Z and W only):
+#                        0 off, 1 point, 11 rho dominance (default), 12 F1V (VFF model)
+#   RES  (VA_N_NPi RESONANCE, required): Born, Inclusive (Born + all N*), or a
+#        list written out in the current, e.g. RESONANCE: [Born, 202212];
+#        202212 N(1440) 1/2+, 102212 N(1535) 1/2-. Widen the W selector to see them.
+
+TAGS: {VFF: 11, AFF: 21, PIFF: 10, PPFF: 11, RES: Inclusive, lepton: 11, nucleon: 2212, pion: 111}
+
+EVENTS: 50k
+
+BEAM_ENERGIES: [4.032, 0.0]   # beam energy after the paper's -13 MeV correction (Table I)
+BEAMS: [$(lepton), $(nucleon)]
+PDF_SET: [None, Intact] 
+
+PARTICLE_DATA:
+  11: {Massive: true}
+  211: {Massive: true}
+  111: {Massive: true}
+  2212: {Massive: true}
+  2112: {Massive: true}
+
+ME_GENERATORS: [Internal]
+
+SELECTORS:
+- [Q2, 11, 11, 0.85, 1.15]          # Q^2 range of the data (paper Table IV)
+- [Mass, $(nucleon), 111, 1.10, 1.96]  # W = m(p pi0): lowest bin edge 1100 MeV, highest 1960 MeV
+
+RESULT_DIRECTORY: Results_$(lepton)_$(nucleon)_to_$(lepton)_$(nucleon)_$(pion)_JLAB
+
+PROCESSES:
+- $(lepton) $(nucleon) -> $(lepton) $(nucleon) $(pion):        
+    Sort_Flavors: 0
+    Order: {QCD: 0, EW: 2}
+    Currents:
+      Exchange:
+      - Boson: 22
+        J1: {Type: VA_F_F, Indices: [2, 0]}    # electron [out in]
+        J2: {Type: VA_N_NPi, Indices: [3, 1, 4],    # nucleon [out in], pion last
+              BOSON: 22, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), PION_NN_FF: $(PIFF),
+              RESONANCE: $(RES)}
+      # - Boson: 23
+      #   J1: {Type: VA_F_F, Indices: [2, 0]}
+      #   J2: {Type: VA_N_NPi, Indices: [3, 1, 4],
+      #         BOSON: 23, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), PION_NN_FF: $(PIFF),
+      #         PIPOLE_FF: $(PPFF), RESONANCE: $(RES)}
+
+# settings for now for low energies
+
+SHOWER_GENERATOR: None
+SCALES: VAR{-Abs2(p[0]-p[2])}  # need if turning off shower
+
+FRAGMENTATION: None
+BEAM_REMNANTS: false
+MI_HANDLER: None
+HADRON_DECAYS:
+  Model: None
+YFS: {MODE: None}
+
+ANALYSIS: Rivet
+ANALYSIS_OUTPUT: JLAB_2014_I625669_run
+
+RIVET:
+  --analyses: [MC_XS, JLAB_2014_I625669]
+  --pwd: /Users/tvcr49@durham.ac.uk/code_analysis/MyRivetAnalyses
+  --ignore_beams: 1
+

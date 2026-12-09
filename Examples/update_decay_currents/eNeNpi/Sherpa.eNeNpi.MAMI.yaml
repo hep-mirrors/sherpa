@@ -1,0 +1,66 @@
+# gamma p -> p pi0 photoproduction for MAMI_2010_I843314_electronbeam, through the hadronic
+# current VA_N_NPi with quasi-real photons: e p -> e p pi0 at very small Q^2, like
+# the MAMI tagger itself (omega = E0 - E_e). The analysis takes omega = E - E' in the
+# proton rest frame and divides by the equivalent-photon flux for the Q^2 range below,
+# so one run covers the whole omega range of d01 (no energy scan needed).
+#   The Q2 selector must match _q2min, _q2max in MAMI_2010_I843314_electronbeam.cc.
+#   (The real experiment used a tagged photon beam; that is MAMI_2010_I843314.)
+#   Only the p pi0 channel exists in VA_N_NPi: d01, d03, d04 and d17 (sigma_pi) are
+#   filled; the radiative p pi0 gamma' and p pi0 pi0 tables need other processes.
+#   See Sherpa.eNeNpi.JLAB.yaml for the VFF/AFF/PIFF/PPFF/RES options.
+
+TAGS: {VFF: 11, AFF: 21, PIFF: 10, PPFF: 11, lepton: 11, nucleon: 2212, pion: 111}
+
+EVENTS: 50k
+EVENT_GENERATION_MODE: Weighted # really struggles to unweight
+
+BEAM_ENERGIES: [0.883, 0.0]   # MAMI-B electron beam (paper Fig. 4), proton at rest
+BEAMS: [$(lepton), $(nucleon)]
+PDF_SET: [None, Intact]
+
+PARTICLE_DATA:
+  11: {Massive: true}            # m_e sets the lowest Q^2, needed for the photon flux
+  211: {Massive: true}
+  111: {Massive: true}
+  2212: {Massive: true}
+  2112: {Massive: true}
+
+ME_GENERATORS: [Internal]
+
+SELECTORS:
+- [Q2, 11, 11, 1e-6, 0.01]             # quasi-real photons; sigma_L is negligible here
+- [Mass, $(nucleon), 111, 1.074, 1.55]  # W from pi0 threshold to omega = 805 MeV (top of d01)
+
+RESULT_DIRECTORY: Results_$(lepton)_$(nucleon)_to_$(lepton)_$(nucleon)_$(pion)_MAMI
+
+PROCESSES:
+- $(lepton) $(nucleon) -> $(lepton) $(nucleon) $(pion):
+    Sort_Flavors: 0
+    Order: {QCD: 0, EW: 2}
+    Currents:
+      Exchange:
+      - Boson: 22
+        J1: {Type: VA_F_F, Indices: [2, 0]}    # electron [out in]
+        J2: {Type: VA_N_NPi, Indices: [3, 1, 4],    # nucleon [out in], pion last
+              BOSON: 22, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), PION_NN_FF: $(PIFF),
+              RESONANCE: [102212, 202212]}  #  N(1535) 1/2- + N(1440) 1/2+ [Born, Nstar, Deltas]
+
+# settings for now for low energies
+
+SHOWER_GENERATOR: None
+SCALES: VAR{-Abs2(p[0]-p[2])}  # need if turning off shower
+
+FRAGMENTATION: None
+BEAM_REMNANTS: false
+MI_HANDLER: None
+HADRON_DECAYS:
+  Model: None
+YFS: {MODE: None}
+
+ANALYSIS: Rivet
+ANALYSIS_OUTPUT: MAMI_2010_I843314_electronbeam_run
+
+RIVET:
+  --analyses: [MC_XS, MAMI_2010_I843314_electronbeam]
+  --pwd: /Users/tvcr49@durham.ac.uk/code_analysis/MyRivetAnalyses
+  --ignore_beams: 1

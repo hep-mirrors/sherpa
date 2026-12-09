@@ -151,7 +151,7 @@ void VA_N_NPi::SetResonances(const GeneralModel & model,const int QR,
     const double g((mR+mN)/(mR+sg*mN)*
                    sqrt(4.*M_PI*mR*Flavour(kf).Width()*NStar_BRNPi(kf)
                         /(3.*k*(EN-sg*mN))));
-    R.gpiNR = model("GPINR_"+ToString(kf),g); // default from PDG BR(N pi) and Gamma_R
+    R.gpiNR = model("gpiNR_"+ToString(kf),g); // default from PDG BR(N pi) and Gamma_R
     // Lambda = 1.2 GeV for spin 1/2 (arXiv:1612.05511), vsign = +-1
     R.lambda = model("RESONANCE_LAMBDA_"+ToString(kf),1.2);
     R.vsign  = model("RESONANCE_VSIGN_"+ToString(kf),1.);
@@ -159,8 +159,8 @@ void VA_N_NPi::SetResonances(const GeneralModel & model,const int QR,
       THROW(fatal_error,"Current "+m_name+": RESONANCE_VSIGN_"+ToString(kf)+
             " must be +1 or -1.");
     GeneralModel mR_(mX);
-    mR_["GPINR"] = R.gpiNR;
-    const int rff(int(model("RESONANCE_FF_"+ToString(kf),R.pos ? 10. : 20.)+0.5));
+    mR_["gpiNR"] = R.gpiNR;
+    const int rff(int(model("RESONANCE_VECTOR_FF_"+ToString(kf),R.pos ? 10. : 20.)+0.5));
     const int raff(m_boson==kf_photon ? ff_zero :
                    int(model("RESONANCE_AXIAL_FF",30.)+0.5));
     // NR: N(Q2) + X -> R(QR); CNR: R(QRC) + X -> N'(Q4), legs reversed for
@@ -207,8 +207,8 @@ void VA_N_NPi::SetModelParameters(struct GeneralModel model)
   m_s2   = std::abs(MODEL::s_model->ComplexConstant(string("csin2_thetaW")));
   m_norm = (m_boson==kf_Wplus) ?
     std::abs(MODEL::s_model->ComplexConstant(string("CKM_0_0"))) : 1.;
-  m_gA   = model("GA",1.2754);
-  m_fpi  = model("fpi",0.093);
+  m_gA   = model("gA",Tools::gA);
+  m_fpi  = model("fpi",Tools::fpi)/sqrt(2.);
   m_pipolearg = int(model("PIPOLE_FF_ARG",0.)+0.5);
 
   // Internal nucleons are appended, so FF_N_N::FixMode sees the vertex.
