@@ -4,7 +4,8 @@
 #   AFF is ignored at the photon vertex (no axial coupling); it acts on Z and W,
 #   and sets g_piNN for PIFF 2, so it is passed to the photon current too.
 #   PIFF (VA_N_NPi g_piNN, FF_N_NPi): 0 off, 1 Goldberger-Treiman (default),
-#                        2 PCAC with the AFF model, 10 pion dipole
+#                        10 pion dipole, 20-25 PCAC with that FF_N_N axial model
+#                        (same numbers as AFF), all normalised to gpiNN
 #   PPFF (VA_N_NPi pion-pole part of the contact term, Z and W only):
 #                        0 off, 1 point, 11 rho dominance (default), 12 F1V (VFF model)
 #
@@ -35,9 +36,9 @@
 #
 # N* options (all set to their defaults below). Per-resonance keys take the
 # NEUTRAL kf code: 102112 for N(1535), 202112 for N(1440).
-#   RVFF   RESONANCE_VECTOR_FF_<kf>: vector FFs, 20 MAID (default), 21 LPP for N(1535);
-#                             10 MAID (default), 11 LPP for N(1440)
-#   RAFF   RESONANCE_AXIAL_FF: axial FFs (Z, W only), 30 PCAC with
+#   RVFF   RESONANCE_VECTOR_FF_<kf>: vector FFs, 0 zero, 1 point,
+#          20 MAID (default), 21 LPP for N(1535); 10 MAID (default), 11 LPP for N(1440)
+#   RAFF   RESONANCE_AXIAL_FF: axial FFs (Z, W only), 0 zero, 1 point, 30 PCAC with
 #          F_A(0) = sqrt(2) fpi gpiNR/(m_R+m_N) (default), 31 LPP F_A(0) = 0.21 (0.51 N(1440))
 #   MAR    MA_R: axial mass of both axial models [GeV] (default 1.05)
 #   fpi    fpi: pion decay constant [GeV], enters F_A(0) of model 30 (default Tools::fpi = 0.1302)
