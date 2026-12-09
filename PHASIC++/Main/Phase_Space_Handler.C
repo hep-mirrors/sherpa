@@ -11,8 +11,10 @@
 #include "PHASIC++/Process/Single_Process.H"
 #include "PHASIC++/Process/YFS_Process.H"
 
+#include "ATOOLS/Org/Exception.H"
 #include "ATOOLS/Org/Run_Parameter.H"
 #include "ATOOLS/Phys/Blob.H"
+#include "ATOOLS/Phys/Decay_Info.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Math/Random.H"
 #include "ATOOLS/Org/Shell_Tools.H"
@@ -138,6 +140,8 @@ Phase_Space_Handler::Differential(Process_Integrator *const process,
       }
     }
     else {
+      // only points that pass the cuts enter the integral
+      CheckOnShellDecays(*process->Process());
       m_psweight = CalculatePS();
       m_wgtmap   = CalculateME(varmode);
       p_active->Process()->SetLastXS(m_wgtmap.Nominal()*m_pspoint.ISSymmetryFactor());
@@ -185,6 +189,29 @@ void Phase_Space_Handler::ManageWeights(const double & factor) {
   }
   NLO_subevtlist* nlos=p_active->Process()->GetSubevtList();
   if (nlos) { (*nlos) *= factor; (*nlos).MultMEwgt(factor); }
+}
+
+void Phase_Space_Handler::CheckOnShellDecays(const Process_Base &proc) const
+{
+  // DecayOS replaces the propagator of a resonance by its narrow-width limit,
+  // which is only valid at p^2 = m^2. An integrator that samples p^2 freely
+  // (e.g. Rambo) would integrate the constant over the whole p^2 range.
+  static const double accu(sqrt(Accu()));
+  for (const Decay_Info *di : proc.DecayInfos()) {
+    if (!di->m_osd) continue;
+    Vec4D p;
+    for (size_t i(m_nin); i < m_nin + m_nout; ++i)
+      if (di->m_id & (size_t(1) << i)) p += p_lab[i];
+    const double m2(sqr(di->m_fl.Mass()));
+    if (!IsEqual(p.Abs2(), m2, accu))
+      THROW(fatal_error,
+            "DecayOS needs p^2 = m^2 for " + di->m_fl.IDName() +
+                ", but integrator '" + proc.Info().m_integrator +
+                "' generated p^2 = " + ToString(p.Abs2()) +
+                " (m^2 = " + ToString(m2) +
+                "). Use an integrator that keeps the resonance on "
+                "shell, or Decay instead of DecayOS.");
+  }
 }
 
 bool Phase_Space_Handler::CheckStability() {

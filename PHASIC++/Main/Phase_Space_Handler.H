@@ -81,6 +81,7 @@ namespace PHASIC {
 
     void PrintIntermediate();
     void CheckSinglePoint();
+    void CheckOnShellDecays(const Process_Base &proc) const;
     static void TestPoint(ATOOLS::Vec4D *const p,
 			  ATOOLS::Vec4D_Vector cp,ATOOLS::Flavour_Vector fl,
 			  const Subprocess_Info *info,size_t &n,
