@@ -100,9 +100,16 @@ void MCatNLO_Process::Init(const Process_Info &pi,
   if (pi.m_fi.m_nlocpl.size()>2) THROW(fatal_error, "MC@NLO only valid for 1 or 2 sets of NLO orders");
   // identify whether we want QCD, EW or both
   for (size_t i(0);i<pi.m_fi.m_nlocpl.size();++i) {
-    if      (pi.m_fi.m_nlocpl[i][0]==1. && pi.m_fi.m_nlocpl[i][1]==0.) m_qcd=true;
-    else if (pi.m_fi.m_nlocpl[i][0]==0. && pi.m_fi.m_nlocpl[i][1]==1.) m_ew=true;
-    else msg_Error() << "Ignoring invalid NLO order " << pi.m_fi.m_nlocpl[i] << '\n';
+    const std::vector<double> &cpl(pi.m_fi.m_nlocpl[i]);
+    bool *corr(nullptr);
+    if      (cpl[0]==1. && cpl[1]==0.) corr=&m_qcd;
+    else if (cpl[0]==0. && cpl[1]==1.) corr=&m_ew;
+    if (corr==nullptr) {
+      msg_Error() << "Ignoring invalid NLO order " << cpl << '\n';
+      continue;
+    }
+    if (*corr) THROW(fatal_error, "Duplicate NLO order " + ToString(cpl));
+    *corr=true;
   }
   if (!m_qcd && !m_ew) THROW(fatal_error, "No valid NLO orders found");
   if (p_read && m_ew) THROW(not_implemented, "HDF5 readin is only available for MC@NLO QCD");
