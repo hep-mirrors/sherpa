@@ -23,8 +23,6 @@ namespace HADRON_RESCATTERING {
     double xstot(long int & A, long int & B, const double & plab);
     double xsel(long int & A, long int & B, const double & plab);
     
-    bool m_test;
-    void Tests();
   public:
     BaryonBaryon();
     ~BaryonBaryon();

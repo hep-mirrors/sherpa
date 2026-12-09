@@ -12,13 +12,6 @@ using namespace std;
 
 BaryonMeson::BaryonMeson()  : ScatteringBase()
 {
-    m_test = false;
-    if (m_test) 
-    {
-        msg_Out() << "Baryon Meson ctor called."<< std::endl;
-        BaryonMeson::Tests(); 
-        exit(1); 
-    }
     BaryonMeson::buildChannelMap();  // vectors already filled by ScatteringBase ctor
 }
 
@@ -174,54 +167,3 @@ double BaryonMeson::NKaonScatteringXSec(double sqrt_s, const ResonanceParams& re
          * M_PI / (pcm * pcm)
          * (res.branchingRatio[0] * Gamma_tot * Gamma_tot) / denom;
 }
-
-void BaryonMeson::Tests() {
-
-  msg_Out() << "BaryonMeson::Test  called" << std::endl;
-  size_t bins = 10000;
-  double pmin = 0. , pmax = 30., pinc = (pmax-pmin)/double(bins);
-  map<string,Histogram *>  histos;
-  histos["protonPionPlus_Total"] = new Histogram(0,pmin,pmax,bins);
-  Flavour flA(kf_p_plus);
-  double  plab, s;
-
-  Flavour flB(kf_pi_plus);
-
-  for (int i=0;i<bins;i++) 
-  {
-    plab   = pmin+i*pinc;
-    s      = ( sqr(flA.HadMass()) + sqr(flB.HadMass()) +
-	       2.*flA.HadMass()*sqrt(sqr(flB.HadMass())+sqr(plab)) );
-    histos["protonPionPlus_Total"]->Insert(i,   BaryonMeson::XStot(flA,flB,s));
-  }
-
-  Histogram * histo;
-  std::string name;
-  for (std::map<std::string,Histogram *>::iterator
-	 hit=histos.begin();hit!=histos.end();hit++) {
-    histo = hit->second;
-    name  = std::string("XSecs_BaryonMesonTest/")+hit->first+std::string(".dat");
-    histo->Output(name);
-    delete histo;
-  }
-  histos.clear();
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

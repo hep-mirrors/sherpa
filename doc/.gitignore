@@ -10,3 +10,15 @@ lund_tuning_report/
 presentation/
 tuning_report/
 minimum_bias_tuning/
+tune_comparison/
+paper/
+# our papers and the plot collections made for them
+paper3/
+deuteron_plots/
+# Rivet reference data, downloaded
+rivet_data/
+rivet_data.zip
+# the Lund re-fit (aLund, bLund, probQQtoQ, aExtraDiquark), not used: it worsened the kaons
+lund_tune2/
+# our analysis scripts (tuning, runs, plots): not pushed
+scripts/

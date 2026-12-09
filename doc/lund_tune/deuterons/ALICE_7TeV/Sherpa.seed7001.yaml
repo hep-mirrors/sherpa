@@ -62,7 +62,6 @@ DEUTERON_FORMATION:
   INV_SIGMA0: 1.8            # 1/sigma_0 [1/b]; yields scale with it, it is fitted per data set
   NSAMP:      10
   OUTPUT:     sherpa_seeds/seed7001
-  TEST:       false
 # Lund string fragmentation (Pythia 8.318, default parameters) instead of AHADIC;
 # Sherpa's HADRONS++ decays the hadrons (make_lund_cards.py)
 FRAGMENTATION: Pythia8

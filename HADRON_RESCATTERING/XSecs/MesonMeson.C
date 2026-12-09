@@ -10,12 +10,7 @@ using namespace std;
 
 MesonMeson::MesonMeson() : ScatteringBase()
 {
-    m_test = false;
     MesonMeson::buildChannelMap();
-    if (m_test) {
-        Tests();
-        msg_Out() << "Initializing MesonMeson ctor" << std::endl;
-    }
 }
 
 MesonMeson::~MesonMeson() {} 
@@ -183,96 +178,4 @@ double MesonMeson::PiPlusPiMinusf500(double const& s)
     size_t i = std::distance(T.begin(), it) - 1;
     double t = (sqs - T[i]) / (T[i+1] - T[i]);
     return sigma_mbf[i] + t*(sigma_mbf[i+1] - sigma_mbf[i]);
-}
-
-
-void MesonMeson::Tests()
-{
-    msg_Out() << "MesonMeson::Tests called" << std::endl;
-
-    size_t bins = 10000;
-    double pmin = 0., pmax = 60., pinc = (pmax-pmin)/double(bins);
-
-    map<string, Histogram*> histos;
-
-    histos["PiPlusPiMinus_total"]    = new Histogram(0, pmin, pmax, bins);
-    histos["PiPlusPi0_total"]        = new Histogram(0, pmin, pmax, bins);
-    histos["Pi0Pi0_total"]           = new Histogram(0, pmin, pmax, bins);
-    histos["KPlusPiMinus_total"]     = new Histogram(0, pmin, pmax, bins);
-
-    histos["PiPlusPiMinusomegares"]   = new Histogram(0, pmin, pmax, bins);
-    histos["PiPlusPiMinusrho770res"]  = new Histogram(0, pmin, pmax, bins);
-    histos["PiPlusPiMinusf0980res"]   = new Histogram(0, pmin, pmax, bins);
-    histos["PiPlusPiMinusf21270res"]  = new Histogram(0, pmin, pmax, bins);
-    histos["PiPlusPiMinusf01370res"]  = new Histogram(0, pmin, pmax, bins);
-    histos["PiPlusPiMinusf21525res"]  = new Histogram(0, pmin, pmax, bins);
-    histos["PiPlusPiMinusrho1465res"] = new Histogram(0, pmin, pmax, bins);
-    histos["PiPlusPiMinusrho1700res"] = new Histogram(0, pmin, pmax, bins);
-
-    histos["PiPlusPiZerorho770res"]  = new Histogram(0, pmin, pmax, bins);
-    histos["PiPlusPiZerorho1465res"] = new Histogram(0, pmin, pmax, bins);
-    histos["PiPlusPiZerorho1700res"] = new Histogram(0, pmin, pmax, bins);
-
-    histos["PiZeroPiZeroomegares"]  = new Histogram(0, pmin, pmax, bins);
-    histos["PiZeroPiZerof0980res"]  = new Histogram(0, pmin, pmax, bins);
-    histos["PiZeroPiZerof01370res"] = new Histogram(0, pmin, pmax, bins);
-    histos["PiZeroPiZerof21270res"] = new Histogram(0, pmin, pmax, bins);
-    histos["PiZeroPiZerof21525res"] = new Histogram(0, pmin, pmax, bins);
-
-    histos["KPlusPiMinusK890res"]     = new Histogram(0, pmin, pmax, bins);
-    histos["KPlusPiMinusKstar0res"]   = new Histogram(0, pmin, pmax, bins);
-    histos["KPlusPiMinusKstar1430res"]= new Histogram(0, pmin, pmax, bins);
-    histos["KPlusPiMinusKstar1410res"]= new Histogram(0, pmin, pmax, bins);
-    histos["KPlusPiMinusKstar1680res"]= new Histogram(0, pmin, pmax, bins);
-
-    Flavour flA(kf_pi_plus); flA = flA.Bar();
-    Flavour flB(kf_K_plus);
-
-    for (int i = 0; i < (int)bins; ++i) {
-        double plab = pmin + i*pinc;
-        double s    = sqr(flA.HadMass()) + sqr(flB.HadMass())
-                    + 2.*flA.HadMass()*sqrt(sqr(flB.HadMass()) + sqr(plab));
-
-        histos["PiPlusPiMinus_total"]->Insert(i, computeChannel(s, m_channels.at({211,211,false,true})));
-        histos["PiPlusPi0_total"]    ->Insert(i, computeChannel(s, m_channels.at({211,111,false,false})));
-        histos["Pi0Pi0_total"]       ->Insert(i, computeChannel(s, m_channels.at({111,111,false,false})));
-        histos["KPlusPiMinus_total"] ->Insert(i, computeChannel(s, m_channels.at({321,211,false,true})));
-
-        std::vector<double> pm = PiPlusPiMinusResComponents(s);
-        histos["PiPlusPiMinusomegares"]  ->Insert(i, pm[0]);
-        histos["PiPlusPiMinusrho770res"] ->Insert(i, pm[1]);
-        histos["PiPlusPiMinusf0980res"]  ->Insert(i, pm[2]);
-        histos["PiPlusPiMinusf21270res"] ->Insert(i, pm[3]);
-        histos["PiPlusPiMinusf01370res"] ->Insert(i, pm[4]);
-        histos["PiPlusPiMinusf21525res"] ->Insert(i, pm[5]);
-        histos["PiPlusPiMinusrho1465res"]->Insert(i, pm[6]);
-        histos["PiPlusPiMinusrho1700res"]->Insert(i, pm[7]);
-
-        std::vector<double> pz = PiPlusPiZeroResComponents(s);
-        histos["PiPlusPiZerorho770res"] ->Insert(i, pz[0]);
-        histos["PiPlusPiZerorho1465res"]->Insert(i, pz[1]);
-        histos["PiPlusPiZerorho1700res"]->Insert(i, pz[2]);
-
-        std::vector<double> zz = PiZeroPiZeroResComponents(s);
-        histos["PiZeroPiZeroomegares"] ->Insert(i, zz[0]);
-        histos["PiZeroPiZerof0980res"] ->Insert(i, zz[1]);
-        histos["PiZeroPiZerof01370res"]->Insert(i, zz[2]);
-        histos["PiZeroPiZerof21270res"]->Insert(i, zz[3]);
-        histos["PiZeroPiZerof21525res"]->Insert(i, zz[4]);
-
-        std::vector<double> kp = KPlusPiMinusResComponents(s);
-        histos["KPlusPiMinusK890res"]    ->Insert(i, kp[0]);
-        histos["KPlusPiMinusKstar0res"]  ->Insert(i, kp[1]);
-        histos["KPlusPiMinusKstar1430res"]->Insert(i, kp[2]);
-        histos["KPlusPiMinusKstar1410res"]->Insert(i, kp[3]);
-        histos["KPlusPiMinusKstar1680res"]->Insert(i, kp[4]);
-    }
-
-    for (std::map<string,Histogram*>::iterator hit = histos.begin();
-         hit != histos.end(); ++hit) {
-        string name = "XSecs_MesonMesonTest/" + hit->first + ".dat";
-        hit->second->Output(name);
-        delete hit->second;
-    }
-    histos.clear();
 }

@@ -1,0 +1,75 @@
+# Sherpa_Native_Tuned: (anti)deuterons in pp at 7 TeV for the ALICE multiplicity classes (arXiv:1902.09290), seed 1001 of 5
+# AHADIC values from LEP (../../lep_tune/Sherpa.yaml), MPI / matter / colour reconnections from
+# ATLAS minimum bias (../../atlas_tune/7000/Sherpa.yaml).  No value is chosen with deuterons.
+# Run from this folder:  ../../../../build_lund/bin/Sherpa -f Sherpa.seed1001.yaml
+# Deuteron_Formation::Finish() writes the histograms (*.dat) into the folder OUTPUT.
+
+BEAMS:          2212
+BEAM_ENERGIES:  3500
+EVENTS:         80k
+RANDOM_SEED:    1001
+EVENT_TYPE:     MinimumBias
+ME_GENERATORS:  None
+SOFT_COLLISIONS: Amisic
+YFS:
+  MODE: None
+
+# multiple parton scatterings (Amisic)
+AMISIC:
+  EVENT_TYPE:     Perturbative   # non-diffractive events only (paper, Sec. IV A)
+  SIGMA_ND_NORM:  0.8621         # minimum-bias tune
+  "PT_0(ref)":    0.9000         # minimum-bias tune
+  "PT_Min(ref)":  1.4564         # minimum-bias tune
+  Eta:            0.0553         # minimum-bias tune
+  MU_R_FACTOR:    0.7204         # minimum-bias tune
+  "PT_Min(IR)":   0.3            # fixed in the minimum-bias tune
+  nB_bins:        400            # b table: default 20 is too coarse
+
+# proton matter profile
+REMNANTS:
+  2212:
+    MATTER_FORM:       Double_Gaussian
+    MATTER_RADIUS_1:   0.9026    # minimum-bias tune
+    MATTER_RADIUS_2:   1.0
+    MATTER_FRACTION_1: 0.8870    # minimum-bias tune
+
+# colour reconnections
+COLOUR_RECONNECTIONS:
+  MODE:      On
+  PMODE:     Log
+  Q_0:       1.0
+  KAPPA:     1.0
+  ETA_Q:     0.8590              # minimum-bias tune
+  RESHUFFLE: 0.3023              # minimum-bias tune
+
+# cluster hadronisation (AHADIC): LEP tune with event shapes; ALPHA_B, BETA_B, GAMMA_B from the minimum-bias tune
+AHADIC:
+  KT_0:             0.9933   # default 1.21
+  PT_MAX:           0.8806   # default 0.68
+  ALPHA_G:          0.5069   # default 0.97
+  ALPHA_L:          1.0083   # default 3.9
+  STRANGE_FRACTION: 0.4228   # default 0.46
+  BARYON_FRACTION:  0.2090   # default 0.17
+  ALPHA_D:          5.1764   # default 3.4
+  BETA_D:           1.1871   # default 0.72
+  GAMMA_D:          0.3015   # default 0.77
+  ALPHA_B:          9.2719   # default 14.2; clusters with a beam remnant, only in pp
+  BETA_B:           0.5501   # default 1.6
+  GAMMA_B:          2.8433   # default 8.1
+
+# hadron rescattering: no measurable effect on nucleons and deuterons (checked), off
+HADRON_RESCATTERING:
+  MODE: false
+
+DEUTERON_FORMATION:
+  MODE:       true
+  MODEL:      CrossSection   # Dal & Raklev, arXiv:1504.07242
+  INV_SIGMA0: 1.8            # 1/sigma_0 [1/b]; yields scale with it, it is fitted per data set
+  NSAMP:      10
+  OUTPUT:     sherpa/seed_1001
+
+# fixed in the minimum-bias tune: Pythia's LO PDF (and alpha_s) for the scatterings,
+# and the CMW K-factor in the shower of the scatterings
+MPI_PDF_SET: NNPDF23_lo_as_0130_qed
+SHOWER:
+  MI_KFACTOR_SCHEME: 1

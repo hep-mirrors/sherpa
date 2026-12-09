@@ -53,6 +53,11 @@ Deuteron_Formation::Deuteron_Formation() :
   // coalescence momentum, cut on k = |p_p - p_n| in the pair frame, and radius
   // for the impact parameter (B_COAL <= 0: momentum condition only)
   double p_coal     = s["P_COAL"].SetDefault(2.*0.197326/3.).Get<double>(); // GeV
+  // GaussianWigner: spatial and momentum widths sigma and delta [fm] of
+  // P = exp(-b^2/(2 sigma^2)) exp(-q^2 delta^2/2); defaults sigma = delta = 1.8 fm,
+  // the values of arXiv:2411.04815
+  double sigma      = s["SIGMA"].SetDefault(1.8).Get<double>();         // fm
+  double delta      = s["DELTA"].SetDefault(1.8).Get<double>();         // fm
   m_nsamp           = size_t(std::max(1,s["NSAMP"].SetDefault(10).Get<int>()));
   m_outdir          = s["OUTPUT"].SetDefault("DeuteronFormationFromXSecs").Get<std::string>();
   // Particles with lifetimes above 100 fm/c count as stable (paper, Sec. IV),
@@ -60,18 +65,23 @@ Deuteron_Formation::Deuteron_Formation() :
   // excluded.
   m_widthcut = 0.1973269804/100.;
   CoalescenceModel cmodel = CoalescenceModel::CrossSectionModel;
-  if      (model=="HardDisk")    cmodel = CoalescenceModel::HardDisk;
-  else if (model=="Exponential") cmodel = CoalescenceModel::Exponential;
+  if      (model=="HardDisk")       cmodel = CoalescenceModel::HardDisk;
+  else if (model=="GaussianWigner") cmodel = CoalescenceModel::GaussianWigner;
   else if (model!="CrossSection")
     THROW(fatal_error,"Unknown DEUTERON_FORMATION:MODEL '"+model+"'.");
-  p_deuterons = new Deuteron_Coalescence(b_coal,p_coal,inv_sigma0,cmodel);
+  p_deuterons = new Deuteron_Coalescence(b_coal,p_coal,sigma,delta,inv_sigma0,cmodel);
   m_name     += std::string(": ")+model;
   InitHistograms();
-  if (cmodel!=CoalescenceModel::CrossSectionModel)
+  if (cmodel==CoalescenceModel::HardDisk)
     m_name += ", p_coal = "+ToString(p_coal)+" GeV, b_coal = "+ToString(b_coal)+" fm";
+  if (cmodel==CoalescenceModel::GaussianWigner)
+    m_name += ", sigma = "+ToString(sigma)+" fm, delta = "+ToString(delta)+" fm";
   msg_Info()<<METHOD<<": model = "<<model<<", 1/sigma_0 = "<<inv_sigma0
             <<" 1/b, NSAMP = "<<m_nsamp<<", output to "<<m_outdir<<"/.\n";
-  if (s["TEST"].SetDefault(false).Get<bool>()) p_deuterons->Tests(m_outdir);
+  // the cross sections of the cross-section model against k, for the figure
+  // of the paper (doc/scripts/make_figures.py)
+  if (s["WRITE_CROSS_SECTIONS"].SetDefault(false).Get<bool>())
+    p_deuterons->WriteCrossSections(m_outdir);
 }
 
 Deuteron_Formation::~Deuteron_Formation() {
@@ -140,7 +150,7 @@ void Deuteron_Formation::InitHistograms() {
     m_histos["pairs_k_"+pair] = new Histogram(1,0.,5.,100);
   for (const Deuteron_Channel & ch : Deuteron_Coalescence::Channels())
     m_histos["expected_k_"+Deuteron_Coalescence::Name(ch)] = new Histogram(1,0.,5.,100);
-  // impact parameter of (anti)p n pairs [fm], used by HardDisk/Exponential
+  // impact parameter of (anti)p n pairs [fm], used by HardDisk/GaussianWigner
   m_histos["pairs_b_pn"] = new Histogram(1,0.,100.,100);
   for (const std::string & pair : {"pbarnbar","pbarpbar","nbarnbar","pn","pp","nn"})
     m_pairmaps[pair].assign(map_nbins*map_nbins,0.);

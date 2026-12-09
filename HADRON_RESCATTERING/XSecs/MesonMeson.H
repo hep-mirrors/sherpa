@@ -19,7 +19,7 @@ public:
     double XStot(const ATOOLS::Flavour& A, const ATOOLS::Flavour& B, const double& s) override;
     double XSel (const ATOOLS::Flavour& A, const ATOOLS::Flavour& B, const double& s);
 
-    // Component accessors (kept for Tests/plotting)
+    // Component accessors
     std::vector<double> PiPlusPiMinusResComponents(double const& s);
     std::vector<double> PiPlusPiZeroResComponents (double const& s);
     std::vector<double> PiZeroPiZeroResComponents (double const& s);
@@ -51,8 +51,6 @@ private:
     // f500 special low-energy table — kept separate
     double PiPlusPiMinusf500(double const& s);
 
-    bool m_test;
-    void Tests();
 };
 
 }

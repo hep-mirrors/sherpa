@@ -1,0 +1,65 @@
+# Native_tune at the Z pole (ALEPH).
+# The nine AHADIC values are the minimum of the fit to the LEP scan with event shapes
+# (scan_shapes/, 160 points + the earlier tune + AHADIC defaults; apprentice, quadratic):
+#   scan_shapes/apprentice/tune/minimum_tnc_1000_100.txt, checked with a real run (scan_shapes/runs/poly_min).
+# Observables (ALEPH): P(n_ch), <n_ch>, x_p of pi, K, p, and pT_in, pT_out (to the sphericity
+# axes), 1 - T, aplanarity (ALEPH_1996_I428072).  chi2 (sum of chi2/bin, 9 observables):
+#   the fit 12.6 (<n_ch> 20.57, ALEPH 20.85); the earlier six-parameter tune 14.2;
+#   AHADIC defaults 32.2; Sherpa_Lund_Tune 12.9; Pythia Monash 16.8.
+# ALPHA_G, ALPHA_L and GAMMA_D are at the lower ends of the scanned ranges (0.5, 1.0, 0.3).
+# The fit used the colour reconnections of the earlier pp tune (ETA_Q 0.5333, RESHUFFLE 0.4406).
+# This card has those of the final pp tune (../atlas_tune/7000/Sherpa.yaml: 0.8590, 0.3023), so that
+# one setting is used everywhere: chi2 14.7 (<n_ch> 20.52); pT_in 0.9 -> 2.2, the rest about the same.
+# The card of the fit is kept as Sherpa.fit_with_native1_cr.yaml.txt, its output as
+# sherpa/lep_fit_with_native1_cr.json.
+# The earlier card (six parameters, without event shapes) is kept as Sherpa.step1_six_parameters.yaml.txt,
+# its output as sherpa/lep_step1_six_parameters.json.
+#
+# Run from this folder:
+#   mkfifo events.fifo
+#   python3 ../../scripts/lep_observables.py events.fifo sherpa/lep.json &
+#   ../../../build_lund/bin/Sherpa -f Sherpa.yaml 'EVENT_OUTPUT: HepMC3_GenEvent[events.fifo]'
+
+BEAMS:          [11, -11]
+BEAM_ENERGIES:  45.6
+PDF_LIBRARY:    None
+EVENTS:         200k
+
+# e+ e- -> q qbar at the Z pole, then Sherpa's shower
+ALPHAS(MZ):     0.1188
+ORDER_ALPHAS:   2
+SHOWER:
+  FS_PT2MIN: 1.0
+PROCESSES:
+- 11 -11 -> 93 93:
+    Order:
+      QCD: 0
+      EW: 2
+
+# colour reconnections of the final pp tune (../atlas_tune/7000/Sherpa.yaml)
+COLOUR_RECONNECTIONS:
+  MODE:      true
+  PMODE:     Log
+  Q_0:       1.0
+  KAPPA:     1.0
+  ETA_Q:     0.8590
+  RESHUFFLE: 0.3023
+
+HADRON_RESCATTERING:
+  MODE: false
+DEUTERON_FORMATION:
+  MODE: false
+
+# cluster hadronisation (AHADIC, Sherpa's default hadronisation)
+AHADIC:
+  KT_0:             0.9933   # default 1.21; transverse kick of the cluster decays, Gaussian width [GeV]
+  PT_MAX:           0.8806   # default 0.68; largest kick [GeV]
+  ALPHA_G:          0.5069   # default 0.97
+  ALPHA_L:          1.0083   # default 3.9
+  STRANGE_FRACTION: 0.4228   # default 0.46
+  BARYON_FRACTION:  0.2090   # default 0.17
+  ALPHA_D:          5.1764   # default 3.4; diquark fragmentation
+  BETA_D:           1.1871   # default 0.72
+  GAMMA_D:          0.3015   # default 0.77
+HADRON_DECAYS:
+  Max_Proper_Lifetime: 1000.0

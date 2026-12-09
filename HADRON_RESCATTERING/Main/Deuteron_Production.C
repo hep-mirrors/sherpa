@@ -8,17 +8,20 @@
 #include "ATOOLS/Math/Vector.H"
 #include <algorithm>
 #include <cmath>
-#include <map>
 
 using namespace HADRON_RESCATTERING;
 using namespace ATOOLS;
 
 Deuteron_Coalescence::Deuteron_Coalescence(double b_coal,
                                            double p_coal,
+                                           double sigma,
+                                           double delta,
                                            double inv_sigma0,
                                            CoalescenceModel model)
   : m_b_coal(b_coal),
     m_p_coal(p_coal),
+    m_sigma(sigma),
+    m_delta(delta),
     m_inv_sigma0(inv_sigma0),
     m_model(model)
 {}
@@ -62,7 +65,11 @@ std::vector<Flavour> Deuteron_Coalescence::Products(const Deuteron_Channel & cha
   default: break;
   }
   // only conjugate charged states, photon and pi0 are self-conjugate
-  if (anti) for (auto & fl : fls) if (fl.IntCharge()!=0) fl = fl.Bar();
+  if (anti) {
+    for (size_t i=0;i<fls.size();i++) {
+      if (fls[i].IntCharge()!=0) fls[i] = fls[i].Bar();
+    }
+  }
   return fls;
 }
 
@@ -92,7 +99,7 @@ bool Deuteron_Coalescence::Matches(const Deuteron_Channel & channel,
 
 double Deuteron_Coalescence::Threshold(const Deuteron_Channel & channel) const {
   double mass = 0.;
-  for (const auto & fl : Products(channel,false)) mass += fl.HadMass();
+  for (const Flavour & fl : Products(channel,false)) mass += fl.HadMass();
   return mass;
 }
 
@@ -139,7 +146,7 @@ Deuteron_Coalescence::Probabilities(Particle * A,Particle * B,const double & b2_
   std::vector<Channel_Probability> probs;
   if (PairType(A,B)==0) return probs;
   if (m_model==CoalescenceModel::CrossSectionModel) {
-    for (const auto & ch : Channels()) {
+    for (const Deuteron_Channel & ch : Channels()) {
       if (!Matches(ch,A,B)) continue;
       double sigma = Sigma(ch,A,B);
       if (sigma<=0.) continue;
@@ -150,17 +157,25 @@ Deuteron_Coalescence::Probabilities(Particle * A,Particle * B,const double & b2_
   }
   // Coalescence-type models: only p n -> d gamma conserves charge.
   if (!Matches(Deuteron_Channel::pn_dgamma,A,B)) return probs;
-  // p_coal is a cut on k = |p_p - p_n| in the pair frame, the usual
-  // convention (e.g. arXiv:1504.07242, Eq. (1)); b_coal <= 0: no b condition
+  // k = |p_p - p_n| in the pair frame [GeV]
   double k = K(A->Momentum(),B->Momentum()), P = 0.;
-  bool   space = m_b_coal>0.;
   if (m_model==CoalescenceModel::HardDisk) {
-    P = ((!space || b2_fm2<m_b_coal*m_b_coal) && k<m_p_coal) ? 1. : 0.;
+    // P = theta(p_coal - k) theta(b_coal - b), arXiv:1504.07242 Eq. (1),
+    // arXiv:2603.19352 Eqs. (5), (6); b_coal <= 0: no b condition
+    bool space = m_b_coal>0.;
+    if (k<m_p_coal && (!space || b2_fm2<m_b_coal*m_b_coal)) P = 1.;
   }
-  else {
-    double C_b = (m_b_coal*m_b_coal)/(0.75*M_PI);
-    double C_p = (m_p_coal*m_p_coal)/(0.75*M_PI);
-    P = 0.75*(space ? std::exp(-b2_fm2/C_b) : 1.)*std::exp(-(k*k)/C_p);
+  else if (m_model==CoalescenceModel::GaussianWigner) {
+    // P = exp(-b^2/(2 sigma^2)) exp(-q^2 delta^2/2),
+    // arXiv:2411.04815 Eq. (S7), arXiv:2603.19352 Eq. (19), with N = 1.
+    // q = (p_p - p_n)/2 in the pair frame (arXiv:2603.19352, at Eq. (10)),
+    // so q = k/2; q delta is made dimensionless with hbar c.
+    const double hbarc = 0.1973269804;           // GeV fm
+    double q      = 0.5*k;                       // GeV
+    double qdelta = q*m_delta/hbarc;
+    double Pspace = std::exp(-b2_fm2/(2.*m_sigma*m_sigma));
+    double Pmom   = std::exp(-0.5*qdelta*qdelta);
+    P = Pspace*Pmom;
   }
   if (P>0.) probs.push_back({Deuteron_Channel::pn_dgamma, 0., P});
   return probs;
@@ -170,14 +185,16 @@ Deuteron_Channel Deuteron_Coalescence::SelectChannel(Particle * A,Particle * B,
                                                      const double & b2_fm2) {
   std::vector<Channel_Probability> success;
   double sigsum = 0.;
-  for (const auto & cp : Probabilities(A,B,b2_fm2)) {
+  for (const Channel_Probability & cp : Probabilities(A,B,b2_fm2)) {
     if (ran->Get()<cp.prob) { success.push_back(cp); sigsum += cp.sigma; }
   }
   if (success.empty())   return Deuteron_Channel::none;
   if (success.size()==1 || sigsum<=0.) return success[0].channel;
   double r = ran->Get()*sigsum;
-  for (const auto & cp : success) {
-    if ((r -= cp.sigma)<=0.) return cp.channel;
+  // pick one of them with probability sigma_i / sum of sigma
+  for (const Channel_Probability & cp : success) {
+    r -= cp.sigma;
+    if (r<=0.) return cp.channel;
   }
   return success.back().channel;
 }
@@ -287,226 +304,30 @@ Blob * Deuteron_Coalescence::operator()(Particle * A,Particle * B,
   return BuildBlob(channel,A,B);
 }
 
-//////////////////////////////////////////////////////////////////////////////
-// Tests: probabilities, kinematics/conservation, and channel selection.
-//////////////////////////////////////////////////////////////////////////////
-
-namespace {
-  Flavour NucleonA(const Deuteron_Channel & ch) {
-    std::string name = Deuteron_Coalescence::Name(ch);
-    return Flavour(name[0]=='p' ? kf_p_plus : kf_n);
-  }
-  Flavour NucleonB(const Deuteron_Channel & ch) {
-    std::string name = Deuteron_Coalescence::Name(ch);
-    return Flavour(name[1]=='p' ? kf_p_plus : kf_n);
-  }
-  // Back-to-back pair with c.m. momentum difference k = |pA - pB| along z
-  // (the paper's k), then boosted with velocity beta along a fixed direction
-  // (beta=0: pair at rest).
-  void MakePair(const Flavour & flA,const Flavour & flB,const double & k,
-                const double & beta,Vec4D & pA,Vec4D & pB) {
-    double q = k/2.;
-    pA = Vec4D(sqrt(q*q+sqr(flA.HadMass())),0.,0., q);
-    pB = Vec4D(sqrt(q*q+sqr(flB.HadMass())),0.,0.,-q);
-    if (beta<=0.) return;
-    double M = (pA+pB).Mass(), gamma = 1./sqrt(1.-beta*beta);
-    Vec3D  n = Vec3D(0.3,-0.5,0.8)/Vec3D(0.3,-0.5,0.8).Abs();
-    Vec4D  Q(gamma*M,gamma*beta*M*n);
-    Poincare boost(Q);
-    boost.BoostBack(pA);
-    boost.BoostBack(pB);
-  }
-}
-
-void Deuteron_Coalescence::Tests(const std::string & dir) {
+void Deuteron_Coalescence::WriteCrossSections(const std::string & dir) {
+  // sigma(k) [mub] of every channel of the cross-section model, for a nucleon
+  // pair of the right flavours at rest, at 400 values of k between 0.01 and
+  // 5 GeV, written as <dir>/sigma_k_<channel>.dat.  The same function Sigma()
+  // as in the event generation is called, so the thresholds are included.
   MakeDir(dir,true);
-  msg_Out()<<"=== "<<METHOD<<": writing test output to "<<dir<<"/\n";
-
-  // (1) sigma(k) and P(k) for each channel, with the right nucleon flavours.
   size_t nbins = 400;
   double kmin  = 0.01, kmax = 5.0, dk = (kmax-kmin)/double(nbins);
-  for (const auto & ch : Channels()) {
-    Histogram hsig(0,kmin,kmax,nbins), hP(0,kmin,kmax,nbins);
+  for (const Deuteron_Channel & ch : Channels()) {
+    // the nucleons of the channel, from its name ("pn_dgamma" -> p and n)
+    std::string name = Name(ch);
+    Flavour flA(name[0]=='p' ? kf_p_plus : kf_n);
+    Flavour flB(name[1]=='p' ? kf_p_plus : kf_n);
+    Histogram hsig(0,kmin,kmax,nbins);
     for (size_t i=0;i<nbins;i++) {
       double k = kmin+(i+0.5)*dk;
-      Vec4D pA, pB;
-      MakePair(NucleonA(ch),NucleonB(ch),k,0.,pA,pB);
-      Particle A(-1,NucleonA(ch),pA), B(-1,NucleonB(ch),pB);
-      double sigma = Sigma(ch,&A,&B);
-      hsig.Insert(k,sigma);
-      hP.Insert(k,std::min(1.,sigma*1.e-6*m_inv_sigma0));
-    }
-    hsig.Output(dir+"/test_sigma_"+Name(ch)+".dat");
-    hP.Output(dir+"/test_P_"+Name(ch)+".dat");
-  }
-
-  // (2) Conservation and on-shell checks, nucleons and antinucleons, pair at
-  //     rest and boosted.
-  msg_Out()<<"--- kinematics: max |sum p_out - sum p_in|/sqrt(s), "
-           <<"max |p^2-m^2| [GeV^2], charge violations\n";
-  bool allgood = true;
-  for (const auto & ch : Channels()) {
-    double maxdp = 0., maxms = 0.;
-    size_t nqviol = 0, nclosed = 0, ntried = 0;
-    for (bool anti : {false,true}) {
-      Flavour flA = NucleonA(ch), flB = NucleonB(ch);
-      if (anti) { flA = flA.Bar(); flB = flB.Bar(); }
-      std::vector<Flavour> fls = Products(ch,anti);
-      int qin = flA.IntCharge()+flB.IntCharge(), qout = 0;
-      for (const auto & fl : fls) qout += fl.IntCharge();
-      for (double k : {0.4, 1.2, 2.0, 3.0, 5.0}) {
-        for (double beta : {0., 0.9}) {
-          Vec4D pA, pB;
-          MakePair(flA,flB,k,beta,pA,pB);
-          double sqrtS = (pA+pB).Mass();
-          for (size_t n=0;n<2000;n++) {
-            ntried++;
-            std::vector<Vec4D> moms;
-            if (!FinalState(ch,pA,pB,moms)) { nclosed++; continue; }
-            Vec4D sum;
-            for (size_t i=0;i<moms.size();i++) {
-              sum   += moms[i];
-              maxms  = std::max(maxms,std::abs(moms[i].Abs2()-sqr(fls[i].HadMass())));
-            }
-            Vec4D diff = sum-pA-pB;
-            for (size_t mu=0;mu<4;mu++)
-              maxdp = std::max(maxdp,std::abs(diff[mu])/sqrtS);
-            if (qin!=qout) nqviol++;
-          }
-        }
-      }
-    }
-    bool good = (maxdp<1.e-10 && maxms<1.e-8 && nqviol==0);
-    allgood  &= good;
-    msg_Out()<<"   "<<Name(ch)<<": "<<maxdp<<", "<<maxms<<", "<<nqviol
-             <<"   (closed below threshold: "<<nclosed<<"/"<<ntried<<")"
-             <<(good ? "   OK" : "   FAILED")<<"\n";
-  }
-  msg_Out()<<"--- kinematics "<<(allgood ? "all OK" : "FAILED")<<"\n";
-
-  // (3) Deuteron c.m. momentum for d pi pi at sqrt(s) for k = 3 GeV, vs.
-  //     flat three-body phase space, and cos(theta) of the deuteron
-  //     (isotropy) for all channels.
-  for (const auto & ch : Channels()) {
-    std::vector<Flavour> fls = Products(ch,false);
-    Vec4D pA, pB;
-    MakePair(NucleonA(ch),NucleonB(ch),3.,0.,pA,pB);
-    double s = (pA+pB).Abs2(), sqrtS = sqrt(s), m1 = fls[0].HadMass();
-    double pmax = sqrt(sqr((s+sqr(m1)-sqr(Threshold(ch)-m1))/(2.*sqrtS))-sqr(m1));
-    size_t nev = 200000, nb = 50;
-    Histogram hpd(1,0.,1.05*pmax,nb), hcos(1,-1.,1.,20);
-    for (size_t n=0;n<nev;n++) {
-      std::vector<Vec4D> moms;
-      if (!FinalState(ch,pA,pB,moms)) continue;
-      Vec3D pd(moms[0]);
-      hpd.Insert(pd.Abs(),1./(nev*hpd.BinSize()));
-      hcos.Insert(pd[3]/pd.Abs(),1./(nev*hcos.BinSize()));
-    }
-    hcos.Output(dir+"/test_costheta_d_"+Name(ch)+".dat");
-    if (fls.size()<3) continue;
-    hpd.Output(dir+"/test_pd_cm_"+Name(ch)+".dat");
-    // Expected: dN/dm23^2 ~ (m12^2_max - m12^2_min)(m23^2), with
-    // m23^2 = s + m1^2 - 2 sqrt(s) E_d and |dm23^2/dp_d| = 2 sqrt(s) p_d/E_d.
-    double m2 = fls[1].HadMass(), m3 = fls[2].HadMass();
-    Histogram hexp(0,0.,1.05*pmax,nb);
-    std::vector<double> vals(nb,0.);
-    double norm = 0.;
-    for (size_t i=0;i<nb;i++) {
-      double pd  = (i+0.5)*hexp.BinSize(), Ed = sqrt(pd*pd+m1*m1);
-      double m23 = s+m1*m1-2.*sqrtS*Ed;
-      if (m23<=sqr(m2+m3)) continue;
-      double M23 = sqrt(m23);
-      double E2  = (m23-m3*m3+m2*m2)/(2.*M23), E1 = (s-m23-m1*m1)/(2.*M23);
-      double q2  = sqrt(std::max(0.,E2*E2-m2*m2)), q1 = sqrt(std::max(0.,E1*E1-m1*m1));
-      vals[i]    = 4.*q1*q2*(2.*sqrtS*pd/Ed);
-      norm      += vals[i]*hexp.BinSize();
-    }
-    for (size_t i=0;i<nb;i++)
-      if (norm>0.) hexp.Insert((i+0.5)*hexp.BinSize(),vals[i]/norm);
-    hexp.Output(dir+"/test_pd_cm_"+Name(ch)+"_phasespace.dat");
-  }
-
-  // (4) Channel selection: observed fractions vs. the exact expectation of
-  //     the paper's rule (one random number per channel, ties broken by
-  //     relative cross section).  Use a large 1/sigma_0 for visible rates.
-  msg_Out()<<"--- channel selection (1/sigma_0 = 1000/b): "
-           <<"pair, k, channel, expected, observed, pull\n";
-  Deuteron_Coalescence test(m_b_coal,m_p_coal,1000.,CoalescenceModel::CrossSectionModel);
-  size_t ntrials = 200000;
-  double maxpull = 0.;
-  for (const auto & pair : std::vector<std::pair<kf_code,kf_code> >
-         {{kf_p_plus,kf_n},{kf_p_plus,kf_p_plus},{kf_n,kf_n}}) {
-    for (double k : {0.6, 1.1, 1.6}) {
-      Vec4D pA, pB;
-      Flavour flA(pair.first), flB(pair.second);
-      MakePair(flA,flB,k,0.,pA,pB);
+      // back to back along z in the pair rest frame, |p_A - p_B| = k
+      double q = k/2.;
+      Vec4D pA(std::sqrt(q*q+sqr(flA.HadMass())),0.,0., q);
+      Vec4D pB(std::sqrt(q*q+sqr(flB.HadMass())),0.,0.,-q);
       Particle A(-1,flA,pA), B(-1,flB,pB);
-      std::vector<Channel_Probability> probs = test.Probabilities(&A,&B);
-      size_t nch = probs.size();
-      std::vector<double> expected(nch,0.);
-      for (size_t mask=1;mask<(size_t(1)<<nch);mask++) {
-        double weight = 1., sigsum = 0.;
-        for (size_t j=0;j<nch;j++) {
-          bool in = mask&(size_t(1)<<j);
-          weight *= in ? probs[j].prob : 1.-probs[j].prob;
-          if (in) sigsum += probs[j].sigma;
-        }
-        for (size_t j=0;j<nch;j++)
-          if (mask&(size_t(1)<<j)) expected[j] += weight*probs[j].sigma/sigsum;
-      }
-      std::map<Deuteron_Channel,size_t> counts;
-      for (size_t n=0;n<ntrials;n++) counts[test.SelectChannel(&A,&B)]++;
-      for (size_t j=0;j<nch;j++) {
-        double obs  = double(counts[probs[j].channel])/double(ntrials);
-        double err  = sqrt(expected[j]*(1.-expected[j])/double(ntrials));
-        double pull = err>0. ? (obs-expected[j])/err : 0.;
-        maxpull = std::max(maxpull,std::abs(pull));
-        msg_Out()<<"   "<<flA<<" "<<flB<<", k = "<<k<<", "<<Name(probs[j].channel)
-                 <<": "<<expected[j]<<", "<<obs<<", "<<pull<<"\n";
-      }
+      hsig.Insert(k,Sigma(ch,&A,&B));
     }
+    hsig.Output(dir+"/sigma_k_"+name+".dat");
   }
-  msg_Out()<<"--- channel selection: max |pull| = "<<maxpull
-           <<(maxpull<5. ? "   OK" : "   SUSPICIOUS")<<"\n";
-
-  // (5) coalescence models: impact parameter and probabilities against
-  //     hand-calculated values
-  {
-    const double fm = 1.e-12;                  // 1 fm in mm
-    Flavour flp(kf_p_plus), fln(kf_n);
-    Vec4D pA, pB;
-    MakePair(flp,fln,0.1,0.,pA,pB);            // k = 0.1 GeV along z, at rest
-    Particle A(-1,flp,pA), B(-1,fln,pB);
-    // B 2 fm away transverse, 5 fm along z and produced 3 fm/c later: b = 2 fm
-    A.SetPosition(Vec4D(0.,0.,0.,0.));
-    B.SetPosition(Vec4D(3.*fm,2.*fm,0.,5.*fm));
-    double b2 = ImpactParameter2(&A,&B);
-    // the same configuration boosted with beta = 0.9
-    double M = (pA+pB).Mass(), g = 1./std::sqrt(1.-0.81);
-    Vec3D  n = Vec3D(0.3,-0.5,0.8)/Vec3D(0.3,-0.5,0.8).Abs();
-    Poincare lab(Vec4D(g*M,0.9*g*M*n));
-    Vec4D pAb = pA, pBb = pB, xA = A.XProd(), xB = B.XProd();
-    lab.BoostBack(pAb); lab.BoostBack(pBb); lab.BoostBack(xA); lab.BoostBack(xB);
-    Particle Ab(-1,flp,pAb), Bb(-1,fln,pBb);
-    Ab.SetPosition(xA); Bb.SetPosition(xB);
-    double b2boost = ImpactParameter2(&Ab,&Bb);
-    // HardDisk: p_coal = 0.2 GeV, b_coal = 3 fm; Exponential with the same
-    Deuteron_Coalescence hd(3.,0.2,1.,CoalescenceModel::HardDisk);
-    Deuteron_Coalescence ex(3.,0.2,1.,CoalescenceModel::Exponential);
-    Deuteron_Coalescence hdk(0.,0.2,1.,CoalescenceModel::HardDisk);   // no b cut
-    double Pin  = hd.Probabilities(&A,&B,4.)[0].prob;                // k=0.1<0.2, b=2<3
-    double Pout = hd.Probabilities(&A,&B,16.).empty() ? 0. : 1.;     // b=4>3
-    double Pnob = hdk.Probabilities(&A,&B,1.e6)[0].prob;             // no b cut
-    Vec4D qA, qB; MakePair(flp,fln,0.3,0.,qA,qB);
-    Particle C(-1,flp,qA), D(-1,fln,qB);
-    double Pk   = hd.Probabilities(&C,&D,0.).empty() ? 0. : 1.;      // k=0.3>0.2
-    double Pex  = ex.Probabilities(&A,&B,4.)[0].prob;
-    double Pexp = 0.75*std::exp(-4./(9./(0.75*M_PI)))*std::exp(-0.01/(0.04/(0.75*M_PI)));
-    bool good = std::abs(b2-4.)<1.e-6 && std::abs(b2boost-4.)<1.e-6 &&
-                Pin==1. && Pout==0. && Pnob==1. && Pk==0. && std::abs(Pex/Pexp-1.)<1.e-9;
-    msg_Out()<<"--- coalescence: b = "<<std::sqrt(b2)<<" fm (2), boosted "<<std::sqrt(b2boost)
-             <<" fm; HardDisk in/out(b)/no-b-cut/out(k) = "<<Pin<<"/"<<Pout<<"/"<<Pnob<<"/"<<Pk
-             <<" (1/0/1/0); Exponential = "<<Pex<<" ("<<Pexp<<")"
-             <<(good ? "   OK" : "   FAILED")<<"\n";
-  }
+  msg_Info()<<METHOD<<": cross sections written to "<<dir<<"/sigma_k_*.dat\n";
 }

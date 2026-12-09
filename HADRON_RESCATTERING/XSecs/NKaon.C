@@ -119,7 +119,7 @@ double NKaon::pKaonMinus(const double &s)
 
         double totalSigmaGeV = 0.0;
     
-        for (const auto& res : m_Resonances) 
+        for (const ResonanceParams & res : m_Resonances) 
         {
             totalSigmaGeV +=  calculateResonanceScatteringXSec(sqrt_s, res, PROTON_MASS, KAON_MASS); 
         }
@@ -201,7 +201,7 @@ double NKaon::nKaonMinus(const double &s)
 
         double totalSigmaGeV = 0.0;
     
-        for (const auto& res : m_Resonances_n_KaonMinus) 
+        for (const ResonanceParams & res : m_Resonances_n_KaonMinus) 
         {
             totalSigmaGeV +=  calculateResonanceScatteringXSec(sqrt_s, res, NEUTRON_MASS, KAON_MASS); 
         }

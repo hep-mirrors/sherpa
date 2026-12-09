@@ -1,5 +1,5 @@
 # Lund_mbtune: Lund_tune1 with the minimum-bias tune validate6 p018 (make_mbtune_cards.py)
-# e+e- -> hadrons at the Z pole, ALEPH/OPAL; also writes the cross-section checks (TEST)
+# e+e- -> hadrons at the Z pole, ALEPH/OPAL; also writes sigma(k) of the cross-section model (WRITE_CROSS_SECTIONS)
 # Lund_tune1: Lund_s6_008 with the multiple-scattering activity re-tuned for Lund strings
 # (TuneScan/scan_config_lund.yaml + apprentice): SIGMA_ND_NORM 0.754 -> 0.614, PT_0(ref) 1.612 -> 1.21
 # Run from this folder:  Sherpa -f <this card>
@@ -65,7 +65,7 @@ DEUTERON_FORMATION:
   INV_SIGMA0: 1.8            # 1/sigma_0 [1/b]; yields scale with it, it is fitted per data set
   NSAMP:      10
   OUTPUT:     sherpa
-  TEST:       true
+  WRITE_CROSS_SECTIONS: true    # sigma(k) of the channels, for the cross-section figure
 # Lund string fragmentation (Pythia 8.318, default parameters) instead of AHADIC;
 # Sherpa's HADRONS++ decays the hadrons (make_lund_cards.py)
 FRAGMENTATION: Pythia8

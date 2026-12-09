@@ -22,6 +22,23 @@ figures/
 !/atlas_tune/
 !/lep_tune/
 !/deuterons/
+!/coalescence/
+# the coalescence runs: only HardDisk and GaussianWigner (sigma = delta = 1.8 fm) are in the paper
+/coalescence/GaussianWigner_d3.2/
 # the LEP outputs keep every x_p value (66 MB); rerunning lep_tune/Sherpa.yaml makes them again
 /lep_tune/sherpa/lep.json
 /lep_tune/pythia/lep.json
+# all outputs and data: only the run cards (*.yaml) and the Pythia programs (*.cc) are kept;
+# rerunning the cards makes the outputs again
+*.dat
+*.csv
+*.json
+*.yoda
+*.gz
+*.zip
+*.zip~
+*.txt
+*.png
+Process/
+Settings_Report/
+run_*/

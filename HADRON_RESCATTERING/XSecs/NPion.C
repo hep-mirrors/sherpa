@@ -250,7 +250,7 @@ double NPion::nPiMinus(double const &s)
     // 2. Loop through all resonances and sum their cross-sections
         double totalSigmaGeV2 = 0.0;
     
-        for (const auto& res : pPiPlus_nPiMinus) 
+        for (const ResonanceParams & res : pPiPlus_nPiMinus) 
         {
             //not sure about this, but assuming the same resonances as pPi+ channel.
         totalSigmaGeV2 += calculateResonanceSigma(sqrt_s, res, NEUTRON_MASS, PION_MASS);
@@ -281,7 +281,7 @@ double NPion::pPiPlus(double const &s)
     // 2. Loop through all resonances and sum their cross-sections
         double totalSigmaGeV2 = 0.0;
     
-        for (const auto& res : pPiPlus_nPiMinus) 
+        for (const ResonanceParams & res : pPiPlus_nPiMinus) 
         {
         totalSigmaGeV2 += calculateResonanceSigma(sqrt_s, res,PROTON_MASS,PION_MASS);
         }
@@ -309,7 +309,7 @@ double NPion::pPiMinus(const double &s)
     // 2. Loop through all resonances and sum their cross-sections
         double totalSigmaGeV2 = 0.0;
         msg_Out()<<"PpiMinus Called"<<std::endl;
-        for (const auto& res : pPiMZ_nPiPZ) 
+        for (const ResonanceParams & res : pPiMZ_nPiPZ) 
         {
             totalSigmaGeV2 +=  calculateResonanceSigmaForProtonPion(sqrt_s, res,PROTON_MASS,PION_MASS,0); //0 for proton-pion^-
         }
@@ -337,7 +337,7 @@ double NPion::pPiZero(const double &s)
     // 2. Loop through all resonances and sum their cross-sections
         double totalSigmaGeV2 = 0.0;
     
-        for (const auto& res : pPiMZ_nPiPZ) 
+        for (const ResonanceParams & res : pPiMZ_nPiPZ) 
         {
             totalSigmaGeV2 +=  calculateResonanceSigmaForProtonPion(sqrt_s, res,PROTON_MASS,PION_MASS,1);//1 for proton-pion^0
         }
@@ -409,7 +409,7 @@ double NPion::nPiPlus(const double & s)
     // 2. Loop through all resonances and sum their cross-sections
         double totalSigmaGeV2 = 0.0;
     
-        for (const auto& res : pPiMZ_nPiPZ) 
+        for (const ResonanceParams & res : pPiMZ_nPiPZ) 
         {
             totalSigmaGeV2 +=  calculateResonanceSigmaForProtonPion(sqrt_s, res,PROTON_MASS,PION_MASS,0); //0 for neutron-pion^+ channel
         }
@@ -436,7 +436,7 @@ double NPion::nPiZero(const double & s)
     // 2. Loop through all resonances and sum their cross-sections
         double totalSigmaGeV2 = 0.0;
     
-        for (const auto& res : pPiMZ_nPiPZ) 
+        for (const ResonanceParams & res : pPiMZ_nPiPZ) 
         {
             totalSigmaGeV2 +=  calculateResonanceSigmaForProtonPion(sqrt_s, res,PROTON_MASS,PION_MASS,1); //1 for neutron-pion^0 channel
         }

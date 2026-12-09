@@ -24,10 +24,14 @@
 //
 // Usage: pythia_deuterons <sqrt(s) [GeV]> <events> <seed> <1/sigma_0 [1/b]> <outdir> [pp|ee] [coalescence]
 // DEUTERON-STUDY (E. Demiray, 2026-11-04): coalescence option added (original: pythia_deuterons.cc.before_coalescence)
-//   coalescence (optional): <HardDisk|Exponential>:<p_coal [GeV]>:<b_coal [fm]>, the coalescence
-//                 models of Deuteron_Production.C (Deuteron_Coalescence::Probabilities), applied to
-//                 all p n (pbar nbar) pairs with the same k and impact parameter b; b_coal <= 0:
-//                 momentum condition only.  Pythia's own deuteron model is then switched off, its
+//   coalescence (optional): HardDisk:<p_coal [GeV]>:<b_coal [fm]> or
+//                 GaussianWigner:<sigma [fm]>:<delta [fm]>, the coalescence models of
+//                 Deuteron_Production.C (Deuteron_Coalescence::Probabilities), applied to all
+//                 p n (pbar nbar) pairs with the same k and impact parameter b.
+//                 HardDisk:       P = theta(p_coal - k) theta(b_coal - b); b_coal <= 0: momentum
+//                                 condition only (arXiv:1504.07242 Eq. (1), arXiv:2603.19352 Eqs. (5), (6))
+//                 GaussianWigner: P = exp(-b^2/(2 sigma^2)) exp(-q^2 delta^2/2), q = k/2
+//                                 (arXiv:2411.04815 Eq. (S7), arXiv:2603.19352 Eq. (19), N = 1).  Pythia's own deuteron model is then switched off, its
 //                 hadron production vertices on (Fragmentation:setVertices), and the expected
 //                 deuterons (weight P per pair, d gamma kinematics) written as expected_* and
 //                 pairs_b_pn, as Deuteron_Formation.C
@@ -66,20 +70,22 @@ struct Histo {
 
 int main(int argc, char * argv[]) {
   if (argc < 6 || argc > 8) {
-    std::cerr << "usage: " << argv[0] << " <sqrt(s) GeV> <events> <seed> <1/sigma_0 [1/b]> <outdir> [pp|ee] [HardDisk|Exponential:p_coal:b_coal]\n";
+    std::cerr << "usage: " << argv[0] << " <sqrt(s) GeV> <events> <seed> <1/sigma_0 [1/b]> <outdir> [pp|ee] [HardDisk:p_coal:b_coal|GaussianWigner:sigma:delta]\n";
     return 1;
   }
   std::string beams = argc >= 7 ? argv[6] : "pp";
   // DEUTERON-STUDY (E. Demiray, 2026-11-04): coalescence model (optional 7th argument)
-  std::string coal_model; double p_coal = 0., b_coal = 0.;
+  std::string coal_model; double p_coal = 0., b_coal = 0., sigma = 0., delta = 0.;
   if (argc == 8) {
     std::string spec = argv[7];
     size_t c1 = spec.find(':'), c2 = spec.rfind(':');
-    if (c1 == std::string::npos || c2 == c1) { std::cerr << "coalescence: <HardDisk|Exponential>:<p_coal>:<b_coal>\n"; return 1; }
+    if (c1 == std::string::npos || c2 == c1) { std::cerr << "coalescence: HardDisk:<p_coal>:<b_coal> or GaussianWigner:<sigma>:<delta>\n"; return 1; }
     coal_model = spec.substr(0, c1);
-    p_coal = std::atof(spec.substr(c1+1, c2-c1-1).c_str());
-    b_coal = std::atof(spec.substr(c2+1).c_str());
-    if (coal_model != "HardDisk" && coal_model != "Exponential") { std::cerr << "unknown coalescence model\n"; return 1; }
+    double par1 = std::atof(spec.substr(c1+1, c2-c1-1).c_str());
+    double par2 = std::atof(spec.substr(c2+1).c_str());
+    if (coal_model == "HardDisk") { p_coal = par1; b_coal = par2; }
+    else if (coal_model == "GaussianWigner") { sigma = par1; delta = par2; }
+    else { std::cerr << "unknown coalescence model\n"; return 1; }
   }
   const bool coal = !coal_model.empty();
   if (beams != "pp" && beams != "ee") { std::cerr << "beams must be pp or ee\n"; return 1; }
@@ -319,12 +325,17 @@ int main(int argc, char * argv[]) {
         double b2 = std::max(0., dx.pAbs2() - dl*dl)*1.e24;   // mm^2 -> fm^2
         h["pairs_b_pn"].fill(std::sqrt(b2), 1.);
         // probability, as Deuteron_Coalescence::Probabilities
-        bool space = b_coal > 0.;
-        double prob;
-        if (coal_model == "HardDisk") prob = ((!space || b2 < b_coal*b_coal) && k < p_coal) ? 1. : 0.;
+        double prob = 0.;
+        if (coal_model == "HardDisk") {
+          // P = theta(p_coal - k) theta(b_coal - b)
+          bool space = b_coal > 0.;
+          if (k < p_coal && (!space || b2 < b_coal*b_coal)) prob = 1.;
+        }
         else {
-          double C_b = b_coal*b_coal/(0.75*M_PI), C_p = p_coal*p_coal/(0.75*M_PI);
-          prob = 0.75*(space ? std::exp(-b2/C_b) : 1.)*std::exp(-k*k/C_p);
+          // P = exp(-b^2/(2 sigma^2)) exp(-q^2 delta^2/2), q = k/2, q delta in units of hbar c
+          const double hbarc = 0.1973269804;   // GeV fm
+          double q = 0.5*k, qdelta = q*delta/hbarc;
+          prob = std::exp(-b2/(2.*sigma*sigma))*std::exp(-0.5*qdelta*qdelta);
         }
         if (prob <= 0.) continue;
         // p n -> d gamma: isotropic two-body decay of the pair, as FinalState for pn_dgamma
@@ -444,7 +455,7 @@ int main(int argc, char * argv[]) {
   for (const auto & x : h) x.second.write(outdir + "/" + x.first + ".dat", nacc);
   std::ofstream out(outdir + "/summary.dat");
   out << "# Pythia " << PYTHIA_VERSION << (beams == "pp" ? " non-diffractive pp at " : " e+e- -> gamma*/Z -> q qbar at ") << ecm
-      << " GeV, " << (coal ? "coalescence " + coal_model + ", p_coal = " + std::to_string(p_coal) + " GeV, b_coal = " + std::to_string(b_coal) + " fm" : "DeuteronProduction 1/sigma_0 = " + std::to_string(invsig0) + " 1/b") << ", events = " << nacc << "\n"
+      << " GeV, " << (coal ? "coalescence " + coal_model + (coal_model == "HardDisk" ? ", p_coal = " + std::to_string(p_coal) + " GeV, b_coal = " + std::to_string(b_coal) + " fm" : ", sigma = " + std::to_string(sigma) + " fm, delta = " + std::to_string(delta) + " fm") : "DeuteronProduction 1/sigma_0 = " + std::to_string(invsig0) + " 1/b") << ", events = " << nacc << "\n"
       << "# key  per-event-mean  error\n";
   for (const auto & x : sum) {
     double m = x.second/nacc, v = std::max(0., sum2[x.first]/nacc - m*m);

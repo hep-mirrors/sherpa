@@ -1,0 +1,35 @@
+# The cluster (native AHADIC) tune: only the run cards of the final setting are kept,
+# all outputs and data are hidden; rerunning the cards makes them again.
+# LaTeX, PDFs, notes, python caches
+*.tex
+*.pdf
+*.aux
+*.log
+*.out
+*.md
+__pycache__/
+.DS_Store
+# outputs and data
+*.dat
+*.csv
+*.json
+*.yoda
+*.gz
+*.zip
+*.zip~
+*.txt
+*.png
+Process/
+Settings_Report/
+run_*/
+# the scans and checks on the way to the final setting
+/deuterons_native1/
+/kt_check/
+/profile_test/
+/atlas_tune/scan*/
+/atlas_tune/validate*/
+/lep_tune/scan/
+/lep_tune/scan_shapes/
+/lep_tune/cr_check/
+# compiled programs
+/lep_tune/pythia_lep_hepmc

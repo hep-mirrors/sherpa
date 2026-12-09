@@ -6,14 +6,7 @@ using namespace HADRON_RESCATTERING;
 using namespace ATOOLS;
 using namespace std;
 
-BaryonBaryon::BaryonBaryon() : ScatteringBase()
- {
-  m_test = false;
-  if (m_test) 
-  { 
-    Tests();
-  } 
-}
+BaryonBaryon::BaryonBaryon() : ScatteringBase() {}
 
 BaryonBaryon::~BaryonBaryon() {msg_Out() << "BaryonBaryon::Destructor called" << std::endl;}
 
@@ -189,55 +182,4 @@ double BaryonBaryon::xstot(long int & A, long int & B,const double & plab) {
   
 double BaryonBaryon::xsel(long int & A, long int & B, const double & plab) {
   return 0.;
-}
-
-void BaryonBaryon::Tests() {
-    size_t bins = 10000;
-    double kmin = 0.05, kmax = 4.0;
-    double bin_width = (kmax - kmin) / double(bins);
-
-    map<string, Histogram*> histos;
-    histos["pnToDGamma"]        = new Histogram(0, kmin, kmax, bins);
-
-    histos["nnToDPiMinus"] = new Histogram(0, kmin, kmax, bins);
-    histos["pnToDPiZero"]  = new Histogram(0, kmin, kmax, bins);
-    histos["ppToDPiPlus"]  = new Histogram(0, kmin, kmax, bins);
-
-    histos["ppToPiPlusPiZero"]  = new Histogram(0, kmin, kmax, bins);
-    histos["pnToPiZeroPiZero"]  = new Histogram(0, kmin, kmax, bins);
-    histos["pnToPiPlusPiMinus"] = new Histogram(0, kmin, kmax, bins);
-    histos["nnToPiMinusPiZero"] = new Histogram(0, kmin, kmax, bins);
-
-    Flavour flp(kf_p_plus), fln(kf_n);
-
-    for (int i = 0; i < bins; i++) {
-        double k   = kmin + (i + 0.5) * bin_width;  // bin centre, one per bin
-        // the particles must be built with the flavours of each pair, the
-        // flavours are not picked up if changed after construction
-        // k = |p1 - p2| in the c.m. frame, each nucleon has |p| = k/2
-        double q   = k/2.;
-        Vec4D pp1(sqrt(flp.HadMass()*flp.HadMass() + q*q), 0., 0.,  q);
-        Vec4D pp2(sqrt(flp.HadMass()*flp.HadMass() + q*q), 0., 0., -q);
-        Vec4D pn1(sqrt(fln.HadMass()*fln.HadMass() + q*q), 0., 0.,  q);
-        Vec4D pn2(sqrt(fln.HadMass()*fln.HadMass() + q*q), 0., 0., -q);
-        Particle p1(-1, flp, pp1), p2(-1, flp, pp2);
-        Particle n1(-1, fln, pn1), n2(-1, fln, pn2);
-
-        histos["pnToDGamma"]       ->Insert(k, pnToDGamma(&p1, &n2));
-        histos["pnToDPiZero"]      ->Insert(k, pnToDPiZero(&p1, &n2));
-        histos["pnToPiZeroPiZero"] ->Insert(k, pnToPiZeroPiZero(&p1, &n2));
-        histos["pnToPiPlusPiMinus"]->Insert(k, pnToPiPlusPiMinus(&p1, &n2));
-
-        histos["nnToPiMinusPiZero"]->Insert(k, nnToPiMinusPiZero(&n1, &n2));
-        histos["nnToDPiMinus"]     ->Insert(k, nnToDPiMinus(&n1, &n2));
-
-        histos["ppToDPiPlus"]      ->Insert(k, ppToDPiPlus(&p1, &p2));
-        histos["ppToPiPlusPiZero"] ->Insert(k, ppToPiPlusPiZero(&p1, &p2));
-    }
-
-    for (auto& [name, histo] : histos) {
-        histo->Output("DeuteronFormationFromXSecs/" + name + ".dat");
-        delete histo;
-    }
-    histos.clear();
 }
