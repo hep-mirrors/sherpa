@@ -210,7 +210,7 @@ double FF_N_Nprime::FF_Assigner(const double & Q2) const
     if      (m_vertex==FF_N_Nprime_vertex::gamma_p || m_vertex==FF_N_Nprime_vertex::gamma_n) FA = 0.;
     else if (m_vertex==FF_N_Nprime_vertex::Z_p     || m_vertex==FF_N_Nprime_vertex::Z_n)     FA *= m_T3;
     return m_fftype==FFtype::FAprime ? FA :
-      (m_R+m_N)*(m_R+(m_pos ? m_N : -m_N))/(Q2+sqr(m_mpi))*FA;
+      (m_R+m_N)*((m_pos ? m_R : -m_R)+m_N)/(Q2+sqr(m_mpi))*FA;
   }
   // vector
   double F1primep, F2primep, F1primen, F2primen;
