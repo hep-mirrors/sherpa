@@ -33,8 +33,8 @@ based on event properties.  The corresponding syntax is
 
 Parameters that accept numbers can also be given in a form that is
 understood by the internal algebra interpreter, see
-:ref:`Interpreter`.  The selectors act on *all* particles in the
-event.  Their respective keywords are
+:ref:`Interpreter`.  The selectors act on *all* final-state particles
+of the event.  Their respective keywords are
 
 :option:`[N, <kf>, <min value>, <max value>]`
   Minimum and maximum multiplicity of flavour ``<kf>`` in the
