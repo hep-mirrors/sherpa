@@ -35,7 +35,14 @@ BreitBoost::BreitBoost(Cluster_Amplitude *const ampl) {
   }
   /// construct from momenta, with
   /// incoming hadron projected to zero mass
-  _init(lepin-lepout, {hadin.PSpat(), Vec3D(hadin)});
+  if (hadin.PSpat2() > 0.0) {
+    _init(lepin-lepout, {hadin.PSpat(), Vec3D(hadin)});
+  }
+  else {
+    /// fixed target at rest: massless along its beam direction
+    const double sign = (had_leg == 0) ? 1.0 : -1.0;
+    _init(lepin-lepout, Vec4D(hadin[0], 0., 0., sign*hadin[0]));
+  }
 }
 
 

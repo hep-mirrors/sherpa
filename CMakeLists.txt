@@ -61,6 +61,7 @@ option(SHERPA_ENABLE_MADLOOP                 "Enables building with MadLoop." OF
 option(SHERPA_ENABLE_MANUAL                  "Enables building of manual." OFF)
 option(SHERPA_ENABLE_MCFM                    "Enables building with MCFM." OFF)
 option(SHERPA_ENABLE_MPI                     "Enables building with MPI." OFF)
+option(SHERPA_ENABLE_NUFLUX                  "Enables building with IceCube's nuflux (live atmospheric neutrino flux)." OFF)
 option(SHERPA_ENABLE_OPENLOOPS               "Enables building with OpenLoops." OFF)
 option(SHERPA_ENABLE_PEPPER                  "Enables building with Pepper." OFF)
 option(SHERPA_ENABLE_PYTHIA8                 "Enables building with Pythia8." OFF)
@@ -488,6 +489,11 @@ else()
 endif()
 
 message(STATUS "SHERPA: LHAPDF_VERSION=${LHAPDF_VERSION} LHAPDF_LIBRARIES=${LHAPDF_LIBRARIES} LHAPDF_INCLUDE_DIRS=${LHAPDF_INCLUDE_DIRS}")
+
+if (SHERPA_ENABLE_NUFLUX)
+  find_package(Nuflux REQUIRED)
+  message(STATUS "SHERPA: NUFLUX_FOUND=${NUFLUX_FOUND} NUFLUX_INCLUDE_DIR=${NUFLUX_INCLUDE_DIR} NUFLUX_LIBRARY=${NUFLUX_LIBRARY}")
+endif()
 
 add_subdirectory(AHADIC++)
 add_subdirectory(AMEGIC++)
@@ -995,6 +1001,8 @@ $<IF:$<BOOL:${SHERPA_ENABLE_LHAPDF}>,#define USING__LHAPDF \"1\",/* #undef USING
 $<IF:$<BOOL:${SHERPA_ENABLE_LHAPDF}>,#define LHAPDF_PATH \"${LHAPDF_PATH}\",/* #undef LHAPDF_PATH */>\n\n\
 /* using ROOT */\n\
 $<IF:$<BOOL:${SHERPA_ENABLE_ROOT}>,#define USING__ROOT \"1\",/* #undef USING__ROOT */>\n\n\
+/* using Nuflux */\n\
+$<IF:$<BOOL:${SHERPA_ENABLE_NUFLUX}>,#define USING__NUFLUX \"1\",/* #undef USING__NUFLUX */>\n\n\
 /* using Rivet */\n\
 $<IF:$<BOOL:${SHERPA_ENABLE_RIVET}>,#define USING__RIVET \"1\",/* #undef USING__RIVET */>\n\n\
 /* using RIVET4 */\n\

@@ -427,6 +427,7 @@
 #define      kf_deuterium               1000010020
 #define      kf_helium4                 1000020040
 #define      kf_carbon12                1000060120
+#define      kf_oxygen16                1000080160
 #define      kf_calcium40               1000200400
 #define      kf_silver107               1000471070
 #define      kf_gold197                 1000791970

@@ -16,9 +16,10 @@ namespace PDF {
   };
   std::ostream& operator<<(std::ostream&,isrtype::code type);
   
-  class ISR_Base { 
+  class ISR_Base {
   protected:
     PDF_Base *p_pdf;
+    PDF_Base *p_ownedpdf;
     //std::string     m_type;
     ATOOLS::Flavour m_bunch;
     isrtype::code   m_type;

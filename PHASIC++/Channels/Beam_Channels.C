@@ -106,12 +106,16 @@ bool Beam_Channels::DefineColliderChannels() {
   }
   // one or two EPA/Pomeron spectra with monochromatic beams.
   // currently our EPA is completely collinear, with real photons.
-  bool beam0_is_on = m_beamtype[0] == beamspectrum::EPA ||
-                     m_beamtype[0] == beamspectrum::Pomeron ||
-                     m_beamtype[0] == beamspectrum::Reggeon;
-  bool beam1_is_on = m_beamtype[1] == beamspectrum::EPA ||
-                     m_beamtype[1] == beamspectrum::Pomeron ||
-                     m_beamtype[1] == beamspectrum::Reggeon;
+  bool beam0_is_on = ( m_beamtype[0] == beamspectrum::EPA ||
+		       m_beamtype[0] == beamspectrum::Pomeron ||
+		       m_beamtype[0] == beamspectrum::Reggeon ||
+		       m_beamtype[0] == beamspectrum::neutrinos_from_protons ||
+		       m_beamtype[0] == beamspectrum::neutrinos_nuflux );
+  bool beam1_is_on = ( m_beamtype[1] == beamspectrum::EPA ||
+		       m_beamtype[1] == beamspectrum::Pomeron ||
+		       m_beamtype[1] == beamspectrum::Reggeon ||
+		       m_beamtype[1] == beamspectrum::neutrinos_from_protons ||
+		       m_beamtype[1] == beamspectrum::neutrinos_nuflux );
   if (beam0_is_on || beam1_is_on) {
     // register additional rans for the impact parameter in EPA
     const bool reject =

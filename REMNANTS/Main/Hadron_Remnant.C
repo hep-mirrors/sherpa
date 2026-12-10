@@ -21,6 +21,18 @@ Hadron_Remnant(PDF::PDF_Base * pdf,const unsigned int & beam,
   ConstructConstituentFlavours();
 }
 
+void Hadron_Remnant::RefreshFlavour()
+{
+  PDF::PDF_Base* newpdf = p_beam->DrawnPDF();
+  if (newpdf) {
+    p_pdf = newpdf;
+    p_partons = &(p_pdf->Partons());
+  }
+  m_beamflav = p_beam->Bunch();
+  m_constituents.clear();
+  ConstructConstituentFlavours();
+}
+
 void Hadron_Remnant::ConstructConstituentFlavours() {
   if (m_constituents.size()>0) return;
   int hadint(0);

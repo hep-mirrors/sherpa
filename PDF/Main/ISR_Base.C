@@ -3,15 +3,15 @@
 using namespace PDF;
 
 ISR_Base::ISR_Base(PDF_Base *pdf)
-    : p_pdf(pdf), m_type(isrtype::unknown), m_weight(0.), m_exponent(0.),
-      m_xmax(1.), m_on((bool)pdf) {
+    : p_pdf(pdf), p_ownedpdf(pdf), m_type(isrtype::unknown), m_weight(0.),
+      m_exponent(0.), m_xmax(1.), m_on((bool)pdf) {
   if (pdf != nullptr) {
     m_exponent = p_pdf->Exponent();
     m_xmax = p_pdf->XMax();
   }
 }
 
-ISR_Base::~ISR_Base() { delete p_pdf; }
+ISR_Base::~ISR_Base() { delete p_ownedpdf; }
 
 std::ostream &PDF::operator<<(std::ostream &s, const PDF::isrtype::code type) {
   switch (type) {

@@ -10,12 +10,41 @@
 #include "ATOOLS/Org/Run_Parameter.H"
 #include "ATOOLS/Org/Exception.H"
 #include "ATOOLS/Org/Scoped_Settings.H"
+#include "ATOOLS/Org/Settings.H"
+#include <cstdlib>
+#include <fstream>
 
 using namespace PDF;
 using namespace ATOOLS;
 
 namespace PDF {
   PDF_Defaults *pdfdefs(nullptr);
+}
+
+long PDF::PDFSetParticleCode(const std::string& set)
+{
+  std::vector<std::string> dirs;
+  Scoped_Settings s{ Settings::GetMainSettings()["LHAPDF"] };
+  if (s["GRID_PATH"].IsSetExplicitly())
+    dirs.push_back(s["GRID_PATH"].Get<std::string>());
+#ifdef LHAPDF_PATH
+  dirs.push_back(std::string(LHAPDF_PATH) + "/share/LHAPDF");
+#endif
+  for (const std::string& dir : dirs) {
+    std::ifstream in(dir + "/" + set + "/" + set + ".info");
+    if (!in.is_open()) continue;
+    std::string line;
+    while (std::getline(in, line)) {
+      if (line.rfind("Particle:", 0) == 0) {
+        const char* start = line.c_str() + 9;
+        char* end = nullptr;
+        long code = std::strtol(start, &end, 10);
+        return (end != start) ? code : 2212;
+      }
+    }
+    return 2212;
+  }
+  return 2212;
 }
 
 PDF_Defaults::PDF_Defaults()

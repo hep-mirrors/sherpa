@@ -6,8 +6,13 @@
 #include "ATOOLS/Phys/Flavour.H"
 #include "BEAM/Main/Beam_Parameters.H"
 #include "BEAM/Main/Transverse_Profile.H"
+#include <string>
+
+namespace PDF { class PDF_Base; }
 
 namespace BEAM {
+
+  extern std::string s_last_target_group;
 
   class Beam_Base {
   protected:
@@ -74,6 +79,11 @@ namespace BEAM {
     virtual double Xmax() const { return 1.; }
     virtual double Peak() const { return 1.; }
 
+    virtual bool IsMultiSpecies() const { return false; }
+    virtual ATOOLS::Flavour DrawFlavour() { return m_beam; }
+    virtual PDF::PDF_Base* DrawnPDF() { return nullptr; }
+    virtual void InitPDFs() {}
+
     void SetERan(double eran) { m_eran = eran; }
 
     const Transverse_Profile& TransverseProfile() const
@@ -91,6 +101,12 @@ namespace BEAM {
     virtual void SetOutMomentum(const ATOOLS::Vec4D& out)
     {
       m_vecouts[0] = out;
+    }
+
+    // Sets which nucleon Bunch(i) reports, independent of Beam()/mass.
+    void SetBunch(const ATOOLS::Flavour& flav, const size_t& i = 0)
+    {
+      m_bunches[i] = flav;
     }
 
     void SetX(const double& x) { m_x = x; }
