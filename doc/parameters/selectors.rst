@@ -132,7 +132,8 @@ numbers, which can also be given in a form that is understood by the
 internal algebra interpreter, see :ref:`Interpreter`.  The selectors
 act on *all* possible pairs of final-state particles with the given flavours
 (except for :option:`Q2` and :option:`INEL`, which each pair an
-initial-state with a final-state particle).
+initial-state with a final-state particle, and :option:`T_Channel`,
+which only uses the first two final-state particles).
 Their respective keywords are
 
 :option:`Mass`
