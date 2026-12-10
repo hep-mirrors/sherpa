@@ -15,7 +15,9 @@ namespace PHASIC {
   class Jet_Selector : public Selector_Base {
     std::string m_algo;
     double m_ptmin,m_R,m_f,m_etamin,m_etamax,m_ymin,m_ymax;
-    size_t m_nmin, m_nmax, m_eekt;
+    // double, so that a decimal input such as 2.5 is not truncated
+    double m_nmin, m_nmax;
+    size_t m_eekt;
     kf_code m_outjetkf;
 
     ATOOLS::Jet_Inputs          m_jetinput;
@@ -51,7 +53,7 @@ Jet_Selector::Jet_Selector(const Selector_Key &key) :
   m_etamax(std::numeric_limits<double>::max()),
   m_ymin(-std::numeric_limits<double>::max()),
   m_ymax(std::numeric_limits<double>::max()),
-  m_nmin(0), m_nmax(std::numeric_limits<size_t>::max()), m_eekt(0),
+  m_nmin(0.), m_nmax(std::numeric_limits<double>::max()), m_eekt(0),
   m_outjetkf(kf_none), p_jdef(NULL)
 {
   DEBUG_FUNC("");
@@ -131,14 +133,14 @@ Jet_Selector::Jet_Selector(const Selector_Key &key) :
   }
 
   // jet numbers
-  m_nmin = s["NMin"].SetDefault(0).Get<size_t>();
+  m_nmin = s["NMin"].SetDefault(0).Get<double>();
   m_nmax = s["NMax"]
-    .SetDefault(std::numeric_limits<size_t>::max())
-    .Get<size_t>();
+    .SetDefault(std::numeric_limits<double>::max())
+    .Get<double>();
 
   ReadInSubSelectors(key);
 
-  m_smin       = sqr(m_ptmin*m_nmin);
+  m_smin       = sqr(m_ptmin*Max(m_nmin,0.));
 
   if (m_nmin>m_nmax) THROW(fatal_error,"Inconsistent setup.");
   if (msg_LevelIsDebugging()) {

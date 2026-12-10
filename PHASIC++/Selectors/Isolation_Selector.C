@@ -18,7 +18,8 @@ namespace PHASIC {
   private:
     double m_dR,m_exp,m_emax;
     double m_ptmin,m_etmin,m_etamin,m_etamax,m_ymin,m_ymax;
-    size_t m_nmin, m_nmax;
+    // double, so that a decimal input such as 2.5 is not truncated
+    double m_nmin, m_nmax;
     ATOOLS::Flavour m_iflav;
     ATOOLS::Flavour_Vector m_rejflav;
     kf_code m_outisokf;
@@ -72,7 +73,7 @@ Isolation_Selector::Isolation_Selector(const Selector_Key &key) :
   m_etamax(std::numeric_limits<double>::max()),
   m_ymin(-std::numeric_limits<double>::max()),
   m_ymax(std::numeric_limits<double>::max()),
-  m_nmin(0), m_nmax(std::numeric_limits<size_t>::max()),
+  m_nmin(0.), m_nmax(std::numeric_limits<double>::max()),
   m_iflav(Flavour(kf_none)), m_outisokf(kf_none),
   m_removeiso(false), m_removenoniso(false)
 {
@@ -112,10 +113,10 @@ Isolation_Selector::Isolation_Selector(const Selector_Key &key) :
   m_ymin = isolation["YMIN"].SetDefault(-y).Get<double>();
 
   // jet numbers
-  m_nmin = s["NMin"].SetDefault(0).Get<size_t>();
+  m_nmin = s["NMin"].SetDefault(0).Get<double>();
   m_nmax = s["NMax"]
-    .SetDefault(std::numeric_limits<size_t>::max())
-    .Get<size_t>();
+    .SetDefault(std::numeric_limits<double>::max())
+    .Get<double>();
 
   ReadInSubSelectors(key);
 
