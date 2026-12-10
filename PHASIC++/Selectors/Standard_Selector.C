@@ -414,6 +414,7 @@ bool PT_Selector::Trigger(Selector_List &sl)
   DEBUG_FUNC(m_on);
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
+    if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
     if (m_flav.Includes(sl[i].Flavour())) {
       double pti = sl[i].Momentum().PPerp();
       if (!m_sel_log->CountingIdentity( ((pti>=m_ptmin) && (pti<=m_ptmax)) )) return false;
@@ -511,6 +512,7 @@ bool ET_Selector::Trigger(Selector_List &sl)
   DEBUG_FUNC(m_on);
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
+    if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
     if (m_flav.Includes(sl[i].Flavour())) {
       double eti = sl[i].Momentum().MPerp();
       if (!m_sel_log->CountingIdentity( ((eti>=m_etmin) && (eti<=m_etmax)) )) return false;
@@ -602,6 +604,7 @@ bool E_Selector::Trigger(Selector_List &sl)
   DEBUG_FUNC(m_on);
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
+    if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
     if (m_flav.Includes(sl[i].Flavour())) {
       Vec4D mom = sl[i].Momentum(); 
       if(m_labframe) p_proc->Integrator()->Beam()->BoostBackLab(mom);
@@ -679,6 +682,7 @@ bool Polar_Angle_Selector::Trigger(Selector_List &sl)
   DEBUG_FUNC(m_on);
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
+    if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
     if (m_flav.Includes(sl[i].Flavour())) {
       Vec4D mom = sl[i].Momentum();
       if(m_labframe) p_proc->Integrator()->Beam()->BoostBackLab(mom);
@@ -919,6 +923,7 @@ bool IMass_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour()) ) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1019,6 +1024,7 @@ bool IQ2_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (int i=0;i<m_nin;i++) {
     for (int j=m_nin;j<sl.size();j++) {
+      if (sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1104,6 +1110,7 @@ bool PT2_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1189,6 +1196,7 @@ bool Apoll_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1283,6 +1291,7 @@ bool MT2_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1368,6 +1377,7 @@ bool MT2_v2_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1966,6 +1976,7 @@ bool Multiplicity_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   double cnt(0);
   for (size_t i=m_nin;i<sl.size();i++) {
+    if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
     if (m_flav.Includes(sl[i].Flavour())) {
       cnt++;
     }
