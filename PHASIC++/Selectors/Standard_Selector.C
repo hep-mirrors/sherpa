@@ -2303,7 +2303,7 @@ operator()(const Selector_Key &key) const
     THROW(critical_error, "Invalid syntax");
   const auto kf = s.Interprete<int>(parameters[1]);
   const auto dR = s.Interprete<double>(parameters[2]);
-  const auto exp = s.Interprete<int>(parameters[3]);
+  const auto exp = s.Interprete<double>(parameters[3]);
   const auto emax = s.Interprete<double>(parameters[4]);
   auto massmax = 0.0;
   if (parameters.size() > 5)
