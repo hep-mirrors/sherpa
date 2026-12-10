@@ -37,7 +37,7 @@ std::ostream & METOOLS::operator<<(std::ostream & str,const EtaPiPiModel & model
 
 EtaPiPiModel METOOLS::ReadEtaPiPiModel() {
   return Settings::GetMainSettings()["ETA_PI_PI_FORM_FACTOR"]["Model"]
-    .SetDefault(EtaPiPiModel::babar2018).Get<EtaPiPiModel>();
+    .SetDefault(EtaPiPiModel::czyz2013).Get<EtaPiPiModel>();
 }
 
 // ----------------------------------------------------------------------
@@ -85,28 +85,33 @@ namespace METOOLS {
   };
 }
 
-// PROVISIONAL defaults, both forms: our own fit to e+e- -> eta pi+ pi- data
-// between 1 and 3 GeV, to be replaced by the final fit. The rho(770) is PDG
-// in both; it is also the rho of the pi+ pi- line shape. A state with a zero
-// coupling is left out.
+// Defaults, both forms: our own fit to e+e- -> eta pi+ pi- between 1 and
+// 3 GeV (BaBar 2007 and 2018, SND 2018, CMD-3 2019, ND; statistical errors
+// and one normalisation per data set), the rho(1450) and rho(1700) masses and
+// widths constrained to PDG within their errors. The rho(770) is PDG in both;
+// it is also the rho of the pi+ pi- line shape. rho''' and rho'''' are
+// effective: the narrow state near 1.86 GeV describes the change of slope at
+// the nucleon-antinucleon threshold, the one near 2.3 GeV the excess there,
+// both discussed in arXiv:1801.02960. A state with a zero coupling is left
+// out.
 static std::vector<EtaPiPi_State> BaBar2018Defaults() {
-  return { {"rho(770)",  0.77526, 0.1491, 2.1572, 0.},
-           {"rho(1450)", 1.5165,  0.2748, 0.4108, M_PI},
-           {"rho(1700)", 1.8095,  0.1251, 0.0345, 0.},
-           {"rho'''",    1.9392,  0.3773, 0.0895, 0.},
-           {"rho''''",   2.3235,  0.1758, 0.,     0.} };
+  return { {"rho(770)",  0.77526, 0.1491,  1.24756,    0.},
+           {"rho(1450)", 1.49754, 0.30289, 0.423389,   M_PI},
+           {"rho(1700)", 1.76657, 0.32654, 0.0616455,  M_PI},
+           {"rho'''",    1.85056, 0.07538, 0.0084886,  0.},
+           {"rho''''",   2.31493, 0.09257, 0.00275743, M_PI} };
 }
 
 static std::vector<EtaPiPi_State> Czyz2013Defaults() {
-  return { {"rho(770)",  0.77526, 0.1491, 1.,       0.},
-           {"rho(1450)", 1.5392,  0.3434, 0.41013, -3.10060},
-           {"rho(1700)", 1.7628,  0.1560, 0.12436,  0.58590},
-           {"rho'''",    1.9000,  0.1035, 0.006544, -0.33336},
-           {"rho''''",   2.3,     0.2,    0.,       0.} };
+  return { {"rho(770)",  0.77526, 0.1491,  1.,          0.},
+           {"rho(1450)", 1.54660, 0.37137, 0.38788,    -2.60468},
+           {"rho(1700)", 1.72668, 0.19469, 0.0261716,   2.63518},
+           {"rho'''",    1.86577, 0.07885, 0.00522786,  0.74256},
+           {"rho''''",   2.29420, 0.08016, 0.00184888,  2.89567} };
 }
 
 struct EtaPiPi_Current::Impl {
-  EtaPiPiModel model = EtaPiPiModel::babar2018;
+  EtaPiPiModel model = EtaPiPiModel::czyz2013;
   double mpi = 0.;
   // states.front() is the rho(770) in both forms
   std::vector<EtaPiPi_State> states;

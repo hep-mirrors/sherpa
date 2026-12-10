@@ -11,11 +11,11 @@ namespace METOOLS {
   /*!
     ETA_PI_PI_FORM_FACTOR: Model, which functional form of the
     gamma* -> eta pi+ pi- current the LowEnergy model uses.
-      BaBar2018 - the vector-meson-dominance form of BaBar, arXiv:1801.02960
-                  eqs. (1)-(3) (default)
       Czyz2013  - the form of Czyz, Gunia and Kuhn, arXiv:1306.1985,
                   appendix A: the Wess-Zumino-Witten normalisation times a
-                  form factor N with N(0) = 1
+                  form factor N with N(0) = 1 (default)
+      BaBar2018 - the vector-meson-dominance form of BaBar, arXiv:1801.02960
+                  eqs. (1)-(3), whose normalisation at threshold is free
     The parameters of both are our own fit to e+e- -> eta pi+ pi- data, not
     those of the two papers.
   */
