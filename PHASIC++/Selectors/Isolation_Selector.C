@@ -294,9 +294,8 @@ double Isolation_Selector::DEta12(const Vec4D & p1,const Vec4D & p2)
 
 double Isolation_Selector::DPhi12(const Vec4D & p1,const Vec4D & p2)
 {
-  double pt1=sqrt(p1[1]*p1[1]+p1[2]*p1[2]);
-  double pt2=sqrt(p2[1]*p2[1]+p2[2]*p2[2]);
-  return acos((p1[1]*p2[1]+p1[2]*p2[2])/(pt1*pt2));
+  // DPhi keeps the cosine within [-1,1], so rounding cannot give NaN
+  return p1.DPhi(p2);
 }
 
 DECLARE_GETTER(Isolation_Selector,"Isolation_Selector",
