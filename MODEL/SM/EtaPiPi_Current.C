@@ -76,50 +76,45 @@ static double RhoPiPiCouplingFromWidth(const double & m,const double & gamma,
 // ----------------------------------------------------------------------
 
 namespace METOOLS {
-  //! a rho-like state of F(q^2) in the BaBar parametrisation
+  //! a rho-like state: mass, width and complex coupling |c| e^{i phase}
+  //! (g_V in GeV^-1 for BaBar2018, the weight w_i relative to the rho(770)
+  //! for Czyz2013)
   struct EtaPiPi_State {
     std::string name;
-    double mass, width, g, phase;
-    //! the running P-wave width (the rho(770)) instead of a constant one
-    bool running;
+    double mass, width, c, phase;
   };
 }
 
-// Table III of arXiv:1801.02960, Model 4 (the rho(770) at PDG)
-static std::vector<EtaPiPi_State> BaBar2018Model4() {
-  return { {"rho(770)",  0.77526, 0.1491, 1.7,   0.,   true},
-           {"rho(1450)", 1.49,    0.29,   0.46,  M_PI, false},
-           {"rho(1700)", 1.83,    0.08,   0.016, 0.,   false},
-           {"rho'''",    2.01,    0.42,   0.09,  0.,   false} };
+// PROVISIONAL defaults, both forms: our own fit to e+e- -> eta pi+ pi- data
+// between 1 and 3 GeV, to be replaced by the final fit. The rho(770) is PDG
+// in both; it is also the rho of the pi+ pi- line shape. A state with a zero
+// coupling is left out.
+static std::vector<EtaPiPi_State> BaBar2018Defaults() {
+  return { {"rho(770)",  0.77526, 0.1491, 2.1572, 0.},
+           {"rho(1450)", 1.5165,  0.2748, 0.4108, M_PI},
+           {"rho(1700)", 1.8095,  0.1251, 0.0345, 0.},
+           {"rho'''",    1.9392,  0.3773, 0.0895, 0.},
+           {"rho''''",   2.3235,  0.1758, 0.,     0.} };
 }
 
-// arXiv:1306.1985 appendix A: the fit of its Table 2 with the rho(1450) term
-// as the reference (see EtaPiPi_Current.H), unrounded
-namespace METOOLS {
-  struct EtaPiPi_Czyz2013 {
-    double fpi;
-    double phase_1700, mass_1450, width_1450, mass_1700, width_1700;
-    double c_770, phase_770, c_1700;
-    double mass_770, width_770;
-  };
-}
-
-static EtaPiPi_Czyz2013 Czyz2013Fit() {
-  return { 0.0933,
-           1.70206669568076, 1.46999999975513, 0.280000011730476,
-           1.75999994428177, 0.349999997601962,
-           -2.60019754855895, 5.65553298596074, 0.174108084233983,
-           0.77549, 0.1494 };
+static std::vector<EtaPiPi_State> Czyz2013Defaults() {
+  return { {"rho(770)",  0.77526, 0.1491, 1.,       0.},
+           {"rho(1450)", 1.5392,  0.3434, 0.41013, -3.10060},
+           {"rho(1700)", 1.7628,  0.1560, 0.12436,  0.58590},
+           {"rho'''",    1.9000,  0.1035, 0.006544, -0.33336},
+           {"rho''''",   2.3,     0.2,    0.,       0.} };
 }
 
 struct EtaPiPi_Current::Impl {
   EtaPiPiModel model = EtaPiPiModel::babar2018;
   double mpi = 0.;
-  // BaBar2018
+  // states.front() is the rho(770) in both forms
   std::vector<EtaPiPi_State> states;
+  // BaBar2018: g_rhopipi from the rho(770) width
   double grpp = 0.;
-  // Czyz2013
-  EtaPiPi_Czyz2013 czyz = {};
+  // Czyz2013: Norm/(4 sqrt(3) pi^2 f_pi^3), and 1 + sum_i w_i
+  double awzw = 0.;
+  Complex wsum = Complex(1.,0.);
   std::string description;
 };
 
@@ -144,51 +139,72 @@ EtaPiPi_Current::EtaPiPi_Current() : p_impl(new Impl) {
 
 EtaPiPi_Current::~EtaPiPi_Current() {}
 
-void EtaPiPi_Current::ConstructBaBar2018() {
-  Impl & d(*p_impl);
-  Scoped_Settings s{ Settings::GetMainSettings()["ETA_PI_PI_FORM_FACTOR"] };
-  d.states = BaBar2018Model4();
-  std::ostringstream desc;
-  desc<<"BaBar2018 (arXiv:1801.02960, Table III Model 4):";
-  for (EtaPiPi_State & v : d.states) {
+// The states of one model's sub-block, ckey naming the coupling ("g" or
+// "Amplitude"). The rho(770) phase is the reference; for Czyz2013 its weight
+// is 1 by definition as well.
+static void ReadStates(Scoped_Settings & s,std::vector<EtaPiPi_State> & states,
+                       const std::string & ckey,std::ostringstream & desc) {
+  for (size_t i(0); i<states.size(); ++i) {
+    EtaPiPi_State & v(states[i]);
     Scoped_Settings vs{ s[v.name] };
     v.mass  = vs["Mass"].SetDefault(v.mass).Get<double>();
     v.width = vs["Width"].SetDefault(v.width).Get<double>();
-    v.g     = vs["g"].SetDefault(v.g).Get<double>();
-    // the rho(770) phase is the reference
-    if (!v.running) v.phase = vs["Phase"].SetDefault(v.phase).Get<double>();
+    if (i==0) {
+      if (vs["Phase"].IsSetExplicitly() ||
+          (ckey!="g" && vs[ckey].IsSetExplicitly()))
+        THROW(fatal_error,"ETA_PI_PI_FORM_FACTOR: the rho(770) term is the "
+              "reference; set the other states relative to it.");
+      if (ckey=="g") v.c = vs[ckey].SetDefault(v.c).Get<double>();
+    }
+    else {
+      v.c     = vs[ckey].SetDefault(v.c).Get<double>();
+      v.phase = vs["Phase"].SetDefault(v.phase).Get<double>();
+    }
     desc<<" "<<v.name<<" {m = "<<v.mass<<", Gamma = "<<v.width
-        <<", g = "<<v.g<<"/GeV, phase = "<<v.phase<<"}";
+        <<", "<<ckey<<" = "<<v.c<<", phase = "<<v.phase<<"}";
   }
+}
+
+void EtaPiPi_Current::ConstructBaBar2018() {
+  Impl & d(*p_impl);
+  Scoped_Settings s{ Settings::GetMainSettings()["ETA_PI_PI_FORM_FACTOR"]["BaBar2018"] };
+  d.states = BaBar2018Defaults();
+  std::ostringstream desc;
+  desc<<"BaBar2018 (the form of arXiv:1801.02960 eqs. (1)-(3)):";
+  ReadStates(s,d.states,"g",desc);
   const EtaPiPi_State & rho(d.states.front());
   d.grpp = RhoPiPiCouplingFromWidth(rho.mass,rho.width,d.mpi);
   desc<<", g_rhopipi = "<<d.grpp;
   d.description = desc.str();
   static bool cited(false);
   if (!cited) {
-    rpa->gen.AddCitation(1,"The gamma* -> eta pi+ pi- current is the vector-meson-"
-                         "dominance fit of BaBar \\cite{BaBar:2018erh}.");
+    rpa->gen.AddCitation(1,"The gamma* -> eta pi+ pi- current has the vector-meson-"
+                         "dominance form of BaBar \\cite{BaBar:2018erh}.");
     cited = true;
   }
 }
 
 void EtaPiPi_Current::ConstructCzyz2013() {
   Impl & d(*p_impl);
-  Scoped_Settings s{ Settings::GetMainSettings()["ETA_PI_PI_FORM_FACTOR"] };
-  for (const EtaPiPi_State & v : BaBar2018Model4())
-    if (s[v.name].IsSetExplicitly())
-      THROW(fatal_error,"ETA_PI_PI_FORM_FACTOR: Model: Czyz2013 has the fit of "
-            "arXiv:1306.1985; "+v.name+" belongs to Model: BaBar2018.");
-  d.czyz = Czyz2013Fit();
-  const EtaPiPi_Czyz2013 & c(d.czyz);
+  Scoped_Settings s{ Settings::GetMainSettings()["ETA_PI_PI_FORM_FACTOR"]["Czyz2013"] };
+  const double fpi(s["f_pi"].SetDefault(0.0921).Get<double>());
+  const double norm(s["Norm"].SetDefault(1.).Get<double>());
+  d.awzw = norm/(4.*std::sqrt(3.)*sqr(M_PI)*std::pow(fpi,3));
+  d.states = Czyz2013Defaults();
   std::ostringstream desc;
-  desc<<"Czyz2013 (arXiv:1306.1985, appendix A): f_pi = "<<c.fpi
-      <<", rho(770) {m = "<<c.mass_770<<", Gamma = "<<c.width_770<<"}, rho(1450) {"
-      <<c.mass_1450<<", "<<c.width_1450<<"}, rho(1700) {"<<c.mass_1700<<", "<<c.width_1700<<"}";
+  desc<<"Czyz2013 (the form of arXiv:1306.1985, appendix A): f_pi = "<<fpi
+      <<", Norm = "<<norm<<",";
+  ReadStates(s,d.states,"Amplitude",desc);
+  d.wsum = Complex(1.,0.);
+  for (size_t i(1); i<d.states.size(); ++i)
+    d.wsum += d.states[i].c*std::polar(1.,d.states[i].phase);
+  if (std::abs(d.wsum)<1.e-6)
+    THROW(fatal_error,"ETA_PI_PI_FORM_FACTOR: the Czyz2013 weights sum to -1, "
+          "so N(q^2) has no normalisation.");
   d.description = desc.str();
   static bool cited(false);
   if (!cited) {
-    rpa->gen.AddCitation(1,"The gamma* -> eta pi+ pi- current is that of"
+    rpa->gen.AddCitation(1,"The gamma* -> eta pi+ pi- current has the form of"
                          " \\cite{Czyz:2013xga}.");
     cited = true;
   }
@@ -196,35 +212,36 @@ void EtaPiPi_Current::ConstructCzyz2013() {
 
 Complex EtaPiPi_Current::Production(const double & q2) const {
   const Impl & d(*p_impl);
+  const EtaPiPi_State & rho(d.states.front());
+  const Complex a0(BreitWigner(q2,rho.mass,RhoRunningWidth(q2,rho.mass,rho.width,d.mpi)));
   if (d.model==EtaPiPiModel::czyz2013) {
-    const EtaPiPi_Czyz2013 & c(d.czyz);
-    const Complex w1700(c.c_1700*std::polar(1.,c.phase_1700));
-    const Complex w770(c.c_770*std::polar(1.,c.phase_770));
-    // the excited states with the width Gamma q^2/m^2
-    const Complex a1450(BreitWigner(q2,c.mass_1450,c.width_1450*q2/sqr(c.mass_1450)));
-    const Complex a1700(BreitWigner(q2,c.mass_1700,c.width_1700*q2/sqr(c.mass_1700)));
-    const Complex a770(BreitWigner(q2,c.mass_770,RhoRunningWidth(q2,c.mass_770,c.width_770,d.mpi)));
-    return (a1450+w1700*a1700+w770*a770)/(1.+w1700+w770);
+    // N(q^2), the excited states with the width Gamma q^2/m^2
+    Complex num(a0);
+    for (size_t i(1); i<d.states.size(); ++i) {
+      const EtaPiPi_State & v(d.states[i]);
+      if (v.c==0.) continue;
+      num += v.c*std::polar(1.,v.phase)
+        *BreitWigner(q2,v.mass,v.width*q2/sqr(v.mass));
+    }
+    return num/d.wsum;
   }
-  Complex F(0.,0.);
-  for (const EtaPiPi_State & v : d.states) {
-    const double width(v.running ? RhoRunningWidth(q2,v.mass,v.width,d.mpi) : v.width);
-    F += v.g*std::polar(1.,v.phase)*BreitWigner(q2,v.mass,width);
+  // F(q^2), the excited states with constant widths
+  Complex F(rho.c*std::polar(1.,rho.phase)*a0);
+  for (size_t i(1); i<d.states.size(); ++i) {
+    const EtaPiPi_State & v(d.states[i]);
+    if (v.c==0.) continue;
+    F += v.c*std::polar(1.,v.phase)*BreitWigner(q2,v.mass,v.width);
   }
   return F;
 }
 
 Complex EtaPiPi_Current::RhoFactor(const double & spm) const {
   const Impl & d(*p_impl);
-  if (d.model==EtaPiPiModel::czyz2013) {
-    const EtaPiPi_Czyz2013 & c(d.czyz);
-    const double norm(1./(4.*std::sqrt(3.)*sqr(M_PI)*std::pow(c.fpi,3)));
-    return norm*BreitWigner(spm,c.mass_770,RhoRunningWidth(spm,c.mass_770,c.width_770,d.mpi));
-  }
   const EtaPiPi_State & rho(d.states.front());
+  const Complex bw(BreitWigner(spm,rho.mass,RhoRunningWidth(spm,rho.mass,rho.width,d.mpi)));
+  if (d.model==EtaPiPiModel::czyz2013) return d.awzw*bw;
   // 2 g_rhopipi / (s - m^2 + i sqrt(s) Gamma(s)) = 2 g_rhopipi BW/m^2
-  return 2.*d.grpp/sqr(rho.mass)
-    *BreitWigner(spm,rho.mass,RhoRunningWidth(spm,rho.mass,rho.width,d.mpi));
+  return 2.*d.grpp/sqr(rho.mass)*bw;
 }
 
 Complex EtaPiPi_Current::operator()(const double & q2,const double & spm) const {

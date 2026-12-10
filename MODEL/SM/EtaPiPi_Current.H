@@ -9,12 +9,15 @@
 namespace METOOLS {
 
   /*!
-    ETA_PI_PI_FORM_FACTOR: Model, which gamma* -> eta pi+ pi- current the
-    LowEnergy model uses.
-      BaBar2018 - the vector-meson-dominance fit of BaBar, arXiv:1801.02960
-                  (default): Model 4 of its Table III, four rho-like states
-      Czyz2013  - the current and fit of Czyz, Gunia and Kuhn,
-                  arXiv:1306.1985, appendix A
+    ETA_PI_PI_FORM_FACTOR: Model, which functional form of the
+    gamma* -> eta pi+ pi- current the LowEnergy model uses.
+      BaBar2018 - the vector-meson-dominance form of BaBar, arXiv:1801.02960
+                  eqs. (1)-(3) (default)
+      Czyz2013  - the form of Czyz, Gunia and Kuhn, arXiv:1306.1985,
+                  appendix A: the Wess-Zumino-Witten normalisation times a
+                  form factor N with N(0) = 1
+    The parameters of both are our own fit to e+e- -> eta pi+ pi- data, not
+    those of the two papers.
   */
   enum class EtaPiPiModel { babar2018, czyz2013 };
   std::istream & operator>>(std::istream & str,EtaPiPiModel & model);
@@ -37,35 +40,31 @@ namespace METOOLS {
       Gamma_rho(s) = Gamma_rho (m_rho^2/s) (p_pi(s)/p_pi(m_rho^2))^3, p_pi^2 = s/4 - m_pi^2,
       g_rhopipi^2 = 6 pi m_rho^2 Gamma_rho / p_pi(m_rho^2)^3,
     the running width for the rho(770) term of F as well, constant widths for
-    the excited states. This A reproduces the paper's sigma(s) = 4 alpha^2/3
-    |F(s)|^2 G(s)/s^{3/2} exactly (the factor 2 g_rhopipi turns the rho -> pi pi
-    vertex g eps(mu, Q, p_eta, p_+ - p_-) into the form above). The defaults
-    are Model 4 of Table III: rho(770) at PDG (m = 0.77526, Gamma = 0.1491,
-    g = 1.7/GeV, phase 0), rho(1450) (1.49, 0.29, 0.46, pi), rho(1700) (1.83,
-    0.08, 0.016, 0), rho''' (2.01, 0.42, 0.09, 0).
+    the excited states (the paper does not state theirs). This A reproduces
+    the paper's sigma(s) = 4 alpha^2/3 |F(s)|^2 G(s)/s^{3/2} exactly (the
+    factor 2 g_rhopipi turns the rho -> pi pi vertex g eps(mu, Q, p_eta, p_+ -
+    p_-) into the form above).
 
-    Czyz2013, arXiv:1306.1985 appendix A, the chiral (Wess-Zumino-Witten)
-    normalisation times a form factor F with F(0; 0) = 1:
-      A = 1/(4 sqrt(3) pi^2 f_pi^3) a_0(s_+-) N(q^2),
-      N = [a_1(q^2) + e^{i phi'} c' a_2(q^2) + e^{i phi_0} c_0 a_0(q^2)]
-          / (1 + e^{i phi'} c' + e^{i phi_0} c_0),
+    Czyz2013, arXiv:1306.1985 appendix A:
+      A = Norm/(4 sqrt(3) pi^2 f_pi^3) a_0(s_+-) N(q^2),
+      N = [a_0(q^2) + sum_i w_i a_i(q^2)] / (1 + sum_i w_i),
       a_i(s) = m_i^2 / (s - m_i^2 + i sqrt(s) Gamma_i(s)),
-      Gamma_0(s) = Gamma_rho(s) above, Gamma_{1,2}(s) = Gamma_i s/m_i^2,
-    rho_0 = rho(770) at m = 0.77549, Gamma = 0.1494, rho_1 = rho(1450), rho_2 =
-    rho(1700). The paper's Table 2 quotes the fit normalised to the rho_0 term,
-    c_1 = 1/c_0, c_2 = c'/c_0, phi_1 = -phi_0, phi_2 = phi' - phi_0; the
-    parameters here are the unrounded ones of the authors' implementation, with
-    f_pi = 0.0933 GeV (m_1 = 1.47, Gamma_1 = 0.28, m_2 = 1.76, Gamma_2 = 0.35,
-    c_0 = -2.600, phi_0 = 5.656, c' = 0.1741, phi' = 1.702).
+      Gamma_0(s) = Gamma_rho(s) above, Gamma_i(s) = Gamma_i s/m_i^2 (i > 0),
+    with complex weights w_i = |w_i| e^{i phi_i} relative to the rho(770).
+    Norm = 1 is the chiral limit, A(0; 0) = 1/(4 sqrt(3) pi^2 f_pi^3).
 
-    In both the pion mass of the rho width is the particle table's pi+ mass.
+    In both the rho(770) is the same state in q^2 and in s_+-, and the pion
+    mass of its width is the particle table's pi+ mass.
 
     Settings, all under ETA_PI_PI_FORM_FACTOR:
       Model: BaBar2018 | Czyz2013
-      with BaBar2018, each state replaces any of its defaults:
-        rho(770):  {Mass, Width, g}   (also the rho of the pi+ pi- line shape)
-        rho(1450), rho(1700), rho''': {Mass, Width, g, Phase}
-      g in GeV^-1, Phase in radians.
+      BaBar2018: { rho(770): {Mass, Width, g},
+                   rho(1450), rho(1700), rho''', rho'''': {Mass, Width, g, Phase} }
+      Czyz2013:  { f_pi, Norm, rho(770): {Mass, Width},
+                   rho(1450), rho(1700), rho''', rho'''':
+                     {Mass, Width, Amplitude, Phase} }
+      g in GeV^-1, f_pi, masses and widths in GeV, phases in radians. A state
+      whose g or Amplitude is 0 is left out.
   */
   class EtaPiPi_Current {
   public:

@@ -1,4 +1,5 @@
 #include "ATOOLS/Math/MathTools.H"
+#include "ATOOLS/Org/Exception.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/Scoped_Settings.H"
 #include "ATOOLS/Org/Settings.H"
@@ -102,20 +103,33 @@ DEFINE_PARAM(rho2150,    "PION_FORM_FACTOR", "",               "rho(2150)",  2.2
 DEFINE_PARAM(omega782,   "PION_FORM_FACTOR", "",               "omega(782)", 0.78248, 0.00855, 0.00158, 0.075,   ResonanceType::FixedBreitWigner, kf_omega_782);
 DEFINE_PARAM(phi1020,    "PION_FORM_FACTOR", "",               "phi(1020)",  1.01947, 0.00425, 0.00045, 2.888,   ResonanceType::FixedBreitWigner, kf_phi_1020);
 
-// ---------- Kaon form factor ----------
-// Couplings of arXiv:hep-ph/0409080. Negative couplings are negative amplitudes
-// with phase 0: each family sums to 1, so F_K+(0) = 1/2 + 1/6 + 1/3 = 1 (a
-// phase pi on top of the minus sign flipped them back and gave F(0) = 1.272).
-// The rho masses and widths are those of our pion form factor tune above.
-DEFINE_PARAM(K_rho,       "KAON_FORM_FACTOR", "rho(770)",      "rho(770)",   0.77456, 0.14832,  1.195,     0.0,     ResonanceType::GounarisSakurai, kf_rho_770);
-DEFINE_PARAM(K_rho1450,   "KAON_FORM_FACTOR", "rho(1450)",     "rho(1450)",  1.4859,  0.37360, -0.112,    0.0,     ResonanceType::GounarisSakurai, kf_rho_1450);
-DEFINE_PARAM(K_rho1700,   "KAON_FORM_FACTOR", "rho(1700)",     "rho(1700)",  1.8668,  0.30334, -0.083,    0.0,     ResonanceType::GounarisSakurai, kf_rho_1700);
-DEFINE_PARAM(K_rho2150,   "KAON_FORM_FACTOR", "rho(2150)",     "rho(2150)",  2.2645,  0.11327, -4.22045e-3,0.0,     ResonanceType::GounarisSakurai, kf_rho_2150);
-DEFINE_PARAM(K_omega,     "KAON_FORM_FACTOR", "omega(782)",    "omega(782)", 0.78248, 0.00855,  1.195,     0.0,     ResonanceType::FixedBreitWigner, kf_omega_782);
-DEFINE_PARAM(K_omega1420, "KAON_FORM_FACTOR", "omega(1420)",   "omega(1420)",1.410,   0.290,   -0.112,    0.0,     ResonanceType::FixedBreitWigner, kf_omega_1420);
-DEFINE_PARAM(K_omega1650, "KAON_FORM_FACTOR", "omega(1650)",   "omega(1650)",1.67,    0.315,    1-1.195+0.112, 0.0, ResonanceType::FixedBreitWigner, kf_omega_1600);
-DEFINE_PARAM(K_phi,       "KAON_FORM_FACTOR", "phi(1020)",     "phi(1020)",  1.01947, 0.00434,  1.018,     0.0,     ResonanceType::FixedBreitWigner, kf_phi_1020);
-DEFINE_PARAM(K_phi1680,   "KAON_FORM_FACTOR", "phi(1680)",     "phi(1680)",  1.680,   0.150,    1 - 1.018, 0.0,     ResonanceType::FixedBreitWigner, kf_phi_1680);
+// ---------- Kaon form factors ----------
+// F_K+ and F_K0 of the joint fit to e+e- -> K+K- and K_S K_L, in the structure
+// of arXiv:hep-ph/0409080:
+//   F_K+ = 1/2 sum_rho c BW + 1/6 sum_omega c BW + 1/3 sum_phi c BW,
+//   F_K0 = -1/2 sum_rho c BW + 1/6 sum_omega c BW + 1/3 sum_phi c' BW,
+// c' = eta_phi c for the phi(1020) (isospin breaking), c' = c otherwise. The
+// rho and phi states have the P-wave running width (thresholds 4 m_pi^2 and
+// 4 m_K^2 of the channel's kaon), the omega states a constant one. The
+// rho(770) and omega(782) couplings are not parameters: F_K+(0) = 1 and
+// F_K0(0) = 0 fix them (FFVMD::ConstructKaonFormFactor).
+// Values: our fit to the K+K- and K_S K_L data up to 3 GeV, complex couplings,
+// rho(770), omega(782) and rho(1700) masses and widths PDG, the other states'
+// masses and widths fitted with Gaussian constraints to PDG for the
+// established states below 2 GeV and free for the three near 2.2 GeV.
+// sub = "" so that a run card overrides as KAON_FORM_FACTOR: {phi(1020): {...}}.
+DEFINE_PARAM(K_rho,       "KAON_FORM_FACTOR", "", "rho(770)",    0.77526,  0.1491,   1.0,      0.0,       ResonanceType::RunningWidth,     kf_rho_770);
+DEFINE_PARAM(K_rho1450,   "KAON_FORM_FACTOR", "", "rho(1450)",   1.47370,  0.43653,  0.144950, 2.037781,  ResonanceType::RunningWidth,     kf_rho_1450);
+DEFINE_PARAM(K_rho1700,   "KAON_FORM_FACTOR", "", "rho(1700)",   1.720,    0.250,    0.020458, 0.170227,  ResonanceType::RunningWidth,     kf_rho_1700);
+DEFINE_PARAM(K_rho2150,   "KAON_FORM_FACTOR", "", "rho(2150)",   2.18801,  0.09873,  0.016326, -1.121284, ResonanceType::RunningWidth,     kf_rho_2150);
+DEFINE_PARAM(K_omega,     "KAON_FORM_FACTOR", "", "omega(782)",  0.78266,  0.00868,  1.0,      0.0,       ResonanceType::FixedBreitWigner, kf_omega_782);
+DEFINE_PARAM(K_omega1420, "KAON_FORM_FACTOR", "", "omega(1420)", 1.47715,  0.65729,  0.757309, 2.084189,  ResonanceType::FixedBreitWigner, kf_omega_1420);
+DEFINE_PARAM(K_omega1650, "KAON_FORM_FACTOR", "", "omega(1650)", 1.78832,  0.31468,  0.540074, -0.877152, ResonanceType::FixedBreitWigner, kf_omega_1600);
+DEFINE_PARAM(K_omega2205, "KAON_FORM_FACTOR", "", "omega(2205)", 2.31706,  0.10447,  0.016647, 2.657238,  ResonanceType::FixedBreitWigner, kf_none);
+DEFINE_PARAM(K_phi,       "KAON_FORM_FACTOR", "", "phi(1020)",   1.019246, 0.004216, 0.974848, 0.0,       ResonanceType::RunningWidth,     kf_phi_1020);
+DEFINE_PARAM(K_phi1680,   "KAON_FORM_FACTOR", "", "phi(1680)",   1.64456,  0.24692,  0.247030, 1.703945,  ResonanceType::RunningWidth,     kf_phi_1680);
+DEFINE_PARAM(K_phi2170,   "KAON_FORM_FACTOR", "", "phi(2170)",   2.17230,  0.11137,  0.054711, -1.536987, ResonanceType::RunningWidth,     kf_none);
+static double s_K_eta_phi(1.019328);
 
 // ---------- Three-pion form factor ----------
 // sub="" (not the resonance name) - a non-empty sub requires a doubly-nested
@@ -239,10 +253,23 @@ DEFINE_PARAM(Delta1600,"BARYON_FORM_FACTOR", "Δ(1600)",      "Δ(1600)",   1.60
     ResonanceParameters& Omega() { return s_K_omega; }
     ResonanceParameters& Omega1420() { return s_K_omega1420; }
     ResonanceParameters& Omega1650() { return s_K_omega1650; }
+    ResonanceParameters& Omega2205() { return s_K_omega2205; }
     ResonanceParameters& Phi() { return s_K_phi; }
     ResonanceParameters& Phi1680() { return s_K_phi1680; }
+    ResonanceParameters& Phi2170() { return s_K_phi2170; }
+    double EtaPhi() { return s_K_eta_phi; }
     void ReadAll()
     {
+      // the rho(770) and omega(782) couplings follow from F_K+(0) = 1 and
+      // F_K0(0) = 0, so they cannot be set
+      Settings& main = Settings::GetMainSettings();
+      for (const char* tag : {"rho(770)", "omega(782)"})
+        if (main["KAON_FORM_FACTOR"][tag]["Amplitude"].IsSetExplicitly() ||
+            main["KAON_FORM_FACTOR"][tag]["Phase"].IsSetExplicitly())
+          THROW(fatal_error, std::string("KAON_FORM_FACTOR: the ") + tag +
+                " coupling is fixed by F_K+(0) = 1 and F_K0(0) = 0.");
+      s_K_eta_phi =
+          main["KAON_FORM_FACTOR"]["eta_phi"].SetDefault(s_K_eta_phi).Get<double>();
       Rho().Read();
       Rho1450().Read();
       Rho1700().Read();
@@ -250,8 +277,10 @@ DEFINE_PARAM(Delta1600,"BARYON_FORM_FACTOR", "Δ(1600)",      "Δ(1600)",   1.60
       Omega().Read();
       Omega1420().Read();
       Omega1650().Read();
+      Omega2205().Read();
       Phi().Read();
       Phi1680().Read();
+      Phi2170().Read();
     }
   } // namespace KaonFF
 

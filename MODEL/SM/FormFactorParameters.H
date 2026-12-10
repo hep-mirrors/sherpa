@@ -125,8 +125,12 @@ namespace METOOLS {
     ResonanceParameters& Omega();
     ResonanceParameters& Omega1420();
     ResonanceParameters& Omega1650();
+    ResonanceParameters& Omega2205();
     ResonanceParameters& Phi();
     ResonanceParameters& Phi1680();
+    ResonanceParameters& Phi2170();
+    //! isospin breaking of the phi(1020) coupling in F_K0 (KAON_FORM_FACTOR: eta_phi)
+    double EtaPhi();
     void ReadAll();
   } // namespace KaonFF
 

@@ -25,6 +25,8 @@ namespace METOOLS {
     Kpi_plus        = 11,
     pipi_0          = 101,
     KK_0            = 102,
+    // gamma* -> K_S K_L, the neutral kaon form factor F_K0, F_K0(0) = 0
+    KSKL_0          = 103,
     pipipi_0        = 201,
     V_pi            = 301,
     // hep-ph/0512180 Eq. (10) terms E and F: gamma -> rho(1450)/rho(1700) pi,
@@ -47,6 +49,7 @@ namespace METOOLS {
     case Kpi_plus : return str<<"Kpi_plus";
     case pipi_0   : return str<<"pipi_0 (gamma* -> pi+ pi-)";
     case KK_0     : return str<<"KK_0 (gamma* -> K+ K-)";
+    case KSKL_0   : return str<<"KSKL_0 (gamma* -> K_S K_L)";
     case pipipi_0 : return str<<"pipipi_0 (gamma* -> pi+ pi- pi0)";
     case V_pi     : return str<<"V_pi (anomalous gamma rho pi)";
     case V_pi_rho1450: return str<<"V_pi_rho1450 (hep-ph/0512180 Eq.10 term E)";
@@ -78,7 +81,7 @@ namespace METOOLS {
     void FixMode(const Vertex_Key &key);
     void Construct();
     void ConstructPionFormFactor();
-    void ConstructKaonFormFactor();
+    void ConstructKaonFormFactor(const bool neutral);
     void ConstructThreePionFormFactor();
     void ConstructVectorPionFormFactor();
     void ConstructVectorPionFormFactorSubtracted();
@@ -202,6 +205,8 @@ void FFVMD::FixMode(const Vertex_Key &key) {
     m_mode = FF_0_PP_mode::pipi_0;
   else if (kfs == multiset<kf_code>{kf_K_plus, kf_K_plus})
     m_mode = FF_0_PP_mode::KK_0;
+  else if (kfs == multiset<kf_code>{kf_K_L, kf_K_S})
+    m_mode = FF_0_PP_mode::KSKL_0;
 }
 
 void FFVMD::Construct() {
@@ -212,7 +217,8 @@ void FFVMD::Construct() {
   case int(FF_0_PP_mode::ee3pi):      ConstructEE3PiFormFactor(); break;
   case int(FF_0_PP_mode::V_pi_rho1450): ConstructVectorPionFormFactorRhoE(); break;
   case int(FF_0_PP_mode::V_pi_rho1700): ConstructVectorPionFormFactorRhoF(); break;
-  case int(FF_0_PP_mode::KK_0):       ConstructKaonFormFactor(); break;
+  case int(FF_0_PP_mode::KK_0):       ConstructKaonFormFactor(false); break;
+  case int(FF_0_PP_mode::KSKL_0):     ConstructKaonFormFactor(true); break;
   case int(FF_0_PP_mode::unknown):
   default:
     msg_Out()<<METHOD<<" yields no form factor.\n";
@@ -272,59 +278,65 @@ void FFVMD::ConstructPionFormFactor() {
               PionFF::Rho2150().Weight());
 }
 
-void FFVMD::ConstructKaonFormFactor() {
-  msg_Debugging()<<METHOD<<": Gounaris-Sakurai parameters\n";
-  KaonFF::ReadAll();   // read all kaon parameters
-
-  // Three independent SU(3) channels – summed with correct weights
+// F_K+ (K+K-) and F_K0 (K_S K_L) of the joint kaon fit, the structure of
+// arXiv:hep-ph/0409080; see the KAON_FORM_FACTOR block of
+// FormFactorParameters.C. The rho(770) and omega(782) couplings follow from
+// F_K+(0) = 1 and F_K0(0) = 0: with S_V the sum of the other couplings of
+// family V, the phi ones counted once as they enter F_K+ (S_phi) and once as
+// they enter F_K0 (P_phi, the phi(1020) times eta_phi),
+//   F_K+(0) + F_K0(0) = 1:  c_omega(782) = 3 - S_phi - P_phi - S_omega,
+//   F_K+(0) - F_K0(0) = 1:  c_rho(770)   = 1 - S_rho - (S_phi - P_phi)/3.
+void FFVMD::ConstructKaonFormFactor(const bool neutral) {
+  KaonFF::ReadAll();
+  const double eta(KaonFF::EtaPhi());
+  const double sth_pi(4.*sqr(Flavour(kf_pi_plus).HadMass()));
+  const double sth_K(4.*sqr(Flavour(neutral ? kf_K_L : kf_K_plus).HadMass()));
+  ResonanceParameters * rhos[] = { &KaonFF::Rho1450(), &KaonFF::Rho1700(),
+                                   &KaonFF::Rho2150() };
+  ResonanceParameters * omegas[] = { &KaonFF::Omega1420(), &KaonFF::Omega1650(),
+                                     &KaonFF::Omega2205() };
+  ResonanceParameters * phis[] = { &KaonFF::Phi1680(), &KaonFF::Phi2170() };
+  Complex S_rho(0.,0.), S_omega(0.,0.), S_phiexc(0.,0.);
+  for (ResonanceParameters * r : rhos)   S_rho    += r->Weight();
+  for (ResonanceParameters * r : omegas) S_omega  += r->Weight();
+  for (ResonanceParameters * r : phis)   S_phiexc += r->Weight();
+  const Complex c_phi(KaonFF::Phi().Weight());
+  const Complex S_phi(c_phi+S_phiexc), P_phi(eta*c_phi+S_phiexc);
+  const Complex c_omega(3.-S_phi-P_phi-S_omega);
+  const Complex c_rho(1.-S_rho-(S_phi-P_phi)/3.);
+  static bool shown(false);
+  if (!shown) {
+    shown = true;
+    ostringstream l1, l2;
+    l1<<"eta_phi = "<<eta<<"; fixed by F_K+(0) = 1, F_K0(0) = 0:";
+    l2<<"  c_rho(770) = "<<c_rho<<", c_omega(782) = "<<c_omega;
+    msg_Out()<<Frame_Line(l1.str(), s_ffwidth)<<Frame_Line(l2.str(), s_ffwidth);
+  }
+  // isospin weights of the three families in F_K+ and F_K0
+  const double w_rho(neutral ? -0.5 : 0.5), w_omega(1./6.), w_phi(1./3.);
   METOOLS::Summed_Propagator * kaon = new METOOLS::Summed_Propagator(false);
-
-  // rho family (isovector, weight 1/2)
-  kaon->Add(new METOOLS::GounarisSakurai(
-              LineShapes->Get(Flavour(kf_rho_770)),
-              resonance_type::GS,
-              KaonFF::Rho().Mass(),
-              KaonFF::Rho().Width()),
-            0.5 * KaonFF::Rho().Weight());
-  kaon->Add(new METOOLS::GounarisSakurai(
-              LineShapes->Get(Flavour(kf_rho_1450)),
-              resonance_type::GS,
-              KaonFF::Rho1450().Mass(),
-              KaonFF::Rho1450().Width()),
-            0.5 * KaonFF::Rho1450().Weight());
-  kaon->Add(new METOOLS::GounarisSakurai(
-              LineShapes->Get(Flavour(kf_rho_1700)),
-              resonance_type::GS,
-              KaonFF::Rho1700().Mass(),
-              KaonFF::Rho1700().Width()),
-            0.5 * KaonFF::Rho1700().Weight());
-  // rho(2150) commented out in original – keep as is
-
-  // omega family (isoscalar, weight 1/6) – fixed width
-  kaon->Add(new METOOLS::FixedBreitWigner(NULL,
-              KaonFF::Omega().Mass(),
-              KaonFF::Omega().Width()),
-            KaonFF::Omega().Weight() / 6.);
-  kaon->Add(new METOOLS::FixedBreitWigner(NULL,
-              KaonFF::Omega1420().Mass(),
-              KaonFF::Omega1420().Width()),
-            KaonFF::Omega1420().Weight() / 6.);
-  kaon->Add(new METOOLS::FixedBreitWigner(NULL,
-              KaonFF::Omega1650().Mass(),
-              KaonFF::Omega1650().Width()),
-            KaonFF::Omega1650().Weight() / 6.);
-
-  // phi family (isoscalar, weight 1/3) – fixed width
-  kaon->Add(new METOOLS::FixedBreitWigner(NULL,
-              KaonFF::Phi().Mass(),
-              KaonFF::Phi().Width()),
-            KaonFF::Phi().Weight() / 3.);
-  kaon->Add(new METOOLS::FixedBreitWigner(NULL,
-              KaonFF::Phi1680().Mass(),
-              KaonFF::Phi1680().Width()),
-            KaonFF::Phi1680().Weight() / 3.);
-
+  kaon->Add(new METOOLS::PWaveBreitWigner(KaonFF::Rho().Mass(),
+                                          KaonFF::Rho().Width(), sth_pi),
+            w_rho*c_rho);
+  for (ResonanceParameters * r : rhos)
+    kaon->Add(new METOOLS::PWaveBreitWigner(r->Mass(), r->Width(), sth_pi),
+              w_rho*r->Weight());
+  kaon->Add(new METOOLS::FixedBreitWigner(NULL, KaonFF::Omega().Mass(),
+                                          KaonFF::Omega().Width()),
+            w_omega*c_omega);
+  for (ResonanceParameters * r : omegas)
+    kaon->Add(new METOOLS::FixedBreitWigner(NULL, r->Mass(), r->Width()),
+              w_omega*r->Weight());
+  kaon->Add(new METOOLS::PWaveBreitWigner(KaonFF::Phi().Mass(),
+                                          KaonFF::Phi().Width(), sth_K),
+            w_phi*(neutral ? eta : 1.)*c_phi);
+  for (ResonanceParameters * r : phis)
+    kaon->Add(new METOOLS::PWaveBreitWigner(r->Mass(), r->Width(), sth_K),
+              w_phi*r->Weight());
   m_props.Add(kaon, Complex(1.,0.));
+  if (neutral && std::abs(m_props(0.))>1.e-9)
+    msg_Error()<<om::red<<"Warning in "<<METHOD<<": F_K0(0) = "<<m_props(0.)
+               <<", expected 0."<<om::reset<<"\n";
 }
 
 void FFVMD::ConstructThreePionFormFactor() {

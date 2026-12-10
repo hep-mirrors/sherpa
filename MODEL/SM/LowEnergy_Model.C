@@ -241,6 +241,21 @@ void LowEnergy_Model::InitQEDVertices() {
   }
 
   //////////////////////////////////////////////////////////////////////
+  // gamma* -> K_S K_L: the neutral kaon form factor F_K0 (FFVMD mode
+  // KSKL_0), F_K0(0) = 0. The K0 K0bar pair from a photon is in a P-wave,
+  // C = -1, which is K_S K_L. Neutral, so no seagull and no FSR photon.
+  //////////////////////////////////////////////////////////////////////
+  m_v.push_back(Single_Vertex());
+  m_v.back().AddParticle(Flavour(kf_photon));
+  m_v.back().AddParticle(Flavour(kf_K_L));
+  m_v.back().AddParticle(Flavour(kf_K_S));
+  m_v.back().Color.push_back(Color_Function(cf::None));
+  m_v.back().Lorentz.push_back("SSV");
+  m_v.back().FormFactor.push_back("VMD");
+  m_v.back().cpl.push_back(cpl);
+  m_v.back().order[1]=1;
+
+  //////////////////////////////////////////////////////////////////////
   // Contact pi0 pi+ pi- vertex.  Superseded by the gamma -> rho pi chain
   // below, which carries the correct anomalous structure - the two would
   // double count, so only one of them may be active at a time.
