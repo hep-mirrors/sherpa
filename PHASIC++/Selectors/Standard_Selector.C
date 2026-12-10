@@ -299,6 +299,7 @@ namespace PHASIC {
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/MyStrStream.H"
 #include <algorithm>
+#include <limits>
 
 using namespace PHASIC;
 using namespace ATOOLS;
@@ -2271,6 +2272,9 @@ double Isolation_Cut::Chi(double eg,double dr)
 
 double Isolation_Cut::DR(const Vec4D & p1,const Vec4D & p2)
 {
+  // a particle without transverse momentum is never inside the cone
+  if (p1.PPerp2()==0. || p2.PPerp2()==0.)
+    return std::numeric_limits<double>::max();
   return  sqrt(sqr(DEta12(p1,p2)) + sqr(DPhi12(p1,p2)));
 }
 double Isolation_Cut::DEta12(const Vec4D & p1,const Vec4D & p2)
@@ -2285,7 +2289,6 @@ double Isolation_Cut::DPhi12(const Vec4D & p1,const Vec4D & p2)
 {
   double pt1=sqrt(p1[1]*p1[1]+p1[2]*p1[2]);
   double pt2=sqrt(p2[1]*p2[1]+p2[2]*p2[2]);
-  if (pt1==0. || pt2==0.) return 0.;
   return acos((p1[1]*p2[1]+p1[2]*p2[2])/(pt1*pt2));
 }
 
