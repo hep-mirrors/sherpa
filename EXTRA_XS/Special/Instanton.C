@@ -614,7 +614,7 @@ double XS_instanton::FixScale() const {
 */
 double XS_instanton::AlphaSModification() {
   if (dabs(m_alphaS_factor-1.)<1.e-3) return 1.;
-  return pow(m_alphaS_factor,2.*p_alphaS->Beta0(sqr(p_table->InvRho())));
+  return pow(m_alphaS_factor,2.*4.*p_alphaS->Beta0(sqr(p_table->InvRho())));
 }
 
 
