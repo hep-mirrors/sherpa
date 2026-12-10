@@ -5,6 +5,7 @@ set(SM_SOURCES Model.C
                FormFactorParameters.C
                FourPion_Current.C
                ThreePion_FittedCurrent.C
+               EtaPiPi_Current.C
 	     )
 
 set(SM_HEADERS Model.H

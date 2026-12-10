@@ -261,6 +261,7 @@ void LowEnergy_Model::InitQEDVertices() {
   }
   InitTwoPhotonVertices();
   InitFourPionVertices(cpl);
+  InitEtaPiPiVertices(cpl);
   // add the ISR photon vertex, which is a special case of the photon vertex
   m_v.push_back(Single_Vertex());
   m_v.back().AddParticle(Flavour(kf_e));
@@ -752,6 +753,53 @@ void LowEnergy_Model::InitTwoPhotonVertices() {
   }
 }
 
+
+//////////////////////////////////////////////////////////////////////
+// gamma* -> eta pi+ pi-: J^mu = eps(mu, p_eta, p+, p-) A(q^2; s_+-) on one
+// contact vertex gamma pi+ pi- eta (VPPP gives eps(mu, p_1, p_2, p_3) in the
+// leg order, here eps(mu, p+, p-, p_eta), the same by cyclicity), the
+// dynamics of gamma* -> rho(') eta -> eta pi+ pi- in the form factor
+// (EtaPiPi_Current.H, ETA_PI_PI_FORM_FACTOR: Model). The anomaly-type
+// normalisation sits in A, so the coupling is the bare charge, as on the
+// three-pion contact vertex. A process with this vertex needs INTEGRATOR:
+// Rambo (checked when the form factor is built).
+//
+// Photon radiation off the pions: the same vertex for the FSR photon and the
+// gamma gamma pi+ pi- eta seagull (VVPPP, the eta in the pi0 slot), with A
+// frozen at the external pions as on the GVMD three-pion contact vertices, so
+// the radiation is that of point-like pions and gauge invariant.
+//////////////////////////////////////////////////////////////////////
+void LowEnergy_Model::InitEtaPiPiVertices(const Kabbala & cpl) {
+  const Flavour photon(kf_photon), fsrph(kf_FSR_photon), eta(kf_eta);
+  const Flavour pip(kf_pi_plus), pim(Flavour(kf_pi_plus).Bar());
+  for (const Flavour &g : {photon, fsrph}) {
+    m_v.push_back(Single_Vertex());
+    m_v.back().AddParticle(g);
+    m_v.back().AddParticle(pip);
+    m_v.back().AddParticle(pim);
+    m_v.back().AddParticle(eta);
+    m_v.back().Color.push_back(Color_Function(cf::None));
+    m_v.back().Lorentz.push_back("VPPP");
+    m_v.back().FormFactor.push_back("EtaPiPi");
+    m_v.back().cpl.push_back(cpl);
+    m_v.back().order[1]=1;
+  }
+  // the seagull, with the sign of the three-pion one
+  const Kabbala g1("g_1",sqrt(4.*M_PI*m_alpha));
+  for (const Flavour &g2 : {photon, fsrph}) {
+    m_v.push_back(Single_Vertex());
+    m_v.back().AddParticle(photon);
+    m_v.back().AddParticle(g2);
+    m_v.back().AddParticle(pip);
+    m_v.back().AddParticle(pim);
+    m_v.back().AddParticle(eta);
+    m_v.back().Color.push_back(Color_Function(cf::None));
+    m_v.back().Lorentz.push_back("VVPPP");
+    m_v.back().FormFactor.push_back("EtaPiPi");
+    m_v.back().cpl.push_back(cpl*g1*(-1.));
+    m_v.back().order[1]=2;
+  }
+}
 
 void LowEnergy_Model::InitEWVertices() {}
   

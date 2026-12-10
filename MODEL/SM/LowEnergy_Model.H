@@ -22,6 +22,8 @@ namespace MODEL {
     void InitTwoPhotonVertices();
     //! FOUR_PION_FORM_FACTOR: Active, gamma* -> pi+ pi- 2pi0 and 2pi+ 2pi-
     void InitFourPionVertices(const ATOOLS::Kabbala & cpl);
+    //! ETA_PI_PI_FORM_FACTOR: gamma* -> eta pi+ pi- (contact vertex, EtaPiPi_Current.H)
+    void InitEtaPiPiVertices(const ATOOLS::Kabbala & cpl);
     void InitEWVertices();
   public :
     //! g_{rho pi pi} from the rho width; THREE_PION_FORM_FACTOR: key overrides it
