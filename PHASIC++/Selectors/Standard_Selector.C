@@ -1705,7 +1705,7 @@ bool DeltaR_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
-      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
