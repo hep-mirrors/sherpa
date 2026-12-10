@@ -196,14 +196,13 @@ void Phase_Space_Handler::CheckOnShellDecays(const Process_Base &proc) const
   // DecayOS replaces the propagator of a resonance by its narrow-width limit,
   // which is only valid at p^2 = m^2. An integrator that samples p^2 freely
   // (e.g. Rambo) would integrate the constant over the whole p^2 range.
-  static const double accu(sqrt(Accu()));
   for (const Decay_Info *di : proc.DecayInfos()) {
     if (!di->m_osd) continue;
     Vec4D p;
     for (size_t i(m_nin); i < m_nin + m_nout; ++i)
       if (di->m_id & (size_t(1) << i)) p += p_lab[i];
     const double m2(sqr(di->m_fl.Mass()));
-    if (!IsEqual(p.Abs2(), m2, accu))
+    if (!IsEqual(p.Abs2(), m2, SqrtAccu()))
       THROW(fatal_error,
             "DecayOS needs p^2 = m^2 for " + di->m_fl.IDName() +
                 ", but integrator '" + proc.Info().m_integrator +
