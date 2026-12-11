@@ -1,5 +1,6 @@
 #include "MODEL/SM/LowEnergy_Model.H"
 #include "MODEL/SM/ThreePion_FittedCurrent.H"
+#include "MODEL/SM/TwoPhoton_FormFactor.H"
 #include "MODEL/Main/Running_AlphaQED.H"
 #include "MODEL/Main/Single_Vertex.H"
 #include "METOOLS/Explicit/Form_Factor.H"
@@ -732,30 +733,32 @@ void LowEnergy_Model::InitTwoPhotonVertices() {
   // came from the 1996 widths; anchoring to the current widths instead moves
   // f_eta by 5%, so do not mix the two sources.
   //
-  // NOTE the pi0 default below is 82.4 MeV, not the 91.9 MeV the PDG width
-  // implies - it is a tune, and it makes pi0 inconsistent with the eta and
-  // eta' entries, which are pure PDG.  Left as set; see NOTES-pi0gg.md.
+  // The defaults of f live in METOOLS::TwoPhotonCoupling (Meson_FormFactors.C),
+  // which callers outside the vertex (one-loop virtuals) can share; pi0:
+  // 92.38 MeV (MESMER's value, arXiv:2203.01639).  With Model: ckt, f
+  // defaults to the ckt model's own F(0, 0).
   ////////////////////////////////////////////////////////////////////
   struct Anomalous_PS {
     kf_code       kf;
     const char *  tag;    // run-card sub-block, and the form factor's key
-    double        f;      // GeV
     const char *  tex;
   };
   const Anomalous_PS pseudoscalars[3] = {
-    { kf_pi,            "pi0" , 0.09238, "\\pi^0"   },
-    { kf_eta,           "eta" , 0.0925, "\\eta"    },
-    { kf_eta_prime_958, "eta'", 0.0737, "\\eta'"   }
+    { kf_pi,            "pi0" , "\\pi^0"   },
+    { kf_eta,           "eta" , "\\eta"    },
+    { kf_eta_prime_958, "eta'", "\\eta'"   }
   };
   for (const Anomalous_PS & ps : pseudoscalars) {
-    Scoped_Settings ms{ s[ps.tag] };
-    const double f(ms["f"].SetDefault(ps.f).Get<double>());
-    const double g_def(m_alpha/(M_PI*f));
-    const double g(ms["g_gammagammaP"].SetDefault(g_def).Get<double>());
-    msg_Out()<<METHOD<<": "<<ps.tag<<": f = "<<f
+    const double g(METOOLS::TwoPhotonCoupling(ps.kf,m_alpha));
+    msg_Out()<<METHOD<<": "<<ps.tag<<": f = "<<m_alpha/(M_PI*g)
 	     <<", g_gammagammaP = "<<g<<" /GeV\n";
+    // The sign is fixed relative to the gamma 3pi vertices by the gauged WZW
+    // action: in e+e- -> pi+ pi- pi0 the route gamma* -> pi0 gamma*(s+-),
+    // gamma*(s+-) -> pi+ pi- interferes with the anomalous current as
+    // f_T = -2 e^2 F^2/s+- (Ametller, Knecht, Talavera, hep-ph/0107127
+    // Eqs. (2.6), (2.13)).  With +i g Comix gave the opposite sign.
     const Kabbala cpl_ggp(std::string("g_{\\gamma\\gamma")+ps.tex+"}",
-			  g*Complex(0.,1.));
+			  g*Complex(0.,-1.));
     m_v.push_back(Single_Vertex());
     m_v.back().AddParticle(Flavour(kf_photon));
     m_v.back().AddParticle(Flavour(kf_photon));

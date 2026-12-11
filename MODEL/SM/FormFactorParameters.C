@@ -183,6 +183,12 @@ DEFINE_PARAM(v_omega1631_rhoF, "THREE_PION_FORM_FACTOR", "", "omega(1631)-rho(17
 DEFINE_PARAM(T_pi0_rho,   "TWO_PHOTON_FORM_FACTOR", "pi0",        "rho(770)",   0.77526,  0.1474,  1.0,     0.0,     ResonanceType::FixedBreitWigner, kf_rho_770);
 DEFINE_PARAM(T_pi0_omega, "TWO_PHOTON_FORM_FACTOR", "pi0",        "omega(782)", 0.78266,  0.00868, 1.0109,  0.3972,  ResonanceType::FixedBreitWigner, kf_omega_782);
 DEFINE_PARAM(T_pi0_phi,   "TWO_PHOTON_FORM_FACTOR", "pi0",        "phi(1020)",  1.019461, 0.004249,0.0676, -2.9058, ResonanceType::FixedBreitWigner, kf_phi_1020);
+// excited states of the pi0 transition form factor, amplitude 0 by default (fitted to e+e- -> pi0 gamma above the phi)
+DEFINE_PARAM(T_pi0_rho1450,  "TWO_PHOTON_FORM_FACTOR", "pi0", "rho(1450)",   1.465, 0.400, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_rho_1450);
+DEFINE_PARAM(T_pi0_rho1700,  "TWO_PHOTON_FORM_FACTOR", "pi0", "rho(1700)",   1.720, 0.250, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_rho_1700);
+DEFINE_PARAM(T_pi0_omega1420,"TWO_PHOTON_FORM_FACTOR", "pi0", "omega(1420)", 1.410, 0.290, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_omega_1420);
+DEFINE_PARAM(T_pi0_omega1650,"TWO_PHOTON_FORM_FACTOR", "pi0", "omega(1650)", 1.670, 0.315, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_omega_1600);
+DEFINE_PARAM(T_pi0_phi1680,  "TWO_PHOTON_FORM_FACTOR", "pi0", "phi(1680)",   1.680, 0.150, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_phi_1680);
 // eta: F(s,0) = F(0,0) sum_V w_V BW_V(s), sum_V w_V = 1. The omega and phi
 // weights are fixed by their pole residues, the PDG 2024 B(V -> e+e-) B(V -> eta
 // gamma): 12 pi B_ee B_etag / m_V^2 = (2 pi^2 alpha^3/3) (1 - m_eta^2/m_V^2)^3
@@ -193,6 +199,12 @@ DEFINE_PARAM(T_pi0_phi,   "TWO_PHOTON_FORM_FACTOR", "pi0",        "phi(1020)",  
 DEFINE_PARAM(T_eta_rho,   "TWO_PHOTON_FORM_FACTOR", "eta",        "rho(770)",   0.77526,  0.1474,  1.0,     0.0,     ResonanceType::FixedBreitWigner, kf_rho_770);
 DEFINE_PARAM(T_eta_omega, "TWO_PHOTON_FORM_FACTOR", "eta",        "omega(782)", 0.78266,  0.00868, 0.09130, 0.0,     ResonanceType::FixedBreitWigner, kf_omega_782);
 DEFINE_PARAM(T_eta_phi,   "TWO_PHOTON_FORM_FACTOR", "eta",        "phi(1020)",  1.019461, 0.004249,0.17294, M_PI,    ResonanceType::FixedBreitWigner, kf_phi_1020);
+// excited states of the eta transition form factor, amplitude 0 by default (fitted to e+e- -> eta gamma above the phi)
+DEFINE_PARAM(T_eta_rho1450,  "TWO_PHOTON_FORM_FACTOR", "eta", "rho(1450)",   1.465, 0.400, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_rho_1450);
+DEFINE_PARAM(T_eta_rho1700,  "TWO_PHOTON_FORM_FACTOR", "eta", "rho(1700)",   1.720, 0.250, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_rho_1700);
+DEFINE_PARAM(T_eta_omega1420,"TWO_PHOTON_FORM_FACTOR", "eta", "omega(1420)", 1.410, 0.290, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_omega_1420);
+DEFINE_PARAM(T_eta_omega1650,"TWO_PHOTON_FORM_FACTOR", "eta", "omega(1650)", 1.670, 0.315, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_omega_1600);
+DEFINE_PARAM(T_eta_phi1680,  "TWO_PHOTON_FORM_FACTOR", "eta", "phi(1680)",   1.680, 0.150, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_phi_1680);
 // eta'
 DEFINE_PARAM(T_etap_rho,  "TWO_PHOTON_FORM_FACTOR", "eta'",       "rho(770)",   0.77526,  0.1474,  1.0,     0.0,     ResonanceType::FixedBreitWigner, kf_rho_770);
 DEFINE_PARAM(T_etap_omega,"TWO_PHOTON_FORM_FACTOR", "eta'",       "omega(782)", 0.78266,  0.00868, 1.0,     0.0,     ResonanceType::FixedBreitWigner, kf_omega_782);
@@ -312,10 +324,20 @@ DEFINE_PARAM(Delta1600,"BARYON_FORM_FACTOR", "Δ(1600)",      "Δ(1600)",   1.60
     ResonanceParameters& Pi0Rho() { return s_T_pi0_rho; }
     ResonanceParameters& Pi0Omega() { return s_T_pi0_omega; }
     ResonanceParameters& Pi0Phi() { return s_T_pi0_phi; }
+    ResonanceParameters& Pi0Rho1450() { return s_T_pi0_rho1450; }
+    ResonanceParameters& Pi0Rho1700() { return s_T_pi0_rho1700; }
+    ResonanceParameters& Pi0Omega1420() { return s_T_pi0_omega1420; }
+    ResonanceParameters& Pi0Omega1650() { return s_T_pi0_omega1650; }
+    ResonanceParameters& Pi0Phi1680() { return s_T_pi0_phi1680; }
     // eta
     ResonanceParameters& EtaRho() { return s_T_eta_rho; }
     ResonanceParameters& EtaOmega() { return s_T_eta_omega; }
     ResonanceParameters& EtaPhi() { return s_T_eta_phi; }
+    ResonanceParameters& EtaRho1450() { return s_T_eta_rho1450; }
+    ResonanceParameters& EtaRho1700() { return s_T_eta_rho1700; }
+    ResonanceParameters& EtaOmega1420() { return s_T_eta_omega1420; }
+    ResonanceParameters& EtaOmega1650() { return s_T_eta_omega1650; }
+    ResonanceParameters& EtaPhi1680() { return s_T_eta_phi1680; }
     // eta'
     ResonanceParameters& EtapRho() { return s_T_etap_rho; }
     ResonanceParameters& EtapOmega() { return s_T_etap_omega; }
@@ -325,9 +347,19 @@ DEFINE_PARAM(Delta1600,"BARYON_FORM_FACTOR", "Δ(1600)",      "Δ(1600)",   1.60
       Pi0Rho().Read();
       Pi0Omega().Read();
       Pi0Phi().Read();
+      Pi0Rho1450().Read();
+      Pi0Rho1700().Read();
+      Pi0Omega1420().Read();
+      Pi0Omega1650().Read();
+      Pi0Phi1680().Read();
       EtaRho().Read();
       EtaOmega().Read();
       EtaPhi().Read();
+      EtaRho1450().Read();
+      EtaRho1700().Read();
+      EtaOmega1420().Read();
+      EtaOmega1650().Read();
+      EtaPhi1680().Read();
       EtapRho().Read();
       EtapOmega().Read();
       EtapPhi().Read();

@@ -13,6 +13,7 @@ set(SM_HEADERS Model.H
                FormFactorParameters.H
                FourPion_Current.H
                ThreePion_FittedCurrent.H
+               TwoPhoton_FormFactor.H
 	     )
 
 sherpa_create_git_info(SM ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})

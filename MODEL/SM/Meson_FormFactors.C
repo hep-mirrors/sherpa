@@ -8,13 +8,18 @@
 #include "MODEL/SM/FormFactorParameters.H"   // new parameter system
 #include "MODEL/SM/LowEnergy_Model.H"
 #include "MODEL/SM/ThreePion_FittedCurrent.H"
+#include "MODEL/SM/TwoPhoton_FormFactor.H"
 
 #include "ATOOLS/Math/MathTools.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/Exception.H"
 #include "ATOOLS/Org/Scoped_Settings.H"
 #include "ATOOLS/Org/Settings.H"
+#include "ATOOLS/Org/Run_Parameter.H"
+#include <map>
+#include <memory>
 #include <set>
+#include <vector>
 #include <sstream>
 #include <iomanip>
 
@@ -112,11 +117,31 @@ namespace METOOLS {
     Complex FF();
   };
 
+  // The factorised VMD factor P(q^2) of a pseudoscalar's gamma* gamma*
+  // vertex, normalised to P(0) = 1.  Time-like q^2 > 0 sums the fixed-width
+  // poles.  Space-like q^2 <= 0 sums the same poles without widths, as the
+  // resonance chiral model of arXiv:1711.00820 and MESMER do: a space-like
+  // photon opens no decay channel, and a width there would make
+  // P(0^-) = 1 + O(Gamma/M) i, a jump against the exact P(0) = 1 that shifts
+  // small-|t| cross sections by percent.
+  class VMDTransitionPoles {
+  private:
+    METOOLS::Summed_Propagator m_timelike, m_spacelike;
+  public:
+    void Construct(const kf_code & ps);
+    bool Empty() { return m_timelike.GetAll().empty(); }
+    Complex operator()(const double & q2);
+  };
+
   // Transition form factor (gamma* gamma* -> P)
   class FFTFF: public Form_Factor {
   private:
-    METOOLS::Summed_Propagator m_prop;
+    VMDTransitionPoles m_prop;
+    TwoPhotonFFModel m_model;
+    kf_code m_ps;
     void Construct(const kf_code & ps);
+    //! T(q1^2, q2^2), T(0, 0) = 1
+    Complex FF(const double & q1sq,const double & q2sq);
   public:
     FFTFF(const Vertex_Key &key);
     Complex FF();
@@ -987,40 +1012,56 @@ Complex FFVMD::FF() {
 // ----------------------------------------------------------------------
 
 FFTFF::FFTFF(const Vertex_Key &key):
-  Form_Factor("TFF",key), m_prop() {
+  Form_Factor("TFF",key), m_prop(), m_model(TwoPhotonFFModel::vmd), m_ps(kf_none) {
   kf_code ps = kf_none;
   for (size_t i=0; i<key.p_mv->in.size(); ++i)
     if (key.p_mv->in[i].IsHadron()) ps = key.p_mv->in[i].Kfcode();
+  m_model = ReadTwoPhotonFFModel(ps);
+  m_ps = ps;
 
   static set<kf_code> reported;
   const bool report = reported.insert(ps).second;
   ostringstream title;
-  title << "Transition form factor, " << Flavour(ps);
+  title << "Transition form factor, " << Flavour(ps) << " ("
+        << TwoPhotonFFModelName(m_model) << ")";
   if (report) FFTableHead(title.str());
 
-  Construct(ps);
-  const Complex f0 = m_prop(0.) * m_prop(0.);
+  if (m_model==TwoPhotonFFModel::vmd) Construct(ps);
+  const Complex f0 = FF(0.,0.);
   if (report) FFTableFoot("F(0,0)", f0);
   CheckFFNormalisation("FFTFF(kf = " + std::to_string(ps) + ")", f0);
 }
 
-void FFTFF::Construct(const kf_code & ps) {
+// The poles of the factorised VMD factor P(q^2) of a pseudoscalar's
+// gamma* gamma* vertex, T(q1^2, q2^2) = P(q1^2) P(q2^2): Breit-Wigners summed
+// and normalised to P(0) = 1 (TWO_PHOTON_FORM_FACTOR), with their widths or,
+// for the space-like sum, without.  Shared by FFTFF and TransitionFormFactor
+// through VMDTransitionPoles, so the vertex and the virtuals cannot drift
+// apart.
+static void AddTransitionPoles(const kf_code & ps,METOOLS::Summed_Propagator & prop,
+                               const bool & withwidths) {
   msg_Debugging()<<METHOD<<": VMD poles for kf = "<<ps<<"\n";
   // Read all two‑photon parameters (they are all in the same sector)
   TwoPhotonFF::ReadAll();
 
   // Select the appropriate parameter set for this pseudoscalar
   ResonanceParameters *rho(nullptr), *omega(nullptr), *phi(nullptr);
+  // excited states (pi0, eta): amplitude 0 by default, so they change nothing unless set
+  std::vector<ResonanceParameters*> excited;
   switch (ps) {
   case kf_pi:
     rho   = &TwoPhotonFF::Pi0Rho();
     omega = &TwoPhotonFF::Pi0Omega();
     phi   = &TwoPhotonFF::Pi0Phi();
+    excited = { &TwoPhotonFF::Pi0Rho1450(), &TwoPhotonFF::Pi0Rho1700(), &TwoPhotonFF::Pi0Omega1420(),
+                &TwoPhotonFF::Pi0Omega1650(), &TwoPhotonFF::Pi0Phi1680() };
     break;
   case kf_eta:
     rho   = &TwoPhotonFF::EtaRho();
     omega = &TwoPhotonFF::EtaOmega();
     phi   = &TwoPhotonFF::EtaPhi();
+    excited = { &TwoPhotonFF::EtaRho1450(), &TwoPhotonFF::EtaRho1700(), &TwoPhotonFF::EtaOmega1420(),
+                &TwoPhotonFF::EtaOmega1650(), &TwoPhotonFF::EtaPhi1680() };
     break;
   case kf_eta_prime_958:
     rho   = &TwoPhotonFF::EtapRho();
@@ -1033,15 +1074,293 @@ void FFTFF::Construct(const kf_code & ps) {
     return;
   }
 
-  // All fixed‑width propagators – normalisation enforced by Summed_Propagator
-  m_prop.Add(new METOOLS::FixedBreitWigner(NULL, rho->Mass(), rho->Width()),
-             rho->Weight());
-  m_prop.Add(new METOOLS::FixedBreitWigner(NULL, omega->Mass(), omega->Width()),
-             omega->Weight());
-  m_prop.Add(new METOOLS::FixedBreitWigner(NULL, phi->Mass(), phi->Width()),
-             phi->Weight());
+  // Normalisation enforced by Summed_Propagator
+  std::vector<ResonanceParameters*> poles = { rho, omega, phi };
+  for (ResonanceParameters * r : excited)
+    if (std::abs(r->Weight())>0.) poles.push_back(r);
+  for (ResonanceParameters * r : poles)
+    prop.Add(new METOOLS::FixedBreitWigner(NULL, r->Mass(),
+                                           withwidths ? r->Width() : 0.),
+             r->Weight());
 }
 
+void VMDTransitionPoles::Construct(const kf_code & ps) {
+  AddTransitionPoles(ps,m_timelike,true);
+  AddTransitionPoles(ps,m_spacelike,false);
+}
+
+Complex VMDTransitionPoles::operator()(const double & q2) {
+  if (Empty()) return Complex(1.,0.);
+  return q2>0. ? m_timelike(q2) : m_spacelike(q2);
+}
+
+void FFTFF::Construct(const kf_code & ps) {
+  m_prop.Construct(ps);
+}
+
+// ----------------------------------------------------------------------
+// Resonance chiral model of the pi0 and eta transition form factors with
+// SU(3) breaking and three vector octets, Czyz, Kisza, Tracz,
+// arXiv:1711.00820, with the fit parameters as used in Campanario et al.,
+// arXiv:1903.10197 (TWO_PHOTON_FORM_FACTOR: <P>: Model: ckt).  The pi0 form
+// factor is Eq. (14) of the paper, the eta one its counterpart with the
+// quark-flavour constants C_q, C_s.  Both use the
+// parameters of one joint fit, Table II fit 1 or fit 2 (CKTFit, below).
+// Returned normalised, F(t1, t2)/F(0, 0), with F(0, 0) = -N_c/(12 pi^2 F)
+// times (5/3 C_q - sqrt(2)/3 C_s) for the eta; TwoPhotonCoupling takes the
+// coupling from the same F(0, 0) unless f is set (CKTDecayConstant).
+//
+// The last term of Eq. (14) as printed, A_phiomega (D_phi(t1) D_omega(t2) +
+// D_phi(t1) D_omega(t2)), is read as A_phiomega (D_phi(t1) D_omega(t2) +
+// D_omega(t1) D_phi(t2)): only the symmetric form vanishes for t1 -> infinity
+// with the asymptotic relations Eqs. (19), (20), and it is what the authors'
+// own code of arXiv:1903.10197 evaluates.
+// ----------------------------------------------------------------------
+
+namespace METOOLS {
+  //! TWO_PHOTON_FORM_FACTOR: <P>: CKTFit, the parameter set of the ckt model:
+  //! fit 1 or fit 2 of arXiv:1711.00820 Table II, the first and second block
+  //! of the parameter file distributed with the code of arXiv:1903.10197,
+  //! whose default input selects fit 2
+  enum class CKTFit { fit1, fit2 };
+
+  //! the fitted parameters of one set, named as in the code of arXiv:1903.10197
+  struct CKTFitParameters {
+    double hv1, fsmv1, fsmv2hv2;
+    double A1pi0, A2pi0, A3pi0, A1eta, A3eta;
+    double Homega, Fomega, Fphi, Fchir;
+    double Api0_phiomega, Aeta_phiomega, Cq, Cs;
+  };
+
+  //! one vector octet: masses and widths of its rho, omega, phi, the product
+  //! h_V f_V, the SU(3)-breaking constants F, H (1 beyond the first octet)
+  //! and the phi couplings A of the pi0 and the eta
+  struct CKTOctet {
+    double mrho, grho, momega, gomega, mphi, gphi;
+    double hf, Fomega, Homega, Fphi;
+    double Api0, Aeta, Api0_phiomega, Aeta_phiomega;
+  };
+
+  struct CKTModel {
+    std::vector<CKTOctet> octets;
+    double Fchir, Cq, Cs;
+    //! 5/3 C_q - sqrt(2)/3 C_s, the eta's flavour factor of F(0, 0)
+    double EtaCharge() const { return 5./3.*Cq-sqrt(2.)/3.*Cs; }
+  };
+
+  //! the octet propagators at one virtuality
+  struct CKTPropagators { Complex rho, omega, phi; };
+}
+
+// Eq. (17) in the space-like region, Eq. (18) (constant width) in the
+// time-like one
+static Complex CKTPropagator(double q2,double m,double gamma) {
+  if (q2>0.) return 1./Complex(q2-m*m,sqrt(q2)*gamma);
+  return Complex(1./(q2-m*m),0.);
+}
+
+static CKTPropagators CKTOctetPropagators(const CKTOctet & v,double t) {
+  return { CKTPropagator(t,v.mrho,v.grho), CKTPropagator(t,v.momega,v.gomega),
+           CKTPropagator(t,v.mphi,v.gphi) };
+}
+
+// fit 1 and fit 2 of Table II to the digits of the parameter file distributed
+// with the code of arXiv:1903.10197, which also gives the masses and
+// widths below (the same for both fits)
+static CKTFitParameters CKTFitValues(const CKTFit & fit) {
+  if (fit==CKTFit::fit1)
+    return { 3.3497294616090301e-2, 0.20218353880783102, -1.3130539042110201e-3,
+             -9.3536295969627758e-2, -12.035890860025670, 7.6455441519080125e-2,
+             -4.0592239980671962e-2, 0.22915006321959552,
+             1.1596831889368309, 0.88067796038122648, 0.78285303775172110, 9.2387551413475322e-2,
+             -0.23212353281028397, -3.0999941525705399e-2, 0.72230442748585477, 0.47026286327836736 };
+  return { 3.7666981570518843e-2, 0.20195391006684904, -9.8721957687793876e-4,
+           -8.3379491522469706e-2, -15.423842971225207, -0.16259128236599452,
+           -0.30086168446805672, -6.2540618238465129e-2,
+           1.0238544905283771, 0.88320395602568080, 0.78310109433803898, 9.2663579634360449e-2,
+           -0.20698175597360668, -2.7611045749885488e-2, 0.62347138462797203, 0.14686809885236077 };
+}
+
+// The third octet's h_V3 f_V3 follows from Eq. (19), the eta's A_2 from the
+// same high-energy constraint for the eta (as in arXiv:1903.10197); the higher
+// octets keep SU(3), F = H = 1, and A_phiomega is nonzero in the first only.
+static CKTModel MakeCKTModel(const CKTFit & fit) {
+  const CKTFitParameters p(CKTFitValues(fit));
+  const double s2(sqrt(2.)), nc(3.), pi2(M_PI*M_PI);
+  // Eq. (19): -N_c/(4 pi^2) + 4 sqrt(2) sum_i h_i f_i (1 + F_omega H_omega + A_i F_phi) = 0
+  const double hf3((nc/(4.*pi2)-4.*s2*p.hv1*p.fsmv1*(1.+p.Fomega*p.Homega+p.A1pi0*p.Fphi)
+                    -4.*s2*p.fsmv2hv2*(2.+p.A2pi0))/(4.*s2*(2.+p.A3pi0)));
+  CKTModel m;
+  m.Fchir = p.Fchir;
+  m.Cq = p.Cq;
+  m.Cs = p.Cs;
+  const double ceta(m.EtaCharge()), cud(10./3.*p.Cq-2.*s2/3.*p.Cs);
+  const double A2eta((nc/(4.*pi2)*ceta
+                      -4.*s2*p.hv1*p.fsmv1*((3.*p.Cq+p.Cq/3.*p.Fomega-2.*s2/3.*p.Cs*p.Fphi)
+                                            +ceta*p.A1eta*p.Fphi)
+                      -4.*s2*p.fsmv2hv2*cud
+                      -4.*s2*hf3*(cud+ceta*p.A3eta))/(4.*s2*p.fsmv2hv2*ceta));
+  m.octets = {
+    { 0.77526,0.1491, 0.78265,0.00849, 1.01946,0.004247, p.hv1*p.fsmv1,
+      p.Fomega,p.Homega,p.Fphi, p.A1pi0,p.A1eta, p.Api0_phiomega,p.Aeta_phiomega },
+    { 1.465,  0.400,  1.425,  0.215,   1.680,  0.150,    p.fsmv2hv2,
+      1.,1.,1., p.A2pi0,A2eta, 0.,0. },
+    { 1.720,  0.250,  1.670,  0.315,   2.188,  0.083,    hf3,
+      1.,1.,1., p.A3pi0,p.A3eta, 0.,0. } };
+  return m;
+}
+
+// F(t1, t2) of the pi0, Eq. (14), with sigma_V f_V^2 = sqrt(2) h_V f_V (Eq. (20))
+static Complex CKTPi0FormFactor(const CKTModel & m,double t1,double t2) {
+  const double s2(sqrt(2.));
+  Complex F(-1./(4.*M_PI*M_PI*m.Fchir),0.);
+  for (const CKTOctet & v : m.octets) {
+    const CKTPropagators d1(CKTOctetPropagators(v,t1)), d2(CKTOctetPropagators(v,t2));
+    auto single = [&v](const CKTPropagators & d) {
+      return d.rho+v.Fomega*v.Homega*d.omega+v.Api0*v.Fphi*d.phi;
+    };
+    const Complex dbl(d1.rho*d2.omega+d2.rho*d1.omega
+                      +(v.Api0*v.Fphi-v.Api0_phiomega)*d1.phi*d2.phi
+                      +(v.Fomega*v.Homega-1.-v.Api0_phiomega)*d1.omega*d2.omega
+                      +v.Api0_phiomega*(d1.omega*d2.phi+d1.phi*d2.omega));
+    F += 4.*s2*v.hf/(3.*m.Fchir)*(t1*single(d1)+t2*single(d2));
+    F -= 4.*s2*v.hf/(3.*m.Fchir)*t1*t2*dbl;
+  }
+  return F;
+}
+
+// F(t1, t2) of the eta, the u, d and s components weighted by C_q and C_s,
+// term by term as the code of arXiv:1903.10197 evaluates it
+static Complex CKTEtaFormFactor(const CKTModel & m,double t1,double t2) {
+  const double s2(sqrt(2.)), ceta(m.EtaCharge()), Cq(m.Cq), Cs(m.Cs);
+  Complex F(-ceta/(4.*M_PI*M_PI*m.Fchir),0.);
+  for (const CKTOctet & v : m.octets) {
+    const CKTPropagators d1(CKTOctetPropagators(v,t1)), d2(CKTOctetPropagators(v,t2));
+    auto single = [&](const CKTPropagators & d) {
+      return 3.*Cq*d.rho+Cq*v.Fomega/3.*d.omega-2.*s2/3.*v.Fphi*Cs*d.phi
+        +ceta*v.Aeta*v.Fphi*d.phi;
+    };
+    const Complex dbl(Cq/2.*d1.rho*d2.rho+Cq*v.Fomega/18.*d1.omega*d2.omega
+                      -s2/9.*v.Fphi*Cs*d1.phi*d2.phi
+                      +ceta/6.*v.Aeta*v.Fphi*d1.phi*d2.phi
+                      +v.Aeta_phiomega*(d1.phi*d2.omega+d1.omega*d2.phi
+                                        -d1.phi*d2.phi-d1.omega*d2.omega));
+    F += 4.*s2*v.hf/(3.*m.Fchir)*(t1*single(d1)+t2*single(d2));
+    F -= 8.*s2*v.hf/m.Fchir*t1*t2*dbl;
+  }
+  return F;
+}
+
+static const char * TwoPhotonTag(const kf_code & ps) {
+  switch (ps) {
+  case kf_pi:            return "pi0";
+  case kf_eta:           return "eta";
+  case kf_eta_prime_958: return "eta'";
+  default:
+    THROW(fatal_error,"No two-photon vertex for kf = "+std::to_string(ps)+".");
+  }
+}
+
+static CKTFit ReadCKTFit(const kf_code & ps) {
+  Scoped_Settings s{ Settings::GetMainSettings()["TWO_PHOTON_FORM_FACTOR"][TwoPhotonTag(ps)] };
+  const std::string name(s["CKTFit"].SetDefault("Fit1").Get<std::string>());
+  if (name=="Fit1") return CKTFit::fit1;
+  if (name=="Fit2") return CKTFit::fit2;
+  THROW(fatal_error,std::string("TWO_PHOTON_FORM_FACTOR: ")+TwoPhotonTag(ps)
+        +": CKTFit must be Fit1 or Fit2, not '"+name+"'.");
+}
+
+static const CKTModel & CKTModelFor(const kf_code & ps) {
+  static std::map<kf_code,CKTModel> models;
+  auto it(models.find(ps));
+  if (it==models.end()) it = models.emplace(ps,MakeCKTModel(ReadCKTFit(ps))).first;
+  return it->second;
+}
+
+// F(t1, t2) of the ckt model, not normalised
+static Complex CKTFormFactor(const kf_code & ps,double t1,double t2) {
+  const CKTModel & m(CKTModelFor(ps));
+  if (ps==kf_pi)  return CKTPi0FormFactor(m,t1,t2);
+  if (ps==kf_eta) return CKTEtaFormFactor(m,t1,t2);
+  THROW(fatal_error,std::string("TWO_PHOTON_FORM_FACTOR: ")+TwoPhotonTag(ps)
+        +": Model: ckt is implemented for the pi0 and the eta only.");
+}
+
+// F(t1, t2)/F(0, 0)
+static Complex CKTTransitionFormFactor(const kf_code & ps,double t1,double t2) {
+  return CKTFormFactor(ps,t1,t2)/CKTFormFactor(ps,0.,0.);
+}
+
+// the f of g = alpha/(pi f) that gives the ckt model's own F(0, 0) =
+// -1/(4 pi^2 f): F for the pi0, F/(5/3 C_q - sqrt(2)/3 C_s) for the eta
+static double CKTDecayConstant(const kf_code & ps) {
+  return -1./(4.*M_PI*M_PI*std::real(CKTFormFactor(ps,0.,0.)));
+}
+
+const char * METOOLS::TwoPhotonFFModelName(const TwoPhotonFFModel & model) {
+  switch (model) {
+  case TwoPhotonFFModel::vmd: return "vmd";
+  case TwoPhotonFFModel::ckt: return "ckt";
+  }
+  return "unknown";
+}
+
+TwoPhotonFFModel METOOLS::ReadTwoPhotonFFModel(const kf_code & ps) {
+  Scoped_Settings s{ Settings::GetMainSettings()["TWO_PHOTON_FORM_FACTOR"][TwoPhotonTag(ps)] };
+  const std::string name(s["Model"].SetDefault("vmd").Get<std::string>());
+  if (name=="vmd") return TwoPhotonFFModel::vmd;
+  if (name=="ckt") {
+    if (ps!=kf_pi && ps!=kf_eta)
+      THROW(fatal_error,std::string("TWO_PHOTON_FORM_FACTOR: ")+TwoPhotonTag(ps)
+            +": Model: ckt is implemented for the pi0 and the eta only.");
+    static bool cited(false);
+    if (!cited) {
+      rpa->gen.AddCitation(1,"The pi0 and eta transition form factors of the resonance"
+                           " chiral model with three octets are published in"
+                           " \\cite{Czyz:2017veo}, with the fit parameters as in"
+                           " \\cite{Campanario:2019mjh}.");
+      cited = true;
+    }
+    return TwoPhotonFFModel::ckt;
+  }
+  THROW(fatal_error,std::string("TWO_PHOTON_FORM_FACTOR: ")+TwoPhotonTag(ps)
+        +": Model must be vmd or ckt, not '"+name+"'.");
+}
+
+Complex METOOLS::TransitionFormFactor(const kf_code & ps,const double & q1sq,
+                                      const double & q2sq) {
+  static std::map<kf_code,TwoPhotonFFModel> models;
+  if (!models.count(ps)) models[ps] = ReadTwoPhotonFFModel(ps);
+  if (models[ps]==TwoPhotonFFModel::ckt) return CKTTransitionFormFactor(ps,q1sq,q2sq);
+  static std::map<kf_code,std::unique_ptr<VMDTransitionPoles> > props;
+  std::unique_ptr<VMDTransitionPoles> & prop(props[ps]);
+  if (!prop) {
+    prop.reset(new VMDTransitionPoles());
+    prop->Construct(ps);
+  }
+  return (*prop)(q1sq) * (*prop)(q2sq);
+}
+
+double METOOLS::TwoPhotonCoupling(const kf_code & ps,const double & alpha) {
+  // f back-solved from the PDG two-photon widths, see
+  // LowEnergy_Model::InitTwoPhotonVertices, or for Model: ckt the model's
+  // own F(0, 0); g = alpha/(pi f)
+  const char * tag(TwoPhotonTag(ps));
+  double f(0.);
+  switch (ps) {
+  case kf_pi:            f = 0.09238; break;
+  case kf_eta:           f = 0.0925;  break;
+  case kf_eta_prime_958: f = 0.0737;  break;
+  default:
+    THROW(fatal_error,"No two-photon coupling for kf = "+std::to_string(ps)+".");
+  }
+  if (ReadTwoPhotonFFModel(ps)==TwoPhotonFFModel::ckt) f = CKTDecayConstant(ps);
+  Scoped_Settings ms{ Settings::GetMainSettings()["TWO_PHOTON_FORM_FACTOR"][tag] };
+  f = ms["f"].SetDefault(f).Get<double>();
+  // the default of g depends on the caller's alpha, so it is not registered
+  // as the setting's default (callers with another alpha would clash)
+  return ms["g_gammagammaP"].GetScalarWithOtherDefault<double>(alpha/(M_PI*f));
+}
 Complex FFTFF::FF() {
   double q2[2];
   size_t n=0;
@@ -1051,7 +1370,12 @@ Complex FFTFF::FF() {
   }
   if (n<2) q2[n++] = p_v->JC()->P().Abs2();
   if (n<2) return Complex(1.,0.);
-  return m_prop(q2[0]) * m_prop(q2[1]);
+  return FF(q2[0],q2[1]);
+}
+
+Complex FFTFF::FF(const double & q1sq,const double & q2sq) {
+  if (m_model==TwoPhotonFFModel::ckt) return CKTTransitionFormFactor(m_ps,q1sq,q2sq);
+  return m_prop(q1sq) * m_prop(q2sq);
 }
 
 // ----------------------------------------------------------------------

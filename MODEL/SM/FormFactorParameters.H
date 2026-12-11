@@ -155,10 +155,20 @@ namespace METOOLS {
     ResonanceParameters& Pi0Rho();
     ResonanceParameters& Pi0Omega();
     ResonanceParameters& Pi0Phi();
+    ResonanceParameters& Pi0Rho1450();
+    ResonanceParameters& Pi0Rho1700();
+    ResonanceParameters& Pi0Omega1420();
+    ResonanceParameters& Pi0Omega1650();
+    ResonanceParameters& Pi0Phi1680();
     // η
     ResonanceParameters& EtaRho();
     ResonanceParameters& EtaOmega();
     ResonanceParameters& EtaPhi();
+    ResonanceParameters& EtaRho1450();
+    ResonanceParameters& EtaRho1700();
+    ResonanceParameters& EtaOmega1420();
+    ResonanceParameters& EtaOmega1650();
+    ResonanceParameters& EtaPhi1680();
     // η'
     ResonanceParameters& EtapRho();
     ResonanceParameters& EtapOmega();
