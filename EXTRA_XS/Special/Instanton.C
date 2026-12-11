@@ -25,15 +25,13 @@ using namespace std;
    and qqbar, with q restricted to the light flavours u, d, s.
 
    Two alternative sets of partonic cross sections are available, selected by
-   INSTANTON_MODEL = 1 or 2, corresponding to the two models for the running
+   INSTANTON:MODEL = 1 or 2, corresponding to the two models for the running
    coupling below 1.5 GeV.  For each model there is one table per channel,
    with rows
       sqrt(s') [GeV], sigma [pb], <1/rho> [GeV], alpha_s(<1/rho>), <n_g>,
       P(c cbar), P(b bbar).
-   Tables can be supplied in the run card under the tags
-      INSTANTON_XSECS_GG, INSTANTON_XSECS_QG, INSTANTON_XSECS_QQ,
-      INSTANTON_XSECS_QQBAR,
-   each a matrix of rows with the seven entries above; they replace the
+   The INSTANTON settings XSECS_GG, XSECS_QG, XSECS_QQ and XSECS_QQBAR
+   each take a matrix of rows with the seven entries above and replace the
    built-in tables of the selected model.  The built-in qqbar table is the qq
    table.
 
@@ -149,7 +147,7 @@ namespace EXTRAXS {
     formatted, leaving the table unchanged.
   */
   bool Data_Table::ReadTable(const std::string & tag) {
-    Settings& s = Settings::GetMainSettings();
+    auto s = Settings::GetMainSettings()["INSTANTON"];
     s.DeclareMatrixSettingsWithEmptyDefault({ tag });
     const auto allxs = s[tag].GetMatrix<double>();
     if (allxs.empty()) return false;
@@ -157,7 +155,7 @@ namespace EXTRAXS {
     for (const auto & xs : allxs) {
       if (xs.size()!=7) {
 	msg_Error()<<"Error in "<<METHOD<<":\n"
-		   <<"   badly formatted entry under tag "<<tag<<",\n"
+		   <<"   badly formatted entry under INSTANTON:"<<tag<<",\n"
 		   <<"   needs 7 doubles (E, xsec, 1/rho, alphaS, Ngluons, P(cc), P(bb)).\n"
 		   <<"   will use the default table instead.\n";
 	return false;
@@ -484,10 +482,20 @@ XS_instanton::XS_instanton(const External_ME_Args& args) : ME2_Base(args)
 {
   DEBUG_INFO("now entered EXTRAXS::XS_instanton ...");
   m_sintt           = 0;
-  Settings& s       = Settings::GetMainSettings();
-  m_model           = s["INSTANTON_MODEL"].SetDefault(1).Get<int>();
+  auto& settings = Settings::GetMainSettings();
+  auto s = settings["INSTANTON"];
+  if (settings["INSTANTON_XSECS"].IsSetExplicitly() || s["XSECS"].IsSetExplicitly())
+    THROW(fatal_error,"The single instanton cross-section table is no longer supported; "
+          "use INSTANTON keys XSECS_GG, XSECS_QG, XSECS_QQ or XSECS_QQBAR, with rows "
+          "(sqrt(s'), sigma, 1/rho, alpha_s, <n_g>, P(c cbar), P(b bbar)).");
+  const std::string prefix = "INSTANTON_";
+  for (const auto& key : settings.GetKeys()) {
+    if (key.compare(0,prefix.size(),prefix)==0)
+      THROW(fatal_error,"Use INSTANTON:"+key.substr(prefix.size())+" instead of "+key+".");
+  }
+  m_model           = s["MODEL"].SetDefault(1).Get<int>();
   if (m_model!=1 && m_model!=2)
-    THROW(fatal_error,"INSTANTON_MODEL must be 1 or 2.");
+    THROW(fatal_error,"INSTANTON:MODEL must be 1 or 2.");
   p_table           = NULL;
   m_Ehat            = 0.;
   m_mean_Ngluons    = 0.;
@@ -501,8 +509,8 @@ XS_instanton::XS_instanton(const External_ME_Args& args) : ME2_Base(args)
 
   const double Ehatmin = Max(1.,p_table->Ehatmin());
   const double Ehatmax = Min(rpa->gen.Ecms(),p_table->Ehatmax());
-  m_Ehatmin         = s["INSTANTON_MIN_MASS"].SetDefault(20.).Get<double>();
-  m_Ehatmax         = s["INSTANTON_MAX_MASS"].SetDefault(Ehatmax).Get<double>();
+  m_Ehatmin         = s["MIN_MASS"].SetDefault(20.).Get<double>();
+  m_Ehatmax         = s["MAX_MASS"].SetDefault(Ehatmax).Get<double>();
   m_sprimemin       = sqr(m_Ehatmin);
   m_sprimemax       = sqr(m_Ehatmax);
   if (m_Ehatmin<Ehatmin || m_Ehatmax>Ehatmax) {
@@ -519,15 +527,15 @@ XS_instanton::XS_instanton(const External_ME_Args& args) : ME2_Base(args)
 		 <<" -- the cross section vanishes there.\n";
     }
   }
-  m_Ngluons_factor  = s["INSTANTON_NGLUONS_MODIFIER"].SetDefault(1.0).Get<double>();
-  m_includeQ        = s["INSTANTON_INCLUDE_QUARKS"].SetDefault(5).Get<int>();
-  m_sigmahat_factor = s["INSTANTON_SIGMAHAT_MODIFIER"].SetDefault(1.0).Get<double>();
-  m_alphaS_factor   = s["INSTANTON_ALPHAS_FACTOR"].SetDefault(1.0).Get<double>();
-  const string choice = s["INSTANTON_SCALE_CHOICE"].SetDefault("1/rho").Get<string>();
+  m_Ngluons_factor  = s["NGLUONS_MODIFIER"].SetDefault(1.0).Get<double>();
+  m_includeQ        = s["INCLUDE_QUARKS"].SetDefault(5).Get<int>();
+  m_sigmahat_factor = s["SIGMAHAT_MODIFIER"].SetDefault(1.0).Get<double>();
+  m_alphaS_factor   = s["ALPHAS_FACTOR"].SetDefault(1.0).Get<double>();
+  const string choice = s["SCALE_CHOICE"].SetDefault("1/rho").Get<string>();
   if      (choice=="shat")   m_scalechoice = instantonScale::Ehat;
   else if (choice=="shat/N") m_scalechoice = instantonScale::Ehat_by_sqrtN;
-  m_scale_factor    = s["INSTANTON_SCALE_FACTOR"].SetDefault(1.).Get<double>();
-  m_minscale        = s["INSTANTON_MIN_SCALE"].SetDefault(1.).Get<double>();
+  m_scale_factor    = s["SCALE_FACTOR"].SetDefault(1.).Get<double>();
+  m_minscale        = s["MIN_SCALE"].SetDefault(1.).Get<double>();
 
   p_alphaS = dynamic_cast<Running_AlphaS *>(s_model->GetScalarFunction("alpha_S"));
   m_hasinternalscale = true;
@@ -541,20 +549,11 @@ XS_instanton::XS_instanton(const External_ME_Args& args) : ME2_Base(args)
 
 /*!
   Fills the gg, qg, qq and qqbar tables: from the run card where given,
-  otherwise from the built-in tables of the selected model.  The former
-  single table INSTANTON_XSECS has different columns and is rejected rather
-  than ignored.
+  otherwise from the built-in tables of the selected model.
 */
 void XS_instanton::InitialiseTables() {
-  Settings& s = Settings::GetMainSettings();
-  s.DeclareMatrixSettingsWithEmptyDefault({ "INSTANTON_XSECS" });
-  if (!s["INSTANTON_XSECS"].GetMatrix<double>().empty())
-    THROW(fatal_error,"INSTANTON_XSECS is no longer supported; give the tables "
-	  "per channel as INSTANTON_XSECS_GG, _QG, _QQ, _QQBAR, with rows "
-	  "(sqrt(s'), sigma, 1/rho, alpha_s, <n_g>, P(c cbar), P(b bbar)).");
   const std::string names[4] = { "gg", "qg", "qq", "qqbar" };
-  const std::string tags[4]  = { "INSTANTON_XSECS_GG", "INSTANTON_XSECS_QG",
-				 "INSTANTON_XSECS_QQ", "INSTANTON_XSECS_QQBAR" };
+  const std::string tags[4]  = { "XSECS_GG", "XSECS_QG", "XSECS_QQ", "XSECS_QQBAR" };
   for (size_t i=0;i<4;i++) {
     const instantonChannel::code channel = instantonChannel::code(i);
     m_tables[i].SetName(names[i]);
@@ -597,8 +596,8 @@ double XS_instanton::operator()(const Vec4D_Vector& momenta) {
 /*!
   Scale choice: 1/rho, sqrt(s') or sqrt(s')/sqrt(<n_g>), times the scale
   factor.  For the last, <n_g> is the mean actually generated, i.e. including
-  INSTANTON_NGLUONS_MODIFIER.  The internal scale is this value, bounded from
-  below by INSTANTON_MIN_SCALE.
+  INSTANTON:NGLUONS_MODIFIER.  The internal scale is this value, bounded from
+  below by INSTANTON:MIN_SCALE.
 */
 double XS_instanton::FixScale() const {
   return m_scale_factor *
@@ -650,7 +649,7 @@ bool XS_instanton::FillFinalState(const std::vector<Vec4D> & mom) {
   dominant scale dependence of the instanton cross section, cf. Eq. (2.30) of
   1911.09726, with Sherpa's running alpha_s and b_0.  It is not a variation
   of the instanton calculation, which fixes mu_R = 1/<rho>; that coupling's
-  uncertainty is the spread between INSTANTON_MODEL = 1 and 2.
+  uncertainty is the spread between INSTANTON:MODEL = 1 and 2.
 */
 double XS_instanton::CustomRelativeVariationWeightForRenormalizationScaleFactor(double fac) const {
   if (dabs(fac-1.)<1.e-3) return 1.;

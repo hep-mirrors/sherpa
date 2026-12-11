@@ -104,9 +104,9 @@ void Phase_Space_Point::InitCuts(Process_Integrator *const process) {
   if (process->NIn() > 1) {
     m_smin = ATOOLS::Max(sqr(process->ISRThreshold()), p_cuts->Smin());
     if (process->Process()->Flavours()[2].Kfcode() == kf_instanton) {
-      Settings& s = Settings::GetMainSettings();
-      m_smin = sqr(s["INSTANTON_MIN_MASS"].Get<double>());
-      process->ISR()->SetFixedSprimeMax(sqr(s["INSTANTON_MAX_MASS"].Get<double>()));
+      auto s = Settings::GetMainSettings()["INSTANTON"];
+      m_smin = sqr(s["MIN_MASS"].Get<double>());
+      process->ISR()->SetFixedSprimeMax(sqr(s["MAX_MASS"].Get<double>()));
     }
     process->ISR()->SetFixedSprimeMin(m_smin);
     process->Beam()->SetSprimeMin(m_smin);

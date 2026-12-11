@@ -90,10 +90,8 @@ set (INSTALL_PATHS
      H_in_GluonFusion/LHC_HJets/Sherpa.yaml
      H_in_GluonFusion/LHC_HJets_Finite_MTop/Sherpa.yaml
      H_in_TTBar/LHC_TTH_MCatNLO/Sherpa.yaml
+     Instanton/EIC/Instanton.yaml
      Instanton/LHC_13/Instanton.yaml
-     Instanton/LHC_13/Instanton_InvRho_noMPI.yaml
-     Instanton/LHC_13/Instanton_InvRho_wMPI.yaml
-     Instanton/LHC_13/Instanton_shatoverN_wMPI.yaml
      Jets_at_HadronColliders/LHC_Jets_MCatNLO/Sherpa.yaml
      Jets_at_HadronColliders/LHC_Jets_MEPS/Sherpa.yaml
      Jets_at_LeptonColliders/LEP_Jets/Sherpa.197.yaml
