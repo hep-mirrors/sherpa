@@ -12,6 +12,7 @@ set(FormFactors_SOURCES Line_Shapes.C
                         A0_Decays.C
                         K_0_800_Decays.C
                         NStar_Decays.C
+                        Delta_Decays.C
                         FormFactor_Base.C
 			FF_0_PP.C
 			FF_0_Isoscalar3Pi.C
@@ -22,6 +23,8 @@ set(FormFactors_SOURCES Line_Shapes.C
 			FF_N_N.C
                         FF_N_NPi.C
                         FF_N_Nprime.C
+                        FF_N_Delta.C
+                        FF_Delta_Npi.C
 			FF_PP_Wave.C
 			RChL_Functions.C
                      Novosibirsk4pi_GTables.C
@@ -43,6 +46,7 @@ set(FormFactors_HEADERS Line_Shapes.H
                         A0_Decays.H
                         K_0_800_Decays.H
                         NStar_Decays.H
+                        Delta_Decays.H
                         FormFactor_Base.H
 			FF_0_PP.H
 			FF_0_Isoscalar3Pi.H
@@ -53,6 +57,9 @@ set(FormFactors_HEADERS Line_Shapes.H
 			FF_N_N.H
                         FF_N_NPi.H
                         FF_N_Nprime.H
+                        FF_N_Delta.H
+                        FF_Delta_Npi.H
+                        Isospin.H
 			FF_PP_Wave.H
 			RChL_Functions.H
 			Novosibirsk4pi_GTables.H

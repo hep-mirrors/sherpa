@@ -33,6 +33,7 @@ namespace METOOLS {
     virtual const double operator()(const double & s);
     virtual const double Gamma() const { return m_partialwidth; }
     virtual const double BR()    const { return m_BR; }
+    inline const std::vector<ATOOLS::Flavour> & OutFlavs() const { return m_outflavs; }
     // Public accessor for the fitted coupling-squared prefactor -
     // needed when a second channel of the SAME resonance should share
     // an identical coupling (rather than being independently BR-
@@ -60,6 +61,7 @@ namespace METOOLS {
     Partial_Width_Base * SelectChannel(const double & s=-1);
 
     void PrintBRs() const;
+    double BR(const std::vector<ATOOLS::Flavour> & outflavs) const;
     void OutputLineshape(const double & mmin,const double &mmax,
 			 const size_t & steps=100);
     inline ATOOLS::Flavour & Flav() { return m_inflav; }

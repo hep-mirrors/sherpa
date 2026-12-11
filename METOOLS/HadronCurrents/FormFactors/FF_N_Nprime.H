@@ -2,15 +2,10 @@
 #define METOOLS_Current_Library_FF_N_Nprime_H
 
 #include "METOOLS/HadronCurrents/FormFactors/FormFactor_Base.H"
+#include "METOOLS/HadronCurrents/FormFactors/Isospin.H"
 
 namespace METOOLS {
-  // Boson x nucleon line, fixed from the legs and BOSON in FixMode().
-  enum class FF_N_Nprime_vertex {
-    gamma_p = 1, gamma_n = 2,
-    Z_p     = 11, Z_n    = 12,
-    W_pn    = 21,
-    unknown = 999
-  };
+  // Boson x nucleon line FF_I12_I12_vertex: see Isospin.H.
 
 //////////////////////////////////////////////////////////////////////////
 // N -> N* (spin 1/2) transition form factors, combined for the boson as
@@ -80,8 +75,8 @@ namespace METOOLS {
   private:
     enum class FFtype { F1prime, F2prime, FAprime, FPprime };
     FFtype       m_fftype;
-    FF_N_Nprime_vertex m_vertex;
-    double      m_N, m_R, m_mpi, m_s2, m_T3, m_FA0, m_MA;
+    FF_I12_I12_vertex m_vertex;
+    double      m_N, m_R, m_mpi, m_s2, m_FA0, m_MA;
     bool        m_pos;
 
     void FixMode(const GeneralModel & md);
@@ -97,6 +92,9 @@ namespace METOOLS {
                   double & F1primen,double & F2primen) const;
   public:
     FF_N_Nprime(const FF_Parameters & params);
+    // default vector (axial) model of resonance kf, for VA_N_NPi; one case
+    // per resonance, throws for a kf without one
+    static int DefaultModel(const kf_code kf,const bool axial);
     ~FF_N_Nprime() {}
     double  FF_Assigner(const double & Q2) const;
     void CreateF1F2Histogram() const;

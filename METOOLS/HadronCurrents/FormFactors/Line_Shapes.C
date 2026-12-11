@@ -8,6 +8,7 @@
 #include "METOOLS/HadronCurrents/FormFactors/A0_Decays.H"
 #include "METOOLS/HadronCurrents/FormFactors/K_0_800_Decays.H"
 #include "METOOLS/HadronCurrents/FormFactors/NStar_Decays.H"
+#include "METOOLS/HadronCurrents/FormFactors/Delta_Decays.H"
 #include "ATOOLS/Org/Message.H"
 
 
@@ -29,7 +30,7 @@ namespace METOOLS {
 Line_Shapes::Line_Shapes() {}
 
 void Line_Shapes::Init() {
-  msg_Out()<<"=================================================\n";
+  msg_Tracking()<<"=================================================\n";
   Add(Flavour(kf_f_0_600),          new F_0_500_Lineshape());
   Add(Flavour(kf_rho_770),          new Rho_770_0_Lineshape());
   Add(Flavour(kf_rho_770_plus),     new Rho_770_plus_Lineshape());
@@ -75,7 +76,13 @@ void Line_Shapes::Init() {
   Add(Flavour(kf_N_1440_plus),    new N_1440_plus_Lineshape());
   Add(Flavour(kf_N_1535),         new N_1535_0_Lineshape());
   Add(Flavour(kf_N_1535_plus),    new N_1535_plus_Lineshape());
-  msg_Out()<<"Initialised "<<m_lineshapes.size()<<" lineshapes.\n"
+  Add(Flavour(kf_Delta_1232_minus),     new Delta_1232_minus_Lineshape());
+  Add(Flavour(kf_Delta_1232),           new Delta_1232_0_Lineshape());
+  Add(Flavour(kf_Delta_1232_plus),      new Delta_1232_plus_Lineshape());
+  Add(Flavour(kf_Delta_1232_plus_plus), new Delta_1232_plus_plus_Lineshape());
+  Add(Flavour(kf_N_1520),         new N_1520_0_Lineshape());
+  Add(Flavour(kf_N_1520_plus),    new N_1520_plus_Lineshape());
+  msg_Tracking()<<"Initialised "<<m_lineshapes.size()<<" lineshapes.\n"
 	   <<"=================================================\n";
 }
 

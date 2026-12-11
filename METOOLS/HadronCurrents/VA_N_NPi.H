@@ -7,6 +7,9 @@ namespace METOOLS {
   class FF_N_N;
   class FF_N_NPi;
   class FF_N_Nprime;
+  class FF_N_Delta;
+  class FF_Delta_Npi;
+  struct Isospin_Multiplet;
   class Total_Width_Base;
 
   class VA_N_NPi : public Current_Base {
@@ -14,31 +17,47 @@ namespace METOOLS {
     // one spin-1/2 resonance: NR and CNR vertices (F1', F2', FA', FP'),
     // - lineshapes of the charge states in NR and CNR withvertex cutoff lambda
     // - vsign of the vector FFs allows us to set the sign, where it is not set by theory or experiment (e.g. N(1440) 1/2+).
+    // - cNP, cCNP: c_pi of the R -> N' pi (NR) and N -> R pi (CNR) vertices
     struct NStar {
       kf_code kf;
       bool    pos;
-      double  mR, gpiNR, lambda, vsign;
+      double  mR, gpiNR, lambda, vsign, cNP, cCNP;
       Total_Width_Base *lsNP, *lsCNP;
       FF_N_Nprime      *NP[4], *CNP[4];
+    };
+    // one spin-3/2 resonance (Delta(1232), N(1520), ...): ND (s channel) and
+    // CND (u channel) vertices (G1, G2, FA) and pi N R couplings, isospin
+    // factors cNP, cCNP (I_CG or c_pi), f_R type and cutoff, width mode
+    // (0 constant, 1 running from the lineshapes) and vsign of G1, G2.
+    struct NStar32 {
+      kf_code kf;
+      bool    pos;
+      int     twoI, lstype, width;
+      double  mR, h, lambda, vsign, cNP, cCNP;
+      Total_Width_Base *lsNP, *lsCNP;
+      FF_N_Delta       *NP[3], *CNP[3];
+      FF_Delta_Npi     *piNP, *piCNP;
     };
     FF_N_N   *p_NP[4], *p_CNP[4], *p_F1V;
     FF_N_NPi *p_gpiNN, *p_FPiPole;
     ATOOLS::Flavour_Vector m_ffflavs;
     kf_code m_boson;
     std::vector<NStar> m_res;
+    std::vector<NStar32> m_res32;
     int     m_pipolearg, m_lstype;
     double  m_mN, m_norm, m_s2, m_gA, m_fpi;
     double  m_mNP, m_mCNP, m_mex2, m_mpole2;
     double  m_cNP, m_cCNP, m_cPF, m_cX, m_cCT;
     bool    m_born, m_onPF, m_wardcheck, m_crossing;
 
-    double CPi(const int Qin,const int Qout) const;
     template <class FF>
-    void   MakeVertexFF(FF * ff[4],const int iout,const int iin,
-                        const int vff,const int aff,GeneralModel & md,
-                        const std::string & suffix="");
+    void   MakeVertexFF(FF ** ff,const std::vector<std::string> & names,
+                        const int iout,const int iin,
+                        const int vff,const int aff,GeneralModel & md);
     void   SetResonances(const GeneralModel & model,const int QR,const int QRC,
                          GeneralModel & mX);
+    void   SetResonance32(const GeneralModel & model,const Isospin_Multiplet & M,
+                          const int QR,const int QRC,GeneralModel & mX);
     void   CheckWard(const ATOOLS::Vec4D & q,const ATOOLS::Vec4C amp[2][2]);
   public:
     VA_N_NPi(const ATOOLS::Flavour_Vector& flavs,
@@ -75,8 +94,8 @@ namespace METOOLS {
 ///                  F^V = F^p - F^n, F_P = 4 m_N^2/(Q^2+m_pi^2) F_A (PCAC).
 ///                  No Gordon identity (as in VA_N_N): one nucleon is internal, off shell.
 
-/// Spin-1/2 resonances N(1440) 1/2+, N(1535) 1/2- are included (NR, CNR);
-/// spin-3/2 (Delta) diagrams are not yet included.
+/// Spin-1/2 resonances N(1440) 1/2+, N(1535) 1/2- are included (NR, CNR),
+/// and spin-3/2 resonances Delta(1232) 3/2+, N(1520) 3/2- (ND, CND).
 ///
 /// REDUCTION TO XYZ FUNCTIONS.
 ///   ubar4 p4slash = m4 ubar4,  p2slash u2 = m2 u2,
@@ -198,173 +217,55 @@ namespace METOOLS {
 ///    g = 6.29 (N(1440)), 0.647 (N(1535))  ->  F' = 6.29, 2.68.
 ///  in Calc:
 ///      NR  : d.B  = m4 + sg*mR
-///            d.GD = m_cNP *gpiNR*f/den/Complex(s-mR^2, mR*Gamma(s))
+///            d.GD = cNP *gpiNR*f/den/Complex(s-mR^2, mR*Gamma(s))
 ///      CNR : d.B  = -(m2 + sg*mR)
-///            d.GD = m_cCNP*gpiNR*f/den/Complex(u-mR^2, mR*Gamma(u))
+///            d.GD = cCNP*gpiNR*f/den/Complex(u-mR^2, mR*Gamma(u))
 ///      both: d.F1 = vsign*F1', d.F2 = vsign*F2', d.FA = FA', d.FP = FP',
 ///            d.den = den, d.tr = true
 ///      sg = +-1 = parity, den = m_N + m_R, f as above
 
-// // SPIN 3/2 currents
-// // TODO: add spin-3/2 s- and u-channel J^mu pieces here (using Y, Y5, X, X5, L, L5, W, W5)
-// // written separatly as s-channel (CN) and u-channel (CNP)
-// // The current is broken down into 7 parts for both
-// // (Vector terms) 1. G1 g_muv    2. G1 gamma_mu gamma_v    3. G2 q.pr (g_muv G1 part 1)  4. G2 pr^mu (g_muv G1 part 2)   5. G2 gamma_mu gamma_v
-// // (Axial terms)  6. F_A g_muv    7. F_A gamma_mu gamma_v
-// // The currents are written out without form factors or specific constants (e.g. h_D, F_pi, I_CG, f_pi, m_delta...)
-// // or the constants required for the different W and Z interctions (cos(theta_W), sin^2(theta_W)...)
-
-// // CN (s-channel) N(p2) + X(q) -> N*(p) -> N(p4) + pi(p5)
-// mR = mass of resonance (aquire from p_masses[?])
-// // q, p, pc, p4, p2, p5, m2, m4, m5^2 defined as above
-
-// const double p2p4 = p2 * p4;
-// const double p2p5 = p2 * p5;
-// const double p4p5 = p4 * p5;
-// const double p5q  = p5 * q;
-// const double pq   = p * q;
-// const double pp   = p * p;
-// const double p4q  = p4 * q;
-// const double p4pc = p4 * pc;
-// const double p5pc = p5 * pc;
-// const double pcq  = pc * q;
-// const double pcpc = pc * pc;
-// const double qpc  = q * pc;
-// const double qq   = q * q;
-
-// const Vec4C p4C(p4);
-// const Vec4C p2C(p2);
-// const Vec4C p5C(p5);
-// const Vec4C pC(p);
-// const Vec4C pcC(pc);
-// const Complex im(0., 1.);
-
-// // Vector terms
-// // 1. G1 g_muv
-// const Vec4C  As = Vec4C(pq * p5 - (p5q) * p);
-// const Vec4C  Bs = Vec4C((p5 * p) * p - pp * p5);
-// const double Cs = p5q*pp - (p5 * p)*pq;
-// Vec4C J1s =
-//     mR * (As*(m4*Y5 + X5) + Bs*((m4+m2)*Y5 + X5) + Cs*L5)
-//     - As*(m4*X5 + mpi2*Y5)
-//     - Bs*(m4*X5 + mpi2*Y5)
-//     + Bs*(2.*p2p5*Y5 + m2*X5)
-//     - Cs*W5
-//     + As*((-sqr(m4) - 2.*p4p5)*Y5 + m4*X5)
-//     + Bs*(((m4*m2) - sqr(m4) + 2.*p2p4 - 2.*p4p5)*Y5 + m4*X5)
-//     + Cs*(-2.*Y5*p4C + m4*L5);
-
-// // 2. G1 gamma_mu gamma_v
-// const Complex Ds = 2.*im*(m4*(mpi2 + p4p5) + mR*p4p5);
-// const Complex Es = -2.*im*(sqr(m4) + p4p5 + m4*mR);
-// Vec4C J2s =
-//     Ds * ((-p2C*m4 + m2*(p4C - p5C))*Y5 + m2*W5 - p2C*X5 + (p2*(p4+p5) - m2*m4)*L5)
-//   + Es * (-p2C*(2.*p4p5 + mpi2)*Y5 + 2.*p5C*(p2*(p4+p5) + m2*m4)*Y5
-//           + m4*p2C*X5 + m2*(p4C + p5C)*X5 - (p2*(p4+p5) + m2*m4)*W5 - m2*(2.*p4p5 + mpi2)*L5);
-
-// // 3. G2 q.pr (g_muv G1 part 1)
-// Vec4C J3s = pq*(mR*(p4p5*L5 - p4C*X5 + m4*W5 - m4*p5C*Y5)
-//                   + (p4p5 + sqr(m4))*W5 - (mpi2*p4C + sqr(m4)*p5C)*Y5
-//                   + m4*(p4p5 + mpi2)*L5 - m4*(p4C + p5C)*X5);
-
-// // 4. G2 pr^mu (g_muv G1 part 2)
-// Vec4C J4s = pC* (mR*((m4*p2p5-m2*p4p5)*Y5 + (m2*m4 - p2p4)*X5)
-//             -(p2p4*mpi2 - 2.*p4p5*p2p5 - p2p5*sqr(m4) + p4p5*m4*m2 + m2*m4*mpi2)*Y5
-//             - (m4*p2p4 + m4*p2p5 - m2*p4p5 - m2*sqr(m4))*X5);
-
-// // 5. G2 gamma_mu gamma_v
-// Vec4C J5s = Ds*(pq*L5 - pC*((m4+m2)*Y5 + X5))
-//           + Es*(2.*pq*p5C*Y5 - pq*W5 - pC*((2.*p4p5+mpi2)*Y5 + (m2-m4)*X5));
-
-// // Total Vector current
-// Vec4C JVs = im*G1*J1s - (1./3.)*G1*J2s + im*G2*J3s + im*G2*J4s - G2*(1./3.)*J5s;
-
-// // Axial terms
-// // 6. F_A g_muv
-// Vec4C J6s = (2.*(sqr(m4) + p4p5) + m4*mR)*p5C*X
-//       + (3.*m4*sqr(m4) + 4.*m4*p4p5 + m4*mpi2 + 3.*mR*sqr(m4) + 2.*mR*p4p5)*p5C*Y
-//       + (sqr(m4) + m4*mR - mpi2)*p4C*X
-//       - (2.*m4*(mpi2+p4p5) + mR*mpi2 + 2.*mR*p4p5)*p4C*Y
-//       - ((m4+mR)*(sqr(m4) + p4p5) + m4*(p4p5 + mpi2))*W
-//       + (mpi2*(sqr(m4)+p4p5) - (p4p5 + mpi2)*(2.*p4p5 + sqr(m4) + m4*mR))*L;
-
-// // 7. F_A gamma_mu gamma_v
-// const double S = -2.*(p4p5*(m4+mR) + m4*mpi2);
-// const double T = 2.*(p4p5 + sqr(m4) + m4*mR);
-// Vec4C J7s = 2.*S*(W + (p4C - p5C)*Y - m4*L)
-//       + T*(2.*(p5C + p4C)*X - 2.*(mpi2 + 2.*p4p5)*L + 4.*m4*p5C*Y - 2.*m4*W);
-
-// // Total Axial current
-// Vec4C JAs = J6s - (1./3.)*J7s;
-
-// // Total NC current
-// // likely have an if photon, Z or W and form factors
-// Vec4C Js = $consts$ * JVs - im*  $consts$ * JAs;
-
-// // NPC (u-channel) N(p2) -> N*(pc) + pi(p5), then N*(pc) + X(q) -> N(p4)
-// // mR = mass of resonance (aquire from p_masses[?])
-// // q, p, pc, p4, p2, p5, m2, m4, m5^2 defined as above
-
-// // Vector terms
-// // 1. G1 g_muv
-// const Vec4C  Au = Vec4C(pcq * p5 - (p5q) * pc);
-// const Vec4C  Bu = Vec4C(p5pc * pc - pcpc * p5);
-// const double Cu = p5q*pcpc - p5pc*pcq;
-// Vec4C J1u =
-//     mR * (Au*(-m2*Y5 - X5) + Bu*((m4+m2)*Y5 + X5) + Cu*L5)
-//   + Au*pcpc*Y5
-//   + Bu*((m4*(m4+m2) - qq)*Y5 + m4*X5)
-//   + Cu*(m2*L5 + 2.*pcC*Y5 + W5);
-
-// // 2. G1 gamma_mu gamma_v
-// const Complex Du = -2.*im*(m2*mpi2 -(m2+mR)*p2p5);
-// const Complex Eu = -2.*im*(sqr(m2) - p2p5 + m2*mR);
-// Vec4C J2u =
-//     Du * ((p4*(p2-p5) - m2*m4)*L5 + (p4C*m2 + m4*(p5C - p2C))*Y5 - m4*W5 + p4C*X5)
-//   + Eu * (p4C*(2.*p2p5 - mpi2)*Y5 + (m2*p4C + m4*(pcC))*X5
-//            + (-p4pc - m2*m4)*W5 + m4*(-2.*p2p5 + mpi2)*L5);
-
-// // 3. G2 q.pr (g_muv G1 part 1)
-// Vec4C J3u = qpc*((m2*(m2 + mR) - p2p5)*W5 + ((m2+mR)*p2p5 - m2*mpi2)*L5
-//             -((m2+mR)*X5 + mpi2*Y5)*p2C + ((2.*p2p5 - m2*(m2+mR))*Y5 +m2*X5)*p5C);
-
-// // 4. G2 pr^mu (g_muv G1 part 2)
-// Vec4C J4u = pcC* (((m2 + mR)*p2p4 - m2*p4p5 + m4*p2p5 - m4*m2*(m2+mR))*X5
-//                   +(p2p4*mpi2 +m2*(mR + m2)*p4p5 - (2.*p4p5 +m4*(m2+mR))*p2p5 + m4*m2*mpi2)*Y5);
-
-// // 5. G2 gamma_mu gamma_v
-// Vec4C J5u = Du*((m4+m2)*pcC*Y5 - qpc*L5 + pcC*X5)
-//           + Eu*((2.*p2p5 -mpi2)*pcC*Y5 + qpc*W5 + pcC*(m2-m4)*X5);
-
-// // Total Vector current
-// Vec4C JVu = im*G1*J1u - (1./3.)*G1*J2u + im*G2*J3u + im*G2*J4u - G2*(1./3.)*J5u;
-
-// // Axial terms
-// // 6. F_A g_muv
-// Vec4C J6u = mR * ((p2C*(mpi2 - 2.*p2p5) + p5C*sqr(m2))*Y + m2*pcC*X
-//               +(sqr(m2) - p2p5)*W + m2*(mpi2 - p2p5)*L)
-//               +(p2C*(2.*m2*mpi2 - 2.*m2*p2p5) + p5C*m2*(sqr(m2) - mpi2))*Y
-//               +(p2C*(sqr(m2) - mpi2) - p5C*(2.*sqr(m2) - 2.*p2p5))*X
-//               +m2*(sqr(m2) + mpi2 -2.*p2p5)*W + p2p5*(2.*p2p5 -sqr(m2) - mpi2)*L;
-
-// // 7. F_A gamma_mu gamma_v
-// const double F = -2.*(m2*mpi2 - p2p5*(m2+mR));
-// const double G = -2.*(-p2p5 + sqr(m2) + m2*mR);
-// Vec4C J7u = 2.*F*(-W -pcC*Y + m2*L)
-//       + G*(2.*pcC*X + 2.*(mpi2 - 2.*p2p5)*L + 2.*m2*W);
-
-// // Total Axial current
-// Vec4C JAu = J6u - (1./3.)*J7u;
-
-// // Total NPC current
-// // likely have an if photon, Z or W
-// Vec4C Ju = $consts$ * JVu - im*  $consts$ * JAu;
+/// THE SPIN-3/2 RESONANCE CURRENTS (implementation_res.tex App. B,
+/// iso_vs_spin.tex). One current for every J = 3/2 resonance (Delta(1232)
+/// 3/2+, N(1520) 3/2-, ...), from the chains
+///   ND  (s channel, R(p), p = p4+p5):
+///     ubar4 [+i A E^a(p5,p) g5] [-i (pslash + m) (g_ab - g_a g_b/3) D] [i Gamma^{b mu}] u2
+///   CND (u channel, R(pc), pc = p2-p5):
+///     ubar4 [i Gammabar^{a mu}] [-i (pcslash + m) (g_ab - g_a g_b/3) D] [-i A E^b(p5,pc) g5] u2
+/// with E^a(k,p) = eps^a_{rho sigma delta} k^rho g^sigma p^delta, eps^{0123} = +1,
+///   A = c h F_piNR/(f_pi m_R) f,  c = I_CG (I = 3/2) or c_pi (I = 1/2) = CG_piNR,
+///   D = 1/(x - m_R^2 + i m_R Gamma),  Gamma constant (RESONANCE_WIDTH 0) or
+///       Gamma_R(x) from Line_Shapes (1),
+///   Gamma^{b mu} = C_V [i G1 eps^{k b l mu} p_k q_l + G2 (g^{b mu} q.p - q^b p^mu) g5]
+///                  + C_A eps^{l mu r b} p_r g_l g5,   C_V = 3/(2 m_N (m_N + m_R)),
+///   C_A = -i FA/m_R; Gammabar: C_A -> -C_A. G1, G2 (x vsign), FA from
+///   FF_N_Delta, with the boson x isospin factors (Isospin.H): for the Delta
+///   gamma, Z the vertex is -ie relative to the nucleon +ie. The projector is
+///   the zeta = 1 form, exact for these transverse vertices.
+/// 3/2- in the rotated basis: m = sg m_R in the numerator only, sg = parity
+/// (iso_vs_spin.tex Eq. (IsoVsSpinNeg32)); D, C_V, C_A keep |m_R|.
+/// The chains are reduced to XYLW in 7 parts each (the commented derivation,
+/// checked by hand for parts 1, 2, 6 and the D, E prefactors with
+/// eps^{0123} = +1; all parts by Examples/.../tests/check_spin32.py):
+///   vector: 1. G1 g_ab   2. G1 g_a g_b   3. G2 q.p (g_ab, part 1)
+///           4. G2 p^mu (g_ab, part 2)   5. G2 g_a g_b
+///   axial:  6. FA g_ab   7. FA g_a g_b
+///   JV = i G1 J1 - G1 J2/3 + i G2 (J3 + J4) - G2 J5/3,  JA = J6 - J7/3,
+///   and for Z, W the PCAC pion pole JA -> JA + q (q.JA)/(Q^2 + m_pole^2).
+/// in Calc, one Pole32 per diagram (d.mRn = sg m_R, d.G1, d.G2):
+///   ND  : d.cV =  i A D C_V,  d.cA = i A D C_A
+///   CND : d.cV = -i A D C_V,  d.cA = i A D C_A   (= -i A D (-C_A))
+///   J  += d.cV*JV + d.cA*JA
+/// eta convention: main.tex uses eps^{0123} = -1. Only the G2 x pi N R term has
+/// a single eps, so G2 -> -G2 for the main.tex numbers (done in FF_N_Delta).
+/// No double counting of the momentum dependence: Q^2 only in G1, G2, FA;
+/// x = s, u only in f_R (once per diagram) and the running width (no f_R^2 in
+/// it); F_piNR = 1 at the on-shell pion (TODO: GTR relation, FF_Delta_Npi).
 
 ///
 /// ISOSPIN AND CHARGE (algorithmic, from Flavour::Charge()):
 ///   Q_X = Q4 + Q_pi - Q2; a diagram is kept only if every vertex is
 ///   charge allowed: NP needs Q2+Q_X in {0,1}, CNP needs Q2-Q_pi in {0,1}.
-///   c_pi  = +1 (p, pi0), -1 (n, pi0), sqrt2 (charged pion)
+///   c_pi  = +1 (p, pi0), -1 (n, pi0), sqrt2 (charged pion), CG_piNR of Isospin.H
 ///   c_X   (PF) : photon Q_pi, Z Q_pi (1-2 s_W^2),
 ///                W sqrt2 c_W, c_W = +1 (W pi^-+ -> pi0), -1 (W pi0 -> pi^+-)
 ///   c_hat (CT) : photon, Z Q_pi/sqrt2; W 1 for a pi0, else
@@ -373,7 +274,12 @@ namespace METOOLS {
 /// the W carries |V_ud| = |CKM_0_0| here, as in VA_N_N.
 ///
 /// Resonances are summed over iteratively, with NR and CNR diagrams for each
-/// resonance (m_res); a diagram exists when the Born NP / CNP one does (I = 1/2).
+/// spin-1/2 resonance (m_res) and ND and CND for each spin-3/2 one (m_res32),
+/// from the multiplets of Isospin.H (spin from Flavour::IntSpin()). Each resonance diagram is
+/// gated on its own charges, independent of the Born ones: the charge state
+/// R(Q2+Q_X) or R(Q2-Q_pi) exists and its pi N R factor CG_piNR is non-zero
+/// (Q_R in {0,1} for I = 1/2, {-1,0,1,2} for I = 3/2, e.g. the Delta++ in
+/// nu p -> mu- p pi+, which has no Born NP diagram).
 ///
 /// Index order: 0 = outgoing nucleon, 1 = incoming nucleon, 2 = pion.
 /// Parameters:
@@ -381,8 +287,29 @@ namespace METOOLS {
 ///   RESONANCE   required, no default; a scalar or a list of
 ///                 Born       the Born diagrams NP, CNP, PF, CT
 ///                 Inclusive  Born + every implemented resonance
-///                 kf codes   202112/202212 N(1440) 1/2+, 102112/102212 N(1535) 1/2-
-///               e.g. RESONANCE: [Born, 202212]. Without Born only NR, CNR are kept.
+///                 kf codes   202112/202212 N(1440) 1/2+, 102112/102212 N(1535) 1/2-,
+///                            1114/2114/2214/2224 Delta(1232) 3/2+,
+///                            102114/102214 N(1520) 3/2- (any charge state)
+///               e.g. RESONANCE: [Born, 2214, 102214]. Without Born only the
+///               resonance diagrams are kept. <kf> in the keys below is the
+///               neutral code (202112, 102112, 2114, 102114).
+///   spin 3/2 only (defaults: s_resdef in VA_N_NPi.C, FF_N_Delta::DefaultModel):
+///   RESONANCE_VECTOR_FF_<kf>  FF_N_Delta vector model: 10 Dipole_Delta (Delta),
+///                      20 PDG_1520 (N(1520), from A1/2, A3/2: keys A12_p, A32_p,
+///                      A12_n, A32_n); 1 point (G1_0, G2_0)
+///   RESONANCE_AXIAL_FF_<kf>   FF_N_Delta axial model: 30 PL_C5A (default, GT
+///                      C5A(0) from h, MA_D = 1.05 GeV), 31 Fixed_C5A (C5A_0)
+///   G1_0, G2_0, MV2    Delta couplings (Tools::G1D, G2D, main.tex convention) and
+///                      dipole mass^2 (0.71 GeV^2)
+///   hR_<kf>            pi N R coupling h (Delta: Tools::hD = 1.557; else from
+///                      the width and BR(N pi)); the implied Gamma(N pi) is printed
+///   RESONANCE_LINESHAPE_<kf>  f_R type, as RESONANCE_LINESHAPE (Delta 0,
+///                      N(1520) 3 Gaussian x dipole)
+///   RESONANCE_LAMBDA_<kf>     cutoff (Delta 1.121 GeV, main.tex; N(1520) 0.8 GeV,
+///                      arXiv:1612.05511 Eq. (54))
+///   RESONANCE_WIDTH_<kf>      0 constant width (Delta), 1 running (N(1520))
+///   RESONANCE_VSIGN_<kf>      sign of G1, G2 relative to h, +1 (default) or -1
+///   spin 1/2:
 ///   RESONANCE_VECTOR_FF_<kf>  FF_N_Nprime vector model: 10 MAID (default), 11 LPP for
 ///                      N(1440); 20 MAID (default), 21 LPP for N(1535)
 ///   RESONANCE_AXIAL_FF FF_N_Nprime axial model, Z and W: 30 PCAC (default),
@@ -392,7 +319,8 @@ namespace METOOLS {
 ///                      width and BR(N pi)), <kf> the neutral code
 ///   RESONANCE_LINESHAPE   vertex f_R: 0 none (default), 1 dipole, 2 Gaussian,
 ///                         3 Gaussian x dipole
-///   RESONANCE_CROSSING    1: fhat on NR and CNR (default), 0: f_R(s), f_R(u)
+///   RESONANCE_CROSSING    1: fhat on NR and CNR, ND and CND (default),
+///                         0: f_R(s), f_R(u) (all resonances)
 ///   RESONANCE_LAMBDA_<kf> cutoff of f_R (1.2 GeV, spin 1/2; arXiv:1612.05511)
 ///   RESONANCE_VSIGN_<kf>  sign of F1', F2' relative to the pion coupling,
 ///                         +1 (default) or -1

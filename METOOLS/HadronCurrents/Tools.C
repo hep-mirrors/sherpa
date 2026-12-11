@@ -33,6 +33,15 @@ const double Tools::gA = 1.2754;  // PDG 2024, neutron beta decay
 const double Tools::mu_p = 2.793;   // PDG 2024, units of mu_N
 const double Tools::mu_n = -1.913;  // PDG 2024, units of mu_N
 const double Tools::fpi = 0.1302;  // GeV, PDG 2024 f_pi+; f_pi/sqrt(2) = 92.1 MeV = other convention
+// Delta(1232) couplings of main.tex (pole m = 1.209 GeV, Gamma = 102 MeV):
+// h_D from Gamma(Delta -> N pi) = 101.4 MeV with f_pi = 93 MeV; with
+// fpi/sqrt(2) = 92.07 MeV above the implied width is ~2% larger.
+// G1, G2 from Gamma(Delta -> N gamma) = 0.572 MeV and G2/G1 = 0.398 of
+// Fernandez-Ramirez et al., Annals Phys. 321 (2006) 1408, arXiv:nucl-th/0509020,
+// written with eps^{0123} = -1 (FF_N_Delta converts: G2 -> -G2).
+const double Tools::hD  = 1.557;
+const double Tools::G1D = 3.07;
+const double Tools::G2D = 1.22;
 
 std::map<kf_code, kf_code> Tools::aliases;
 

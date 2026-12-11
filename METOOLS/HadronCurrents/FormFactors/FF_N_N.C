@@ -14,7 +14,7 @@ using namespace ATOOLS;
 using namespace std;
 
 FF_N_N::FF_N_N(const FF_Parameters & params) :
-  FormFactor_Base(params), m_vertex(FF_N_N_vertex::unknown)
+  FormFactor_Base(params), m_vertex(FF_I12_I12_vertex::unknown)
 {
   if      (m_name=="F1") m_fftype = FFtype::F1;
   else if (m_name=="F2") m_fftype = FFtype::F2;
@@ -30,7 +30,6 @@ FF_N_N::FF_N_N(const FF_Parameters & params) :
   m_mN  = 0.5*(m_masses[m_pi[0]]+m_masses[m_pi[1]]);
   m_mpi = Flavour(kf_pi).HadMass(); // make this available from the runcard for specific pion masses
   m_s2  = std::abs(MODEL::s_model->ComplexConstant(string("csin2_thetaW")));
-  m_T3  = (m_vertex==FF_N_N_vertex::Z_p) ? 0.5 : -0.5;
   m_gA  = md("gA",Tools::gA);
 
   // p_model dangles once the owning current's setup returns, as in FF_P_X.
@@ -45,13 +44,12 @@ FF_N_N::FF_N_N(const FF_Parameters & params) :
 void FF_N_N::FixMode(const GeneralModel & md)
 {
   const kf_code kf0(m_flavs[m_pi[0]].Kfcode()), kf1(m_flavs[m_pi[1]].Kfcode());
-  const bool cc(kf0!=kf1), isp(kf0==kf_p_plus);
+  const bool cc(kf0!=kf1);
   const int  boson(std::abs(int(md("BOSON", cc ? 24. : 22.))));
-  if      (boson==22 && !cc) m_vertex = isp ? FF_N_N_vertex::gamma_p : FF_N_N_vertex::gamma_n;
-  else if (boson==23 && !cc) m_vertex = isp ? FF_N_N_vertex::Z_p : FF_N_N_vertex::Z_n;
-  else if (boson==24 &&  cc) m_vertex = FF_N_N_vertex::W_pn;
-  else THROW(fatal_error,"FF_N_N: BOSON "+std::to_string(boson)+
-             " does not match the nucleon legs.");
+  m_vertex = Vertex_I12_I12(boson,m_flavs[m_pi[1]],m_flavs[m_pi[0]]);
+  if (m_vertex==FF_I12_I12_vertex::unknown)
+    THROW(fatal_error,"FF_N_N: BOSON "+std::to_string(boson)+
+          " does not match the nucleon legs.");
 }
 
 ////////////////////////////////////////////////////////////////////////////
@@ -555,23 +553,15 @@ double FF_N_N::FF_Assigner(const double & Q2) const
 {
   // axial
   if (m_fftype==FFtype::FA || m_fftype==FFtype::FP) {
-    double FA(Axial(Q2));
-    if      (m_vertex==FF_N_N_vertex::gamma_p || m_vertex==FF_N_N_vertex::gamma_n) FA = 0.;
-    else if (m_vertex==FF_N_N_vertex::Z_p     || m_vertex==FF_N_N_vertex::Z_n)     FA *= m_T3;
+    const double FA(Isospin_I12_I12(m_vertex,Axial(Q2),0.,m_s2,true));
     return m_fftype==FFtype::FA ? FA : 4.*sqr(m_mN)/(Q2+sqr(m_mpi))*FA; // currently using dipole
   }
   // vector
   double F1p, F2p, F1n, F2n;
   Vector(Q2,F1p,F2p,F1n,F2n);
   const double Fp(m_fftype==FFtype::F1 ? F1p : F2p), Fn(m_fftype==FFtype::F1 ? F1n : F2n);
-  switch (m_vertex) {
-    case FF_N_N_vertex::gamma_p: return Fp;
-    case FF_N_N_vertex::gamma_n: return Fn;
-    case FF_N_N_vertex::Z_p:     return m_T3*(Fp-Fn)-2.*m_s2*Fp;
-    case FF_N_N_vertex::Z_n:     return m_T3*(Fp-Fn)-2.*m_s2*Fn;
-    case FF_N_N_vertex::W_pn:    return Fp-Fn;
-    default:                   return 0.;
-  }
+  // I 1/2 -> 1/2 boson combination, shared with FF_N_Nprime, FF_N_Delta
+  return Isospin_I12_I12(m_vertex,Fp,Fn,m_s2);
 }
 
 

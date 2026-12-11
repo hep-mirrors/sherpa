@@ -53,13 +53,39 @@
 #   gpiNR_<kf>: pi N R coupling F' (M = m_R+m_N). NOT set below: by default it is
 #          derived from Gamma_R and BR(N pi) (value printed in the tracking output);
 #          add e.g. "gpiNR_102112: 2.68" (Lalakulich) to J2 to override.
+#
+# Spin-3/2 options. RESONANCE below is [$(res), $(res2), $(res3)]:
+#   res2   2214 = Delta(1232) (any of 1114/2114/2214/2224 selects the Delta)
+#   res3   102214 = N(1520) 3/2- (102114 or 102214)
+#   Repeating a code is harmless; e.g. res2: 102212 drops the Delta.
+# Delta(1232), keys _2114 (all set to their defaults below):
+#   DVFF   RESONANCE_VECTOR_FF_2114: 0 zero, 1 point, 10 dipole x G1, G2 (default,
+#          G1_0 = 3.07, G2_0 = 1.22, MV2 = 0.71, main.tex)
+#   DAFF   RESONANCE_AXIAL_FF_2114 (Z, W only): 30 Paschos-Lalakulich with the GT
+#          C5A(0) = sqrt(2/3) h_D = 1.271 (default), 31 fixed C5A(0) (key C5A_0, 1.2);
+#          MA_D: axial mass [GeV] (default 1.05)
+#   DLS    RESONANCE_LINESHAPE_2114: f_R as LS (default 0 none)
+#   DLAM   RESONANCE_LAMBDA_2114: cutoff [GeV] (default 1.121, main.tex)
+#   DWID   RESONANCE_WIDTH_2114: 0 constant width (default), 1 running
+#   DVSIGN RESONANCE_VSIGN_2114: sign of G1, G2 relative to h_D (default +1)
+#   hR_2114: pi N Delta coupling, NOT set below (default Tools::hD = 1.557)
+# N(1520), keys _102114 (all set to their defaults below):
+#   RVFF1520  20 G1, G2 from the PDG A1/2, A3/2 (keys A12_p, A32_p, A12_n, A32_n)
+#   RAFF1520  30 PL with GT C5A(0) = 2 h (W), 31 fixed (C5A_0)
+#   LS1520    3 Gaussian x dipole (default), LAM1520 0.8 GeV (arXiv:1612.05511)
+#   WID1520   1 running width (default), VSIGN1520 +1 (default)
+#   hR_102114: NOT set below (default from Gamma and BR(N pi) = 0.60, printed)
+# RESONANCE_CROSSING (CROSS) acts on all resonances.
 
 # anti-nu: vbar(nu) IN  v(e+) OUT        non-anti-nu: ubar(e-) out, u(nu) in, i.e. swap 0 and 2 in lepton current.
 
-TAGS: {VFF: 11, AFF: 21, PIFF: 10, PPFF: 11, lepton_in: 12,lepton_out: 11, nucleon_in: 2112, nucleon_out: 2212, pion: 111, res: 102212,
+TAGS: {VFF: 11, AFF: 21, PIFF: 10, PPFF: 11, lepton_in: 12,lepton_out: 11, nucleon_in: 2112, nucleon_out: 2212, pion: 111,
        gA: 1.2754, PPARG: 0,
        RVFF: 20, RAFF: 30, MAR: 1.05, fpi: 0.1302, LS: 0, CROSS: 1, LAM: 1.2, VSIGN: 1,
-       RVFF1440: 10, LAM1440: 1.2, VSIGN1440: 1}
+       RVFF1440: 10, LAM1440: 1.2, VSIGN1440: 1,
+       res: 102212, res2: 2214, res3: 102214,
+       DVFF: 10, DAFF: 30, DLS: 0, DLAM: 1.121, DWID: 0, DVSIGN: 1,
+       RVFF1520: 20, RAFF1520: 30, LS1520: 3, LAM1520: 0.8, WID1520: 1, VSIGN1520: 1}
 
 EVENTS: 10k
 
@@ -73,6 +99,15 @@ PARTICLE_DATA:
   111: {Massive: true}
   2212: {Massive: true}
   2112: {Massive: true}
+  # Delta(1232): pole values with a constant width (main.tex, complex-mass
+  # scheme); the Breit-Wigner alternative is Mass 1.232, Width 0.1177
+  1114: {Mass: 1.209, Width: 0.102}
+  2114: {Mass: 1.209, Width: 0.102}
+  2214: {Mass: 1.209, Width: 0.102}
+  2224: {Mass: 1.209, Width: 0.102}
+  # N(1520): PDG 2024 Breit-Wigner estimates (the A1/2, A3/2 defaults are too)
+  102114: {Mass: 1.515, Width: 0.110}
+  102214: {Mass: 1.515, Width: 0.110}
 
 ME_GENERATORS: [Internal]
 
@@ -110,7 +145,13 @@ PROCESSES:
         J2: {Type: VA_N_NPi, Indices: [3, 1, 4], 
               BOSON: 24, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), gA: $(gA), fpi: $(fpi),
               PION_NN_FF: $(PIFF), PIPOLE_FF: $(PPFF), PIPOLE_FF_ARG: $(PPARG),
-              RESONANCE: $(res),
+              RESONANCE: [$(res), $(res2), $(res3)],
+              RESONANCE_VECTOR_FF_2114: $(DVFF), RESONANCE_AXIAL_FF_2114: $(DAFF),
+              RESONANCE_LINESHAPE_2114: $(DLS), RESONANCE_LAMBDA_2114: $(DLAM),
+              RESONANCE_WIDTH_2114: $(DWID), RESONANCE_VSIGN_2114: $(DVSIGN),
+              RESONANCE_VECTOR_FF_102114: $(RVFF1520), RESONANCE_AXIAL_FF_102114: $(RAFF1520),
+              RESONANCE_LINESHAPE_102114: $(LS1520), RESONANCE_LAMBDA_102114: $(LAM1520),
+              RESONANCE_WIDTH_102114: $(WID1520), RESONANCE_VSIGN_102114: $(VSIGN1520),
               RESONANCE_VECTOR_FF_102112: $(RVFF), RESONANCE_AXIAL_FF: $(RAFF), MA_R: $(MAR),
               RESONANCE_LINESHAPE: $(LS), RESONANCE_CROSSING: $(CROSS),
               RESONANCE_LAMBDA_102112: $(LAM), RESONANCE_VSIGN_102112: $(VSIGN),
@@ -121,7 +162,13 @@ PROCESSES:
         J2: {Type: VA_N_NPi, Indices: [3, 1, 4],    # nucleon [out in], pion last
               BOSON: 22, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), gA: $(gA), fpi: $(fpi),
               PION_NN_FF: $(PIFF), PIPOLE_FF: $(PPFF), PIPOLE_FF_ARG: $(PPARG),
-              RESONANCE: $(res),
+              RESONANCE: [$(res), $(res2), $(res3)],
+              RESONANCE_VECTOR_FF_2114: $(DVFF), RESONANCE_AXIAL_FF_2114: $(DAFF),
+              RESONANCE_LINESHAPE_2114: $(DLS), RESONANCE_LAMBDA_2114: $(DLAM),
+              RESONANCE_WIDTH_2114: $(DWID), RESONANCE_VSIGN_2114: $(DVSIGN),
+              RESONANCE_VECTOR_FF_102114: $(RVFF1520), RESONANCE_AXIAL_FF_102114: $(RAFF1520),
+              RESONANCE_LINESHAPE_102114: $(LS1520), RESONANCE_LAMBDA_102114: $(LAM1520),
+              RESONANCE_WIDTH_102114: $(WID1520), RESONANCE_VSIGN_102114: $(VSIGN1520),
               RESONANCE_VECTOR_FF_102112: $(RVFF), RESONANCE_AXIAL_FF: $(RAFF), MA_R: $(MAR),
               RESONANCE_LINESHAPE: $(LS), RESONANCE_CROSSING: $(CROSS),
               RESONANCE_LAMBDA_102112: $(LAM), RESONANCE_VSIGN_102112: $(VSIGN),
@@ -132,7 +179,13 @@ PROCESSES:
         J2: {Type: VA_N_NPi, Indices: [3, 1, 4],
               BOSON: 23, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), gA: $(gA), fpi: $(fpi),
               PION_NN_FF: $(PIFF), PIPOLE_FF: $(PPFF), PIPOLE_FF_ARG: $(PPARG),
-              RESONANCE: $(res),
+              RESONANCE: [$(res), $(res2), $(res3)],
+              RESONANCE_VECTOR_FF_2114: $(DVFF), RESONANCE_AXIAL_FF_2114: $(DAFF),
+              RESONANCE_LINESHAPE_2114: $(DLS), RESONANCE_LAMBDA_2114: $(DLAM),
+              RESONANCE_WIDTH_2114: $(DWID), RESONANCE_VSIGN_2114: $(DVSIGN),
+              RESONANCE_VECTOR_FF_102114: $(RVFF1520), RESONANCE_AXIAL_FF_102114: $(RAFF1520),
+              RESONANCE_LINESHAPE_102114: $(LS1520), RESONANCE_LAMBDA_102114: $(LAM1520),
+              RESONANCE_WIDTH_102114: $(WID1520), RESONANCE_VSIGN_102114: $(VSIGN1520),
               RESONANCE_VECTOR_FF_102112: $(RVFF), RESONANCE_AXIAL_FF: $(RAFF), MA_R: $(MAR),
               RESONANCE_LINESHAPE: $(LS), RESONANCE_CROSSING: $(CROSS),
               RESONANCE_LAMBDA_102112: $(LAM), RESONANCE_VSIGN_102112: $(VSIGN),

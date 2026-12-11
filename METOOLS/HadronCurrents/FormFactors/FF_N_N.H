@@ -2,15 +2,11 @@
 #define METOOLS_Current_Library_FF_N_N_H
 
 #include "METOOLS/HadronCurrents/FormFactors/FormFactor_Base.H"
+#include "METOOLS/HadronCurrents/FormFactors/Isospin.H"
 
 namespace METOOLS {
-  // Boson x nucleon line, fixed from the legs and BOSON in FixMode().
-  enum class FF_N_N_vertex {
-    gamma_p = 1, gamma_n = 2,
-    Z_p     = 11, Z_n    = 12,
-    W_pn    = 21,
-    unknown = 999
-  };
+  // Boson x nucleon line FF_I12_I12_vertex (N -> N is I 1/2 -> 1/2), fixed
+  // from the legs and BOSON in FixMode(): see Isospin.H.
 
   //////////////////////////////////////////////////////////////////////////
   /// Nucleon form factors for VA_N_N, already combined for the boson:
@@ -67,8 +63,8 @@ namespace METOOLS {
   private:
     enum class FFtype { F1, F2, FA, FP };
     FFtype       m_fftype;
-    FF_N_N_vertex m_vertex;
-    double      m_mN, m_mpi, m_s2, m_T3, m_gA;
+    FF_I12_I12_vertex m_vertex;
+    double      m_mN, m_mpi, m_s2, m_gA;
 
     void FixMode(const GeneralModel & md);
 

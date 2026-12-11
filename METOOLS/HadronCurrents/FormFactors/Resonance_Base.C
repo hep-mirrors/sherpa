@@ -30,9 +30,9 @@ Partial_Width_Base(const Flavour & inflav,
     m_mmin += mass;
   }
   m_smin = sqr(m_mmin);
-  msg_Out()<<METHOD<<" for "<<m_inflav<<" -->";
-  for (size_t i=0;i<m_outflavs.size();i++) msg_Out()<<" "<<m_outflavs[i];
-  msg_Out()<<".\n";
+  msg_Tracking()<<METHOD<<" for "<<m_inflav<<" -->";
+  for (size_t i=0;i<m_outflavs.size();i++) msg_Tracking()<<" "<<m_outflavs[i];
+  msg_Tracking()<<".\n";
 }
 
 const double Partial_Width_Base::operator()(const double & s) {
@@ -88,6 +88,15 @@ void Total_Width_Base::PrintBRs() const {
        pwit!=m_channels.end();pwit++) {
     (*pwit)->Output();
   }
+}
+
+double Total_Width_Base::BR(const vector<Flavour> & outflavs) const {
+  // sum of the BRs of the channels into exactly outflavs (in that order)
+  double BR(0.);
+  for (set<Partial_Width_Base *>::const_iterator pwit=m_channels.begin();
+       pwit!=m_channels.end();pwit++)
+    if ((*pwit)->OutFlavs()==outflavs) BR += (*pwit)->BR();
+  return BR;
 }
 
 void Total_Width_Base::OutputLineshape(const double & mmin,const double &mmax,
