@@ -112,24 +112,25 @@ DEFINE_PARAM(phi1020,    "PION_FORM_FACTOR", "",               "phi(1020)",  1.0
 // rho and phi states have the P-wave running width (thresholds 4 m_pi^2 and
 // 4 m_K^2 of the channel's kaon), the omega states a constant one. The
 // rho(770) and omega(782) couplings are not parameters: F_K+(0) = 1 and
-// F_K0(0) = 0 fix them (FFVMD::ConstructKaonFormFactor).
+// F_K0(0) = 0 fix them with every line shape at s = 0, where the constant
+// omega widths leave BW(0) = 1/(1 - i Gamma/M) (FFVMD::ConstructKaonFormFactor).
 // Values: our fit to the K+K- and K_S K_L data up to 3 GeV, complex couplings,
 // rho(770), omega(782) and rho(1700) masses and widths PDG, the other states'
 // masses and widths fitted with Gaussian constraints to PDG for the
 // established states below 2 GeV and free for the three near 2.2 GeV.
 // sub = "" so that a run card overrides as KAON_FORM_FACTOR: {phi(1020): {...}}.
-DEFINE_PARAM(K_rho,       "KAON_FORM_FACTOR", "", "rho(770)",    0.77526,  0.1491,   1.0,      0.0,       ResonanceType::RunningWidth,     kf_rho_770);
-DEFINE_PARAM(K_rho1450,   "KAON_FORM_FACTOR", "", "rho(1450)",   1.47370,  0.43653,  0.144950, 2.037781,  ResonanceType::RunningWidth,     kf_rho_1450);
-DEFINE_PARAM(K_rho1700,   "KAON_FORM_FACTOR", "", "rho(1700)",   1.720,    0.250,    0.020458, 0.170227,  ResonanceType::RunningWidth,     kf_rho_1700);
-DEFINE_PARAM(K_rho2150,   "KAON_FORM_FACTOR", "", "rho(2150)",   2.18801,  0.09873,  0.016326, -1.121284, ResonanceType::RunningWidth,     kf_rho_2150);
-DEFINE_PARAM(K_omega,     "KAON_FORM_FACTOR", "", "omega(782)",  0.78266,  0.00868,  1.0,      0.0,       ResonanceType::FixedBreitWigner, kf_omega_782);
-DEFINE_PARAM(K_omega1420, "KAON_FORM_FACTOR", "", "omega(1420)", 1.47715,  0.65729,  0.757309, 2.084189,  ResonanceType::FixedBreitWigner, kf_omega_1420);
-DEFINE_PARAM(K_omega1650, "KAON_FORM_FACTOR", "", "omega(1650)", 1.78832,  0.31468,  0.540074, -0.877152, ResonanceType::FixedBreitWigner, kf_omega_1600);
-DEFINE_PARAM(K_omega2205, "KAON_FORM_FACTOR", "", "omega(2205)", 2.31706,  0.10447,  0.016647, 2.657238,  ResonanceType::FixedBreitWigner, kf_none);
-DEFINE_PARAM(K_phi,       "KAON_FORM_FACTOR", "", "phi(1020)",   1.019246, 0.004216, 0.974848, 0.0,       ResonanceType::RunningWidth,     kf_phi_1020);
-DEFINE_PARAM(K_phi1680,   "KAON_FORM_FACTOR", "", "phi(1680)",   1.64456,  0.24692,  0.247030, 1.703945,  ResonanceType::RunningWidth,     kf_phi_1680);
-DEFINE_PARAM(K_phi2170,   "KAON_FORM_FACTOR", "", "phi(2170)",   2.17230,  0.11137,  0.054711, -1.536987, ResonanceType::RunningWidth,     kf_none);
-static double s_K_eta_phi(1.019328);
+DEFINE_PARAM(K_rho,       "KAON_FORM_FACTOR", "", "rho(770)",    0.77526,  0.1491,   1.000000, 0.000000,  ResonanceType::RunningWidth,    kf_rho_770);
+DEFINE_PARAM(K_rho1450,   "KAON_FORM_FACTOR", "", "rho(1450)",   1.47190,  0.43810,  0.144468, 2.048389,  ResonanceType::RunningWidth,    kf_rho_1450);
+DEFINE_PARAM(K_rho1700,   "KAON_FORM_FACTOR", "", "rho(1700)",   1.72000,  0.25000,  0.020177, 0.230331,  ResonanceType::RunningWidth,    kf_rho_1700);
+DEFINE_PARAM(K_rho2150,   "KAON_FORM_FACTOR", "", "rho(2150)",   2.18781,  0.09835,  0.016249, -1.114574, ResonanceType::RunningWidth,    kf_rho_2150);
+DEFINE_PARAM(K_omega,     "KAON_FORM_FACTOR", "", "omega(782)",  0.78266,  0.00868,  1.000000, 0.000000,  ResonanceType::FixedBreitWigner, kf_omega_782);
+DEFINE_PARAM(K_omega1420, "KAON_FORM_FACTOR", "", "omega(1420)", 1.45239,  0.56575,  0.563650, 2.237869,  ResonanceType::FixedBreitWigner, kf_omega_1420);
+DEFINE_PARAM(K_omega1650, "KAON_FORM_FACTOR", "", "omega(1650)", 1.79333,  0.31590,  0.513817, -0.757925, ResonanceType::FixedBreitWigner, kf_omega_1600);
+DEFINE_PARAM(K_omega2205, "KAON_FORM_FACTOR", "", "omega(2205)", 2.31521,  0.10349,  0.016584, 2.612837,  ResonanceType::FixedBreitWigner, kf_none);
+DEFINE_PARAM(K_phi,       "KAON_FORM_FACTOR", "", "phi(1020)",   1.01924590, 0.00421650, 0.975636, 0.000000,  ResonanceType::RunningWidth,    kf_phi_1020);
+DEFINE_PARAM(K_phi1680,   "KAON_FORM_FACTOR", "", "phi(1680)",   1.65032,  0.25614,  0.278627, 1.842691,  ResonanceType::RunningWidth,    kf_phi_1680);
+DEFINE_PARAM(K_phi2170,   "KAON_FORM_FACTOR", "", "phi(2170)",   2.17175,  0.10977,  0.053584, -1.534150, ResonanceType::RunningWidth,    kf_none);
+static double s_K_eta_phi(1.019149);
 
 // ---------- Three-pion form factor ----------
 // sub="" (not the resonance name) - a non-empty sub requires a doubly-nested

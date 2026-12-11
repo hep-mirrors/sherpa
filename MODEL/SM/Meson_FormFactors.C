@@ -296,14 +296,36 @@ void FFVMD::ConstructKaonFormFactor(const bool neutral) {
   ResonanceParameters * omegas[] = { &KaonFF::Omega1420(), &KaonFF::Omega1650(),
                                      &KaonFF::Omega2205() };
   ResonanceParameters * phis[] = { &KaonFF::Phi1680(), &KaonFF::Phi2170() };
+  // The line shapes: rho and phi states P-wave, omega states a constant
+  // width, evaluated literally at s = 0 (unitatzero=false), where it leaves
+  // BW(0) = 1/(1 - i Gamma/M).
+  typedef std::pair<METOOLS::Propagator_Base *, Complex> Term;
+  std::vector<Term> rho_exc, omega_exc, phi_exc;
+  for (ResonanceParameters * r : rhos)
+    rho_exc.push_back(Term(new METOOLS::PWaveBreitWigner(r->Mass(), r->Width(), sth_pi),
+                           r->Weight()));
+  for (ResonanceParameters * r : omegas)
+    omega_exc.push_back(Term(new METOOLS::FixedBreitWigner(NULL, r->Mass(), r->Width(), false),
+                             r->Weight()));
+  for (ResonanceParameters * r : phis)
+    phi_exc.push_back(Term(new METOOLS::PWaveBreitWigner(r->Mass(), r->Width(), sth_K),
+                           r->Weight()));
+  METOOLS::Propagator_Base * bw_rho =
+    new METOOLS::PWaveBreitWigner(KaonFF::Rho().Mass(), KaonFF::Rho().Width(), sth_pi);
+  METOOLS::Propagator_Base * bw_omega =
+    new METOOLS::FixedBreitWigner(NULL, KaonFF::Omega().Mass(), KaonFF::Omega().Width(), false);
+  METOOLS::Propagator_Base * bw_phi =
+    new METOOLS::PWaveBreitWigner(KaonFF::Phi().Mass(), KaonFF::Phi().Width(), sth_K);
+  // F_K+(0) = 1 and F_K0(0) = 0 with every term at s = 0, coupling times line
+  // shape: the sums of the couplings alone would miss the omega BW(0) != 1.
   Complex S_rho(0.,0.), S_omega(0.,0.), S_phiexc(0.,0.);
-  for (ResonanceParameters * r : rhos)   S_rho    += r->Weight();
-  for (ResonanceParameters * r : omegas) S_omega  += r->Weight();
-  for (ResonanceParameters * r : phis)   S_phiexc += r->Weight();
-  const Complex c_phi(KaonFF::Phi().Weight());
-  const Complex S_phi(c_phi+S_phiexc), P_phi(eta*c_phi+S_phiexc);
-  const Complex c_omega(3.-S_phi-P_phi-S_omega);
-  const Complex c_rho(1.-S_rho-(S_phi-P_phi)/3.);
+  for (Term & t : rho_exc)   S_rho    += t.second*(*t.first)(0.);
+  for (Term & t : omega_exc) S_omega  += t.second*(*t.first)(0.);
+  for (Term & t : phi_exc)   S_phiexc += t.second*(*t.first)(0.);
+  const Complex c_phi(KaonFF::Phi().Weight()), phi0(c_phi*(*bw_phi)(0.));
+  const Complex S_phi(phi0+S_phiexc), P_phi(eta*phi0+S_phiexc);
+  const Complex c_omega((3.-S_phi-P_phi-S_omega)/(*bw_omega)(0.));
+  const Complex c_rho((1.-S_rho-(S_phi-P_phi)/3.)/(*bw_rho)(0.));
   static bool shown(false);
   if (!shown) {
     shown = true;
@@ -315,24 +337,12 @@ void FFVMD::ConstructKaonFormFactor(const bool neutral) {
   // isospin weights of the three families in F_K+ and F_K0
   const double w_rho(neutral ? -0.5 : 0.5), w_omega(1./6.), w_phi(1./3.);
   METOOLS::Summed_Propagator * kaon = new METOOLS::Summed_Propagator(false);
-  kaon->Add(new METOOLS::PWaveBreitWigner(KaonFF::Rho().Mass(),
-                                          KaonFF::Rho().Width(), sth_pi),
-            w_rho*c_rho);
-  for (ResonanceParameters * r : rhos)
-    kaon->Add(new METOOLS::PWaveBreitWigner(r->Mass(), r->Width(), sth_pi),
-              w_rho*r->Weight());
-  kaon->Add(new METOOLS::FixedBreitWigner(NULL, KaonFF::Omega().Mass(),
-                                          KaonFF::Omega().Width()),
-            w_omega*c_omega);
-  for (ResonanceParameters * r : omegas)
-    kaon->Add(new METOOLS::FixedBreitWigner(NULL, r->Mass(), r->Width()),
-              w_omega*r->Weight());
-  kaon->Add(new METOOLS::PWaveBreitWigner(KaonFF::Phi().Mass(),
-                                          KaonFF::Phi().Width(), sth_K),
-            w_phi*(neutral ? eta : 1.)*c_phi);
-  for (ResonanceParameters * r : phis)
-    kaon->Add(new METOOLS::PWaveBreitWigner(r->Mass(), r->Width(), sth_K),
-              w_phi*r->Weight());
+  kaon->Add(bw_rho, w_rho*c_rho);
+  for (Term & t : rho_exc)   kaon->Add(t.first, w_rho*t.second);
+  kaon->Add(bw_omega, w_omega*c_omega);
+  for (Term & t : omega_exc) kaon->Add(t.first, w_omega*t.second);
+  kaon->Add(bw_phi, w_phi*(neutral ? eta : 1.)*c_phi);
+  for (Term & t : phi_exc)   kaon->Add(t.first, w_phi*t.second);
   m_props.Add(kaon, Complex(1.,0.));
   if (neutral && std::abs(m_props(0.))>1.e-9)
     msg_Error()<<om::red<<"Warning in "<<METHOD<<": F_K0(0) = "<<m_props(0.)
