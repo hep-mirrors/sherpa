@@ -136,10 +136,18 @@ CS Shower options
 .. index:: SCALE_SCHEME
 .. index:: FORCED_IS_QUARK_SPLITTING
 .. index:: FORCED_SPLITTING_GLUON_SCALING
+.. index:: IS_PT2MIN
+.. index:: FS_PT2MIN
+.. index:: QED_IS_PT2MIN
+.. index:: QED_FS_PT2MIN
 
 By default, only QCD splitting functions are enabled in the CS shower.
-If you also want to allow for photon splittings, you can enable them
-by using :option:`SHOWER:EW_MODE: true`. Note, that if you have leptons
+If you also want to allow for photon emission from fermions/scalars
+and photon splittings, you can enable them
+by using :option:`SHOWER:EW_MODE: true` or :option:`SHOWER:EW_MODE: all`.
+If you only want to allow photon emissions and not photon splittings,
+use :option:`SHOWER:EW_MODE: photons`.
+Note, that if you have leptons
 in your matrix-element final state, they are by default treated by a
 soft photon resummation as explained in :ref:`QED Corrections`. To
 avoid double counting, this has to be disabled as explained in that
@@ -199,6 +207,29 @@ Likewise, by default the CS shower forces heavy quarks to be produced
 from gluon splittings below their mass threshold. This behaviour can 
 be steered using :option:`SHOWER:FORCED_IS_QUARK_SPLITTING`.
 Its precise kinematics are governed by :option:`SHOWER:FORCED_SPLITTING_GLUON_SCALING`.
+
+The infrared cutoffs of the shower are controlled with the four
+options :option:`SHOWER:IS_PT2MIN`, :option:`SHOWER:FS_PT2MIN`,
+:option:`SHOWER:QED_IS_PT2MIN` and :option:`SHOWER:QED_FS_PT2MIN`.
+The default initial-state QCD cutoff is 3 GeV$^2$ and the final-state
+QCD cutoff is 1 GeV$^2$. For QED emissions, the initial-state cutoff
+is $10^{-4}$ GeV$^2$ and the final-state cutoff is $10^{-6}$ GeV$^2$.
+
+The QED shower has a reduced-spectator scheme for photon emissions, in
+which charged particles are paired up with their
+opposite-sign-same-flavour partner with the minimum dipole mass.
+This option is on by default (:option:`SHOWER:QED_SPECTATOR_SCHEME: One`)
+but can be disabled with :option:`SHOWER:QED_SPECTATOR_SCHEME: All`, which
+will allow all dipoles (including negatively-weighted dipoles) to contribute.
+
+QED Parton Shower for Lepton-Lepton Collisions
+==============================================
+
+To use the QED parton shower to calculate ISR and/or FSR at $e^+e^-$ colliders,
+the electron structure function must be switched on (:option:`PDF_SET: PDFe`).
+
+For ISR, the setting :option:`SHOWER:PDF_MIN_X` must be set to `0.1` (default `0.01`)
+to obtain the correct soft radiation pattern 
 
 .. _MC@NLO options:
 

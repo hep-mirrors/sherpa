@@ -582,16 +582,15 @@ double COMIX::Single_Process::Partonic(const Vec4D_Vector &p,
         // apply mixed alpha scheme if process contains any QED splitting
         if (qed) {
           msg_Debugging() << "Mixed alphaQED scheme: correcting default alpha to alpha0 in "<<METHOD<<"\n";
-          if (p_nlomc) {
-            m_dxs *= p_nlomc->AlphaQED()/m_cpls.Get("Alpha_QED")->Default();
-            if (p_map) m_subs.MultME(p_nlomc->AlphaQED()/m_cpls.Get("Alpha_QED")->Default());
-            else p_bg->SubEvts().MultME(p_nlomc->AlphaQED()/m_cpls.Get("Alpha_QED")->Default());
-          }
-          else {
-            m_dxs *= MODEL::aqed->AqedThomson()/m_cpls.Get("Alpha_QED")->Default();
-            if (p_map) m_subs.MultME(MODEL::aqed->AqedThomson()/m_cpls.Get("Alpha_QED")->Default());
-            else p_bg->SubEvts().MultME(MODEL::aqed->AqedThomson()/m_cpls.Get("Alpha_QED")->Default());
-          }
+          const MODEL::Coupling_Map &cpls(p_map ? p_map->m_cpls : m_cpls);
+          const MODEL::Coupling_Data *aqedcpl(cpls.Get("Alpha_QED"));
+          if (aqedcpl==NULL)
+            THROW(fatal_error,"No Alpha_QED coupling found for '"+m_name+"'");
+          const double alpha0(p_nlomc ? p_nlomc->AlphaQED() : MODEL::aqed->AqedThomson());
+          const double fac(alpha0/aqedcpl->Default());
+          m_dxs *= fac;
+          if (p_map) m_subs.MultME(fac);
+          else p_bg->SubEvts().MultME(fac);
         }
       }
     }
