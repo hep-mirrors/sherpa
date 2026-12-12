@@ -84,6 +84,10 @@ operator()(const Process_Info &pi) const
     if (pi.m_fi.m_nlocpl[0]!=1. || pi.m_fi.m_nlocpl[1]!=0.) return NULL;
     if (pi.m_mincpl[1]!=2. || pi.m_maxcpl[1]!=2.) {
       Flavour_Vector fl=pi.ExtractFlavours();
+      for (size_t i(2);i<pi.m_maxcpl.size();++i)
+        if(pi.m_maxcpl[i]!=0) return NULL;
+      for (size_t i(2);i<pi.m_mincpl.size();++i)
+        if(pi.m_mincpl[i]!=0) return NULL;
       for (size_t i(0);i<fl.size();++i)
 	if (fl[i].Strong() && !fl[i].IsQuark()) return NULL;
       return new Singlet_QCD_Virtual(pi,fl);
