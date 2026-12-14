@@ -1108,10 +1108,14 @@ bool MCatNLO_Process::CalculateTotalXSec(const std::string &resultpath,
   if (m_qcd) {
     for (size_t i(0);i<p_rsprocqcd->Size();++i)
       (*p_rsprocqcd)[i]->Integrator()->SetUpEnhance(msg_LevelIsTracking());
+    for (size_t i(0);i<p_viprocqcd->Size();++i)
+      (*p_viprocqcd)[i]->Integrator()->SetUpEnhance(msg_LevelIsTracking());
   }
   if (m_ew) {
     for (size_t i(0);i<p_rsprocqed->Size();++i)
       (*p_rsprocqed)[i]->Integrator()->SetUpEnhance(msg_LevelIsTracking());
+    for (size_t i(0);i<p_viprocew->Size();++i)
+      (*p_viprocew)[i]->Integrator()->SetUpEnhance(msg_LevelIsTracking());
   }
   }
   return res;
