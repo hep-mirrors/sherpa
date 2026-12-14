@@ -226,14 +226,9 @@ int Single_Real_Correction::InitAmplitude(Amegic_Model * model,Topology* top,
           msg_Out()<<"types: "<<ststr<<std::endl;
         }
         for (size_t s(0);s<stypes.size();++s) {
-          // The shower emits no photons, so MC@NLO and MEPS@NLO drop the QED
-          // dipoles. An incoming photon splitting into a fermion pair is
-          // kept, as in Comix: its collinear region belongs to the resolved
-          // photon (photon PDF and pointlike KP term), and without the dipole
-          // the H-events would keep that collinear singularity.
-	  if ((m_pinfo.m_ckkw || m_pinfo.m_nlomode==nlo_mode::mcatnlo) &&
-              m_pinfo.m_special.find("EnforceQEDRealSubtraction")==std::string::npos &&
-	      stypes[s]==sbt::qed && !isISPhotonSplitting) continue;
+          // skip QED dipoles in MEPS runs except photon splittings
+          // since these are needed for photoproduction
+          if (m_pinfo.m_ckkw && stypes[s]==sbt::qed && !isISPhotonSplitting) continue;
           Single_DipoleTerm *pdummy
             = new Single_DipoleTerm(cinfo,i,j,k,stypes[s],p_int);
           msg_Debugging()<<stypes[s]<<"[("<<i<<","<<j<<");"<<k<<"]("
