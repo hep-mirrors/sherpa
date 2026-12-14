@@ -172,6 +172,13 @@ Polarization_Spinor_Basis Polarization_Spinor_Basis::FixedAxisBasis
   const double m = std::sqrt(std::max(M2,0.0));
   if (m < 1e-8) { THROW(fatal_error, "fixed spin axis needs a massive fermion") }
   const double length_spinaxis = std::sqrt(axis[0]*axis[0] + axis[1]*axis[1] + axis[2]*axis[2]);
+  /*std::cout << "FixedAxisBasis called with axis = ("
+          << axis[0] << ", "
+          << axis[1] << ", "
+          << axis[2] << ")"
+          << std::endl;
+
+std::cout << "length_spinaxis = " << length_spinaxis << std::endl;*/
   if (length_spinaxis == 0.) { THROW(fatal_error, "spin axis must not be zero") }
 
   //translate axis to Weylspinors, construct spinors in restframe

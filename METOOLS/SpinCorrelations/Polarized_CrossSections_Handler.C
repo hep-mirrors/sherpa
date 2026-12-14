@@ -263,6 +263,12 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
   }
   
   ATOOLS::Vec4D new_ref_mom(m_new_refmom);
+
+/*std::cerr << "new_ref_mom = ("
+          << new_ref_mom[0] << ", "
+          << new_ref_mom[1] << ", "
+          << new_ref_mom[2] << ", "
+          << new_ref_mom[3] << ")" << std::endl;*/
   bool require_trafo = false;
 
   if (!(m_spinbasis=="ComixDefault" && refsystem == "Lab")) {
@@ -360,6 +366,9 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         if (mom.PSpat() < 1e-12) new_ref_mom = ATOOLS::Vec4D(direction[0], -direction[1], -direction[2], -direction[3]);
         else new_ref_mom = ATOOLS::Vec4D(1., -ATOOLS::Vec3D(mom) / mom.PSpat());
       }
+      //else {
+        //ATOOLS::Vec3D& spin_axis = ATOOLS::Vec3D(new_ref_mom[1],new_ref_mom[2],new_ref_mom[3]);
+      //}
       if (new_ref_mom.Abs2() > 1e-8) {
         THROW(fatal_error, "new reference vector has to be light-like")
       }
@@ -381,13 +390,30 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         const double M2 =ATOOLS::sqr(fl.Mass()); //like in Comix
         const int ms = fl.MassSign();
 
+        /*ATOOLS::Vec3D spin_axis(new_ref_mom[1],new_ref_mom[2],new_ref_mom[3]);
+        std::cerr << "spin_axis = ("
+          << spin_axis[0] << ", "
+          << spin_axis[1] << ", "
+          << spin_axis[2] << ") "<< std::endl;*/
+
+        ATOOLS::Vec3D spin_axis;
+          spin_axis[0] = new_ref_mom[1];
+          spin_axis[1] = new_ref_mom[2];
+          spin_axis[2] = new_ref_mom[3];
+
+          //std::cerr << "spin_axis = ("
+          //<< spin_axis[0] << ", "
+          //<< spin_axis[1] << ", "
+          //<< spin_axis[2] << ")" << std::endl;
+     
+
         // building new spinors with reference momentum
          // mom liegt hier schon im Referenzsystem F
          // only need ref_mom for custom spinbasis
       
         METOOLS::Polarization_Spinor_Basis new_spinor_pair = m_helicitybasis
             ? METOOLS::Polarization_Spinor_Basis::HelicityBasis(mom, M2, ms, anti, out)
-            : METOOLS::Polarization_Spinor_Basis::FixedAxisBasis(mom, M2, anti, new_ref_mom);
+            : METOOLS::Polarization_Spinor_Basis::FixedAxisBasis(mom, M2, anti, spin_axis);
         
         if (beta != ATOOLS::Vec4D(0.0, 0.0, 0.0, 0.0)) {
           new_spinor_pair.BoostBack(beta);

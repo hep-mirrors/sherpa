@@ -51,7 +51,7 @@ namespace METOOLS
  
   public:
     Polarization_Spinor(const METOOLS::CSpinor<double>& s,const ATOOLS::Vec4D& p, double M2,int h, bool anti, bool out);
-    Polarization_Spinor(ATOOLS::Vec4D p, double M2, int h, ATOOLS::Vec4D ref_mom=ATOOLS::Vec4D(1.0,SQRT_05,SQRT_05,0.0), bool anti=false, bool out=false);
+    //Polarization_Spinor(ATOOLS::Vec4D p, double M2, int h, ATOOLS::Vec4D ref_mom=ATOOLS::Vec4D(1.0,SQRT_05,SQRT_05,0.0), bool anti=false, bool out=false);
     //void Test(ATOOLS::Vec4D p=ATOOLS::Vec4D(3.0399e+00, 1.7523e+00,-1.4883e-01, 3.1938e-01));
 
     int Hel() const {return m_hel; }
