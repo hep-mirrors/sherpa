@@ -34,7 +34,9 @@ namespace PHASIC {
     bool   m_photonsplittingonly;
     //! beam each incoming flavour slot was drawn from, set in Calculate()
     size_t m_beam[2];
-    double m_kpca[8], m_kpcb[8], m_cpldef, m_NC;
+    double m_kpca[8], m_kpcb[8], m_kpcta[8], m_kpctb[8];
+    double m_cpldef, m_NC;
+    double m_epsa, m_epsb, m_epsdefa, m_epsdefb;
     int    m_Vsubmode;
     ATOOLS::facscheme::code m_facscheme;
     bool   m_sa,m_sb;
@@ -42,7 +44,7 @@ namespace PHASIC {
 
     std::vector<size_t> m_plist;
 
-    std::vector<xp_coeff> m_xpa, m_xpb;
+    std::vector<xp_coeff> m_xpa, m_xpb, m_xpta, m_xptb;
 
     //! pointlike mode: charge factors over m_plist and the per-event
     //! charge-correlated Born built from the QCD Born
@@ -52,6 +54,9 @@ namespace PHASIC {
     void SetColourFactors();
     void SetMassive();
     void SetPhotonSplittingOnly(const bool on);
+
+    double g(const double &x, const double &muf2);
+    double k(const double &x, const double &muf2);
 
   public:
 
@@ -65,7 +70,13 @@ namespace PHASIC {
     void Calculate(const ATOOLS::Vec4D_Vector &mom,
                    const std::vector<std::vector<double > > &dsij,
                    const double &x0,const double &x1,
-                   const double &eta0,const double &eta1);
+                   const double &eta0,const double &eta1,
+                   const double &etar0,const double &etar1);
+
+    void CalculateEpsilon(const ATOOLS::Vec4D_Vector &mom,
+                          const std::vector<std::vector<double > > &dsij,
+                          const double &eta0,const double &eta1,
+                          const double &eps0,const double &eps1);;
 
     double Get(PDF::PDF_Base *pdfa, PDF::PDF_Base *pdfb,
                const double &x0,const double &x1,
@@ -87,6 +98,11 @@ namespace PHASIC {
 
     inline void SetIType(ATOOLS::cs_itype::type itype) { m_itype=itype; }
 
+    inline void SetEpsilonA(const double& eps) { m_epsdefa=eps; }
+    inline void SetEpsilonB(const double& eps) { m_epsdefb=eps; }
+    inline double EpsilonA() const { return m_epsdefa; }
+    inline double EpsilonB() const { return m_epsdefb; }
+
     //! Resolved-photon gamma->q qbar pointlike term for an NLO QCD process:
     //! an sbt::qed KP_Terms over the charged partons and photons, restricted
     //! to the a<-photon splitting. Returns NULL when not applicable (no photon
@@ -100,6 +116,22 @@ namespace PHASIC {
 
   //! The KP:FACTORISATION_SCHEME setting, single source for key and default
   ATOOLS::facscheme::code FactorisationScheme();
+
+  // structure of kp coefficients for beam a and b, kpca and kpcb
+  //
+  // KP = 1/f [
+  //            kpc[0] fq + kpc[1] fqx + kpc[2] fg + kpc[3] fgx 
+  //            + ( kpc[4] fq + kpc[5] fqx + kpc[6] fg + kpc[7] fgx )
+  //              * log(muF2/muF2ref)
+  //
+  //            + kpct[0] fq + kpct[1] intfq + kpct[2] fg + kpct[3] intfg
+  //            + ( kpct[4] fq + kpct[5] intfq + kpct[6] fg + kpct[7] intfg )
+  //              * log(muF2/muF2ref)
+  //          ]
+  //
+  // the first set of terms are needed for every PDF,
+  // the second set of terms is needed only for PDFs with an integrable 
+  // singularity at x = 1 ( x .. PDF momentum fraction )
 
 };// end of namespace PHASIC
 

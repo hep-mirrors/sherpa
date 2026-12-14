@@ -364,8 +364,15 @@ namespace EXTAMP {
 	if(i!=j) dsij[i][j] = p_corr_me->GetValue(PartonIndices()[i],PartonIndices()[j]);
     dsij[0][0] = p_corr_me->GetBorn2();
 
+    /*
+    void Calculate(const ATOOLS::Vec4D_Vector &mom,
+                   const std::vector<std::vector<double > > &dsij,
+                   const double &x0,const double &x1,
+                   const double &eta0,const double &eta1,
+                   const double &etar0,const double &etar1);
+    */
     /* Let KP_Terms class calculate */
-    p_kpterms->Calculate(p,dsij,m_x0,m_x1,m_eta0,m_eta1);
+    p_kpterms->Calculate(p,dsij,m_x0,m_x1,m_eta0,m_eta1,m_eta0,m_eta1);
 
     /* Set all relevant members of ME_Weight_Info */
     bool swap = ISRSwapped();

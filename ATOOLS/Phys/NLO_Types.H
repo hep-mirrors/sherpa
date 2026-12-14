@@ -138,7 +138,8 @@ namespace ATOOLS {
       Kb   = 1,
       KFS  = 2,
       t    = 4,
-      Kt   = 8
+      Kt   = 8,
+      Keps = 16
     };
   };// end of struct cs_kcontrib
 
@@ -196,7 +197,8 @@ namespace ATOOLS {
     enum code {
       MSbar    = 0,
       DIS      = 1,
-      DISgamma = 2
+      DISgamma = 2,
+      Delta    = 3
     };
   };// end of struct facscheme
 

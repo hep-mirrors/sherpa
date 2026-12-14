@@ -124,6 +124,7 @@ std::ostream &ATOOLS::operator<<(std::ostream &str,const cs_kcontrib::type &c)
   if (c&cs_kcontrib::KFS) out+="S";
   if (c&cs_kcontrib::t)   out+="G";
   if (c&cs_kcontrib::Kt)  out+="T";
+  if (c&cs_kcontrib::Keps)out+="E";
   return str<<out;
 }
 
@@ -136,6 +137,7 @@ std::istream &ATOOLS::operator>>(std::istream &str,cs_kcontrib::type &c)
   if (tag.find('S')!=std::string::npos) c|=cs_kcontrib::KFS;
   if (tag.find('G')!=std::string::npos) c|=cs_kcontrib::t;
   if (tag.find('T')!=std::string::npos) c|=cs_kcontrib::Kt;
+  if (tag.find('E')!=std::string::npos) c|=cs_kcontrib::Keps;
   return str;
 }
 
@@ -183,6 +185,7 @@ std::ostream &ATOOLS::operator<<(std::ostream &ostr,const facscheme::code &fs)
   if      (fs==facscheme::MSbar)    return ostr<<"MSbar";
   else if (fs==facscheme::DIS)      return ostr<<"DIS";
   else if (fs==facscheme::DISgamma) return ostr<<"DISgamma";
+  else if (fs==facscheme::Delta)    return ostr<<"Delta";
   return ostr<<"UNKNOWN";
 }
 
@@ -194,6 +197,7 @@ std::istream &ATOOLS::operator>>(std::istream &str,facscheme::code &fs)
   if      (tag=="MSbar"    || tag=="0") fs=facscheme::MSbar;
   else if (tag=="DISgamma" || tag=="2") fs=facscheme::DISgamma;
   else if (tag=="DIS"      || tag=="1") fs=facscheme::DIS;
+  else if (tag=="Delta"    || tag=="3") fs=facscheme::Delta;
   else THROW(fatal_error,"Unknown factorisation scheme '"+tag+"'.");
   return str;
 }
