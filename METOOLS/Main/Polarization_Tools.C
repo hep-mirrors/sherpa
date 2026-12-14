@@ -64,10 +64,19 @@ Polarization_Spinor_Basis::Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,doub
 {
     m_s.reserve(2);
     // Helicity -1
-    m_s.emplace_back(p, M2, +1, ref_mom, anti, out);
+    //m_s.emplace_back(p, M2, +1, ref_mom, anti, out);
     // Helicity +1
-    m_s.emplace_back(p, M2, -1, ref_mom, anti, out);
-    std::cout << "bin in polarisation_spinor_basis" << std::endl;
+    //m_s.emplace_back(p, M2, -1, ref_mom, anti, out);
+    //std::cout << "bin in polarisation_spinor_basis" << std::endl;
+    Polarization_Spinor_Basis basis =
+        FromComix(p, M2, 1, anti, out);
+
+    for (size_t i = 0; i < 2; ++i) {
+        m_s.emplace_back(
+            static_cast<const METOOLS::CSpinor<double>&>(basis[i]),
+            p, M2, basis[i].Hel(), anti, out
+        );
+    }
 
 }
 
@@ -80,6 +89,19 @@ Polarization_Spinor::Polarization_Spinor(const METOOLS::CSpinor<double>& s,
   // needed after FromComix
   static_cast<METOOLS::CSpinor<double>&>(*this) = s; //explizite typumwandlug durch static_cast
 }
+
+/*Polarization_Spinor::Polarization_Spinor(
+    ATOOLS::Vec4D p,
+    double M2,
+    int h,
+    ATOOLS::Vec4D ref_mom,
+    bool anti,
+    bool out
+)
+  : m_hel(h), m_p(p), m_M2(M2), m_anti(anti), m_out(out)
+{
+    static_cast<METOOLS::CSpinor<double>&>(*this) = s; //explizite typumwandlug durch static_cast
+}*/
 
  Polarization_Spinor_Basis
 Polarization_Spinor_Basis::FromComix(const ATOOLS::Vec4D& p, double M2,
