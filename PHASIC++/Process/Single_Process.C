@@ -163,7 +163,7 @@ double Single_Process::NfSchemeConversionTerms() const
   MODEL::Coupling_Data *qedcpl(m_cpls.Get("Alpha_QED"));
   double aqed(qedcpl->Default()*qedcpl->Factor());
   double res(0.);
-  double p(m_maxcpl[0]-m_pinfo.m_fi.m_nlocpl[0]);
+  double p(m_maxcpl[0]-m_pinfo.m_fi.m_nlocpl[0][0]);
   double facqcd(as/3./M_PI*MODEL::as->TR()), facqed(aqed/3/M_PI);
   msg_Debugging()<<"p="<<p<<", facqcd="<<facqcd<<", facqed="<<facqed<<std::endl;
   double muR2(ScaleSetter(1)->Scale(stp::ren));
@@ -596,10 +596,12 @@ Weights_Map Single_Process::Differential(const Vec4D_Vector& p,
 
     nominal = m_lastxs + NfSchemeConversionTerms() - m_lastbxs * m_csi.m_ct;
     m_lastb = m_lastbxs;
+    m_lastbvalue = m_lastbxsvalue;
     if (m_use_biweight) {
       double prefac {m_csi.m_pdfwgt * m_csi.m_flux};
       nominal *= prefac;
       m_lastb *= prefac;
+      m_lastbvalue *= prefac;
     }
 
     // update results
@@ -784,14 +786,18 @@ void Single_Process::ResetResultsForDifferential(Variations_Mode varmode)
   m_mewgtinfo.Reset();
   m_last.Clear();
   m_lastb.Clear();
+  m_lastbvalue.Clear();
   if (varmode != Variations_Mode::nominal_only) {
     m_last["Main"] = Weights {Variations_Type::qcd};
     m_lastb["Main"] = Weights {Variations_Type::qcd};
+    m_lastbvalue["Main"] = Weights {Variations_Type::qcd};
     m_last["All"] = Weights {Variations_Type::qcd};
     m_lastb["All"] = Weights {Variations_Type::qcd};
+    m_lastbvalue["All"] = Weights {Variations_Type::qcd};
   }
   m_last = 1.0;
   m_lastb = 0.0;
+  m_lastbvalue = 0.0;
 
   if (m_dads) {
     m_dadswgtmap.Clear();
@@ -861,6 +867,8 @@ void Single_Process::ReweightBVI(ClusterAmplitude_Vector& ampls)
     if (varweight == 0.0) {
       m_lastb["Main"].Variation(varindex) = 0.0;
       m_lastb["All"].Variation(varindex) = 0.0;
+      m_lastbvalue["Main"].Variation(varindex) = 0.0;
+      m_lastbvalue["All"].Variation(varindex) = 0.0;
       return m_last["All"].Variation(varindex) = 0.0;
     }
     double K {1.0};
@@ -874,6 +882,9 @@ void Single_Process::ReweightBVI(ClusterAmplitude_Vector& ampls)
       m_lastb["Main"].Variation(varindex) =
       m_lastb["All"].Variation(varindex) =
           (m_lastbxs != 0.0) ? res / m_lastb.BaseWeight() : 0.0;
+      m_lastbvalue["Main"].Variation(varindex) =
+      m_lastbvalue["All"].Variation(varindex) =
+          (m_lastbxsvalue != 0.0) ? res / m_lastbvalue.BaseWeight() : 0.0;
       return m_last["All"].Variation(varindex) = K * res / m_last.BaseWeight();
 
     } else {
@@ -930,6 +941,9 @@ void Single_Process::ReweightBVI(ClusterAmplitude_Vector& ampls)
       m_lastb["All"].Variation(varindex) =
       m_lastb["Main"].Variation(varindex) =
           (m_lastbxs != 0.0) ? resb / m_lastb.BaseWeight() : 0.0;
+      m_lastbvalue["All"].Variation(varindex) =
+      m_lastbvalue["Main"].Variation(varindex) =
+          (m_lastbxsvalue != 0.0) ? resb / m_lastbvalue.BaseWeight() : 0.0;
       return m_last["All"].Variation(varindex) = res / m_last.BaseWeight();
     }
   });

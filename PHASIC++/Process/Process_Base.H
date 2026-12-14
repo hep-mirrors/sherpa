@@ -86,7 +86,9 @@ namespace PHASIC {
     ATOOLS::ME_Weight_Info m_mewgtinfo;
 
     ATOOLS::Weights_Map m_last, m_lastb;
-    double m_lastxs;
+    // same as m_last_b but remains non-zero  if B is not needed in the final result
+    ATOOLS::Weights_Map m_lastbvalue;
+    double m_lastxs, m_lastbxsvalue;
     double m_symfac, m_issymfac;
     bool   m_lookup, m_use_biweight;
 
@@ -311,6 +313,8 @@ namespace PHASIC {
     inline double Last() const { return m_last.Nominal(); }
     inline double LastB() const { return m_lastb.Nominal(); }
     inline double LastXS() const { return m_lastxs; }
+    inline double LastBValue() { return m_lastbvalue.Nominal(); }
+    inline double LastBXSValue() { return m_lastbxsvalue; }
 
     inline void SetLastXS(const double &lastxs) { m_lastxs=lastxs; }
 
