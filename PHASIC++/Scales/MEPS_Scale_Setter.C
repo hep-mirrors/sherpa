@@ -164,7 +164,7 @@ MEPS_Scale_Setter::~MEPS_Scale_Setter()
 int MEPS_Scale_Setter::Select
 (const ClusterInfo_Vector &ccs,const Int_Vector &on,const int mode) const
 {
-  if (mode==1 || (m_cmode&4) || ((m_cmode&32) && m_nproc)) {
+  if (mode==1 || (m_cmode&4) || ((m_cmode&32) && (m_nproc || p_proc->MCMode()))) {
     int imax(-1);
     double max(0.0);
     for (size_t i(0);i<ccs.size();++i)
@@ -299,7 +299,7 @@ double MEPS_Scale_Setter::Calculate
 (const Vec4D_Vector &momenta,const size_t &mode)
 {
   m_p=momenta;
-  if (m_nproc || (m_cmode&8)) p_ci=NULL;
+  if (m_nproc || p_proc->MCMode() || (m_cmode&8)) p_ci=NULL;
   else p_ci=p_proc->Caller()->Integrator()->ColorIntegrator();
   for (size_t i(0);i<p_proc->Caller()->NIn();++i) m_p[i]=-m_p[i];
   while (m_ampls.size()) {
@@ -408,7 +408,7 @@ double MEPS_Scale_Setter::Calculate
     }
   }
   msg_Debugging()<<"}\n";
-  bool usemax((m_cmode&4) || ((m_cmode&32) && m_nproc));
+  bool usemax((m_cmode&4) || ((m_cmode&32) && (m_nproc || p_proc->MCMode())));
   double disc(sum*ran->Get());
   sum=0.0;
   for (size_t i(0);i<ampls.size();++i) {
@@ -463,7 +463,8 @@ void MEPS_Scale_Setter::Cluster
   // A real emission subtracted with QED dipoles must also be clustered
   // with their splittings, else it does not get the dipoles' scales in
   // their singular limits.
-  const int ccmode((m_nproc?16:0)|
+  // todo: check
+  const int ccmode(((m_nproc || p_proc->MCMode())?16:0)|
 		   ((frs && HasQEDDipole())?Cluster_Config::qed_clustering:0));
   bool strict(!((m_cmode&1) && !rpa->gen.NumberOfTrials()));
   DEBUG_FUNC("nmin = "<<m_nmin<<", strict = "<<strict<<", ord = "<<ord);

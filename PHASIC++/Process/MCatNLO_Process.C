@@ -76,6 +76,7 @@ void MCatNLO_Process::Init(const Process_Info &pi,
   Scoped_Settings s{ Settings::GetMainSettings()["MC@NLO"] };
   nlo_type::code bvicode = (nlo_type::code) s["PP_BVI_MODE"].Get<int>();
   if (!bvicode&nlo_type::born) THROW(not_implemented, "B required for MC@NLO");
+  m_bmode = s["B_MODE"].Get<bvi::mode>();
 
   // build process infos for every process needed, then initialise this process
   // we need: B, VI, DD, and RS for S, DA-DS, and H events, respectively
@@ -105,6 +106,18 @@ void MCatNLO_Process::Init(const Process_Info &pi,
   }
   if (!m_qcd && !m_ew) THROW(fatal_error, "No valid NLO orders found");
   if (p_read && m_ew) THROW(not_implemented, "HDF5 readin is only available for MC@NLO QCD");
+  if (p_read) {
+    msg_Debugging()<<"Enforcing combined MC@NLO BVI for HDF5 compatibility\n";
+    m_bmode=bvi::QCD;
+  }
+  else if (m_bmode==bvi::Default) {
+    if (m_qcd && m_ew)  m_bmode=bvi::Separate;
+    else if (m_qcd)     m_bmode=bvi::QCD;
+    else if (m_ew)      m_bmode=bvi::EW;
+  }
+  if ((m_bmode==bvi::QCD && !m_qcd) || (m_bmode==bvi::EW && !m_ew)) {
+    THROW(fatal_error, "B_MODE is not consistent with NLO order");
+  }
 
   if (m_ew) // MC@NLO (QCD+)EW
     cpi.m_fi.m_ps.push_back(Subprocess_Info(kf_ewjet,"",""));
@@ -135,7 +148,6 @@ void MCatNLO_Process::Init(const Process_Info &pi,
 
   // build process infos
   Process_Info bvipi(spi), sqcdpi(spi), sewpi(spi);
-  bvipi.m_fi.m_nlocpl={{0.,0.}};
   sqcdpi.m_fi.m_nlocpl={{1.,0.}};
   sqcdpi.m_maxcpl[0]+=1.;
   sqcdpi.m_mincpl[0]+=1.;
@@ -143,13 +155,24 @@ void MCatNLO_Process::Init(const Process_Info &pi,
   sewpi.m_maxcpl[1]+=1.;
   sewpi.m_mincpl[1]+=1.;
 
-  // QCD BVI can't be separated for HDF5 so we don't use p_viprocqcd
+  // p_bviproc may contain only B or QCD/EW BVI (not both!), depending on m_bmode
   if (bvipi.m_megenerator=="") bvipi.m_megenerator=defbvimegen;
-  if (p_read) {
+  if (m_bmode==bvi::Separate) {
+    bvipi.m_fi.m_nlocpl={{0.,0.}};
+    p_bviproc=InitProcess(bvipi,nlo_type::lo,false);
+  }
+  else if (m_bmode==bvi::QCD) {
     bvipi.m_fi.m_nlocpl={{1.,0.}};
+    bvipi.m_maxcpl[0]+=1.;
+    bvipi.m_mincpl[0]+=1.;
     p_bviproc=InitProcess(bvipi,bvicode,false);
   }
-  else p_bviproc=InitProcess(bvipi,nlo_type::lo,false);
+  else if (m_bmode==bvi::EW) {
+    bvipi.m_fi.m_nlocpl={{0.,1.}};
+    bvipi.m_maxcpl[1]+=1.;
+    bvipi.m_mincpl[1]+=1.;
+    p_bviproc=InitProcess(bvipi,bvicode,false);
+  }
 
   if (m_qcd) {
     // init R proc
@@ -158,7 +181,7 @@ void MCatNLO_Process::Init(const Process_Info &pi,
     if (rqcdpi.m_megenerator=="") rqcdpi.m_megenerator=defrmegen;
     p_rprocqcd=InitProcess(rqcdpi,nlo_type::lo,true);
 
-    if (!p_read) {
+    if (m_bmode!=bvi::QCD) {
       // init VI proc
       Process_Info viqcdpi(sqcdpi);
       if (viqcdpi.m_megenerator=="") viqcdpi.m_megenerator=defbvimegen;
@@ -196,10 +219,13 @@ void MCatNLO_Process::Init(const Process_Info &pi,
     if (rqedpi.m_megenerator=="") rqedpi.m_megenerator=defrmegen;
     p_rprocqed=InitProcess(rqedpi,nlo_type::lo|nlo_type::qed,true);
 
-    // init VI proc
-    Process_Info viewpi(sewpi);
-    if (viewpi.m_megenerator=="") viewpi.m_megenerator=defbvimegen;
-    p_viprocew=InitProcess(viewpi, bvicode&(nlo_type::loop|nlo_type::vsub)|nlo_type::qed, false);
+    if (m_bmode!=bvi::EW) {
+      // init VI proc
+      Process_Info viewpi(sewpi);
+      if (viewpi.m_megenerator=="") viewpi.m_megenerator=defbvimegen;
+      p_viprocew=InitProcess(viewpi, bvicode&(nlo_type::loop|nlo_type::vsub)|nlo_type::qed, false);
+      p_viprocew->FillProcessMap(p_apmap);
+    }
 
     // init DADS proc
     Process_Info ddqedpi(sewpi);
@@ -216,7 +242,6 @@ void MCatNLO_Process::Init(const Process_Info &pi,
     p_rsprocqed=InitProcess(rsqedpi,nlo_type::real|nlo_type::rsub|nlo_type::qed,1|2);
 
     p_rsprocqed->FillProcessMap(p_apmap);
-    p_viprocew->FillProcessMap(p_apmap);
     p_ddprocqed->FillProcessMap(p_apmap);
     p_rprocqed->FillProcessMap(p_apmap);
 
@@ -243,8 +268,10 @@ void MCatNLO_Process::Init(const Process_Info &pi,
   m_rsscale  = s["RS_SCALE"].Get<std::string>();
   if (m_fomode!=2) {
     p_bviproc->SetMCMode(1);
+    // MCMode flag used to distinguish p_bviproc from p_bproc
+    p_bviproc->FillProcessMap(p_apmap);
     if (m_qcd) {
-      if (p_read){
+      if (m_bmode==bvi::QCD){
         p_bviproc->SetSProc(p_ddprocqcd);
       }
       else {
@@ -255,8 +282,13 @@ void MCatNLO_Process::Init(const Process_Info &pi,
       p_rsprocqcd->SetMCMode(2);
     }
     if (m_ew) {
-      p_viprocew->SetSProc(p_ddprocqed);
-      p_viprocew->SetMCMode(1);
+      if (m_bmode==bvi::EW){
+        p_bviproc->SetSProc(p_ddprocqed);
+      }
+      else {
+        p_viprocew->SetSProc(p_ddprocqed);
+        p_viprocew->SetMCMode(1);
+      }
       p_ddprocqed->SetMCMode(2);
       p_rsprocqed->SetMCMode(2);
     }
@@ -279,7 +311,7 @@ void MCatNLO_Process::Init(const Process_Info &pi,
         msg_Debugging()<<"["<<i<<"]RS_QCD:  "<<(*p_rsprocqcd)[i]->Name()<<std::endl;
       THROW(fatal_error,"QCD R and RS have different size");
     }
-    if (p_bproc->Size()!=p_viprocqcd->Size()) {
+    if (m_bmode!=bvi::QCD && p_bproc->Size()!=p_viprocqcd->Size()) {
       for (size_t i(0);i<p_bproc->Size();++i)
         msg_Debugging()<<"["<<i<<"]B:   "<<(*p_bproc)[i]->Name()<<std::endl;
       for (size_t i(0);i<p_viprocqcd->Size();++i)
@@ -289,7 +321,7 @@ void MCatNLO_Process::Init(const Process_Info &pi,
     for (size_t i(0);i<p_rsprocqcd->Size();++i)
       if ((*p_rsprocqcd)[i]->Flavours()!=(*p_rprocqcd)[i]->Flavours())
         THROW(fatal_error,"Ordering differs in QCD R and RS");
-    if (!p_read) for (size_t i(0);i<p_viprocqcd->Size();++i)
+    if (m_bmode!=bvi::QCD) for (size_t i(0);i<p_viprocqcd->Size();++i)
       if ((*p_viprocqcd)[i]->Flavours()!=(*p_bproc)[i]->Flavours())
         THROW(fatal_error,"Ordering differs in B and VI_QCD");
   }
@@ -301,7 +333,7 @@ void MCatNLO_Process::Init(const Process_Info &pi,
         msg_Debugging()<<"["<<i<<"]RS_QED:  "<<(*p_rsprocqed)[i]->Name()<<std::endl;
       THROW(fatal_error,"QED R and RS have different size");
     }
-    if (p_bproc->Size()!=p_viprocew->Size()) {
+    if (m_bmode!=bvi::EW && p_bproc->Size()!=p_viprocew->Size()) {
       for (size_t i(0);i<p_bproc->Size();++i)
         msg_Debugging()<<"["<<i<<"]B:   "<<(*p_bproc)[i]->Name()<<std::endl;
       for (size_t i(0);i<p_viprocqcd->Size();++i)
@@ -311,7 +343,7 @@ void MCatNLO_Process::Init(const Process_Info &pi,
     for (size_t i(0);i<p_rsprocqed->Size();++i)
       if ((*p_rsprocqed)[i]->Flavours()!=(*p_rprocqed)[i]->Flavours())
         THROW(fatal_error,"Ordering differs in QED R and RS");
-    for (size_t i(0);i<p_viprocew->Size();++i)
+    if (m_bmode!=bvi::EW) for (size_t i(0);i<p_viprocew->Size();++i)
       if ((*p_viprocew)[i]->Flavours()!=(*p_bproc)[i]->Flavours())
         THROW(fatal_error,"Ordering differs in B and VI_EW");
   }
@@ -331,6 +363,7 @@ void MCatNLO_Process::RegisterDefaults() const
   s["FOMODE"].SetDefault(0);  // fixed order mode
   s["RS_SCALE"].SetDefault("");  // RS scale
   s["PP_BVI_MODE"].SetDefault(7);  // BVI mode
+  s["B_MODE"].SetDefault(bvi::Default); // process assignment of Born contribution
 }
 
 Process_Base* MCatNLO_Process::InitProcess
@@ -390,8 +423,6 @@ Process_Base *MCatNLO_Process::FindProcess
     if (type==nlo_type::lo) {
       for (size_t i(0);i<p_bproc->Size();++i)
 	      if ((*p_bproc)[i]==pit->second) return pit->second;
-      for (size_t i(0);i<p_bviproc->Size();++i)
-	      if ((*p_bviproc)[i]==pit->second) return pit->second;
       for (size_t i(0);i<p_rprocqcd->Size();++i)
 	      if ((*p_rprocqcd)[i]==pit->second) return pit->second;
     }
@@ -399,13 +430,23 @@ Process_Base *MCatNLO_Process::FindProcess
       for (size_t i(0);i<p_rprocqed->Size();++i)
 	      if ((*p_rprocqed)[i]==pit->second) return pit->second;
     }
+    if (type==nlo_type::born) {
+      for (size_t i(0);i<p_bviproc->Size();++i)
+        if ((*p_bviproc)[i]==pit->second) return pit->second;
+    }
     if (type&nlo_type::vsub) {
-      if (p_read) for (size_t i(0);i<p_bviproc->Size();++i)
-	      if ((*p_bviproc)[i]==pit->second) return pit->second;
-      if (!p_read) for (size_t i(0);i<p_viprocqcd->Size();++i)
-	      if ((*p_viprocqcd)[i]==pit->second) return pit->second;
-      for (size_t i(0);i<p_viprocew->Size();++i)
-	      if ((*p_viprocew)[i]==pit->second) return pit->second;
+      if (m_bmode!=bvi::Separate) {
+        for (size_t i(0);i<p_bviproc->Size();++i)
+	        if ((*p_bviproc)[i]==pit->second) return pit->second;
+      }
+      if (m_bmode!=bvi::QCD) {
+        for (size_t i(0);i<p_viprocqcd->Size();++i)
+	        if ((*p_viprocqcd)[i]==pit->second) return pit->second;
+      }
+      if (m_bmode!=bvi::EW) {
+        for (size_t i(0);i<p_viprocew->Size();++i)
+          if ((*p_viprocew)[i]==pit->second) return pit->second;
+      }
     }
     if (type&nlo_type::rsub) {
       for (size_t i(0);i<p_rsprocqcd->Size();++i)
@@ -485,9 +526,14 @@ Weights_Map MCatNLO_Process::LocalKFactor(Cluster_Amplitude& ampl)
   // evaluate BVI process
   msg_Debugging()<<ampl<<"\n";
   Process_Base *bviproc(FindProcess(&ampl,nlo_type::vsub,false));
-  if (bviproc==NULL) return 0.0;
+  Process_Base *bbproc(NULL);
+  if (m_bmode==bvi::Separate) bbproc = FindProcess(&ampl,nlo_type::born,false);
+  // in principle, Born and VI might have different allowed flavours, so one may exist without the other
+  if (bviproc==NULL && bbproc==NULL) return 0.0;
   bviproc->SetEventReader(NULL);
-  msg_Debugging()<<"Found '"<<bviproc->Name()<<"'\n";
+  bbproc->SetEventReader(NULL);
+  if (bviproc) msg_Debugging()<<"Found '"<<bviproc->Name()<<"'\n";
+  if (bbproc)  msg_Debugging()<<"Found '"<<bbproc->Name()<<"'\n";
   Process_Base *bproc(FindProcess(&ampl));
   Cluster_Amplitude *campl(ampl.Copy());
   p_bproc->Generator()->SetMassMode(0);
@@ -508,6 +554,7 @@ Weights_Map MCatNLO_Process::LocalKFactor(Cluster_Amplitude& ampl)
   }
   bviproc->BBarMC()->GenerateEmissionPoint(*campl);
   Weights_Map bvi = bviproc->Differential(*campl, Variations_Mode::all, bmode);
+  bvi += bbproc->Differential(*campl, Variations_Mode::all, bmode);
   campl->Delete();
 
   // eventually calculate local K factor
@@ -858,11 +905,15 @@ Weight_Info *MCatNLO_Process::OneEvent(const int wmode,
   if (p_read==NULL) {
     SB=p_bviproc->Integrator()->SelectionWeight(wmode);
     if (m_qcd) {
-      SQCD=p_viprocqcd->Integrator()->SelectionWeight(wmode);
+      if (m_bmode!=bvi::QCD) {
+        SQCD=p_viprocqcd->Integrator()->SelectionWeight(wmode);
+      }
       HQCD=p_rsprocqcd->Integrator()->SelectionWeight(wmode);
     }
     if (m_ew) {
-      SEW=p_viprocew->Integrator()->SelectionWeight(wmode);
+      if (m_bmode!=bvi::EW) {
+        SEW=p_viprocew->Integrator()->SelectionWeight(wmode);
+      }
       HQED=p_rsprocqed->Integrator()->SelectionWeight(wmode);
     }
   }
@@ -1020,7 +1071,7 @@ void MCatNLO_Process::InitPSHandler
   p_bproc->Integrator()->SetPSHandler
     (p_bviproc->Integrator()->PSHandler());
   if (m_qcd) {
-    p_viprocqcd->InitPSHandler(maxerror,eobs,efunc);
+    if (m_bmode!=bvi::QCD) p_viprocqcd->InitPSHandler(maxerror,eobs,efunc);
     p_ddprocqcd->InitPSHandler(maxerror,eobs,efunc);
     p_rsprocqcd->InitPSHandler(maxerror,eobs,efunc);
     p_rsprocqcd->Integrator()->SetEnhanceFactor
@@ -1029,7 +1080,7 @@ void MCatNLO_Process::InitPSHandler
       (p_rsprocqcd->Integrator()->PSHandler());
   }
   if (m_ew) {
-    p_viprocew->InitPSHandler(maxerror,eobs,efunc);
+    if (m_bmode!=bvi::EW) p_viprocew->InitPSHandler(maxerror,eobs,efunc);
     p_ddprocqed->InitPSHandler(maxerror,eobs,efunc);
     p_rsprocqed->InitPSHandler(maxerror,eobs,efunc);
     p_rsprocqed->Integrator()->SetEnhanceFactor
@@ -1069,7 +1120,7 @@ bool MCatNLO_Process::CalculateTotalXSec(const std::string &resultpath,
   bool res(p_bviproc->CalculateTotalXSec(resultpath,create));
   p_bviproc->SetEventReader(NULL);
   if (m_qcd) {
-    if (!p_read) {
+    if (m_bmode!=bvi::QCD) {
       p_viprocqcd->SetEventReader(p_read);
       res &= p_viprocqcd->CalculateTotalXSec(resultpath,create);
       p_viprocqcd->SetEventReader(NULL);
@@ -1083,9 +1134,11 @@ bool MCatNLO_Process::CalculateTotalXSec(const std::string &resultpath,
     p_rsprocqcd->SetEventReader(NULL);
   }
   if (m_ew) {
-    p_viprocew->SetEventReader(p_read);
-    res &= p_viprocew->CalculateTotalXSec(resultpath,create);
-    p_viprocew->SetEventReader(NULL);
+    if (m_bmode!=bvi::EW) {
+      p_viprocew->SetEventReader(p_read);
+      res &= p_viprocew->CalculateTotalXSec(resultpath,create);
+      p_viprocew->SetEventReader(NULL);
+    }
     psh=p_rsprocqed->Integrator()->PSHandler();
     if (!p_read && psh->AbsError()==0.0)
       psh->SetAbsError(psh->Error()*rpa->Picobarn()*
@@ -1142,13 +1195,13 @@ void MCatNLO_Process::FinalizeEventReader()
 void MCatNLO_Process::SetLookUp(const bool lookup)
 {
   m_lookup=lookup;
-    if (m_qcd) {
-    if (!p_read) p_viprocqcd->SetLookUp(lookup);
+  if (m_qcd) {
+    if (m_bmode!=bvi::QCD) p_viprocqcd->SetLookUp(lookup);
     p_ddprocqcd->SetLookUp(lookup);
     p_rsprocqcd->SetLookUp(lookup);
   }
   if (m_ew) {
-    p_viprocew->SetLookUp(lookup);
+    if (m_bmode!=bvi::EW) p_viprocew->SetLookUp(lookup);
     p_ddprocqed->SetLookUp(lookup);
     p_rsprocqed->SetLookUp(lookup);
   }
@@ -1159,13 +1212,13 @@ bool MCatNLO_Process::InitScale()
 {
   bool res(true);
   if (m_qcd) {
-    if (!p_read && !p_viprocqcd->InitScale()) res=false;
+    if (m_bmode!=bvi::QCD && !p_viprocqcd->InitScale()) res=false;
     if (!p_ddprocqcd->InitScale()) res=false;
     if (!p_rsprocqcd->InitScale()) res=false;
     if (!p_rprocqcd->InitScale()) res=false;
   }
   if (m_ew) {
-    if (!p_viprocew->InitScale()) res=false;
+    if (m_bmode!=bvi::EW && !p_viprocew->InitScale()) res=false;
     if (!p_ddprocqed->InitScale()) res=false;
     if (!p_rsprocqed->InitScale()) res=false;
     if (!p_rprocqed->InitScale()) res=false;
@@ -1178,7 +1231,7 @@ bool MCatNLO_Process::InitScale()
 void MCatNLO_Process::SetScale(const Scale_Setter_Arguments &scale)
 {
   if (m_qcd) {
-    if (!p_read) p_viprocqcd->SetScale(scale);
+    if (m_bmode!=bvi::QCD) p_viprocqcd->SetScale(scale);
     p_ddprocqcd->SetScale(scale);
     if (m_rsscale!="") {
       Scale_Setter_Arguments rsscale(scale);
@@ -1192,7 +1245,7 @@ void MCatNLO_Process::SetScale(const Scale_Setter_Arguments &scale)
     }
   }
   if (m_ew) {
-    p_viprocew->SetScale(scale);
+    if (m_bmode!=bvi::EW) p_viprocew->SetScale(scale);
     p_ddprocqed->SetScale(scale);
     if (m_rsscale!="") {
       Scale_Setter_Arguments rsscale(scale);
@@ -1212,13 +1265,13 @@ void MCatNLO_Process::SetScale(const Scale_Setter_Arguments &scale)
 void MCatNLO_Process::SetKFactor(const KFactor_Setter_Arguments &args)
 {
   if (m_qcd) {
-    if (!p_read) p_viprocqcd->SetKFactor(args);
+    if (m_bmode!=bvi::QCD) p_viprocqcd->SetKFactor(args);
     p_ddprocqcd->SetKFactor(args);
     p_rsprocqcd->SetKFactor(args);
     p_rprocqcd->SetKFactor(args);
   }
   if (m_ew) {
-    p_viprocew->SetKFactor(args);
+    if (m_bmode!=bvi::EW) p_viprocew->SetKFactor(args);
     p_ddprocqed->SetKFactor(args);
     p_rsprocqed->SetKFactor(args);
     p_rprocqed->SetKFactor(args);
@@ -1230,13 +1283,13 @@ void MCatNLO_Process::SetKFactor(const KFactor_Setter_Arguments &args)
 void MCatNLO_Process::InitializeTheReweighting(ATOOLS::Variations_Mode mode)
 {
   if (m_qcd) {
-    if (!p_read) p_viprocqcd->InitializeTheReweighting(mode);
+    if (m_bmode!=bvi::QCD) p_viprocqcd->InitializeTheReweighting(mode);
     p_ddprocqcd->InitializeTheReweighting(mode);
     p_rsprocqcd->InitializeTheReweighting(mode);
     p_rprocqcd->InitializeTheReweighting(mode);  
   }
   if (m_ew) {
-    p_viprocew->InitializeTheReweighting(mode);
+    if (m_bmode!=bvi::EW) p_viprocew->InitializeTheReweighting(mode);
     p_ddprocqed->InitializeTheReweighting(mode);
     p_rsprocqed->InitializeTheReweighting(mode);
     p_rprocqed->InitializeTheReweighting(mode);
@@ -1248,13 +1301,13 @@ void MCatNLO_Process::InitializeTheReweighting(ATOOLS::Variations_Mode mode)
 void MCatNLO_Process::SetFixedScale(const std::vector<double> &s)
 {
   if (m_qcd) {
-    if (!p_read) p_viprocqcd->SetFixedScale(s);
+    if (m_bmode!=bvi::QCD) p_viprocqcd->SetFixedScale(s);
     p_ddprocqcd->SetFixedScale(s);
     p_rsprocqcd->SetFixedScale(s);
     p_rprocqcd->SetFixedScale(s);
   }
   if (m_ew) {
-    p_viprocew->SetFixedScale(s);
+    if (m_bmode!=bvi::EW) p_viprocew->SetFixedScale(s);
     p_ddprocqed->SetFixedScale(s);
     p_rsprocqed->SetFixedScale(s);
     p_rprocqed->SetFixedScale(s);
@@ -1270,9 +1323,7 @@ bool MCatNLO_Process::IsGroup() const
 
 size_t MCatNLO_Process::Size() const
 {
-  if (p_read) return 2;
-  if (m_qcd&m_ew) return 5;
-  return 3;
+  return 2*m_qcd+2*m_ew+(m_bmode==bvi::Separate);
 }
 
 Process_Base *MCatNLO_Process::operator[](const size_t &i)
@@ -1280,11 +1331,11 @@ Process_Base *MCatNLO_Process::operator[](const size_t &i)
   if (i==0) return p_bviproc;
   if (m_qcd) {
     if (i==1) return p_rsprocqcd;
-    if (i==2 && !p_read) return p_viprocqcd;
+    if (i==2 && m_bmode!=bvi::QCD) return p_viprocqcd;
   }
   if (m_ew) {
-    if (i==1+2*m_qcd) return p_rsprocqed;
-    if (i==2+2*m_qcd) return p_viprocew;
+    if (i==1+m_qcd*(2-(m_bmode==bvi::QCD))) return p_rsprocqed;
+    if (i==2+m_qcd*(2-(m_bmode==bvi::QCD)) && m_bmode!=bvi::EW) return p_viprocew;
   }
   THROW(fatal_error,"Invalid MCatNLO_Process index");
 }
@@ -1292,13 +1343,13 @@ Process_Base *MCatNLO_Process::operator[](const size_t &i)
 void MCatNLO_Process::SetSelector(const Selector_Key &key)
 {
   if (m_qcd) {
-    if (!p_read) p_viprocqcd->SetSelector(key);
+    if (m_bmode!=bvi::QCD) p_viprocqcd->SetSelector(key);
     p_ddprocqcd->SetSelector(key);
     p_rsprocqcd->SetSelector(key);
     p_rprocqcd->SetSelector(key);
   }
   if (m_ew) {
-    p_viprocew->SetSelector(key);
+    if (m_bmode!=bvi::EW) p_viprocew->SetSelector(key);
     p_ddprocqed->SetSelector(key);
     p_rsprocqed->SetSelector(key);
     p_rprocqed->SetSelector(key);
@@ -1311,13 +1362,13 @@ void MCatNLO_Process::SetShower(PDF::Shower_Base *const ps)
 {
   p_shower=ps;
   if (m_qcd) {
-    if (!p_read) p_viprocqcd->SetShower(ps);
+    if (m_bmode!=bvi::QCD) p_viprocqcd->SetShower(ps);
     p_ddprocqcd->SetShower(ps);
     p_rsprocqcd->SetShower(ps);
     p_rprocqcd->SetShower(ps);
   }
   if (m_ew) {
-    p_viprocew->SetShower(ps);
+    if (m_bmode!=bvi::EW) p_viprocew->SetShower(ps);
     p_ddprocqed->SetShower(ps);
     p_rsprocqed->SetShower(ps);
     p_rprocqed->SetShower(ps);
@@ -1330,17 +1381,58 @@ void MCatNLO_Process::SetNLOMC(PDF::NLOMC_Base *const mc)
 {
   p_nlomc=mc;
   if (m_qcd) {
-    if (!p_read) p_viprocqcd->SetNLOMC(mc);
+    if (m_bmode!=bvi::QCD) p_viprocqcd->SetNLOMC(mc);
     p_ddprocqcd->SetNLOMC(mc);
     p_rsprocqcd->SetNLOMC(mc);
     p_rprocqcd->SetNLOMC(mc);
   }
   if (m_ew) {
-    p_viprocew->SetNLOMC(mc);
+    if (m_bmode!=bvi::EW) p_viprocew->SetNLOMC(mc);
     p_ddprocqed->SetNLOMC(mc);
     p_rsprocqed->SetNLOMC(mc);
     p_rprocqed->SetNLOMC(mc);
   }
   p_bviproc->SetNLOMC(mc);
   p_bproc->SetNLOMC(mc);
+}
+
+std::ostream & PHASIC::operator<<(std::ostream & s, const bvi::mode & bm)
+{
+  if (bm==bvi::mode::Default)       s<<"Default";
+  else if (bm==bvi::mode::Separate) s<<"Separate";
+  else if (bm==bvi::mode::QCD)      s<<"QCD BVI";
+  else if (bm==bvi::mode::EW)       s<<"EW BVI";
+  else                              s<<"Undefined";
+  return s;
+}
+
+std::istream & PHASIC::operator>>(std::istream &s, bvi::mode &bm)
+{
+  std::string tag;
+  getline(s,tag);
+  // default is combined BVI for single NLO correction, separate for two
+  bm=bvi::mode::Default;
+  if (tag.find("Default")!=std::string::npos)
+    bm=bvi::mode::Default;
+  if (tag.find("default")!=std::string::npos)
+    bm=bvi::mode::Default;
+  if (tag.find("Separate")!=std::string::npos)
+    bm=bvi::mode::Separate;
+  if (tag.find("separate")!=std::string::npos)
+    bm=bvi::mode::Separate;
+  if (tag.find("None")!=std::string::npos)
+    bm=bvi::mode::Separate;
+  if (tag.find("none")!=std::string::npos)
+    bm=bvi::mode::Separate;
+  if (tag.find("1")!=std::string::npos)
+    bm=bvi::mode::Separate;
+  if (tag.find("QCD")!=std::string::npos)
+    bm=bvi::mode::QCD;
+  if (tag.find("2")!=std::string::npos)
+    bm=bvi::mode::QCD;
+  if (tag.find("EW")!=std::string::npos)
+    bm=bvi::mode::EW;
+  if (tag.find("3")!=std::string::npos)
+    bm=bvi::mode::EW;
+  return s;
 }
