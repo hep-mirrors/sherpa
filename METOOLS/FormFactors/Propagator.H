@@ -120,6 +120,20 @@ namespace METOOLS {
     }
   };
 
+  // m^2/(m^2 - s - i sqrt(s) Gamma) for s > 0 and m^2/(m^2 - s) for s <= 0,
+  // the vector-meson propagators of arXiv:1711.00820 in the time-like and the
+  // space-like region.  The width term vanishes at s = 0, so the value there
+  // is 1 and the function is continuous across s = 0.
+  class SqrtSBreitWigner : public Propagator_Base {
+  public:
+    SqrtSBreitWigner(const double & M,const double & Gamma) :
+      Propagator_Base(NULL,resonance_type::running,M,Gamma) {}
+    const Complex operator()(const double & s)
+    { return m_M2/Complex(m_M2-s,-std::sqrt(std::max(s,0.))*m_Gamma); }
+    const Complex Normalised(const double & s)  { return (*this)(s); }
+    const double  Normalised2(const double & s) { return norm((*this)(s)); }
+  };
+
   // arXiv:hep-ph/0512180 Eq. (5): 1/(s/m^2 - 1 + i Gamma/m) = -m^2/(m^2-s-i
   // m Gamma). NOT normalised to 1 at s=0 (it evaluates to about -1 there for
   // a narrow resonance) and must be used RAW - do not wrap this in

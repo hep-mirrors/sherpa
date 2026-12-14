@@ -118,18 +118,19 @@ namespace METOOLS {
   };
 
   // The factorised VMD factor P(q^2) of a pseudoscalar's gamma* gamma*
-  // vertex, normalised to P(0) = 1.  Time-like q^2 > 0 sums the fixed-width
-  // poles.  Space-like q^2 <= 0 sums the same poles without widths, as the
-  // resonance chiral model of arXiv:1711.00820 and MESMER do: a space-like
-  // photon opens no decay channel, and a width there would make
-  // P(0^-) = 1 + O(Gamma/M) i, a jump against the exact P(0) = 1 that shifts
-  // small-|t| cross sections by percent.
+  // vertex, P(q^2) = sum_V w_V BW_V(q^2)/sum_V w_V, with the propagators of
+  // arXiv:1711.00820: width term i sqrt(q^2) Gamma for time-like q^2 > 0,
+  // none for space-like q^2 <= 0, where a photon opens no decay channel.
+  // The width term vanishes at q^2 = 0, so BW_V(0) = 1 and P(0) = 1 exactly,
+  // approached continuously from both sides.  A constant width i M Gamma
+  // would leave P(0^+) = 1 + O(Gamma/M) i against the exact P(0) = 1 of real
+  // photons, a jump that shifts the cross sections by percent.
   class VMDTransitionPoles {
   private:
-    METOOLS::Summed_Propagator m_timelike, m_spacelike;
+    METOOLS::Summed_Propagator m_poles;
   public:
     void Construct(const kf_code & ps);
-    bool Empty() { return m_timelike.GetAll().empty(); }
+    bool Empty() { return m_poles.GetAll().empty(); }
     Complex operator()(const double & q2);
   };
 
@@ -1034,19 +1035,17 @@ FFTFF::FFTFF(const Vertex_Key &key):
 
 // The poles of the factorised VMD factor P(q^2) of a pseudoscalar's
 // gamma* gamma* vertex, T(q1^2, q2^2) = P(q1^2) P(q2^2): Breit-Wigners summed
-// and normalised to P(0) = 1 (TWO_PHOTON_FORM_FACTOR), with their widths or,
-// for the space-like sum, without.  Shared by FFTFF and TransitionFormFactor
-// through VMDTransitionPoles, so the vertex and the virtuals cannot drift
-// apart.
-static void AddTransitionPoles(const kf_code & ps,METOOLS::Summed_Propagator & prop,
-                               const bool & withwidths) {
+// and normalised to P(0) = 1 (TWO_PHOTON_FORM_FACTOR).  Shared by FFTFF and
+// TransitionFormFactor through VMDTransitionPoles, so the vertex and the
+// virtuals cannot drift apart.
+static void AddTransitionPoles(const kf_code & ps,METOOLS::Summed_Propagator & prop) {
   msg_Debugging()<<METHOD<<": VMD poles for kf = "<<ps<<"\n";
   // Read all two‑photon parameters (they are all in the same sector)
   TwoPhotonFF::ReadAll();
 
   // Select the appropriate parameter set for this pseudoscalar
   ResonanceParameters *rho(nullptr), *omega(nullptr), *phi(nullptr);
-  // excited states (pi0, eta): amplitude 0 by default, so they change nothing unless set
+  // excited states (pi0, eta): only those with a nonzero amplitude enter
   std::vector<ResonanceParameters*> excited;
   switch (ps) {
   case kf_pi:
@@ -1074,24 +1073,22 @@ static void AddTransitionPoles(const kf_code & ps,METOOLS::Summed_Propagator & p
     return;
   }
 
-  // Normalisation enforced by Summed_Propagator
+  // Summed_Propagator divides by sum_V w_V, which is P(0) as BW_V(0) = 1
   std::vector<ResonanceParameters*> poles = { rho, omega, phi };
   for (ResonanceParameters * r : excited)
     if (std::abs(r->Weight())>0.) poles.push_back(r);
   for (ResonanceParameters * r : poles)
-    prop.Add(new METOOLS::FixedBreitWigner(NULL, r->Mass(),
-                                           withwidths ? r->Width() : 0.),
+    prop.Add(new METOOLS::SqrtSBreitWigner(r->Mass(), r->Width()),
              r->Weight());
 }
 
 void VMDTransitionPoles::Construct(const kf_code & ps) {
-  AddTransitionPoles(ps,m_timelike,true);
-  AddTransitionPoles(ps,m_spacelike,false);
+  AddTransitionPoles(ps,m_poles);
 }
 
 Complex VMDTransitionPoles::operator()(const double & q2) {
   if (Empty()) return Complex(1.,0.);
-  return q2>0. ? m_timelike(q2) : m_spacelike(q2);
+  return m_poles(q2);
 }
 
 void FFTFF::Construct(const kf_code & ps) {

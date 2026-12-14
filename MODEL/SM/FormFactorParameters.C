@@ -178,34 +178,35 @@ DEFINE_PARAM(v_phi1020_rhoE,   "THREE_PION_FORM_FACTOR", "", "phi(1020)-rho(1450
 DEFINE_PARAM(v_omega1631_rhoF, "THREE_PION_FORM_FACTOR", "", "omega(1631)-rho(1700)",1.6310,   0.2450,   0.032418, M_PI, ResonanceType::FixedBreitWigner, kf_omega_1600);
 
 // ---------- Two-photon transition ----------
-// pi0: rho, omega, phi masses and widths PDG, the omega and phi weights our own
-// tune to e+e- -> pi0 gamma data (doc/examples/Soft_QCD/LowEnergy/tune_pigamma)
+// pi0 and eta: fits to the e+e- -> pi0 gamma and eta gamma cross sections of
+// SND and CMD-2 between 0.6 and 2 GeV, with the propagators of
+// VMDTransitionPoles (Meson_FormFactors.C): the omega and phi weights, masses
+// and widths and the rho(1450), omega(1420), phi(1680) weights free, the rho
+// fixed to PDG; rho(1700) and omega(1650) are not used (weight 0).  Above about
+// 1.1 GeV (pi0) and 1.55 GeV (eta) the data leave the excited weights
+// ambiguous: other minima of nearly the same chi2 give cross sections that
+// differ by factors there.
+// pi0
 DEFINE_PARAM(T_pi0_rho,   "TWO_PHOTON_FORM_FACTOR", "pi0",        "rho(770)",   0.77526,  0.1474,  1.0,     0.0,     ResonanceType::FixedBreitWigner, kf_rho_770);
-DEFINE_PARAM(T_pi0_omega, "TWO_PHOTON_FORM_FACTOR", "pi0",        "omega(782)", 0.78266,  0.00868, 1.0109,  0.3972,  ResonanceType::FixedBreitWigner, kf_omega_782);
-DEFINE_PARAM(T_pi0_phi,   "TWO_PHOTON_FORM_FACTOR", "pi0",        "phi(1020)",  1.019461, 0.004249,0.0676, -2.9058, ResonanceType::FixedBreitWigner, kf_phi_1020);
-// excited states of the pi0 transition form factor, amplitude 0 by default (fitted to e+e- -> pi0 gamma above the phi)
-DEFINE_PARAM(T_pi0_rho1450,  "TWO_PHOTON_FORM_FACTOR", "pi0", "rho(1450)",   1.465, 0.400, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_rho_1450);
+DEFINE_PARAM(T_pi0_omega, "TWO_PHOTON_FORM_FACTOR", "pi0",        "omega(782)", 0.78245739, 0.00862403, 1.0206291, 0.19176414,  ResonanceType::FixedBreitWigner, kf_omega_782);
+DEFINE_PARAM(T_pi0_phi,   "TWO_PHOTON_FORM_FACTOR", "pi0",        "phi(1020)",  1.01900278, 0.00401069, 0.066399865, 2.7703289, ResonanceType::FixedBreitWigner, kf_phi_1020);
+DEFINE_PARAM(T_pi0_rho1450,  "TWO_PHOTON_FORM_FACTOR", "pi0", "rho(1450)",   1.46500000, 0.40000000, 0.5, -0.13276912, ResonanceType::FixedBreitWigner, kf_rho_1450);
 DEFINE_PARAM(T_pi0_rho1700,  "TWO_PHOTON_FORM_FACTOR", "pi0", "rho(1700)",   1.720, 0.250, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_rho_1700);
-DEFINE_PARAM(T_pi0_omega1420,"TWO_PHOTON_FORM_FACTOR", "pi0", "omega(1420)", 1.410, 0.290, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_omega_1420);
+DEFINE_PARAM(T_pi0_omega1420,"TWO_PHOTON_FORM_FACTOR", "pi0", "omega(1420)", 1.41000000, 0.29000000, 0.46510079, 2.8208107, ResonanceType::FixedBreitWigner, kf_omega_1420);
 DEFINE_PARAM(T_pi0_omega1650,"TWO_PHOTON_FORM_FACTOR", "pi0", "omega(1650)", 1.670, 0.315, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_omega_1600);
-DEFINE_PARAM(T_pi0_phi1680,  "TWO_PHOTON_FORM_FACTOR", "pi0", "phi(1680)",   1.680, 0.150, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_phi_1680);
-// eta: F(s,0) = F(0,0) sum_V w_V BW_V(s), sum_V w_V = 1. The omega and phi
-// weights are fixed by their pole residues, the PDG 2024 B(V -> e+e-) B(V -> eta
-// gamma): 12 pi B_ee B_etag / m_V^2 = (2 pi^2 alpha^3/3) (1 - m_eta^2/m_V^2)^3
-// (F(0,0) |w_V| m_V/Gamma_V)^2 gives |w_omega| = 0.0994, |w_phi| = 0.1883, with
-// the quark-model signs (rho, omega, phi) = (+, +, -) of arXiv:1711.00820, and
-// w_rho = 1.0889 from the normalisation (its narrow-width B(rho -> eta gamma) is
-// 13 % below PDG). Below: relative to rho.
+DEFINE_PARAM(T_pi0_phi1680,  "TWO_PHOTON_FORM_FACTOR", "pi0", "phi(1680)",   1.68000000, 0.15000000, 0.032726299, 2.0628079, ResonanceType::FixedBreitWigner, kf_phi_1680);
+// eta (the fit started from omega and phi weights fixed by their pole residues,
+// the PDG 2024 B(V -> e+e-) B(V -> eta gamma), with the quark-model signs
+// (rho, omega, phi) = (+, +, -) of arXiv:1711.00820)
 DEFINE_PARAM(T_eta_rho,   "TWO_PHOTON_FORM_FACTOR", "eta",        "rho(770)",   0.77526,  0.1474,  1.0,     0.0,     ResonanceType::FixedBreitWigner, kf_rho_770);
-DEFINE_PARAM(T_eta_omega, "TWO_PHOTON_FORM_FACTOR", "eta",        "omega(782)", 0.78266,  0.00868, 0.09130, 0.0,     ResonanceType::FixedBreitWigner, kf_omega_782);
-DEFINE_PARAM(T_eta_phi,   "TWO_PHOTON_FORM_FACTOR", "eta",        "phi(1020)",  1.019461, 0.004249,0.17294, M_PI,    ResonanceType::FixedBreitWigner, kf_phi_1020);
-// excited states of the eta transition form factor, amplitude 0 by default (fitted to e+e- -> eta gamma above the phi)
-DEFINE_PARAM(T_eta_rho1450,  "TWO_PHOTON_FORM_FACTOR", "eta", "rho(1450)",   1.465, 0.400, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_rho_1450);
+DEFINE_PARAM(T_eta_omega, "TWO_PHOTON_FORM_FACTOR", "eta",        "omega(782)", 0.78202573, 0.00948533, 0.10157318, 0.17639913,     ResonanceType::FixedBreitWigner, kf_omega_782);
+DEFINE_PARAM(T_eta_phi,   "TWO_PHOTON_FORM_FACTOR", "eta",        "phi(1020)",  1.01890691, 0.00413135, 0.17258195, -2.6107153,    ResonanceType::FixedBreitWigner, kf_phi_1020);
+DEFINE_PARAM(T_eta_rho1450,  "TWO_PHOTON_FORM_FACTOR", "eta", "rho(1450)",   1.46500000, 0.40000000, 0.24326396, 1.2972568, ResonanceType::FixedBreitWigner, kf_rho_1450);
 DEFINE_PARAM(T_eta_rho1700,  "TWO_PHOTON_FORM_FACTOR", "eta", "rho(1700)",   1.720, 0.250, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_rho_1700);
-DEFINE_PARAM(T_eta_omega1420,"TWO_PHOTON_FORM_FACTOR", "eta", "omega(1420)", 1.410, 0.290, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_omega_1420);
+DEFINE_PARAM(T_eta_omega1420,"TWO_PHOTON_FORM_FACTOR", "eta", "omega(1420)", 1.41000000, 0.29000000, 0.36805633, -1.8544679, ResonanceType::FixedBreitWigner, kf_omega_1420);
 DEFINE_PARAM(T_eta_omega1650,"TWO_PHOTON_FORM_FACTOR", "eta", "omega(1650)", 1.670, 0.315, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_omega_1600);
-DEFINE_PARAM(T_eta_phi1680,  "TWO_PHOTON_FORM_FACTOR", "eta", "phi(1680)",   1.680, 0.150, 0.0, 0.0, ResonanceType::FixedBreitWigner, kf_phi_1680);
-// eta'
+DEFINE_PARAM(T_eta_phi1680,  "TWO_PHOTON_FORM_FACTOR", "eta", "phi(1680)",   1.68000000, 0.15000000, 0.033044598, 3.1332608, ResonanceType::FixedBreitWigner, kf_phi_1680);
+// eta': not fitted, PDG masses and widths and equal weights
 DEFINE_PARAM(T_etap_rho,  "TWO_PHOTON_FORM_FACTOR", "eta'",       "rho(770)",   0.77526,  0.1474,  1.0,     0.0,     ResonanceType::FixedBreitWigner, kf_rho_770);
 DEFINE_PARAM(T_etap_omega,"TWO_PHOTON_FORM_FACTOR", "eta'",       "omega(782)", 0.78266,  0.00868, 1.0,     0.0,     ResonanceType::FixedBreitWigner, kf_omega_782);
 DEFINE_PARAM(T_etap_phi,  "TWO_PHOTON_FORM_FACTOR", "eta'",       "phi(1020)",  1.019461, 0.004249,1.0,     0.0,     ResonanceType::FixedBreitWigner, kf_phi_1020);
