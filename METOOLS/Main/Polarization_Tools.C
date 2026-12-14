@@ -21,8 +21,9 @@
 using namespace METOOLS;
 using namespace ATOOLS;
 using namespace std;
-typedef std::complex<double> C;
 
+namespace{ //Question: should this better be a member-function?
+typedef std::complex<double> C;
 //std::complex<double> RigidPhase(const std::complex<double> u[4], const ATOOLS::Vec4D& p){
 C RigidPhase(const C u[4], const ATOOLS::Vec4D& p){
   double umax = 0.;
@@ -32,102 +33,11 @@ C RigidPhase(const C u[4], const ATOOLS::Vec4D& p){
     size_t c = 0;
     while (c < 3 && std::abs(u[c]) < 1e-9*umax) ++c;   // Betraege sind drehinvariant: gleiche Komponente
     const double sigma = (c % 2 == 0) ? -1.0 : +1.0;
-    const double phi   = std::atan2(p[2], p[1]);
-    return std::polar(1.0, 0.5*sigma*phi - std::arg(u[c]));
-}
-/*namespace {
-  typedef std::complex<double> C;
-
-  // Phase, die die Basis starr unter Drehungen um z macht.
-  // Bedingung: arg u[c] = sigma_c * phi/2 + const, sigma = (-1,+1,-1,+1), phi = Azimut von p.
-  // determines complex phase which is multiplied with a dirac spinor
-  // determines a correction phase which compensates the random phase from comix in the azimut
-  C RigidPhase(const C u[4], const ATOOLS::Vec4D& p)
-  {
-    double umax = 0.;
-    // finds the largest entry of the spinor u
-    for (size_t a = 0; a < 4; ++a) umax = std::max(umax, std::abs(u[a]));
-    if (umax == 0.) return C(1., 0.);
-    size_t c = 0;
-    while (c < 3 && std::abs(u[c]) < 1e-9*umax) ++c;   // Betraege sind drehinvariant: gleiche Komponente
-    const double sigma = (c % 2 == 0) ? -1.0 : +1.0;
-    const double phi   = std::atan2(p[2], p[1]);
+    const double phi   = std::atan2(p[2], p[1]); // calculate the right phi value
+    // make my spinor independent of phi
     return std::polar(1.0, 0.5*sigma*phi - std::arg(u[c]));
   }
-
-  //typedef std::complex<double> C;
-  // not necessary if FillComponents is replaced
-  ATOOLS::Vec4D RotZ(const ATOOLS::Vec4D& v, double a) {
-    //std::cout << "rotz" << std::endl;
-    // rotates 4vector by angle a around z-axis
-    const double c = std::cos(a), s = std::sin(a);
-    return ATOOLS::Vec4D(v[0], c*v[1]-s*v[2], s*v[1]+c*v[2], v[3]);
-  }
-
-  // Helizitäts-Referenzvektor wie in Code: k = (1, -n)
-  ATOOLS::Vec4D HelRef(const ATOOLS::Vec4D& p) {
-    //std::cout << "helref" << std::endl;
-    const double ps = std::sqrt(p[1]*p[1]+p[2]*p[2]+p[3]*p[3]);
-    return ATOOLS::Vec4D(1., -p[1]/ps, -p[2]/ps, -p[3]/ps);
-  }
-  // turn Polarization_Spinor to CSpinor
-  METOOLS::CSpinor<double> Column(const Polarization_Spinor& s) {
-    //std::cout << "column" << std::endl;
-    METOOLS::CSpinor<double> c = s;       // Slicing ist gewollt
-    if (c.B() < 0) c = c.Bar();           // sicherheitshalber auf Spaltenform
-    return c;
-  }
-}*/
-// just for debugging and to find out if rigidphase is necessary
-/*namespace {
-  // type 0: ubar gamma5 v, type 1: ubar gamma^3 v; ubar = (u2*, u3*, u0*, u1*), Komponenten wie in C_Spinor.H
-  C Bilinear(int type, const METOOLS::CSpinor<double>& u, const METOOLS::CSpinor<double>& v)
-  {
-    const C a0 = std::conj(u[2]), a1 = std::conj(u[3]), a2 = std::conj(u[0]), a3 = std::conj(u[1]);
-    if (type == 0) return -a0*v[0] - a1*v[1] + a2*v[2] + a3*v[3];
-    return a0*v[2] - a1*v[3] - a2*v[0] + a3*v[1];
-  }
 }
-
-void METOOLS::Polarization_Spinor_Basis::SelfTestRotationInvariance
-(const ATOOLS::Vec4D& pin, double M2, int ms_t, int ms_tb)
-{
-  // Impuls auf die Massenschale legen, Antitop rueckwaerts (COM-Konfiguration)
-  const double E = std::sqrt(pin[1]*pin[1] + pin[2]*pin[2] + pin[3]*pin[3] + M2);
-  const ATOOLS::Vec4D p(E, pin[1], pin[2], pin[3]), q(E, -pin[1], -pin[2], -pin[3]);
-  const double thr = 1e-8 * 2.0 * E;
-  double worst[2] = {0., 0.};          // [0]: ohne Phase gegen Vorhersage, [1]: mit Phase gegen +-1
-  double worst1 = 0.;
-
-  for (int rigid = 0; rigid < 2; ++rigid) {
-    std::cout << (rigid ? "== HelicityBasis (mit RigidPhase)" : "== FromComix (ohne Phase)") << std::endl;
-    for (double a : {0.3, 1.7, -2.4}) {
-      const ATOOLS::Vec4D pr = RotZ(p, a), qr = RotZ(q, a);
-      const Polarization_Spinor_Basis
-        t0 = rigid ? HelicityBasis(p,  M2, ms_t,  false, true) : FromComix(p,  M2, ms_t,  false, true),
-        t1 = rigid ? HelicityBasis(pr, M2, ms_t,  false, true) : FromComix(pr, M2, ms_t,  false, true),
-        b0 = rigid ? HelicityBasis(q,  M2, ms_tb, true,  true) : FromComix(q,  M2, ms_tb, true,  true),
-        b1 = rigid ? HelicityBasis(qr, M2, ms_tb, true,  true) : FromComix(qr, M2, ms_tb, true,  true);
-      for (int type = 0; type < 2; ++type) for (size_t i = 0; i < 2; ++i) for (size_t j = 0; j < 2; ++j) {
-        const C m0 = Bilinear(type, t0[i], b0[j]), m1 = Bilinear(type, t1[i], b1[j]);
-        if (std::abs(m0) < thr) continue;                              // dieser Eintrag ist null
-        const int h = i ? -1 : +1, hp = j ? -1 : +1;                   // Position 0: h=+1, Position 1: h=-1
-        const C ratio = m1 / m0;
-        if (!rigid) worst1 = std::max(worst1, std::abs(ratio - C(1., 0.)));   
-        const C pred  = rigid ? C(1., 0.) : std::polar(1., -0.5*(h + hp)*a);
-        const double dev = rigid ? std::min(std::abs(ratio - pred), std::abs(ratio + pred))   // Zweigsprung: -1 erlaubt
-                                 : std::abs(ratio - pred);
-        worst[rigid] = std::max(worst[rigid], dev);
-        std::cout << "  " << (type ? "ubar g3 v" : "ubar g5 v") << " (h=" << h << ",h'=" << hp << ") alpha=" << a
-                  << "  ratio=" << ratio << "  erwartet=" << pred << std::endl;
-        std::cout << "ohne Phase, Abweichung von 1 (Starrheit): " << worst1 << std::endl;
-      }
-    }
-  }
-  std::cout << "max. Abweichung ohne Phase: " << worst[0] << "   mit Phase: " << worst[1] << std::endl;
-  if (worst[1] > 1e-9) { THROW(fatal_error, "HelicityBasis is not rigid under rotations about z") }
-}*/
-
 Polarization_Vector::Polarization_Vector(Vec4D p, bool anti,
                                          bool out) : std::vector<Vec4C>()
 {
@@ -150,19 +60,6 @@ Polarization_Vector::Polarization_Vector(Vec4D p, Vec4D ref_mom) : std::vector<V
   pop_back();
 }
 
-//only necessary for fixed spin axis
-void Polarization_Spinor::Init(Vec4D p, Vec4D ref_mom) 
-{
-    if (std::fabs(ref_mom.Abs2()) > 1e-8) {
-        THROW(fatal_error,
-              "new reference vector has to be light-like")
-    }
-    m_k = ref_mom;
-    m_kp = SpinorType(+1, m_k);
-    m_km = SpinorType(-1, m_k);
-
-}
-//only necessary for fixed spin axis
 Polarization_Spinor_Basis::Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,double M2,const ATOOLS::Vec4D& ref_mom,bool anti, bool out)
 {
     m_s.reserve(2);
@@ -174,74 +71,11 @@ Polarization_Spinor_Basis::Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,doub
 
 }
 
-/*Polarization_Spinor_Basis::Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,double M2,bool anti,bool out)
-  : Polarization_Spinor_Basis(p,M2,ATOOLS::Vec4D(1.0, 0.0, 1.0, 0.0),anti,out)
-{ std::cout << "bin hier" << std::endl;
-}*/
-
-/*void Polarization_Spinor::FillComponents()
-{  //is still necessary for calculating with a fixed spin axis -> is there a way to get rid of it?
-   // I am not quite sure if this is the right way for fixed axis
-
-   // -> maybe write a new methode that does the fixed spin axis
-   //std::cout << "bin in FillComponents" << std::endl;
-
-  const double m = std::sqrt(std::max(m_M2, 0.0));
-
-  const int r   = m_anti ? -1 : +1;    // u / v, wie ConstructJ (m_anti = physikalische Flavour)
-  const int b   = +1;                  // immer Spaltenspinor
-  const int hel = -m_hel;              // Referenzspinor: umgekehrte Helizitaet (Kleiss-Stirling)
-
-  METOOLS::CSpinor<double> ref(r, b, hel, m_k, 0, 0, 0, 0, 0.0, 1);   // masselos erzwingen
-
-  const double pk = m_p * m_k;
-  if (!(pk > 1e-12*std::abs(m_p[0])*std::abs(m_k[0]))){
-    THROW(fatal_error, "p and ref_mom are (anti)parallel or invalid: p.k <= 0")}
-  const double N = std::sqrt(2.0*pk);
-
-  // pslash in der Weyl-Darstellung (wie im Header C_Spinor.H)
-  const C pp(m_p[0]+m_p[3], 0.), pm(m_p[0]-m_p[3], 0.);
-  const C pt(m_p[1], m_p[2]),    ptc(m_p[1], -m_p[2]);
-  const C t[4] = { pm*ref[2] - ptc*ref[3],
-                  -pt*ref[2] + pp*ref[3],
-                   pp*ref[0] + ptc*ref[1],
-                   pt*ref[0] + pm*ref[1] };
-
-  // u: (pslash + m), v: (pslash - m). Bei MassSign<0 dreht Comix dieses Vorzeichen (siehe Construct).
-  const double sgn = (r > 0) ? +1.0 : -1.0;
-  C u[4];
-  for (size_t a = 0; a < 4; ++a) u[a] = (t[a] + sgn*m*ref[a]) / N;
-
-  const C ph = RigidPhase(u, m_p);//thats not correct
-  for (size_t a = 0; a < 4; ++a) m_u[a] = ph * u[a];
-
-  static_cast<METOOLS::CSpinor<double>&>(*this) =
-      METOOLS::CSpinor<double>(r, b, m_u[0], m_u[1], m_u[2], m_u[3]);
-
-  // H-Flag wie in FromComix / ConstructJ (first_branch == anti)
-  const bool first_branch = (r < 0);
-  this->SetH(m_hel > 0 ? (first_branch ? 1 : 0) : (first_branch ? 0 : 1));
-  this->SetOn();     // masselos: bis auf Rundungsrauschen eine Haelfte; die Lorentz-Calculators verzweigen auf On()
-}*/
-
-Polarization_Spinor::Polarization_Spinor(Vec4D p, double M2, int h, Vec4D ref_mom, bool anti, bool out)
-    : m_hel(h), m_p(p), m_ref(ref_mom), m_M2(M2), m_anti(anti), m_out(out)
-{
-    if (h != 1 && h != -1) {
-        THROW(fatal_error, "helicity must be +1 or -1")
-    }
-     std::cout << "bin in polarisation spinor 1" << std::endl;
-    // needed for new_spinor_pair in polarized crosssections handler
-    // only needed for spinbasis that is not helicity
-    Init(p, ref_mom);
-    FillComponents();
-}
-
 Polarization_Spinor::Polarization_Spinor(const METOOLS::CSpinor<double>& s,
                                          const ATOOLS::Vec4D& p, double M2,
                                          int h, bool anti, bool out)
   : m_hel(h), m_p(p), m_M2(M2), m_anti(anti), m_out(out)
-{  //std::cout << "bin in polarisation spinor 2" << std::endl;
+{ 
   // m_u liegt in der Basisklasse: Zuweisung kopiert Komponenten, r, b, On, H, Farben
   // needed after FromComix
   static_cast<METOOLS::CSpinor<double>&>(*this) = s; //explizite typumwandlug durch static_cast
@@ -403,7 +237,7 @@ Vec4C Polarization_Vector::VT(const SpinorType &a,const SpinorType &b)
   e[SpinorType::R1()]=a.U1()*b.U2()+a.U2()*b.U1();
   e[SpinorType::R2()]=Complex(0.0,1.0)*(a.U1()*b.U2()-a.U2()*b.U1());
   return e;
-} //Das transformiert den vector dann im Endeffekt?
+} 
 
 Vec4C Polarization_Vector::EM(const Vec4D &p)
 {

@@ -322,7 +322,7 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
       // which fills the vector of spinors with CSpinors like its done in Comix thus they should be the same 
       // as used in comix for the matrix element calculation
       if (spin == 0.5) {
-         std::cout << "befülle default spinors" << std::endl;
+        //std::cout << "befülle default spinors" << std::endl;
         //apply_decays = false; // sollte auch für vektorbosonen möglich sein, damit ich mir auch qutrit/qutrit anschauen könnte
         const int number = tmp_amps->CurrentParticle().Number();
         const ATOOLS::Flavour fl = tmp_amps->CurrentParticle().Flav(); 
@@ -381,17 +381,13 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         const double M2 =ATOOLS::sqr(fl.Mass()); //like in Comix
         const int ms = fl.MassSign();
 
-        static bool done = false;
-//if (!done && fl.Mass() > 1.0) { done = true;
-//  METOOLS::Polarization_Spinor_Basis::SelfTestRotationInvariance(mom, ATOOLS::sqr(fl.Mass()), fl.MassSign(), fl.MassSign());
-//}
         // building new spinors with reference momentum
          // mom liegt hier schon im Referenzsystem F
          // only need ref_mom for custom spinbasis
       
         METOOLS::Polarization_Spinor_Basis new_spinor_pair = m_helicitybasis
             ? METOOLS::Polarization_Spinor_Basis::HelicityBasis(mom, M2, ms, anti, out)
-            : METOOLS::Polarization_Spinor_Basis::FixedAxisBasis(mom, M2, anti, new_ref_mom);//here should be fixed axis
+            : METOOLS::Polarization_Spinor_Basis::FixedAxisBasis(mom, M2, anti, new_ref_mom);
         
         if (beta != ATOOLS::Vec4D(0.0, 0.0, 0.0, 0.0)) {
           new_spinor_pair.BoostBack(beta);
@@ -405,9 +401,8 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
           "default_spinors: no basis found for particle number");
         }
         // basis transformation
-        // std::cout << "vor trafo" << std::endl;
+    
         coeff_in = new_spinor_pair.BasisTrafo(it->second, m_pol_checks);
-        // std::cout << "nach trafo" << std::endl;
         const auto& old_basis = default_spinors.at(number);
           
         /*if (m_pol_checks) {

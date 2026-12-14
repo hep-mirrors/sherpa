@@ -41,27 +41,18 @@ namespace METOOLS
   };
 
   class Polarization_Spinor : public METOOLS::CSpinor<double> {
-    SpinorType m_kp;
-    SpinorType m_km;
-    ATOOLS::Vec4D m_k;
     int m_hel;
-    ATOOLS::Vec4D m_p, m_ref;
-    ATOOLS::Vec4D m_beta;
+    ATOOLS::Vec4D m_p;
     double m_M2;
     bool m_anti, m_out;
-
-    void Init(ATOOLS::Vec4D p, ATOOLS::Vec4D ref_mom); //default vector prüfen
-    void FillComponents();   // schreibt m_u[0..3] aus m_p, m_ref, m_M2, m_hel
-
-    SpinorType SP(const ATOOLS::Vec4D &p, int h) const;
+    //void Init(ATOOLS::Vec4D p, ATOOLS::Vec4D ref_mom); //default vector prüfen
+    //void FillComponents();   // schreibt m_u[0..3] aus m_p, m_ref, m_M2, m_hel
+    //SpinorType SP(const ATOOLS::Vec4D &p, int h) const;
  
   public:
-    Polarization_Spinor(const METOOLS::CSpinor<double>& s, int h);
     Polarization_Spinor(const METOOLS::CSpinor<double>& s,const ATOOLS::Vec4D& p, double M2,int h, bool anti, bool out);
-    
-    Polarization_Spinor(ATOOLS::Vec4D p, int h, ATOOLS::Vec4D ref_mom=ATOOLS::Vec4D(1.0,SQRT_05,SQRT_05,0.0), bool anti=false, bool out=false);
     Polarization_Spinor(ATOOLS::Vec4D p, double M2, int h, ATOOLS::Vec4D ref_mom=ATOOLS::Vec4D(1.0,SQRT_05,SQRT_05,0.0), bool anti=false, bool out=false);
-    void Test(ATOOLS::Vec4D p=ATOOLS::Vec4D(3.0399e+00, 1.7523e+00,-1.4883e-01, 3.1938e-01));
+    //void Test(ATOOLS::Vec4D p=ATOOLS::Vec4D(3.0399e+00, 1.7523e+00,-1.4883e-01, 3.1938e-01));
 
     int Hel() const {return m_hel; }
     void BoostBack(const ATOOLS::Vec4D& beta);
@@ -74,14 +65,14 @@ namespace METOOLS
     
   };
 
-  
+
   class Polarization_Spinor_Basis {
 
     std::vector<Polarization_Spinor> m_s;
     explicit Polarization_Spinor_Basis(std::vector<Polarization_Spinor> s) : m_s(std::move(s)) {}
-    std::complex<double> RigidPhase(const std::complex<double> u[4], const ATOOLS::Vec4D& p);
+    //std::complex<double> RigidPhase(const std::complex<double> u[4], const ATOOLS::Vec4D& p);
 
-public:
+   public:
     // Comix-Spinoren (Helizitätsbasis im Labor), Reihenfolge [h=-1, h=+1]
     static Polarization_Spinor_Basis FromComix(const ATOOLS::Vec4D& p, double M2,
                                              int masssign, bool anti, bool out);
@@ -89,10 +80,7 @@ public:
                                                int masssign, bool anti, bool out);
     static Polarization_Spinor_Basis FixedAxisBasis(const ATOOLS::Vec4D& p, double M2, bool anti, const ATOOLS::Vec3D& axis);
     void ApplyRigidityPhase(const ATOOLS::Vec4D& p_frame);
-    //static void SelfTestRotationInvariance(const ATOOLS::Vec4D& p, double M2, int ms_t, int ms_tb);
-    
-    // Konstruktor ohne expliziten Referenzimpuls
-    Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,double M2,bool anti = false,bool out = false);
+  
     // Konstruktor mit explizitem Referenzimpuls
     Polarization_Spinor_Basis(const ATOOLS::Vec4D& p,double M2,const ATOOLS::Vec4D& ref_mom,bool anti = false,bool out = false);
 
@@ -101,11 +89,7 @@ public:
     Polarization_Spinor& operator[](size_t i) { return m_s[i]; }
     const Polarization_Spinor& operator[](size_t i) const {return m_s[i]; }
     void BoostBack(const ATOOLS::Vec4D& beta);
-    // Selbsttest: Starrheit der Basis unter Drehung um die z-Achse
-    //static void SelfTestRigidity(const ATOOLS::Vec4D& p, double M2, bool anti);
 
-    // maybe I can put these together
-    //std::vector<std::vector<Complex>> BasisTrafoTensor(const Polarization_Spinor_Basis& old, bool chk) const;
     std::vector<std::vector<Complex>> BasisTrafo(const Polarization_Spinor_Basis& old_basis,bool pol_checks = false) const;
 
 };
