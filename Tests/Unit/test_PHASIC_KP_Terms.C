@@ -210,7 +210,7 @@ namespace {
       kp->SetAlpha(1., 1., alpha_if, 1.);
       const double x0 = 0.5 * (1. + eta0), x1 = 0.5 * (1. + eta1);
       const std::vector<std::vector<double>> dsij(1, std::vector<double>(1, 1.));
-      kp->Calculate(p, dsij, x0, x1, eta0, eta1);
+      kp->Calculate(p, dsij, x0, x1, eta0, eta1, eta0, eta1);
       // Get() is flavour-ordered: parton 0 comes from the photon
       const Flavour fl0 = proc.Flavours()[0], fl1 = proc.Flavours()[1];
       const double res = kp->Get(photon, proton, x0, x1, eta0, eta1,
