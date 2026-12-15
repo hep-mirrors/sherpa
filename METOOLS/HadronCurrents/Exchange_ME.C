@@ -1,6 +1,7 @@
 #include "METOOLS/HadronCurrents/Exchange_ME.H"
 #include "METOOLS/HadronCurrents/Tools.H"
 #include "MODEL/Main/Model_Base.H"
+#include "MODEL/Main/Running_AlphaQED.H"
 #include "ATOOLS/Phys/Flavour_Tags.H"
 #include "ATOOLS/Org/Exception.H"
 #include "ATOOLS/Org/Message.H"
@@ -167,6 +168,15 @@ void Exchange_ME::AddExchange(const Diagram & d)
   if (HasKey(e,"Coupling")) g = e["Coupling"].GetScalarWithOtherDefault<double>(g);
 
   Exchange x;
+  // Running_Alpha (photon only): e^2 = 4 pi alpha(q^2), Running_AlphaQED from alpha(0)
+  // W and Z keep their G_mu normalisation (G_F is measured at low q^2).
+  x.m_runalpha = HasKey(e,"Running_Alpha") &&
+                 e["Running_Alpha"].SetDefault(false).Get<bool>();
+  if (x.m_runalpha) {
+    if (contact || bos.Kfcode()!=kf_photon || HasKey(e,"Coupling"))
+      THROW(fatal_error,"Running_Alpha is being used incorrectly: for either a contact interaction, a non-photon exchange or is silently overwriting explicit coupling.");
+    g = 4.*M_PI;
+  }
   x.p_prop = contact ? NULL
            : new Gauge_Propagator(bos.Mass(),bos.Width(),bos);
   const Flavour exboson = contact ? Flavour(kf_none) : bos;
@@ -699,6 +709,7 @@ void Exchange_ME::Calculate(const Vec4D_Vector & moms, bool anti)
       return;
     }
     prop[k] = (*m_x[k].p_prop)(q2);
+    if (m_x[k].m_runalpha) prop[k] *= (*MODEL::aqed)(q2);
   }
 
   for (size_t k(0);k<m_x.size();++k) {

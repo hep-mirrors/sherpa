@@ -533,15 +533,15 @@ void Hadron_Init::OverrideProperties()
       for (const auto& propertyname : pdata[ptclname].GetKeys()) {
         auto s = pdata[ptclname][propertyname];
         if (propertyname == "Mass") {
-          it->second->m_mass = s.SetDefault(it->second->m_mass).Get<double>();
+          it->second->m_mass = s.GetScalarWithOtherDefault<double>(it->second->m_mass);
         } else if (propertyname == "Width") {
-          it->second->m_width = s.SetDefault(it->second->m_width).Get<double>();
+          it->second->m_width = s.GetScalarWithOtherDefault<double>(it->second->m_width);
         } else if (propertyname == "Active") {
-          it->second->m_on = s.SetDefault(it->second->m_on).Get<bool>();
+          it->second->m_on = s.GetScalarWithOtherDefault<bool>(it->second->m_on);
         } else if (propertyname == "Stable") {
-          it->second->m_stable = s.SetDefault(it->second->m_stable).Get<int>();
+          it->second->m_stable = s.GetScalarWithOtherDefault<int>(it->second->m_stable);
         } else if (propertyname == "Massive") {
-          it->second->m_massive = s.SetDefault(it->second->m_massive).Get<bool>();
+          it->second->m_massive = s.GetScalarWithOtherDefault<bool>(it->second->m_massive);
         }
       }
     }

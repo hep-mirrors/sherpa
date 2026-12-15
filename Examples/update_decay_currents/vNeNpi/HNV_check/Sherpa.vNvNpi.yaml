@@ -1,0 +1,110 @@
+# l N -> l' N' pi through the Delta(1232) alone: VA_N_NPi, Indices
+# [N_out, N_in, pion], with RESONANCE: [$(res)] = the Delta s-channel (ND) and
+# u-channel (CND) diagrams only; no nucleon Born terms, no N*. Every charge
+# state that the process allows is included (e.g. Delta++ for nu p -> mu- p pi+).
+# The first photon event prints a Ward check (the Delta alone is gauge invariant).
+#   res   2214 = Delta(1232) (any of 1114/2114/2214/2224 selects it); use
+#         [Born, $(res)] in RESONANCE below to add the nucleon diagrams.
+#
+# Nucleon options, still read by VA_N_NPi although only the Delta diagrams are
+# kept (all written out below):
+#   (the boson is taken from the Exchange Boson; no BOSON key in the current)
+#   VFF, AFF, gA, PIFF, PPFF, PPARG: Born-term form factors (see ../Sherpa.alloptionswritten.yaml);
+#          unused without Born, but required by the current.
+#   fpi    fpi: pion decay constant f_pi+ [GeV] (default Tools::fpi = 0.1302);
+#          the pi N Delta coupling is h_D/(f_pi m_R) with f_pi = fpi/sqrt(2)
+#
+# Lepton current (VA_F_F) options, NOT set below because their defaults depend
+# on the lepton and boson (Exchange_ME sets the SM values):
+#   v, a   vector and axial couplings, J1 ~ gamma^mu (v + a gamma5)
+#          (W: v = 1, a = -1; Z: v = T3 - 2Q s_W^2, a = -T3; photon: v = Q, a = 0)
+#
+# Delta(1232) options, keys _2114 (all set to their defaults below):
+#   DVFF   RESONANCE_VECTOR_FF_2114: 0 zero, 1 point, 10 dipole x G1, G2 (default,
+#          G1_0 = 3.07, G2_0 = 1.22, MV2 = 0.71, main.tex)
+#   DAFF   RESONANCE_AXIAL_FF_2114 (Z, W only): 30 Paschos-Lalakulich with the GT
+#          C5A(0) = sqrt(2/3) h_D = 1.271 (default), 
+#          31 fixed C5A(0) (key C5A_0, 1.2);
+#          MA_D: axial mass [GeV] (default 1.05)
+#   DLS    RESONANCE_LINESHAPE_2114: vertex f_R, 0 none (default), 1 dipole,
+#          2 Gaussian, 3 Gaussian x dipole
+#   DLAM   RESONANCE_LAMBDA_2114: cutoff of f_R [GeV] (default 1.121, main.tex)
+#   CROSS  RESONANCE_CROSSING: 1 fhat = f_R(s)+f_R(u)-f_R(s)f_R(u) on ND and CND
+#          (default), 0 f_R(s) on ND, f_R(u) on CND
+#   DWID   RESONANCE_WIDTH_2114: 0 constant width (default), 1 running (P wave)
+#   DVSIGN RESONANCE_VSIGN_2114: sign of G1, G2 relative to h_D (default +1)
+#   hR_2114: pi N Delta coupling, NOT set below (default Tools::hD = 1.557)
+
+# anti-nu: vbar(nu) IN  v(e+) OUT        non-anti-nu: ubar(e-) out, u(nu) in, i.e. swap 0 and 2 in lepton current.
+
+TAGS: {lepton_in: 14,lepton_out: 14, nucleon_in: 2212, nucleon_out: 2112, pion: 211}
+
+EVENTS: 50k
+
+BEAMS: [$(lepton_in), $(nucleon_in)]
+BEAM_ENERGIES: [2.2, 0.0] # sherpa will set any energy below rest mass to the rest mass.
+PDF_SET: [None, Intact]
+
+PARTICLE_DATA:
+  11: {Massive: true}
+  211: {Massive: true}
+  111: {Massive: true}
+  2212: {Massive: true}
+  2112: {Massive: true}
+  # Delta(1232): pole values with a constant width (main.tex, complex-mass
+  # scheme); the Breit-Wigner alternative is Mass 1.232, Width 0.1177
+  # 1114: {Mass: 1.209, Width: 0.102}
+  # 2114: {Mass: 1.209, Width: 0.102}
+  # 2214: {Mass: 1.209, Width: 0.102}
+  # 2224: {Mass: 1.209, Width: 0.102}
+
+ME_GENERATORS: [Internal]
+
+EW_SCHEME: GmumZsW
+SIN2THETAW: 0.231
+
+SELECTORS:
+# - [Q2, $(lepton_in), $(lepton_out), 0.001, 1e12] #[observable, flavor1, flavor2, min, max]
+# - [Mass, $(nucleon_out), $(pion), 1.077, 1.8]  # W = m(N pi) between threshold and 1.8 GeV, covers the Delta peak and tail
+# - [Mass, 2112, 211, 1.077, 10.]
+
+
+RESULT_DIRECTORY: Results_$(lepton_in)_$(nucleon_in)_to_$(lepton_out)_$(nucleon_out)_$(pion)_Delta
+
+PROCESSES:
+- $(lepton_in) $(nucleon_in) -> $(lepton_out) $(nucleon_out) $(pion):
+    Sort_Flavors: 0
+    Order: {QCD: 0, EW: 2}
+    Currents:
+      Exchange:
+      - Boson: 23
+        J1: {Type: VA_F_F, Indices: [2, 0]}
+        J2: {Type: VA_N_NPi, Indices: [3, 1, 4],
+              VECTOR_FF: 10, AXIAL_FF: 20, gA: 1.26, fpi: 0.1302,
+              PION_NN_FF: 1, PIPOLE_FF: 11, PIPOLE_FF_ARG: 1,
+              RESONANCE: [Born, 2214], RESONANCE_CROSSING: 1,
+              RESONANCE_VECTOR_FF_2114: 10, RESONANCE_AXIAL_FF_2114: 31, C5A_0: 0.867, MA_D: 0.985,
+              RESONANCE_LINESHAPE_2114: 0, RESONANCE_LAMBDA_2114: 1.121,
+              RESONANCE_WIDTH_2114: 1, RESONANCE_VSIGN_2114: +1, RESONANCE_BSIGN_2114: +1, hR_2114: 1.39}
+
+# settings for now for low energies
+
+SHOWER_GENERATOR: None
+SCALES: VAR{-Abs2(p[0]-p[2])}  # need if turning off shower
+
+FRAGMENTATION: None
+BEAM_REMNANTS: false
+MI_HANDLER: None
+HADRON_DECAYS:
+  Model: None
+YFS: {MODE: None}
+
+ANALYSIS: Rivet
+ANALYSIS_OUTPUT: Analysis_$(lepton_in)_$(nucleon_in)_to_$(lepton_out)_$(nucleon_out)_$(pion)_Delta
+
+RIVET:
+  --analyses: [MC_FSPARTICLES, my_MC_FSPARTICLES, MC_XS, MC_LEPTONNUCLEON]
+  --pwd: /Users/tvcr49@durham.ac.uk/code_analysis/MyRivetAnalyses
+  --ignore_beams: 1
+
+# for 3.6 and non-pole mass XS should be ~0.0148658 pb 

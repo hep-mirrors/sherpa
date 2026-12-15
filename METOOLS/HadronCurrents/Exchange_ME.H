@@ -78,11 +78,13 @@ namespace METOOLS {
       Current_Base * p_j2;
       double            m_g;      // overall coupling, both vertices
       double            m_M2;     // 0 => no q^mu q^nu term
+      bool              m_runalpha; // photon: m_g = 4 pi, times alpha(q^2) per point
       // This diagram's legs. Per exchange, NOT per matrix element: a photon
       // in J1 or J2 changes q. Photon legs included.
       std::vector<int>    m_i1, m_i2;
       std::vector<double> m_qsign;  // per J1 leg: -1 incoming, +1 outgoing
-      Exchange(): p_prop(NULL), p_j1(NULL), p_j2(NULL), m_g(0.), m_M2(0.) {}
+      Exchange(): p_prop(NULL), p_j1(NULL), p_j2(NULL), m_g(0.), m_M2(0.),
+                  m_runalpha(false) {}
     };
 
   private:

@@ -36,7 +36,7 @@
 
 # anti-nu: vbar(nu) IN  v(e+) OUT        non-anti-nu: ubar(e-) out, u(nu) in, i.e. swap 0 and 2 in lepton current.
 
-TAGS: {VFF: 11, AFF: 21, PIFF: 10, PPFF: 11, lepton_in: 12,lepton_out: 11, nucleon_in: 2112, nucleon_out: 2212, pion: 111,
+TAGS: {VFF: 11, AFF: 21, PIFF: 10, PPFF: 11, lepton_in: 12,lepton_out: 12, nucleon_in: 2212, nucleon_out: 2112, pion: 211,
        gA: 1.2754, PPARG: 0, fpi: 0.1302, CROSS: 1,
        DVFF: 10, DAFF: 30, DLS: 0, DLAM: 1.121, DWID: 0, DVSIGN: 1}
 
@@ -63,7 +63,7 @@ ME_GENERATORS: [Internal]
 
 SELECTORS:
 - [Q2, $(lepton_in), $(lepton_out), 0.001, 1e12] #[observable, flavor1, flavor2, min, max]
-- [Mass, $(nucleon_in), $(pion), 1.077, 1.8]  # W = m(N pi) between threshold and 1.8 GeV, covers the Delta peak and tail
+- [Mass, $(nucleon_out), $(pion), 1.077, 1.8]  # W = m(N pi) between threshold and 1.8 GeV, covers the Delta peak and tail
 
 RESULT_DIRECTORY: Results_$(lepton_in)_$(nucleon_in)_to_$(lepton_out)_$(nucleon_out)_$(pion)_Delta
 
@@ -73,15 +73,15 @@ PROCESSES:
     Order: {QCD: 0, EW: 2}
     Currents:
       Exchange:
-      - Boson: 24
-        J1: {Type: VA_F_F, Indices: [2, 0]}
-        J2: {Type: VA_N_NPi, Indices: [3, 1, 4],
-              BOSON: 24, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), gA: $(gA), fpi: $(fpi),
-              PION_NN_FF: $(PIFF), PIPOLE_FF: $(PPFF), PIPOLE_FF_ARG: $(PPARG),
-              RESONANCE: [2214, 2114, 2214, 2224], RESONANCE_CROSSING: $(CROSS),
-              RESONANCE_VECTOR_FF_2114: $(DVFF), RESONANCE_AXIAL_FF_2114: $(DAFF),
-              RESONANCE_LINESHAPE_2114: $(DLS), RESONANCE_LAMBDA_2114: $(DLAM),
-              RESONANCE_WIDTH_2114: $(DWID), RESONANCE_VSIGN_2114: $(DVSIGN)}
+      # - Boson: 24
+      #   J1: {Type: VA_F_F, Indices: [2, 0]}
+      #   J2: {Type: VA_N_NPi, Indices: [3, 1, 4],
+      #         BOSON: 24, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), gA: $(gA), fpi: $(fpi),
+      #         PION_NN_FF: $(PIFF), PIPOLE_FF: $(PPFF), PIPOLE_FF_ARG: $(PPARG),
+      #         RESONANCE: [2214, 2114, 2214, 2224], RESONANCE_CROSSING: $(CROSS),
+      #         RESONANCE_VECTOR_FF_2114: $(DVFF), RESONANCE_AXIAL_FF_2114: $(DAFF),
+      #         RESONANCE_LINESHAPE_2114: $(DLS), RESONANCE_LAMBDA_2114: $(DLAM),
+      #         RESONANCE_WIDTH_2114: $(DWID), RESONANCE_VSIGN_2114: $(DVSIGN)}
       # - Boson: 22
       #   J1: {Type: VA_F_F, Indices: [2, 0]}    # electron [out in]
       #   J2: {Type: VA_N_NPi, Indices: [3, 1, 4],    # nucleon [out in], pion last
@@ -91,15 +91,15 @@ PROCESSES:
       #         RESONANCE_VECTOR_FF_2114: $(DVFF), RESONANCE_AXIAL_FF_2114: $(DAFF),
       #         RESONANCE_LINESHAPE_2114: $(DLS), RESONANCE_LAMBDA_2114: $(DLAM),
       #         RESONANCE_WIDTH_2114: $(DWID), RESONANCE_VSIGN_2114: $(DVSIGN)}
-      # - Boson: 23
-      #   J1: {Type: VA_F_F, Indices: [2, 0]}
-      #   J2: {Type: VA_N_NPi, Indices: [3, 1, 4],
-      #         BOSON: 23, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), gA: $(gA), fpi: $(fpi),
-      #         PION_NN_FF: $(PIFF), PIPOLE_FF: $(PPFF), PIPOLE_FF_ARG: $(PPARG),
-      #         RESONANCE: [2214, 2114, 2214, 2224], RESONANCE_CROSSING: $(CROSS),
-      #         RESONANCE_VECTOR_FF_2114: $(DVFF), RESONANCE_AXIAL_FF_2114: $(DAFF),
-      #         RESONANCE_LINESHAPE_2114: $(DLS), RESONANCE_LAMBDA_2114: $(DLAM),
-      #         RESONANCE_WIDTH_2114: $(DWID), RESONANCE_VSIGN_2114: $(DVSIGN)}
+      - Boson: 23
+        J1: {Type: VA_F_F, Indices: [2, 0]}
+        J2: {Type: VA_N_NPi, Indices: [3, 1, 4],
+              BOSON: 23, VECTOR_FF: $(VFF), AXIAL_FF: $(AFF), gA: $(gA), fpi: $(fpi),
+              PION_NN_FF: $(PIFF), PIPOLE_FF: $(PPFF), PIPOLE_FF_ARG: $(PPARG),
+              RESONANCE: [2214, 2114, 2214, 2224], RESONANCE_CROSSING: $(CROSS),
+              RESONANCE_VECTOR_FF_2114: $(DVFF), RESONANCE_AXIAL_FF_2114: $(DAFF),
+              RESONANCE_LINESHAPE_2114: $(DLS), RESONANCE_LAMBDA_2114: $(DLAM),
+              RESONANCE_WIDTH_2114: $(DWID), RESONANCE_VSIGN_2114: $(DVSIGN)}
 
 # settings for now for low energies
 
@@ -120,3 +120,5 @@ RIVET:
   --analyses: [MC_FSPARTICLES, my_MC_FSPARTICLES, MC_XS, MC_LEPTONNUCLEON]
   --pwd: /Users/tvcr49@durham.ac.uk/code_analysis/MyRivetAnalyses
   --ignore_beams: 1
+
+# for 3.6 and non-pole mass XS should be ~0.0148658 pb 

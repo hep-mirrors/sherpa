@@ -12,6 +12,9 @@ using namespace METOOLS;
 using namespace ATOOLS; 
 using namespace std;
 
+// write the F1prime/F2prime tables (FF_N_Nprime_*.dat) at construction
+static const bool s_writeFFtables = false;
+
 FF_N_Nprime::FF_N_Nprime(const FF_Parameters & params) :
   FormFactor_Base(params), m_vertex(FF_I12_I12_vertex::unknown)
 {
@@ -38,7 +41,7 @@ FF_N_Nprime::FF_N_Nprime(const FF_Parameters & params) :
   msg_Tracking()<<"### FF_N_Nprime '"<<m_name<<"': model "<<m_ffmodel
                 <<", F(0) = "<<FF_Assigner(0.)<<", F(1 GeV^2) = "<<FF_Assigner(1.)<<"\n";
   
-  CreateF1F2Histogram();
+  if (s_writeFFtables) CreateF1F2Histogram();
 }
 
 int FF_N_Nprime::DefaultModel(const kf_code kf, const bool axial)

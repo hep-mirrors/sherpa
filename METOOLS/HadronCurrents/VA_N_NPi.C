@@ -290,6 +290,9 @@ void VA_N_NPi::SetResonance32(const GeneralModel & model,const Isospin_Multiplet
   R.vsign  = model("RESONANCE_VSIGN_"+tag,1.);
   if (R.vsign!=1. && R.vsign!=-1.)
     THROW(fatal_error,"Current "+m_name+": RESONANCE_VSIGN_"+tag+" must be +1 or -1.");
+  R.bsign  = model("RESONANCE_BSIGN_"+tag,1.);
+  if (R.bsign!=1. && R.bsign!=-1.)
+    THROW(fatal_error,"Current "+m_name+": RESONANCE_BSIGN_"+tag+" must be +1 or -1.");
   GeneralModel mR_(mX);
   mR_["hR"]   = R.h;
   const int vff(int(model("RESONANCE_VECTOR_FF_"+tag,FF_N_Delta::DefaultModel(R.kf,false))+0.5));
@@ -327,7 +330,7 @@ void VA_N_NPi::SetResonance32(const GeneralModel & model,const Isospin_Multiplet
                 <<", input "<<Flavour(R.kf).Width()*BRNPi(M)<<"), ND "<<(R.NP[0]!=NULL)
                 <<" (c = "<<R.cNP<<"), CND "<<(R.CNP[0]!=NULL)<<" (c = "<<R.cCNP
                 <<"), f_R type "<<R.lstype<<", Lambda = "<<R.lambda
-                <<", vsign = "<<R.vsign<<"\n";
+                <<", vsign = "<<R.vsign<<", bsign = "<<R.bsign<<"\n";
 }
 
 void VA_N_NPi::SetModelParameters(struct GeneralModel model)
@@ -341,9 +344,15 @@ void VA_N_NPi::SetModelParameters(struct GeneralModel model)
   const int QX(QN4+Qpi-QN2); // charge of the exchanged boson calculated from hadron current
   if (std::abs(QX)>1)
     THROW(fatal_error,"Current "+m_name+": no single boson connects these legs.");
-  m_boson = static_cast<kf_code>(std::abs(int(model("BOSON",QX!=0 ? 24. : 22.))));
+  // The boson is the Exchange block's Boson; kf_none (contact term, or built
+  // outside Exchange_ME) falls back to W if the legs are charged, else photon.
+  m_boson = ExchangedBoson().Kfcode();
+  if (m_boson==kf_none) m_boson = QX!=0 ? kf_Wplus : kf_photon;
+  if (model.count("BOSON") && std::abs(int(model["BOSON"]))!=int(m_boson))
+    THROW(fatal_error,"Current "+m_name+": BOSON is taken from the Exchange "
+          "Boson ("+ToString(m_boson)+"); remove BOSON from the current.");
   if (m_boson!=kf_photon && m_boson!=kf_Z && m_boson!=kf_Wplus)
-    THROW(fatal_error,"Current "+m_name+": BOSON must be 22, 23 or 24.");
+    THROW(fatal_error,"Current "+m_name+": Exchange Boson must be 22, 23 or 24.");
   if ((QX!=0)!=(m_boson==kf_Wplus))
     THROW(fatal_error,"Current "+m_name+": BOSON "+ToString(m_boson)+
           " does not match the charges of the legs.");
@@ -535,7 +544,7 @@ void VA_N_NPi::Calc(const ATOOLS::Vec4D_Vector& moms, bool anti)
     // (pslash + m_R), as the complex-mass scheme prescribes (O(Gamma/2m_R) ~ 4%).
     if (R.NP[0]) {
       const double  G(R.width ? (*R.lsNP)(s) : Flavour(R.kf).Width());
-      const Complex AD(R.cNP*R.piNP->FF_Assigner(s)*fs/Complex(s-mR2,R.mR*G));
+      const Complex AD(R.bsign*R.cNP*R.piNP->FF_Assigner(s)*fs/Complex(s-mR2,R.mR*G));
       Pole32 d;
       d.mRn = sg*R.mR;
       d.G1  = R.vsign*R.NP[0]->FF_Assigner(Q2);  d.G2 = R.vsign*R.NP[1]->FF_Assigner(Q2);
@@ -545,7 +554,7 @@ void VA_N_NPi::Calc(const ATOOLS::Vec4D_Vector& moms, bool anti)
     }
     if (R.CNP[0]) {
       const double  G(R.width ? (*R.lsCNP)(u) : Flavour(R.kf).Width());
-      const Complex AD(R.cCNP*R.piCNP->FF_Assigner(u)*fu/Complex(u-mR2,R.mR*G));
+      const Complex AD(R.bsign*R.cCNP*R.piCNP->FF_Assigner(u)*fu/Complex(u-mR2,R.mR*G));
       Pole32 d;
       d.mRn = sg*R.mR;
       d.G1  = R.vsign*R.CNP[0]->FF_Assigner(Q2);  d.G2 = R.vsign*R.CNP[1]->FF_Assigner(Q2);
@@ -680,8 +689,8 @@ void VA_N_NPi::Calc(const ATOOLS::Vec4D_Vector& moms, bool anti)
           + Bu*((m4*(m4+m2) - qq)*Y5 + m4*X5)
           + Cu*(m2*L5 + 2.*pcC*Y5 + W5);
         // 2. G1 g_a g_b
-        const Complex Du = -2.*im*(m2*mpi2 -(m2+mR)*p2p5);
-        const Complex Eu = -2.*im*(sqr(m2) - p2p5 + m2*mR);
+        const Complex Du = 2.*im*(m2*mpi2 -(m2+mR)*p2p5);
+        const Complex Eu = 2.*im*(sqr(m2) - p2p5 + m2*mR);
         Vec4C J2u =
             Du * ((p4*(p2-p5) - m2*m4)*L5 + (p4C*m2 + m4*(p5C - p2C))*Y5 - m4*W5 + p4C*X5)
           + Eu * (p4C*(2.*p2p5 - mpi2)*Y5 + (m2*p4C + m4*(pcC))*X5
@@ -706,7 +715,7 @@ void VA_N_NPi::Calc(const ATOOLS::Vec4D_Vector& moms, bool anti)
                       +m2*(sqr(m2) + mpi2 -2.*p2p5)*W + p2p5*(2.*p2p5 -sqr(m2) - mpi2)*L;
         // 7. FA g_a g_b
         const double F7u = -2.*(m2*mpi2 - p2p5*(m2+mR));
-        const double G7u = -2.*(-p2p5 + sqr(m2) + m2*mR);
+        const double G7u = 2.*(-p2p5 + sqr(m2) + m2*mR);
         Vec4C J7u = 2.*F7u*(-W -pcC*Y + m2*L)
               + G7u*(2.*pcC*X + 2.*(mpi2 - 2.*p2p5)*L + 2.*m2*W);
         // Total axial current, + pion pole (Z, W)

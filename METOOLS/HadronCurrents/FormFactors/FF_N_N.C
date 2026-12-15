@@ -13,6 +13,9 @@ using namespace METOOLS;
 using namespace ATOOLS; 
 using namespace std;
 
+// write the F1/F2, GE/GM, FA, FP tables to Results/ (FF_N_N_*.dat) at construction
+static const bool s_writeFFtables = false;
+
 FF_N_N::FF_N_N(const FF_Parameters & params) :
   FormFactor_Base(params), m_vertex(FF_I12_I12_vertex::unknown)
 {
@@ -37,8 +40,10 @@ FF_N_N::FF_N_N(const FF_Parameters & params) :
   msg_Tracking()<<"### FF_N_N '"<<m_name<<"': model "<<m_ffmodel
                 <<", F(0) = "<<FF_Assigner(0.)<<", F(1 GeV^2) = "<<FF_Assigner(1.)<<"\n";
   
-  CreateF1F2Histogram();
-  CreateAxialRatioHistogram();
+  if (s_writeFFtables) {
+    CreateF1F2Histogram();
+    CreateAxialRatioHistogram();
+  }
 }
 
 void FF_N_N::FixMode(const GeneralModel & md)

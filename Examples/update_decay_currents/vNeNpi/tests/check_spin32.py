@@ -207,8 +207,8 @@ def code_u(m4, m2, mpi2, mR, p2, p4, p5, q, Y, Y5, X, X5, L, L5, W, W5):
            + Au*pcpc*Y5
            + Bu*((m4*(m4+m2) - qq)*Y5 + m4*X5)
            + Cu*(m2*L5 + 2.*pcC*Y5 + W5))
-    Du = -2.*im*(m2*mpi2 - (m2 + mR)*p2p5)
-    Eu = -2.*im*(sqr(m2) - p2p5 + m2*mR)
+    Du = 2.*im*(m2*mpi2 - (m2 + mR)*p2p5)
+    Eu = 2.*im*(sqr(m2) - p2p5 + m2*mR)
     J2u = (Du * ((dot(p4, p2 - p5) - m2*m4)*L5 + (p4C*m2 + m4*(p5C - p2C))*Y5 - m4*W5 + p4C*X5)
            + Eu * (p4C*(2.*p2p5 - mpi2)*Y5 + (m2*p4C + m4*pcC)*X5
                    + (-p4pc - m2*m4)*W5 + m4*(-2.*p2p5 + mpi2)*L5))
@@ -225,7 +225,7 @@ def code_u(m4, m2, mpi2, mR, p2, p4, p5, q, Y, Y5, X, X5, L, L5, W, W5):
            + (p2C*(sqr(m2) - mpi2) - p5C*(2.*sqr(m2) - 2.*p2p5))*X
            + m2*(sqr(m2) + mpi2 - 2.*p2p5)*W + p2p5*(2.*p2p5 - sqr(m2) - mpi2)*L)
     F7u = -2.*(m2*mpi2 - p2p5*(m2 + mR))
-    G7u = -2.*(-p2p5 + sqr(m2) + m2*mR)
+    G7u = 2.*(-p2p5 + sqr(m2) + m2*mR)
     J7u = (2.*F7u*(-W - pcC*Y + m2*L)
            + G7u*(2.*pcC*X + 2.*(mpi2 - 2.*p2p5)*L + 2.*m2*W))
     return dict(J1=J1u, J2=J2u, J3=J3u, J4=J4u, J5=J5u, J6=J6u, J7=J7u)

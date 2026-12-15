@@ -39,7 +39,7 @@ namespace METOOLS {
   ///
   /// Index order: 0 = outgoing nucleon (barred), 1 = incoming nucleon.
   /// Parameters:
-  ///   BOSON      22, 23 or 24 (default 24 if the legs are p,n, else 22)
+  ///   (boson: taken from the Exchange Boson; contact: 24 if the legs are p,n, else 22)
   ///   VECTOR_FF  0, 1 (pointlike), 10 (Kelly, default)
   ///   AXIAL_FF   0, 1 (g_A), 20 (Meyer deuterium, default), 21 (lattice)
   ///   and the FF_N_N parameters.

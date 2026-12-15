@@ -28,12 +28,13 @@ namespace METOOLS {
     // one spin-3/2 resonance (Delta(1232), N(1520), ...): ND (s channel) and
     // CND (u channel) vertices (G1, G2, FA) and pi N R couplings, isospin
     // factors cNP, cCNP (I_CG or c_pi), f_R type and cutoff, width mode
-    // (0 constant, 1 running from the lineshapes) and vsign of G1, G2.
+    // (0 constant, 1 running from the lineshapes), vsign of G1, G2 and bsign
+    // of the whole resonance amplitude (its sign relative to the Born terms).
     struct NStar32 {
       kf_code kf;
       bool    pos;
       int     twoI, lstype, width;
-      double  mR, h, lambda, vsign, cNP, cCNP;
+      double  mR, h, lambda, vsign, bsign, cNP, cCNP;
       Total_Width_Base *lsNP, *lsCNP;
       FF_N_Delta       *NP[3], *CNP[3];
       FF_Delta_Npi     *piNP, *piCNP;
@@ -283,7 +284,7 @@ namespace METOOLS {
 ///
 /// Index order: 0 = outgoing nucleon, 1 = incoming nucleon, 2 = pion.
 /// Parameters:
-///   BOSON       22, 23, 24 (default 24 if the charges need a W, else 22)
+///   (boson: taken from the Exchange Boson; contact: 24 if the charges need a W, else 22)
 ///   RESONANCE   required, no default; a scalar or a list of
 ///                 Born       the Born diagrams NP, CNP, PF, CT
 ///                 Inclusive  Born + every implemented resonance
@@ -309,6 +310,9 @@ namespace METOOLS {
 ///                      arXiv:1612.05511 Eq. (54))
 ///   RESONANCE_WIDTH_<kf>      0 constant width (Delta), 1 running (N(1520))
 ///   RESONANCE_VSIGN_<kf>      sign of G1, G2 relative to h, +1 (default) or -1
+///   RESONANCE_BSIGN_<kf>      sign of the whole resonance amplitude (s and u,
+///                      vector and axial) relative to the Born terms, +1 (default)
+///                      or -1; only the resonance-Born interference changes
 ///   spin 1/2:
 ///   RESONANCE_VECTOR_FF_<kf>  FF_N_Nprime vector model: 10 MAID (default), 11 LPP for
 ///                      N(1440); 20 MAID (default), 21 LPP for N(1535)

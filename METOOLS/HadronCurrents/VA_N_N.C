@@ -64,9 +64,15 @@ void VA_N_N::SetModelParameters(struct GeneralModel model)
 
   const kf_code kf0(m_flavs[p_i[0]].Kfcode()), kf1(m_flavs[p_i[1]].Kfcode());
   const bool cc(kf0!=kf1);
-  m_boson = static_cast<kf_code>(std::abs(int(model("BOSON", cc ? 24. : 22.))));
+  // The boson is the Exchange block's Boson; kf_none (contact term, or built
+  // outside Exchange_ME) falls back to W if the legs are p,n, else photon.
+  m_boson = ExchangedBoson().Kfcode();
+  if (m_boson==kf_none) m_boson = cc ? kf_Wplus : kf_photon;
+  if (model.count("BOSON") && std::abs(int(model["BOSON"]))!=int(m_boson))
+    THROW(fatal_error,"Current "+m_name+": BOSON is taken from the Exchange Boson ("+ToString(m_boson)+"); remove BOSON from the current.");
   if (m_boson != kf_photon && m_boson != kf_Z && m_boson != kf_Wplus)
-    THROW(fatal_error,"Current "+m_name+": BOSON must be 22, 23 or 24.");
+    THROW(fatal_error,"Current "+m_name+": Exchange Boson must be 22, 23 or 24.");
+  model["BOSON"] = m_boson;
   if (cc!=(m_boson==kf_Wplus))
     THROW(fatal_error,"Current "+m_name+": BOSON "+ToString(m_boson)+
           " does not match the nucleon legs "+ToString(m_flavs[p_i[0]])+
