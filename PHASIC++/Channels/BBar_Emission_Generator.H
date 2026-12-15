@@ -39,6 +39,7 @@ namespace PHASIC {
 
     std::map<CS_Dipole*,std::map<Process_Base*,Process_Vector> > m_pmap;
 
+    Process_Base *FindBorn(Process_Base *const bviproc,const ATOOLS::NLO_subevt *const sub) const;
     bool AddDipole(Process_Base *const bviproc,CS_Dipole *const dip);
 
   public:

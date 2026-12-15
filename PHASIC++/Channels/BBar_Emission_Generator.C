@@ -37,15 +37,10 @@ BBar_Emission_Generator::~BBar_Emission_Generator()
   for (size_t i(0);i<m_dipoles.size();++i) delete m_dipoles[i];
 }
 
-bool BBar_Emission_Generator::AddDipole
-(Process_Base *const bviproc,CS_Dipole *const dip)
+Process_Base *BBar_Emission_Generator::FindBorn
+(Process_Base *const bviproc,const NLO_subevt *const sub) const
 {
-  Process_Base *sproc
-    (static_cast<Process_Base*>
-     (dip->GetSubEvt()->p_proc));
-  Flavour_Vector cfl
-    (dip->GetSubEvt()->p_fl,
-     &dip->GetSubEvt()->p_fl[dip->GetSubEvt()->m_n]);
+  const Flavour_Vector cfl(sub->p_fl,&sub->p_fl[sub->m_n]);
   Process_Base *bproc(NULL);
   for (size_t i(0);i<bviproc->Size();++i) {
     if ((*bviproc)[i]->Flavours()==cfl) {
@@ -53,6 +48,15 @@ bool BBar_Emission_Generator::AddDipole
       bproc=(*bviproc)[i];
     }
   }
+  return bproc;
+}
+
+bool BBar_Emission_Generator::AddDipole
+(Process_Base *const bviproc,CS_Dipole *const dip)
+{
+  Process_Base *sproc
+    (static_cast<Process_Base*>(dip->GetSubEvt()->p_proc));
+  Process_Base *bproc(FindBorn(bviproc,dip->GetSubEvt()));
   if (bproc==NULL)
     THROW(fatal_error,
 	  "Missing Born process for '"+sproc->Name()+"'");
@@ -80,6 +84,11 @@ bool BBar_Emission_Generator::InitDipoles
     NLO_subevtlist *subs((*sproc)[i]->GetSubevtList());
     for (size_t j(0);j<subs->size()-1;++j) {
       NLO_subevt *sub((*subs)[j]);
+      // skip QED dipoles that don't have an underlying Born
+      if (sub->m_stype==sbt::qed && FindBorn(bviproc,sub)==NULL) {
+        msg_Debugging()<<"Skipping QED dipole for "<<sproc->Name()<<", no underlying Born found\n";
+        continue;
+      }
       if (sub->m_i<m_nin) {
         if (sub->m_k<m_nin) AddDipole(bviproc,new II_Dipole(sub,psh));
         else AddDipole(bviproc,new IF_Dipole(sub,psh));
