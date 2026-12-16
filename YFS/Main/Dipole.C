@@ -340,8 +340,15 @@ void Dipole::CalculateGamma(){
   m_b2 = 1. - omb2;
   double logarg = (1+m_b1)*(1+m_b2);
   logarg /= omb1*omb2;
-  m_gamma  = (1.+m_b1*m_b2)/(m_b1+m_b2)*(log(logarg)-2);
-  m_gammap = (1.+m_b1*m_b2)/(m_b1+m_b2)*(log(logarg));
+  /*
+    gamma = 2 alpha/pi [(p1.p2) A(p1.p2) - 1], the exact infrared coefficient
+    of the dipole that the form factor's Btilde carries, with
+    2 (p1.p2) A = X ln(logarg) and X = (1 + b1 b2)/(b1 + b2) = 1/beta_rel for
+    back-to-back legs.
+  */
+  const double xrel((1.+m_b1*m_b2)/(m_b1+m_b2));
+  m_gammap = xrel*log(logarg);
+  m_gamma  = m_gammap - 2.;
 
   m_gamma  *= m_alpi*std::abs(ChargeNorm());
   m_gammap *= m_alpi*std::abs(ChargeNorm());
