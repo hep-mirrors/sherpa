@@ -1,0 +1,39 @@
+# e+e- -> jets at the Z pole: merged with one extra jet, shower and hadronisation,
+# with ACRAIC for the initial state. Needs no external matrix elements.
+
+BEAMS: [11, -11]
+BEAM_ENERGIES: 91.1876/2.
+EVENT_GENERATION_MODE: Weighted
+
+PDF_LIBRARY: None
+ALPHAS(MZ): 0.118
+ORDER_ALPHAS: 2
+ME_GENERATORS: [Comix]
+
+PARTICLE_DATA:
+  11: {Massive: true}
+
+YFS:
+  MODE: ISR
+  ACRAIC: true
+  ACRAIC_Virtual: external
+  IR_CUTOFF: 1e-3
+
+ACRAIC:
+  ORDER: 2
+  REAL_VIRTUAL: factorisable
+  BETA0_2: two_loop
+
+PROCESSES:
+- 11 -11 -> 93 93 93{1}:
+    Order: {QCD: 0, EW: 2}
+    CKKW: pow(10,-2.0/2.00)*E_CMS
+    NLO_Mode: YFS
+    NLO_Part: BVR
+    NNLO_Part: [RR]
+    NLO_Order: {EW: 1, QCD: 0}
+    Loop_Generator: ISR
+
+SELECTORS:
+# mass of the hadronic system; [Mass, 93, 93] would cut on every pair of jets
+- [SPrime, 50, E_CMS]

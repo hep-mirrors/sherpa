@@ -167,6 +167,17 @@ Setups for event production at B-factories
 
 .. include:: ./examples/BFactory/Belle_QCDBackground/README.rst
 
+.. _YFSexamples:
+
+*****************************
+Soft-photon resummation (YFS)
+*****************************
+
+.. contents::
+   :local:
+
+.. include:: ./examples/YFS/ACRAIC/README.rst
+
 .. _MEvalues:
 
 *********************************************************************

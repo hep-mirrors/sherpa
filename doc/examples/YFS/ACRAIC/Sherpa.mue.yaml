@@ -1,0 +1,53 @@
+# Elastic mu+ e- scattering on electrons at rest (150 GeV beam) at O(alpha^2).
+# Needs OpenLoops with the process libraries eell_ew and eella_ew.
+
+BEAMS: [-13, 11]
+BEAM_ENERGIES: [150, 0]
+EVENT_GENERATION_MODE: Weighted
+
+BEAM_REMNANTS: false
+SHOWER_GENERATOR: None
+FRAGMENTATION: None
+PDF_LIBRARY: None
+SCALES: VAR{0.4}
+EW_SCHEME: alpha0
+
+PARTICLE_DATA:
+  11: {Massive: true, Mass: 0.00051099895069}
+  13: {Massive: true, Mass: 0.1056583755}
+  15: {Mass: 1.77693, Width: 0}
+  25: {Active: 0}
+
+# photonic corrections only, without vacuum polarisation
+OL_PARAMETERS:
+  qed: 1
+  photon_selfenergy: 0
+  check_collection: 0
+  "width(25)": 0
+
+YFS:
+  MODE: ISRFSR
+  ACRAIC: true
+
+ACRAIC:
+  ORDER: 2
+  TCHANNEL_SHIFT: off
+  BETA0_2: two_loop
+  BETA0_2_ON: beta1
+  BETA2_VIRTUAL: factorised
+
+PROCESSES:
+- -13 11 -> -13 11:
+    Order: {QCD: 0, EW: 2}
+    # generate flat in log10(-t)
+    Enhance_Observable: VAR{log10(-Abs2(p[1]-p[3]))}|-3.4|-0.5
+    NLO_Mode: YFS
+    NLO_Part: BVR
+    NNLO_Part: [RV, RR]
+    NLO_Order: {EW: 1, QCD: 0}
+    Loop_Generator: OpenLoops
+    RV_Generator: OpenLoops
+
+SELECTORS:
+- [T_Channel, 11, -13, -0.3, -5e-4]
+- [T_Channel, -11, -13, -0.3, -5e-4]

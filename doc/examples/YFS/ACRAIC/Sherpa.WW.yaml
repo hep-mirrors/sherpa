@@ -1,0 +1,36 @@
+# e+e- -> W+W- -> mu- nubar tau+ nu at threshold at O(alpha)
+# Needs OpenLoops with the process library eellll_ew.
+
+BEAMS: [11, -11]
+BEAM_ENERGIES: 161/2.
+EVENT_GENERATION_MODE: Weighted
+
+BEAM_REMNANTS: false
+SHOWER_GENERATOR: None
+FRAGMENTATION: None
+PDF_LIBRARY: None
+SCALES: VAR{E_CMS*E_CMS}
+
+PARTICLE_DATA:
+  11: {Massive: true}
+  13: {Massive: true}
+  15: {Massive: true, Width: 0}
+
+OL_PARAMETERS:
+  check_collection: 0
+
+YFS:
+  MODE: ISRFSR
+  ACRAIC: true
+
+PROCESSES:
+- 11 -11 -> 13 -14 -15 16:
+    Order: {QCD: 0, EW: 4}
+    NLO_Mode: YFS
+    NLO_Part: BVR
+    NLO_Order: {EW: 1, QCD: 0}
+    Loop_Generator: OpenLoops
+
+SELECTORS:
+- [Polar_Angle, 13, 5, 175, 0]
+- [Polar_Angle, -15, 5, 175, 0]

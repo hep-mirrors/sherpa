@@ -155,6 +155,16 @@ set (INSTALL_PATHS
      V_plus_Jets/LHC_WJets/cmake/Modules/FindFastJet.cmake
      V_plus_Jets/LHC_ZJets/Sherpa.LO.yaml
      V_plus_Jets/LHC_ZJets/Sherpa.yaml
+     YFS/ACRAIC/Sherpa.DIS.MCatNLO.yaml
+     YFS/ACRAIC/Sherpa.DIS.yaml
+     YFS/ACRAIC/Sherpa.WW.yaml
+     YFS/ACRAIC/Sherpa.ee.yaml
+     YFS/ACRAIC/Sherpa.jets.yaml
+     YFS/ACRAIC/Sherpa.mue.yaml
+     YFS/ACRAIC/Sherpa.mumu.NNLO.yaml
+     YFS/ACRAIC/Sherpa.mumu.yaml
+     YFS/ACRAIC/Sherpa.mumuy.yaml
+     YFS/ACRAIC/Sherpa.yy.yaml
 )
 
 # Example files that should be first configured and then installed

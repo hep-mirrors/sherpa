@@ -1,0 +1,37 @@
+# e+e- -> gamma gamma at the Z pole at O(alpha)
+# Needs OpenLoops with the process library eevv_ew.
+
+BEAMS: [11, -11]
+BEAM_ENERGIES: 91.1876/2.
+EVENT_GENERATION_MODE: Weighted
+
+BEAM_REMNANTS: false
+SHOWER_GENERATOR: None
+FRAGMENTATION: None
+PDF_LIBRARY: None
+SCALES: VAR{E_CMS*E_CMS}
+
+PARTICLE_DATA:
+  11: {Massive: true}
+
+OL_PARAMETERS:
+  check_collection: 0
+
+YFS:
+  MODE: ISR
+  ACRAIC: true
+
+ACRAIC:
+  TCHANNEL_MULTIPHOTON: factorised
+
+PROCESSES:
+- 11 -11 -> 22 22:
+    Order: {QCD: 0, EW: 2}
+    NLO_Mode: YFS
+    NLO_Part: BVR
+    NLO_Order: {EW: 1, QCD: 0}
+    Loop_Generator: OpenLoops
+
+SELECTORS:
+- [E, 22, 0.25*E_CMS, E_CMS]
+- [Polar_Angle, 22, 25.8, 154.2, 0]

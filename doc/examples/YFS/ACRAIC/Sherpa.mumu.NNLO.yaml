@@ -1,0 +1,46 @@
+# e+e- -> mu+mu- at the Z pole at O(alpha^2), with uncertainty streams
+# Needs OpenLoops with the process libraries eell_ew and eella_ew.
+
+BEAMS: [11, -11]
+BEAM_ENERGIES: 91.1876/2.
+EVENT_GENERATION_MODE: Weighted
+
+BEAM_REMNANTS: false
+SHOWER_GENERATOR: None
+FRAGMENTATION: None
+PDF_LIBRARY: None
+SCALES: VAR{E_CMS*E_CMS}
+
+PARTICLE_DATA:
+  11: {Massive: true}
+  13: {Massive: true}
+  15: {Massive: true, Width: 0}
+
+OL_PARAMETERS:
+  check_collection: 0
+  hp_mode: 2
+
+YFS:
+  MODE: ISRFSR
+  ACRAIC: true
+  NLO_Weight_Breakdown: true
+
+ACRAIC:
+  ORDER: 2
+  BETA0_2: two_loop
+  TNP_STREAMS: true
+
+PROCESSES:
+- 11 -11 -> 13 -13:
+    Order: {QCD: 0, EW: 2}
+    NLO_Mode: YFS
+    NLO_Part: BVR
+    NNLO_Part: [RV, RR]
+    NLO_Order: {EW: 1, QCD: 0}
+    Loop_Generator: OpenLoops
+    RV_Generator: OpenLoops
+
+SELECTORS:
+- [Mass, 13, -13, 55, E_CMS]
+- [Polar_Angle, 13, 18.2, 161.8, 0]
+- [Polar_Angle, -13, 18.2, 161.8, 0]
