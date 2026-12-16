@@ -353,6 +353,26 @@ double Acraic_Base::StagePairFluxMass(int stage) const
   return sqrt(lP/lQ)*sQ/sP;
 }
 
+/*
+  The crude's initial-state flux: the generator's Born at the reduced point
+  X carries the flux of the reduced beams, lambda^(1/2)(X^2, m_a^2, m_b^2), the
+  event the flux of the real beams at s. s/X^2 is this ratio only for massless
+  beams: for a light lepton on a proton (MUSE, m_p^2/s = 0.7) it is
+  (s - m_p^2)/(X^2 - m_p^2), and s/X^2 overweights a hard initial-state photon
+  by (X^2/s)(s - m_p^2)/(X^2 - m_p^2), 1.6 at 80 MeV in the e p centre of mass.
+*/
+double Acraic_Base::InitialFluxRatio(double sx) const
+{
+  if (sx <= 0. || m_s <= 0.) return 1.;
+  if (m_flavs.size() < 2) return m_s/sx;
+  const double ma2(sqr(m_flavs[0].Mass())), mb2(sqr(m_flavs[1].Mass()));
+  auto lam = [](double x, double y, double z)
+    { return x*x + y*y + z*z - 2.*x*y - 2.*x*z - 2.*y*z; };
+  const double ls(lam(m_s, ma2, mb2)), lx(lam(sx, ma2, mb2));
+  if (!(ls > 0.) || !(lx > 0.)) return m_s/sx;
+  return sqrt(ls/lx);
+}
+
 Vec4D Acraic_Base::StageSystemMomentum(int stage) const
 {
   Vec4D q;
@@ -665,7 +685,7 @@ void Acraic_Base::ResolveBornScale()
 
 /*
   Next-to-soft flux of photon j without beta_1: X^2/(X + k)^2 on the initial
-  stage, (q + K)^2/(q + K - k)^2 on a final stage.
+  stage (the beams' flux ratio for massive beams), (q + K)^2/(q + K - k)^2 on a final stage.
 */
 double Acraic_Base::NextToSoftFlux(size_t j) const
 {
@@ -682,7 +702,10 @@ double Acraic_Base::NextToSoftFlux(size_t j) const
     with = without + k;
   }
   const double a(with.Abs2()), b(without.Abs2());
-  return (a > 0. && b > 0.) ? a/b : 1.;
+  if (!(a > 0. && b > 0.)) return 1.;
+  // initial stage: the beams' flux ratio, a/b for massless beams (InitialFluxRatio)
+  if (g == m_initstage) return InitialFluxRatio(b)/InitialFluxRatio(a);
+  return a/b;
 }
 
 /*
@@ -746,7 +769,7 @@ double Acraic_Base::CrudeFromGenerator()
                       : m_crudebornlegs == crudebornlegs::stage ? StageBornAt(PX, pb)
                                                     : GeneratorBornAt(PX, pb));
       if (!legs || !ComixBornAmplitude(pb, Cred, NULL, -1., -1.)) return -1.;
-      const double crudered(pflux * (m_s/X2)
+      const double crudered(pflux * InitialFluxRatio(X2)
                             * (crudefixed ? crudeprod : std::norm(sProd)));
       double rc(0.);
       for (int f(0); f < nhel; ++f)

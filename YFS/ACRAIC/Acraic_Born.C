@@ -233,14 +233,14 @@ void Acraic_Base::InfraredSubtractedME_0_0() {
                                 : genlegs ? GeneratorBornAt(m_PXvec, pb)
                                           : BornLegsAt(m_PXvec, pb)));
     usered = legs && ComixBornAmplitude(pb, Cred, NULL, -1., -1.);
-    if (usered) fluxred = m_s/X2;
+    if (usered) fluxred = InitialFluxRatio(X2);
   }
   const double crudered(m_pflux * m_pfluxmass * fluxred
                         * (m_crudefixed ? m_crudeprod : std::norm(m_Sprod)));
   double fluxreal(1.);
   if (realpoint) {
     const double X2r(m_PXvec.Abs2());
-    if (X2r > 0. && m_s > 0.) fluxreal = m_s/X2r;
+    if (X2r > 0. && m_s > 0.) fluxreal = InitialFluxRatio(X2r);
   }
   for (int f = 0; f < nhel; ++f) {
     const Complex a(fac * AmpBorn.m_A[f]);

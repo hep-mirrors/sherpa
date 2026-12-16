@@ -359,6 +359,8 @@ namespace YFS {
     double     m_pfluxmass = 1.;
     bool       m_pfluxmassive = false;
     double StagePairFluxMass(int stage) const;
+    //! the beams' flux at s over the flux at sx, lambda^(1/2)(s, m_a^2, m_b^2) at each
+    double InitialFluxRatio(double sx) const;
     Amplitude  m_AmpBornVirt;
     //! Born terms weighted as m_AmpBornVirt (not rho_0), for VirtualFactor()
     Amplitude  m_AmpBornOnly;
