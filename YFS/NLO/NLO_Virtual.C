@@ -284,6 +284,10 @@ bool NLO_Base::MirroredOneLoop(Define_Dipoles *vsub, double &onem)
       || m_flavs[2] != m_flavs[3].Bar() || !m_flavs[2].Charge()) return false;
   Vec4D_Vector pm(m_plab);
   std::swap(pm[2], pm[3]);
+  // the loop first: the subtraction reads the provider's IR scale, which the call sets
+  double virtm(BornLoopInCanonicalFrame()
+               ? p_virt->CalcInFrame(pm, CanonicalBeamFrame(pm), m_born)
+               : p_virt->Calc(pm, m_born));
   double subm(0.);
   if (p_virt->p_loop_me->Mode() != 1) {
     vsub->MakeDipolesII(m_flavs, pm, pm);
@@ -294,9 +298,6 @@ bool NLO_Base::MirroredOneLoop(Define_Dipoles *vsub, double &onem)
     vsub->MakeDipoles(m_flavs, m_plab, m_plab);
     vsub->MakeDipolesIF(m_flavs, m_plab, m_plab);
   }
-  double virtm(BornLoopInCanonicalFrame()
-               ? p_virt->CalcInFrame(pm, CanonicalBeamFrame(pm), m_born)
-               : p_virt->Calc(pm, m_born));
   if (p_virt->p_loop_me->Mode() != 1)
     virtm += PhotonMassLoopShift(p_virt->p_loop_me.get(), p_virt->E1()*p_virt->m_factor*m_born, pm);
   onem = virtm - subm*m_born/m_rescale_alpha;
