@@ -6,6 +6,7 @@
 #include "ATOOLS/Org/Run_Parameter.H"
 
 #include <cmath>
+#include <vector>
 
 using namespace AMISIC;
 using namespace ATOOLS;
@@ -91,10 +92,25 @@ TEST_CASE("MI_Parameters reads AMISIC settings and computes pt scales",
     CHECK(MI_Parameters{}.GetEvtType() == evt_type::NonPerturbative);
   }
 
+  SECTION("TRIGGER accepts a flat list or multiple groups") {
+    EnsureRuntime(13000.);
+    Settings::InitializeMainSettings(std::string{"AMISIC: {TRIGGER: [4, -4]}"});
+    const std::vector<std::vector<int>> flat_trigger{{4, -4}};
+    CHECK((MI_Parameters{}.GetTriggerFlavs() == flat_trigger));
+
+    Settings::InitializeMainSettings(std::string{
+        "AMISIC: {TRIGGER: [[4, -4], [5, -5], [21]]}"});
+    const std::vector<std::vector<int>> trigger_groups{{4, -4}, {5, -5}, {21}};
+    CHECK((MI_Parameters{}.GetTriggerFlavs() == trigger_groups));
+  }
+
   SECTION("invalid input is rejected") {
     EnsureRuntime(13000.);
     Settings::InitializeMainSettings(std::string{"AMISIC: {TRIGGER: [1, 2, 3]}"});
-    REQUIRE_THROWS(MI_Parameters{});               // > 2 trigger flavours
+    REQUIRE_THROWS(MI_Parameters{});
+    Settings::InitializeMainSettings(std::string{
+        "AMISIC: {TRIGGER: [[4, -4], [1, 2, 3]]}"});
+    REQUIRE_THROWS(MI_Parameters{});
 
     Settings::InitializeMainSettings(std::string{"AMISIC: {}"});
     MI_Parameters p;

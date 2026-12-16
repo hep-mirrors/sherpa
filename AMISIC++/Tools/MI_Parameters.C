@@ -150,11 +150,12 @@ MI_Parameters::MI_Parameters() :
   case 0:
   default: m_twopions = two_pions::none;           break;
   }
-  // m_triggerflavs = s["TRIGGER"].SetDefault(vector<int>()).GetVector<int>();
-  // if (m_triggerflavs.size()>2)
-  //   THROW(critical_error,"Too many trigger flavours specified.");
-  m_triggerflavs = 
-  s["TRIGGER"].SetDefault(std::vector<std::vector<int>>()).GetMatrix<int>();
+  m_triggerflavs =
+    s["TRIGGER"].SetDefault(std::vector<std::vector<int>>()).GetMatrix<int>();
+  for (const auto & trigger : m_triggerflavs) {
+    if (trigger.size()>2)
+      THROW(invalid_input,"Each AMISIC TRIGGER group accepts at most two flavours.");
+  }
 }
 
 double MI_Parameters::CalculatePT02(const double & s) const {
