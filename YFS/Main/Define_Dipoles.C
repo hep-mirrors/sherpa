@@ -216,7 +216,7 @@ DivArrD Define_Dipoles::IFVirtualBEps(YFS::Dipole &D) {
 /*
   YFS: WW_DECAY_VIRTUAL_SUB (default false) - the pole expansion's decay dipoles in
   the virtual subtraction. Off since the closed-form decay exponent and the
-  dim.-reg. virtual + real B of the same dipole still differ by a 1/eps pole.
+  dim.-reg. virtual + real B of the same dipole still differ in the finite part.
 */
 bool Define_Dipoles::DecayVirtualSubtraction() const {
   return m_decayvirtualsub;

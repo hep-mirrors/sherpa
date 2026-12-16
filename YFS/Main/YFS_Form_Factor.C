@@ -81,16 +81,16 @@ DivArrD YFS_Form_Factor::BVR_full_eps(YFS::Dipole &d,  double Kmax, int mode) {
   DivArrD t1; 
   double t2, AA4;
   if (p1p2 - m12 < 1e-10) return 0;
-  // mu_IR in GeV; BVR_full_eps only feeds printed checks
-  const double irloop(100.);
-  const double epsloop = (p_virt?p_virt->Eps_Scheme_Factor({p1,p2}):4*M_PI);
-  DivArrD massph(0,-1,0,0,0,0);
-  t1 = (p1p2 * A(p1p2, Mas1, Mas2) - 1) * (massph-log(4.*M_PI*sqr(irloop)/4./Kmax/epsloop));
+  // ln(4 Kmax^2/lambda^2) with the virtual's map of ln(lambda^2), BVV_full_eps
+  const double irloop(p_virt->IRscale());
+  const double epsloop(p_virt->Eps_Scheme_Factor({p1, p2}));
+  const DivArrD softlog(0, 1, 0, log(4.*sqr(Kmax)*epsloop/(4.*M_PI*sqr(irloop))), 0, 0);
+  t1 = (p1p2 * A(p1p2, Mas1, Mas2) - 1) * softlog;
   if ( mode == 0 ) {
     t2 = p1p2 * A4(p1p2, Leg(E1, Mas1), Leg(E2, Mas2));
   }
   else if(mode==1) {
-    t1 = (p1p2 * A(p1p2, Mas1, Mas2)) * (massph-log(4.*M_PI*sqr(irloop)/4./Kmax/epsloop));
+    t1 = (p1p2 * A(p1p2, Mas1, Mas2)) * softlog;
     t2 = p1p2 * A4(p1p2, Leg(E1, Mas1), Leg(E2, Mas2));
     
     }
@@ -186,9 +186,8 @@ double YFS_Form_Factor::BVR_full(YFS::Dipole &d, const SoftRegion &reg) {
   d.LegsBeforeRadiation(p1, p2);
   const double omega(reg.Emin());
   const double R(BVR_full(reg, p1, p2, p1.Mass(), p2.Mass(), m_photonMass, 0));
-  // FULL_FORM >= 2: the dipole's own virtual B, in dim. reg. when a loop provider
-  // sets the scale, else with the photon mass
-  if (m_fullform >= 2) return R + (p_virt ? BVirtEps(d).Finite() : BVirt(d));
+  // FULL_FORM 2: the virtual B in the photon-mass regularisation of R
+  if (m_fullform >= 2) return R + BVirt(d);
   return R + BVV_full(p1, p2, m_photonMass, omega, 0);
 }
 
