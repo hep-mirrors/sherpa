@@ -100,15 +100,12 @@ void NLO_Base::BuildBeta02()
     // the hard function comes from the double-virtual provider
     // (NLO_Part with M, VV_Generator: Internal)
     PHASIC::Virtual_ME2_Base *vv(p_vv != NULL ? p_vv->p_loop_me.get() : NULL);
-    static const double powercut(Main()["YFS"]["BETA0_2_DIPHOTON_POWER_CUT"]
-                                 .SetDefault(1e-3).Get<double>());
     bool provided(false), skipped(false);
     AddPhotonicTwoLoopDiphoton(m_b02, vv, m_plab, m_b02acraic.alpha,
-                               m_flavs[0].Mass(), powercut, provided, skipped);
+                               m_flavs[0].Mass(), m_b02powercut, provided, skipped);
     if (provided) { ++m_b02aa_n; if (skipped) ++m_b02aa_skip; }
-    static long novv(0);
     if (!provided && m_flavs.size() == 4 && m_flavs[2].IsPhoton()
-        && m_flavs[3].IsPhoton() && novv++ == 0)
+        && m_flavs[3].IsPhoton() && m_b02aa_novv++ == 0)
       msg_Error()<<METHOD<<"(): e+e- -> gamma gamma with BETA0_2 two_loop but"
                  <<" no VV_Generator: Internal double virtual (NLO_Part with M):"
                  <<" the two-loop hard function is not added.\n";

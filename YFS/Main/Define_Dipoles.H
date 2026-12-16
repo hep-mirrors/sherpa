@@ -125,6 +125,7 @@ namespace YFS {
       bool m_decaycheckdone = false;
       //! YFS: WW_DECAY_VIRTUAL_SUB, see the definition
       bool DecayVirtualSubtraction() const;
+      bool m_decayvirtualsub;
       //! Carry the production-stage recoil from the W's down to the four
       //! fermions. Call after the W-pair dipole has radiated.
       bool ApplyPoleRecoil(ATOOLS::Vec4D_Vector &plab);

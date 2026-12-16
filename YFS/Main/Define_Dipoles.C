@@ -24,6 +24,8 @@ using namespace std;
 
 Define_Dipoles::Define_Dipoles() {
   p_yfsFormFact = std::make_unique<YFS::YFS_Form_Factor>();
+  m_decayvirtualsub = ATOOLS::Settings::GetMainSettings()["YFS"]
+    ["WW_DECAY_VIRTUAL_SUB"].Get<bool>();
 }
 
 void Define_Dipoles::SetS(const double s) {
@@ -217,9 +219,7 @@ DivArrD Define_Dipoles::IFVirtualBEps(YFS::Dipole &D) {
   dim.-reg. virtual + real B of the same dipole still differ by a 1/eps pole.
 */
 bool Define_Dipoles::DecayVirtualSubtraction() const {
-  static const bool on(ATOOLS::Settings::GetMainSettings()["YFS"]
-                       ["WW_DECAY_VIRTUAL_SUB"].Get<bool>());
-  return on;
+  return m_decayvirtualsub;
 }
 
 /*

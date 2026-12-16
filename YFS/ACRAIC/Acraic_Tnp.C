@@ -195,9 +195,8 @@ void Acraic_Base::TnpIfiPartitionFlip()
     m_tnppartflip = prod;
     return;
   }
-  static bool checked(false);
-  if (!checked) {
-    checked = true;
+  if (!m_tnpifichecked) {
+    m_tnpifichecked = true;
     std::string why;
     if (m_nstages != 2)
       why = "it needs one initial and one final stage (e+e- -> f fbar), this process has "

@@ -67,12 +67,6 @@ bool RealVirtual::LoopOverTree(const ATOOLS::Vec4D_Vector &p,
   ++m_ltcalls;
   if (p_loop_me->ME_Finite() == 0. && p_loop_me->ME_E1() == 0.) {
     ++m_ltzero;
-    if (m_ltzero <= 5) {
-      std::ostringstream o;
-      o<<std::setprecision(17)<<"@@@ RVZERO tree="<<p_loop_me->ME_Born()<<" p=";
-      for (const ATOOLS::Vec4D &q : peval) o<<q<<" ";
-      std::cerr<<o.str()<<"\n";
-    }
     if (m_ltcalls >= 200 && m_ltzero > 0.05*m_ltcalls)
       THROW(fatal_error, "YFS: the real-virtual loop provider returned exactly 0"
             " over a nonzero tree on "+ATOOLS::ToString(m_ltzero)+" of "

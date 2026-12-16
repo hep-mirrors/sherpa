@@ -36,9 +36,9 @@ static bool SameMass(double a, double b) { return std::abs(a - b) <= 1e-6*b; }
 bool YFS::VPInsertionMassesMatch()
 {
   using namespace B02VPTable;
-  static const bool ok(SameMass(Flavour(kf_e).Mass(true), s_M_e)
-                       && SameMass(Flavour(kf_mu).Mass(true), s_M_mu)
-                       && SameMass(Flavour(kf_tau).Mass(true), s_M_tau));
+  const bool ok(SameMass(Flavour(kf_e).Mass(true), s_M_e)
+                && SameMass(Flavour(kf_mu).Mass(true), s_M_mu)
+                && SameMass(Flavour(kf_tau).Mass(true), s_M_tau));
   static bool told(false);
   if (!ok && !told) {
     told = true;

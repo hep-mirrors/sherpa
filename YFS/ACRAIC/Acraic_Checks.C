@@ -153,9 +153,8 @@ void Acraic_Base::CheckPartitionCount(const long nparts)
   }
   if (nparts != want) {
     ++m_partbad;
-    static bool warned(false);
-    if (!warned) {
-      warned = true;
+    if (!m_warnedpartcount) {
+      m_warnedpartcount = true;
       msg_Error()<<METHOD<<"(): partition counter enumerated "<<nparts
                  <<" partitions for "<<n<<" photons ("<<nfree
                  <<" enumerated over "<<m_nstages<<" stages), expected "

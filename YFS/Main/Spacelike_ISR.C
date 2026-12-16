@@ -49,8 +49,9 @@ namespace {
 }
 
 Spacelike_ISR::Spacelike_ISR(double alpha, double eps, double deltacut,
-                             Random ran)
-  : m_alpha(alpha), m_eps(eps), m_deltacut(deltacut), m_ran(ran) {}
+                             Random ran, int *nbarwarnings)
+  : m_alpha(alpha), m_eps(eps), m_deltacut(deltacut), m_ran(ran),
+    p_nbarwarnings(nbarwarnings) {}
 
 bool Spacelike_ISR::ReducedIncoming(const Vec4D &p, const Vec4D &pq,
                                     double sphat, Vec4D &ptin)
@@ -282,8 +283,7 @@ Spacelike_ISR_Result Spacelike_ISR::Generate(const Vec4D &p, const Vec4D &pq,
   const double N(std::log((1. + f.beta) / f.oneminusbeta) / f.beta);
   const double nbar(gI * std::log(v / m_eps));
   if (!std::isfinite(nbar) || nbar < 0. || nbar > 50.) {
-    static int nprint(0);
-    if (nprint++ < 5)
+    if (!p_nbarwarnings || (*p_nbarwarnings)++ < 5)
       msg_Error() << METHOD << "(): nbar = " << nbar << " (gamma_I " << gI
                   << ", v " << v << ", eps " << m_eps << ", p " << p
                   << ", p~' " << ptout << ")\n";

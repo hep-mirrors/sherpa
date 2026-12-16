@@ -53,6 +53,7 @@ bool Griffin::Griffin_Interface::Initialize(MODEL::Model_Base *const model,
 
     const double GF    = s["GF"].Get<double>();
     m_order            = ss["Order"].Get<griffinorder::code>();
+    m_hoscheme         = ss["HIGHER_ORDER_SCHEME"].SetDefault("gmu").Get<std::string>();
     const double delap = ss["Delta_Alpha"].Get<double>();
 
     m_ewscheme = s["EW_SCHEME"].Get<ew_scheme::code>();
@@ -279,14 +280,12 @@ void Griffin::Griffin_Interface::EvaluateHigherOrder(const Vec4D_Vector &momenta
   // HIGHER_ORDER_SCHEME gmu: GRIFFIN's NNLO - NLO re-adds the higher-order
   // Dr / Delta-alpha terms a G_mu Born already contains, so re-express in G_mu:
   // LO_Gmu = (1 + Dr)^2 LO, NLO_Gmu = (1 + Dr)^2 [NLOE - 2 Dr^(1) LO]
-  static const std::string homode(ATOOLS::Settings::GetMainSettings()["GRIFFIN"]
-                                  ["HIGHER_ORDER_SCHEME"].SetDefault("gmu").Get<std::string>());
-  if (homode == "naive") {
+  if (m_hoscheme == "naive") {
     virt.Finite() = EvaluateNNLO(momenta, proc) - EvaluateNLO(momenta, proc);
     return;
   }
-  if (homode != "gmu")
-    THROW(fatal_error, "GRIFFIN: HIGHER_ORDER_SCHEME must be gmu or naive, not " + homode);
+  if (m_hoscheme != "gmu")
+    THROW(fatal_error, "GRIFFIN: HIGHER_ORDER_SCHEME must be gmu or naive, not " + m_hoscheme);
   // ew_scheme::Gmu (3), since GRIFFIN #defines Gmu as a parameter index
   if (m_ewscheme != static_cast<ew_scheme::code>(3))
     THROW(fatal_error, "GRIFFIN: HIGHER_ORDER_SCHEME gmu needs EW_SCHEME Gmu "

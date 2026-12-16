@@ -47,7 +47,10 @@ namespace YFS {
   public:
     typedef std::function<double()> Random;
 
-    Spacelike_ISR(double alpha, double eps, double deltacut, Random ran);
+    //! nbarwarnings (not owned, may be null): the caller's count of the
+    //! out-of-range nbar reports, at most five are printed
+    Spacelike_ISR(double alpha, double eps, double deltacut, Random ran,
+                  int *nbarwarnings = nullptr);
 
     // The Born's incoming electron: along p, on shell with p's mass, and
     // (p~ + p_q)^2 = sphat. Returns false when no such momentum exists.
@@ -125,6 +128,7 @@ namespace YFS {
   private:
     double m_alpha, m_eps, m_deltacut;
     Random m_ran;
+    int *p_nbarwarnings;
 
     int    NPhotons(double nbar) const;
     double SampleDel1(double beta) const;

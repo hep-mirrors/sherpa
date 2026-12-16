@@ -109,7 +109,7 @@ public:
   histograms1d m_histograms1d;
   ATOOLS::Momenta_Stretcher m_stretcher;
 
-  double m_evts, m_real,m_ravg, m_eikeex, m_subloc;
+  double m_evts, m_real, m_eikeex, m_subloc;
   // Contributions of the hardest photon (*_hard1) and of the two hardest
   // (*_hard2): the matching truncated to 1 or 2 photons.
   double m_real_hard1, m_rv_hard1, m_rr_hard2;
@@ -208,7 +208,7 @@ public:
   static size_t RequestedMaxLoopPhotons();
   std::vector<LoopNHelicityFactors> m_loopnhel;
   bool BuildLoopNHelicityFactors(size_t i, size_t j, LoopNHelicityFactors &out);
-  //! for any photon set S of m_photons (|S| = 3: ACRAIC: LOOP_LADDER_PROBE)
+  //! for any photon set S of m_photons
   bool BuildLoopNSetFactors(const std::vector<size_t> &S, LoopNHelicityFactors &out);
   void BuildLoopNPairs();
   long m_lnh_n = 0, m_lnh_fail = 0, m_lnh_polefail = 0, m_lnh_nfall = 0;
@@ -611,8 +611,41 @@ private:
   bool   m_ifi_applied = false;
   void   CountIFISkip();
   void   ReportBadReal(const RealTerms &rt);
-  void   TrackRealAverage(double tot);
   void   StoreRealPointInfo(const RealTerms &rt);
+
+  //! the settings below, read once by the constructor
+  void ReadNLOSettings();
+  realcombine::code m_realcombine = realcombine::product;    //!< YFS: REAL_COMBINE
+  double m_photonemin = 0.;                                   //!< YFS: NLO_PHOTON_EMIN
+  sub8fsrlegs::code m_sub8fsrlegs = sub8fsrlegs::point_density; //!< YFS: SUB8_FSR_LEGS
+  double m_sub8y0 = 0.01;                                     //!< YFS: SUB8_Y0
+  bool   m_vcheck = false;                                    //!< YFS: VIRTUAL_CHECK
+  double m_vcheckabove = 0., m_vchecktol = 1e-2;              //!< VIRTUAL_CHECK_ABOVE, _TOL
+  double m_vrmin = 0.;                                        //!< YFS: VIRTUAL_RMIN
+  double m_vfraction = 1.;                                    //!< YFS: VIRTUAL_FRACTION
+  bool   m_vfracv0fixed = false;                              //!< VIRTUAL_FRACTION_V0 set
+  double m_vfracv0 = 0.;                                      //!< YFS: VIRTUAL_FRACTION_V0
+  double m_rvfraction = 1.;                                   //!< ACRAIC: RV_FRACTION
+  //! ACRAIC: TNP_IFI: the virtual's IF part from the loop at the mirrored Born point
+  bool   m_tnpifi = false;
+  acraicrv::code m_acraicrv = acraicrv::automatic;            //!< ACRAIC: REAL_VIRTUAL
+  double m_virthelminborn = 1e-3;                             //!< ACRAIC: VIRT_HEL_MINBORN
+  double m_hybridisrrmin = -1.;                               //!< ACRAIC: HYBRID_ISR_RMIN
+  double m_rvloopcheckangle = 1e-4, m_rvloopchecktol = 1e-3;  //!< YFS: RV_LOOP_CHECK_ANGLE, _TOL
+  double m_rvbeamcone = -1.;                                  //!< YFS: RV_BEAM_CONE
+  double m_rvpoletol = 0.;                                    //!< YFS: RV_POLE_TOL
+  double m_rvntsxcut = 0., m_rvntsvmin = 0.05;                //!< YFS: RV_NEXT_TO_SOFT_XCUT, _VMIN
+  rvphotonct::code m_rvphotonct = rvphotonct::analytic;       //!< YFS: RV_PHOTON_CT
+  //! ACRAIC: LOOP_BETA_MAX: pairs need both x above max(LOOP_BETA_XCUT, BETA2_XCUT)
+  //! and YFS: LOOP_SOFT_FLOOR
+  double m_loopbetaxcut = 0.05, m_loopsoftfloor = 1e-4;
+  double m_b02powercut = 1e-3;                                //!< YFS: BETA0_2_DIPHOTON_POWER_CUT
+  //! whether each Born process has a space-like exchange line (REAL_COMBINE auto)
+  std::map<const PHASIC::Process_Base*, int> m_exchangeline;
+  //! the one-time messages and warnings
+  bool m_rrsoftcuttold = false, m_vvpoleswarned = false;
+  long m_b02aa_novv = 0;
+  long m_prefsrbornfail[3] = {0, 0, 0};   //!< PreFSRBornRatio, by reason
 };
 
 

@@ -47,6 +47,8 @@ YFS_Process::YFS_Process
 {
   m_lastxs= 0.0;
   RegisterDefaults();
+  m_pointweightselection = Settings::GetMainSettings()["YFS"]["CHANNEL_SELECTION"]
+    .SetDefault("point_weight").Get<std::string>() != "selection_weight";
   static bool ref(false);
   p_apmap = pmap;
 }
@@ -82,13 +84,6 @@ namespace {
     std::string key;
     for (const ATOOLS::Flavour &f : fl) key += ATOOLS::ToString((long)f) + ",";
     return key;
-  }
-
-  //! every YFS process of the run by its flavours, for UnderlyingBorn()
-  std::map<std::string, PHASIC::YFS_Process*> &YFSProcesses()
-  {
-    static std::map<std::string, PHASIC::YFS_Process*> procs;
-    return procs;
   }
 
   // Flavours of the 2 -> 2 Born under a QCD-parton final state: beams and the
@@ -322,7 +317,7 @@ void YFS_Process::Init(const Process_Info &pi,
   }
   p_bornproc->SetLookUp(false);
   p_bornproc->SetSelected(this);
-  YFSProcesses()[FlavourKey(Flavours())] = this;
+  p_yfs->YFSProcesses()[FlavourKey(Flavours())] = this;
   if (p_yfs->UseACRAIC() && p_yfs->Mode() == YFS::yfsmode::isr)
     m_underlyingflavs = UnderlyingBornFlavours(Flavours());
   // The handler is shared: hand it this process's providers now and whenever it
@@ -396,8 +391,8 @@ const YFS::YFS_Handler::Underlying_Born *YFS_Process::UnderlyingBorn()
 {
   if (m_underlyingflavs.empty()) return nullptr;
   if (!m_underlying) {
-    auto donor(YFSProcesses().find(FlavourKey(m_underlyingflavs)));
-    if (donor == YFSProcesses().end())
+    auto donor(p_yfs->YFSProcesses().find(FlavourKey(m_underlyingflavs)));
+    if (donor == p_yfs->YFSProcesses().end())
       THROW(fatal_error, "YFS: " + Name() + " takes its QED weight from the"
             " underlying Born, which is not a process of this run. Add it (with"
             " multi-jet merging, the lowest multiplicity).");
@@ -534,14 +529,9 @@ void YFS_Process::SelectBornChannel(Weight_Info *winfo, const int wmode)
   // CHANNEL_SELECTION point_weight picks with probability |Last(child)| / sum |Last|
   // at this point (adds no variance, does not starve children with a near zero
   // or negative integrated cross section), selection_weight as Process_Group::OneEvent.
-  enum class channel_selection { point_weight, selection_weight };
-  static const channel_selection chsel(
-    Settings::GetMainSettings()["YFS"]["CHANNEL_SELECTION"]
-    .SetDefault("point_weight").Get<std::string>() == "selection_weight"
-    ? channel_selection::selection_weight : channel_selection::point_weight);
   Process_Base *sel(p_bornproc);
   double share(1.0);
-  bool pointsel(chsel == channel_selection::point_weight);
+  const bool pointsel(m_pointweightselection);
   while (sel->IsGroup() && pointsel) {
     double asum(0.0);
     for (size_t i(0); i<sel->Size(); ++i)

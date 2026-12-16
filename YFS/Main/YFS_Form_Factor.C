@@ -143,9 +143,8 @@ double YFS_Form_Factor::BVR_full(YFS::Dipole &d, double omega) {
     DivArrD Yv = BVirtMaster(d, omega);          // master-integral virtual B
     DivArrD Yr = BVR_full_eps(d, omega, 0);       // dim-reg real B-tilde
     DivArrD Yvref = BVirtEps(d);                  // closed-form virtual B
-    static bool once = true;
-    if (once) {
-      once = false;
+    if (!m_calibrationshown) {
+      m_calibrationshown = true;
       msg_Out() << "=== FULL_FORM==3 YFS form-factor calibration (dipole "
                 << d.Type() << ") ===\n"
                 << "  BVirtMaster   : 1/eps=" << Yv.GetIR()
@@ -561,9 +560,8 @@ double YFS_Form_Factor::BVV_WW(const ATOOLS::Vec4D_Vector born, const ATOOLS::Ve
       weik *= 1 + (eikif) / (eikii + eikff);
     }
   }
-  static bool once(true);
-  if (once && msg_LevelIsDebugging()) {
-    once = false;
+  if (!m_bvvwwshown && msg_LevelIsDebugging()) {
+    m_bvvwwshown = true;
     msg_Out() << "=== BVV_WW breakdown (MasPhot=" << MasPhot
               << ", Kmax=" << Kmax << ") ===\n"
               << "  m_ww_s (exp(B(W-,W+)) * WW_s) = " << m_ww_s << "\n"
@@ -632,13 +630,9 @@ double YFS_Form_Factor::BVirtTExactFinite(double t, double m1, double m2) {
 
 
 double YFS_Form_Factor::BVirtTExact(const Vec4D &p1, const Vec4D &p2, double m1, double m2) {
-  static bool cited(false);
-  if (!cited) {
-    cited = true;
-    rpa->gen.AddCitation(1, "The initial-final virtual YFS form factor"
-                         " is the closed form of the integral of"
-                         " \\cite{Yennie:1961ad}, exact for any masses.");
-  }
+  rpa->gen.AddCitation(1, "The initial-final virtual YFS form factor"
+                       " is the closed form of the integral of"
+                       " \\cite{Yennie:1961ad}, exact for any masses.");
   const double t((p1 - p2).Abs2());
   return m_alpi*(TBvirtIRCoefficient(p1, p2, m1, m2, true)*log(sqr(m_photonMass)/(m1*m2))
                  + BVirtTExactFinite(t, m1, m2));

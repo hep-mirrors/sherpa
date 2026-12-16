@@ -131,6 +131,8 @@ namespace YFS {
     };
 
     bool m_leptonlineonly = false;
+    //! the unpaired final-state charge is reported once
+    bool m_unpairedwarned = false;
 
     // The charged legs that radiate. With LeptonLineOnly, quarks and other
     // strongly interacting legs are left out.

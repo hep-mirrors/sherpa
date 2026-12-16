@@ -45,21 +45,20 @@ bool NLO_Base::RVRemainder() const { return m_realvirt; }
 static Vec4D_Vector TiltedBeamFrame(const Vec4D_Vector &p)
 {
   Vec4D_Vector q(BeamRestFrameOnZ(p));
-  static const double c(cos(1e-3)), s(sin(1e-3));
+  const double c(cos(1e-3)), s(sin(1e-3));
   for (Vec4D &v : q) v = Vec4D(v[0], c*v[1] + s*v[3], v[2], -s*v[1] + c*v[3]);
   return q;
 }
 
 /*
-  For a photon within RV_LOOP_CHECK_ANGLE (default 1e-4 rad) of a beam, or of
-  an outgoing charged leg (flavours given, p = legs + photon), evaluate V_fin/T
-  in a second frame (BeamRestFrameOnZ) and drop the photon's real-virtual when
-  the two differ by more than RV_LOOP_CHECK_TOL (default 1e-3).
+  For a photon within amax = RV_LOOP_CHECK_ANGLE (default 1e-4 rad) of a beam,
+  or of an outgoing charged leg (flavours given, p = legs + photon), evaluate
+  V_fin/T in a second frame (BeamRestFrameOnZ) and drop the photon's
+  real-virtual when the two differ by more than RV_LOOP_CHECK_TOL (default 1e-3).
 */
-static bool RVLoopCheckNeeded(const Vec4D_Vector &p, const Flavour_Vector *fl = NULL)
+static bool RVLoopCheckNeeded(const Vec4D_Vector &p, const double amax,
+                              const Flavour_Vector *fl = NULL)
 {
-  static const double amax(ATOOLS::Settings::GetMainSettings()["YFS"]
-                           ["RV_LOOP_CHECK_ANGLE"].SetDefault(1e-4).Get<double>());
   if (p.size() < 3) return false;
   const Vec4D &k(p.back());
   size_t n(2);
@@ -79,9 +78,7 @@ static bool RVLoopCheckNeeded(const Vec4D_Vector &p, const Flavour_Vector *fl = 
 */
 bool NLO_Base::RVInBeamCone(const Vec4D_Vector &p) const
 {
-  static const double set(ATOOLS::Settings::GetMainSettings()["YFS"]["RV_BEAM_CONE"]
-                          .SetDefault(-1.).Get<double>());
-  const double cone(set >= 0. ? set
+  const double cone(m_rvbeamcone >= 0. ? m_rvbeamcone
                     : (p_realvirt != NULL && p_realvirt->m_gen == "Recola" ? 1e-3 : 0.));
   if (!(cone > 0.) || p.size() < 3) return false;
   const Vec3D k(p.back());
@@ -96,10 +93,8 @@ bool NLO_Base::RVInBeamCone(const Vec4D_Vector &p) const
 // ACRAIC: HYBRID_ISR_RMIN r_c: V_2 if min(r_1, r_2) < r_c (always for r_c < 0)
 bool NLO_Base::InHybridIsrCone(const Vec4D &k) const
 {
-  static const double rc(ATOOLS::Settings::GetMainSettings()["ACRAIC"]["HYBRID_ISR_RMIN"]
-                         .SetDefault(-1.).Get<double>());
-  if (rc < 0.) return true;
-  return Min(k[0] - k[3], k[0] + k[3])/sqrt(m_s) < rc;
+  if (m_hybridisrrmin < 0.) return true;
+  return Min(k[0] - k[3], k[0] + k[3])/sqrt(m_s) < m_hybridisrrmin;
 }
 
 /*
@@ -116,15 +111,13 @@ bool NLO_Base::RealVirtualFactor(const Vec4D_Vector &pin, double &v1) {
   if (m_looptool && p_virt->p_loop_me->IRscale() > 0.)
     mur2 = sqr(p_virt->p_loop_me->IRscale());
   double lt(0.);
-  if (RVLoopCheckNeeded(pin, &m_flavs)) {
-    static const double tol(ATOOLS::Settings::GetMainSettings()["YFS"]
-                            ["RV_LOOP_CHECK_TOL"].SetDefault(1e-3).Get<double>());
+  if (RVLoopCheckNeeded(pin, m_rvloopcheckangle, &m_flavs)) {
     double lt2(0.);
     const Vec4D_Vector q(BeamRestFrameOnZ(pin));
     if (!p_realvirt->LoopOverTree(pin, q, mur2, lt2)) return false;
     ++m_rvLoopChecked;
     if (!p_realvirt->LoopOverTree(pin, p, mur2, lt)) return false;
-    if (!(std::abs(lt - lt2) <= tol)) { ++m_rvLoopUnstable; return false; }
+    if (!(std::abs(lt - lt2) <= m_rvloopchecktol)) { ++m_rvLoopUnstable; return false; }
   }
   else if (!p_realvirt->LoopOverTree(pin, p, mur2, lt)) return false;
   Vec4D_Vector pp(p);
@@ -144,9 +137,7 @@ bool NLO_Base::RealVirtualFactor(const Vec4D_Vector &pin, double &v1) {
   const double e1s(p_nlodipoles->Get_E1()/m_rescale_alpha);
   // with massification the poles agree only up to O(m^2/s_ij)
   // YFS: RV_POLE_TOL: tolerance of the (n+1) loop's 1/eps against the subtraction's
-  static const double poletolset(ATOOLS::Settings::GetMainSettings()["YFS"]["RV_POLE_TOL"]
-                                 .SetDefault(0.).Get<double>());
-  const double poletol(poletolset > 0. ? poletolset : (p_realvirt->p_massif ? 1e-4 : 1e-6));
+  const double poletol(m_rvpoletol > 0. ? m_rvpoletol : (p_realvirt->p_massif ? 1e-4 : 1e-6));
   const bool polefail(m_dim_reg && std::abs(e1l + e1s) > poletol*std::max(std::abs(e1l), 1e-3));
   if (polefail) ++m_rvPoleFail;
   // dv = 0 when the provider's 1/eps_IR fails that check
@@ -219,12 +210,6 @@ static bool SoftPhotonPoint(const Vec4D_Vector &born, const double x,
   on-shell photon's 2 Re[dZe(alpha(0)) - dZe(scheme)] alpha/(4 pi) from the
   model's masses and widths (Photon_Counterterm.C), so the soft limit stays a test.
 */
-static rvphotonct::code PhotonCTMode() {
-  static const rvphotonct::code m(ATOOLS::Settings::GetMainSettings()["YFS"]
-    ["RV_PHOTON_CT"].SetDefault(rvphotonct::analytic).Get<rvphotonct::code>());
-  return m;
-}
-
 double NLO_Base::AnalyticPhotonCounterterm(double &cim) const {
   cim = 0.;
   // the provider's own external-photon convention (OpenLoops or Recola)
@@ -276,7 +261,7 @@ void NLO_Base::CalibratePhotonCounterterm() {
   m_rvct_done = true;
   m_rvct = 0.;
   m_rvct_im = 0.;
-  if (PhotonCTMode() == rvphotonct::analytic) {
+  if (m_rvphotonct == rvphotonct::analytic) {
     m_rvct = AnalyticPhotonCounterterm(m_rvct_im);
     return;
   }
@@ -336,20 +321,16 @@ double NLO_Base::CalculateRealVirtualRemainder(size_t i, const Vec4D &k) {
   for (size_t k(0); k < m_prodfac.size(); ++k) if (k != i) others *= m_prodfac[k];
   if (!m_vborn_own_ok) { ++m_rvNoVirt; return 0.; }
   // hybrid: no (n+1)-point loop for an initial-state photon that gets V_2
-  static const bool fsronly(ATOOLS::Settings::GetMainSettings()["ACRAIC"]["REAL_VIRTUAL"]
-                            .SetDefault(acraicrv::automatic).Get<acraicrv::code>()
-                            == acraicrv::hybrid);
-  if (fsronly && i < m_photons.size() && !m_photons[i].IsFSR() && InHybridIsrCone(k)) {
+  if (m_acraicrv == acraicrv::hybrid && i < m_photons.size() && !m_photons[i].IsFSR() && InHybridIsrCone(k)) {
     ++m_rvIsrSkipped;
     return 0.;
   }
   if (RVInBeamCone(info.p)) { ++m_rvBeamCone; return 0.; }
   double v1(0.);
   // YFS: RV_NEXT_TO_SOFT_XCUT: below it the soft expansion, no (n+1)-point loop
-  static const double ntsxcut(ATOOLS::Settings::GetMainSettings()["YFS"]
-                              ["RV_NEXT_TO_SOFT_XCUT"].Get<double>());
   // the expansion refuses near a zero of the eikonal factor: the exact loop then
-  const bool nexttosoft(2.*k.E()/sqrt(m_s) < ntsxcut && NextToSoftRealVirtualFactor(info.p, v1));
+  const bool nexttosoft(2.*k.E()/sqrt(m_s) < m_rvntsxcut
+                        && NextToSoftRealVirtualFactor(info.p, v1));
   const bool ok(nexttosoft || RealVirtualFactor(info.p, v1));
   if (nexttosoft)
     m_rvLastLt = v1 + p_nlodipoles->CalculateVirtualSub()/m_rescale_alpha;
@@ -403,7 +384,7 @@ double NLO_Base::CalculateRealVirtual() {
   m_rvhel.clear();
   m_loopnhel.clear();
   // ACRAIC: RV_FRACTION f: exact loops on a hashed fraction f of the events
-  const double rvfrac(RealVirtualFraction());
+  const double rvfrac(m_rvfraction);
   m_rvSkipped = false;
   if (rvfrac < 1.) {
     ATOOLS::Vec4D_Vector key(m_plab);
@@ -440,36 +421,13 @@ void NLO_Base::BuildLoopNPairs()
 {
   if (RequestedMaxLoopPhotons() < 2 || !RealVirtualHelicityRequested()
       || RealVirtualProvider(2) == NULL) return;
-  static double xcut(-1.), sfloor(-1.);
-  if (xcut < 0.) {
-    xcut = ATOOLS::Settings::GetMainSettings()["ACRAIC"]["LOOP_BETA_XCUT"].SetDefault(-1.).Get<double>();
-    // ACRAIC uses a pair only above BETA2_XCUT (its tree beta_2)
-    xcut = Max(xcut, ATOOLS::Settings::GetMainSettings()["ACRAIC"]["BETA2_XCUT"].SetDefault(0.05).Get<double>());
-    sfloor = ATOOLS::Settings::GetMainSettings()["YFS"]["LOOP_SOFT_FLOOR"].SetDefault(1e-4).Get<double>();
-  }
-  const double rs(sqrt(m_s)), xmin(Max(xcut, sfloor));
+  const double rs(sqrt(m_s)), xmin(Max(m_loopbetaxcut, m_loopsoftfloor));
   for (size_t i(0); i < m_photons.size(); ++i) {
     if (2.*m_photons[i].E()/rs <= xmin) continue;
     for (size_t j(i + 1); j < m_photons.size(); ++j) {
       if (2.*m_photons[j].E()/rs <= xmin) continue;
       LoopNHelicityFactors f;
       if (BuildLoopNHelicityFactors(i, j, f)) m_loopnhel.push_back(f);
-      else ++m_lnh_fail;
-    }
-  }
-  /*
-    ACRAIC: LOOP_LADDER_PROBE with LOOP_BETA_MAX >= 3: the three-photon
-    record for events with exactly three photons above the cut (diagnostic)
-  */
-  static const int ladder(ATOOLS::Settings::GetMainSettings()["ACRAIC"]["LOOP_LADDER_PROBE"]
-                          .SetDefault(0).Get<int>());
-  if (ladder > 0 && RequestedMaxLoopPhotons() >= 3 && RealVirtualProvider(3) != NULL
-      && m_photons.size() == 3) {
-    bool all(true);
-    for (size_t g(0); g < 3; ++g) all = all && 2.*m_photons[g].E()/rs > xmin;
-    if (all) {
-      LoopNHelicityFactors f;
-      if (BuildLoopNSetFactors(std::vector<size_t>{0, 1, 2}, f)) m_loopnhel.push_back(f);
       else ++m_lnh_fail;
     }
   }
@@ -504,17 +462,16 @@ bool NLO_Base::BuildLoopNSetFactors(const std::vector<size_t> &S, LoopNHelicityF
     mur2 = sqr(p_virt->p_loop_me->IRscale());
   double lt(0.);
   bool needcheck(false);
-  for (const Vec4D_Vector &x : pk) needcheck = needcheck || RVLoopCheckNeeded(x);
+  for (const Vec4D_Vector &x : pk)
+    needcheck = needcheck || RVLoopCheckNeeded(x, m_rvloopcheckangle);
   if (needcheck) {
-    static const double tol(ATOOLS::Settings::GetMainSettings()["YFS"]
-                            ["RV_LOOP_CHECK_TOL"].SetDefault(1e-3).Get<double>());
     double lt2(0.);
     const Vec4D_Vector q2(BeamRestFrameOnZ(P));
     if (!rv->LoopOverTree(P, q2, mur2, lt2)) return false;
     ++m_lnh_checked;
     // HelicityAmplitudes reads the provider's last point
     if (!rv->LoopOverTree(P, q, mur2, lt)) return false;
-    if (!(std::abs(lt - lt2) <= tol)) { ++m_lnh_unstable; return false; }
+    if (!(std::abs(lt - lt2) <= m_rvloopchecktol)) { ++m_lnh_unstable; return false; }
   }
   else if (!rv->LoopOverTree(P, q, mur2, lt)) return false;
   // the YFS virtual subtraction on the point's own charged legs
@@ -542,7 +499,6 @@ bool NLO_Base::BuildLoopNSetFactors(const std::vector<size_t> &S, LoopNHelicityF
   Complex K;
   double imsh(0.);
   if (!LoopHelicityIR(flavs, q, alpha, mu2, K, imsh)) return false;
-  static const double minborn(ATOOLS::Settings::GetMainSettings()["ACRAIC"]["VIRT_HEL_MINBORN"].SetDefault(1e-3).Get<double>());
   const double mshift(lt - rv->m_factor*lme->ME_Finite());
   std::map<std::vector<int>, size_t> bornidx;
   for (size_t c(0); c < m_lhel.size(); ++c) bornidx[m_lhel[c]] = c;
@@ -557,7 +513,7 @@ bool NLO_Base::BuildLoopNSetFactors(const std::vector<size_t> &S, LoopNHelicityF
   std::vector<Complex> rem(a0.size());
   for (size_t c(0); c < a0.size(); ++c) {
     Complex d2;
-    if (std::abs(a0[c]) > minborn*amax) d2 = a1[c]/a0[c] + commonR;
+    if (std::abs(a0[c]) > m_virthelminborn*amax) d2 = a1[c]/a0[c] + commonR;
     else { d2 = Complex(0.5*v2, 0.); ++m_lnh_nfall; }
     Complex d0(0.5*m_vborn_own, 0.);
     const std::vector<int> hb(hel[c].begin(), hel[c].end() - np);

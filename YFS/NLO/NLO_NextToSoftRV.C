@@ -208,8 +208,6 @@ bool NLO_Base::NextToSoftSoftFunction(const Vec4D_Vector &p, double alpha_over_p
   if (!(std::abs(eik) > 0.)) return false;
   const double rs(sqrt((p[0] + p[1]).Abs2()));
   const double x(2.*(k*(p[0] + p[1]))/(rs*rs));
-  static const double vmin(ATOOLS::Settings::GetMainSettings()["YFS"]
-                           ["RV_NEXT_TO_SOFT_VMIN"].Get<double>());
   double sum(0.), sumi2(0.), gmax(0.);
   for (size_t i : charged) {
     const double theta(i < 2 ? -1. : 1.);
@@ -228,7 +226,7 @@ bool NLO_Base::NextToSoftSoftFunction(const Vec4D_Vector &p, double alpha_over_p
       // near threshold, where fixed order fails (v < RV_NEXT_TO_SOFT_VMIN)
       const double v(sqrt(det)/std::abs(pipj)), w((1. - v*v)/v);
       if (!(w > 1e-12)) continue;
-      if (v < vmin) return false;
+      if (v < m_rvntsvmin) return false;
       const bool bothin(i < 2 && j < 2), bothout(i >= 2 && j >= 2);
       sumi2 += Gij*w*SoftFunctionI2(lmu, rho, v, bothin, bothout);
     }

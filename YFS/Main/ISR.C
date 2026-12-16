@@ -17,6 +17,8 @@ ISR::ISR()
   m_Kmin = sqrt(m_s) * (m_isrcut) / 2.;
   m_Kmax = sqrt(m_s * (1. - m_isrcut));
   m_cut = 1.; // set to 0 if anything fails to pass cuts
+  m_deadconefloor = ATOOLS::Settings::GetMainSettings()["YFS"]
+    ["ISR_DEADCONE_FLOOR"].SetDefault(1e-3).Get<double>();
 }
 
 ISR::~ISR() {
@@ -81,8 +83,7 @@ static double OneMinusBeta(const Vec4D &p)
 
 void ISR::GenerateAngles()
 {
-  static const double floorfrac(ATOOLS::Settings::GetMainSettings()["YFS"]
-                                ["ISR_DEADCONE_FLOOR"].SetDefault(1e-3).Get<double>());
+  const double floorfrac(m_deadconefloor);
   double weight = 1;
   double omc(0.), opc(0.), del1(0.), del2(0.);
   if (m_kkmcAngles != 1) {

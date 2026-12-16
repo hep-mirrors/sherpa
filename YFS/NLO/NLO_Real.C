@@ -34,26 +34,20 @@ using namespace MODEL;
 using namespace ATOOLS;
 using namespace std;
 
-double rcount = 1;
-double sumw = 0;
-
 double NLO_Base::PhotonEminNLO() const
 {
-  static const double fac
-    (ATOOLS::Settings::GetMainSettings()["YFS"]["NLO_PHOTON_EMIN"]
-     .SetDefault(0.0).Get<double>());
-  if (fac<=0.0) return -1.0;
-  return fac*0.5*sqrt(m_s)*m_isrcut;
+  if (m_photonemin<=0.0) return -1.0;
+  return m_photonemin*0.5*sqrt(m_s)*m_isrcut;
 }
 
 /*
   Whether the Born has a space-like exchange line (a current with one initial
   leg and part of the final state), the only lines COMIX::Amplitude::
-  SetPropShifts moves. For YFS: REAL_COMBINE -1.
+  SetPropShifts moves. For YFS: REAL_COMBINE -1. cache: the answer per process.
 */
-static bool BornHasExchangeLine(PHASIC::Process_Base *proc, const Vec4D_Vector &p)
+static bool BornHasExchangeLine(PHASIC::Process_Base *proc, const Vec4D_Vector &p,
+                                std::map<const PHASIC::Process_Base*, int> &cache)
 {
-  static std::map<const PHASIC::Process_Base*, int> cache;
   if (proc == nullptr || p.size() < 4) return false;
   auto it(cache.find(proc));
   if (it != cache.end()) return it->second != 0;
@@ -147,9 +141,9 @@ double NLO_Base::CalculateReal() {
     ratio - 1. The two agree at O(alpha), the product adds the factorised
     beta_2 ~ beta_1 beta_1/beta_0. auto (-1): product with an exchange line.
   */
-  const bool useprod(RealCombineMode() == realcombine::product
-                     || (RealCombineMode() == realcombine::automatic
-                         && BornHasExchangeLine(p_bornproc, m_plab)));
+  const bool useprod(m_realcombine == realcombine::product
+                     || (m_realcombine == realcombine::automatic
+                         && BornHasExchangeLine(p_bornproc, m_plab, m_exchangeline)));
   // the real-virtual is a remainder on top of this product (it supplies
   // neither beta_2 nor v x real), so the product stays on with it
   if (useprod && m_born != 0. && !IsBad(prodw))
@@ -340,7 +334,6 @@ double NLO_Base::CalculateReal(Vec4D k, bool raw) {
     return rt.r / rt.subloc;
   }
   if (IsBad(rt.tot)) ReportBadReal(rt);
-  TrackRealAverage(rt.tot);
 
   if (raw) {
     double rawval = rt.r * rt.flux - rt.subloc * m_born / m_rescale_alpha;
@@ -480,8 +473,7 @@ void NLO_Base::SubEikPreFSRMultichannelFSR(RealTerms &rt)
     the generation-leg scale for the soft half (gsoft), as a post/pre eikonal
     ratio would spoil the coherent current for a lepton kicked by a companion.
   */
-  static const sub8fsrlegs::code fsrlegs(ATOOLS::Settings::GetMainSettings()["YFS"]
-      ["SUB8_FSR_LEGS"].SetDefault(sub8fsrlegs::point_density).Get<sub8fsrlegs::code>());
+  const sub8fsrlegs::code fsrlegs(m_sub8fsrlegs);
   const double sFFgen(GenerationEikonalFF(*p_dipoles, kk));
   const bool densityscale(fsrlegs == sub8fsrlegs::event_density
                           || fsrlegs == sub8fsrlegs::point_density);
@@ -524,10 +516,8 @@ void NLO_Base::SubEikPreFSRMultichannelFSR(RealTerms &rt)
   if (g > 0. && !IsBad(g) && subb > 0.) {
     const double cru(subb);
     const double sgen(g*(1. + (IsBad(ifg) ? 0. : ifg/cru)));
-    static const double y0(ATOOLS::Settings::GetMainSettings()["YFS"]
-                           ["SUB8_Y0"].SetDefault(0.01).Get<double>());
     const double q2(Q.Abs2()), y(q2 > 0. ? 2.*(kk*Q)/q2 : 1.);
-    const double w(1./(1. + sqr(y/y0)));
+    const double w(1./(1. + sqr(y/m_sub8y0)));
     subloc = w*subloc*gsoft/cru + (1. - w)*sgen;
     subb   = g;
     rt.flux = 1.;
@@ -725,24 +715,6 @@ void NLO_Base::ReportBadReal(const RealTerms &rt)
               << "  R        : " << rt.r << "\n"
               << "  Local  S : " << rt.subloc * m_born << "\n"
               << "  Global S : " << rt.subb << "\n";
-}
-
-void NLO_Base::TrackRealAverage(double tot)
-{
-  sumw += tot;
-  rcount += 1;
-  double avg = sumw / rcount;
-  if (rcount == 1000)
-    m_ravg = avg;
-  if (rcount > 1000) {
-    double diff = fabs(1. - m_ravg / avg) * 100;
-    if (diff > 10) {
-      msg_Debugging() << METHOD << " large weight jump: " << diff << "%"
-                      << " prev=" << m_ravg << " curr=" << avg
-                      << " n=" << rcount << "\n";
-      m_ravg = avg;
-    }
-  }
 }
 
 /*
@@ -1016,9 +988,8 @@ bool NLO_Base::PreFSRBornPoint(const Vec4D &R, Vec4D_Vector &p) const {
 
 bool NLO_Base::PreFSRBornRatio(const Vec4D &R, double &bratio) {
   bratio = 1.;
-  static long nfail[3] = {0,0,0};
   auto fail = [&](int i, const char *why) {
-    if (nfail[i]++ == 0)
+    if (m_prefsrbornfail[i]++ == 0)
       msg_Error()<<"NLO_Base::PreFSRBornRatio(): "<<why<<" (reported once)."<<std::endl;
     return false; };
   if (p_bornproc == nullptr) return fail(0, "no Born process pointer");

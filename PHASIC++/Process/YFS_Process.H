@@ -125,6 +125,8 @@ namespace PHASIC {
                const std::string efunc) override;
     void OneRealEvent();
     void SelectBornChannel(ATOOLS::Weight_Info *winfo, const int wmode);
+    //! YFS: CHANNEL_SELECTION point_weight (true) or selection_weight (false)
+    bool m_pointweightselection;
     double ChannelShare(Process_Base *group, Process_Base *channel, const double selprob) const;
     inline Process_Base* GetBornProcess() {return p_bornproc;}
     inline Process_Base* GetRealProcess() {return p_realproc;}

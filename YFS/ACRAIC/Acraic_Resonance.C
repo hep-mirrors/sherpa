@@ -71,8 +71,7 @@ void Acraic_Base::BuildResonanceExponents()
     m_resexp.push_back({g, legs, StageResonanceCoefficient(g, m_pacraic)});
   }
   if (m_redborn && !m_resexp.empty()) {
-    static bool warned(false);
-    if (!warned) { warned = true;
+    if (!m_warnedredbornres) { m_warnedredbornres = true;
       msg_Error()<<METHOD<<"(): ACRAIC: the reduced t-channel Born evaluates the "
                  <<"partition Born without propagator shifts, so it does not "
                  <<"carry the resonance factor that M_1 carries. Reported "

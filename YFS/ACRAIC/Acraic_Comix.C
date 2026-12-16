@@ -150,7 +150,7 @@ void Acraic_Base::DeriveComixMap()
 /*!
   Comix's one-photon amplitude at a momentum set taken verbatim, mapped into
   ACRAIC's convention. The caller may hold the fermions fixed and move only
-  the photon; such a set needs COMIX: MOMENTUM_PROJECTION: 0.
+  the photon: the set is not projected onto momentum conservation.
 */
 bool Acraic_Base::ComixRealAt(const Vec4D_Vector &pp, int hel, Amplitude &M1,
                             const double propscale)
@@ -234,10 +234,8 @@ Acraic_Base::PropShifts Acraic_Base::StageShifts(int iphot) const
 */
 bool Acraic_Base::ExchangeLineShiftsOn() const
 {
-  static const tristate::code mode(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                                   ["TCHANNEL_SHIFT"].Get<tristate::code>());
-  if (mode == tristate::automatic) return m_flavs.size() == 4;
-  return mode == tristate::on;
+  if (m_tchannelshift == tristate::automatic) return m_flavs.size() == 4;
+  return m_tchannelshift == tristate::on;
 }
 
 /*
@@ -264,9 +262,7 @@ void Acraic_Base::AddExchangeLineShifts(int iphot, PropShifts &sh,
 
 bool Acraic_Base::Beta1DressedFsr() const
 {
-  static const bool on(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                       ["BETA1_DRESSED_FSR"].Get<bool>());
-  return on;
+  return m_beta1dressedfsr;
 }
 
 /*
@@ -507,9 +503,7 @@ bool Acraic_Base::PartitionLegs(int iphot, Vec4D_Vector &pb) const
 
 tchmultiphoton::code Acraic_Base::TchannelMultiphotonMode() const
 {
-  static const tchmultiphoton::code mode(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                                         ["TCHANNEL_MULTIPHOTON"].Get<tchmultiphoton::code>());
-  return mode;
+  return m_tchmultiphoton;
 }
 
 /*
@@ -619,8 +613,6 @@ void Acraic_Base::AddFactorisedRemainder()
     if (IsBad(std::abs(d))) continue;
     m_AmpExpo1.m_A[f]    += d;
     m_AmpBornReal.m_A[f] += d;
-    // ACRAIC: TREE_BETA_PROBE: the m = 1 rung is the factorised sum
-    if (m_treeprobe && m_treeorder.size() > 1) m_treeorder[1].m_A[f] += d;
     TnpAdd(tnp_multi, f, d);
     // ACRAIC: TNP_IFI: the factorised remainder taken as charge even
     TnpIfiAdd(f, Complex(0., 0.), m_tnppartflip*d);
@@ -686,9 +678,7 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
       BETA1_LEGS 0: physical legs + k_j with per-stage propagator shifts
       (ComixRealShifted); 1: balanced point from PartitionLegs.
     */
-  static const beta1legs::code legsmode(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                            ["BETA1_LEGS"].Get<beta1legs::code>());
-  const bool rebuild(legsmode == beta1legs::balanced || m_redborn);
+  const bool rebuild(m_beta1legs == beta1legs::balanced || m_redborn);
   Vec4D_Vector pb;
   Vec4D dI;
   PropShifts shifts;
@@ -717,9 +707,7 @@ bool Acraic_Base::ComixInfraredSubtracted_1_0(const Vec4D &k, int hel,
         S = StageSystemMomentum(g) + StagePhotonSum(g, -1);
   }
   const double y(Beta1Softness(k, S));
-  static const double xcut(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                           ["BETA1_XCUT"].Get<double>());
-  bool nexttosoft(!(y > xcut));
+  bool nexttosoft(!(y > m_beta1xcut));
   // m_b2on[iphot] stays 0: beta_1 = 0 here
   if (nexttosoft && !NextToSoftBelowCut()) return true;
   // below the cut but not soft against some small Born invariant: the exact M_1

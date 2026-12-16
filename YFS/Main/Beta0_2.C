@@ -24,19 +24,9 @@ static const double s_zeta3(1.2020569031595942854);
 static double SignedCharge(const Flavour &fl, size_t i, size_t nin)
 { return (i < nin ? 1. : -1.)*fl.Charge(); }
 
-static bool s_cite_vertex(false), s_cite_vpinsertion(false), s_cite_vphadrons(false);
-
-//! adds a citation the first time a source is used (done is that source's flag)
-static void CiteOnce(bool &done, const char *text)
-{
-  if (done) return;
-  done = true;
-  rpa->gen.AddCitation(1, text);
-}
-
 static void CiteHadronicInsertions()
 {
-  CiteOnce(s_cite_vphadrons, "The hadronic vacuum-polarisation insertions in the one-loop"
+  rpa->gen.AddCitation(1, "The hadronic vacuum-polarisation insertions in the one-loop"
            " vertices and boxes (YFS: BETA0_2_VP_HADRONS) use the dispersive method of"
            " \\cite{Barbieri:1974nc,Fael:2019nsf}, with an R(s) of a finite-width rho pion form"
            " factor \\cite{Gounaris:1968mw}, narrow resonances and perturbative QCD, fitted to"
@@ -233,7 +223,7 @@ Photonic_Factors YFS::PhotonicFactors(const Flavour_Vector &fl,
       if (exactline) {
         cij = api*api*Qi*Qi*Qj*Qj
               *ExactCrossedLineConstant(fl, p, n, nin, i, j, cnuA.real());
-        CiteOnce(s_cite_vertex, "The two-loop vertex of a space-like massive line (YFS:"
+        rpa->gen.AddCitation(1, "The two-loop vertex of a space-like massive line (YFS:"
                  " BETA0_2 two_loop) uses the heavy-quark form factors of"
                  " \\cite{Ablinger:2017hst}.");
       }
@@ -244,7 +234,7 @@ Photonic_Factors YFS::PhotonicFactors(const Flavour_Vector &fl,
         size_t k(0), l(0);
         if (OtherLine(n, nin, i, j, k, l)) {
           cij += api*api*Qi*Qi*VPInsertionVertex(p[i], p[j], mi, p[k], p[l], fl[k].Mass());
-          CiteOnce(s_cite_vpinsertion, "The lepton-loop insertions in the one-loop vertices and"
+          rpa->gen.AddCitation(1, "The lepton-loop insertions in the one-loop vertices and"
                    " boxes (YFS: BETA0_2_VP_INSERTIONS) use the dispersive method of"
                    " \\cite{Barbieri:1974nc,Fael:2019nsf}.");
         }

@@ -15,9 +15,7 @@ using namespace METOOLS;
 
 void YFS_Weight_Builder::ProbeSign(const double w_full)
 {
-  static const bool sp(ATOOLS::Settings::GetMainSettings()["YFS"]
-                       ["SIGN_PROBE"].SetDefault(false).Get<bool>());
-  if (sp) {
+  if (m_signprobe) {
     double xi(0.), xf(0.);
     for (const Vec4D &k : m_h.m_ev.m_ISRPhotons) xi = Max(xi, 2.*k[0]/sqrt(m_h.m_s));
     for (const Vec4D &k : m_h.m_ev.m_FSRPhotons) xf = Max(xf, 2.*k[0]/sqrt(m_h.m_s));

@@ -26,44 +26,7 @@ static const char *const s_diffbudgetnames[] = {
   "DB_X1", "DB_X2", "DB_NPH", "DB_SXI", "DB_SXF",
   "DB_VSQ", "DB_REST", "DB_NPV"};
 
-static bool DiffBudgetStreamsOn()
-{
-  static const bool on(ATOOLS::Settings::GetMainSettings()["YFS"]
-                       ["DIFF_BUDGET_STREAMS"].Get<bool>());
-  return on;
-}
-
 namespace {
-  //! ACRAIC: STRICT_O1_STREAM - column ACRAIC_O1S, (rho_1 + v Re<A_0,A_1>)/rho_crude
-  bool AcraicStrictO1Stream()
-  {
-    static const bool on(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                         ["STRICT_O1_STREAM"].SetDefault(false).Get<bool>());
-    return on;
-  }
-  //! ACRAIC: FIXED_ORDER_STREAM - column ACRAIC_FixedOrder, ACRAIC truncated to
-  //! O(alpha), at ORDER 2 also ACRAIC_FixedOrder2/3
-  bool AcraicFixedOrderStream()
-  {
-    static const bool on(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                         ["FIXED_ORDER_STREAM"].SetDefault(false).Get<bool>());
-    return on;
-  }
-  //! ACRAIC: TNP_BAND_STREAMS - the TNP band as shifted named weights
-  bool AcraicTnpBandStreams()
-  {
-    static const bool on(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                         ["TNP_BAND_STREAMS"].SetDefault(false).Get<bool>());
-    return on;
-  }
-  //! ACRAIC: TNP_BAND_INCOMPLETE - also the parameters RV_ISR (real-virtual beyond
-  //! factorisable) and B0_2L (non-logarithmic two-loop vertex) in the O(alpha^2) band
-  bool AcraicTnpBandIncomplete()
-  {
-    static const bool on(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                         ["TNP_BAND_INCOMPLETE"].SetDefault(true).Get<bool>());
-    return on;
-  }
   // One TNP band parameter: norm N and the template classes it scales,
   // ACRAIC_TNPB_<name>_UP/_DN = nominal +- N x summed templates
   struct TnpBandParam {
@@ -92,6 +55,32 @@ namespace {
     }
     return b;
   }
+}
+
+YFS_Weight_Builder::YFS_Weight_Builder(YFS_Handler &h) : m_h(h)
+{
+  ATOOLS::Settings &settings(ATOOLS::Settings::GetMainSettings());
+  ATOOLS::Scoped_Settings yfss(settings["YFS"]), acraics(settings["ACRAIC"]);
+  m_diffbudgetstreams = yfss["DIFF_BUDGET_STREAMS"].Get<bool>();
+  m_signprobe = yfss["SIGN_PROBE"].SetDefault(false).Get<bool>();
+  // STRICT_O1_STREAM: column ACRAIC_O1S, (rho_1 + v Re<A_0,A_1>)/rho_crude.
+  // FIXED_ORDER_STREAM: column ACRAIC_FixedOrder, ACRAIC truncated to O(alpha),
+  // at ORDER 2 also ACRAIC_FixedOrder2/3. TNP_BAND_INCOMPLETE: also the
+  // parameters RV_ISR (real-virtual beyond factorisable) and B0_2L
+  // (non-logarithmic two-loop vertex) in the O(alpha^2) band.
+  m_stricto1stream = acraics["STRICT_O1_STREAM"].SetDefault(false).Get<bool>();
+  m_fixedorderstream = acraics["FIXED_ORDER_STREAM"].SetDefault(false).Get<bool>();
+  m_tnpbandincomplete = acraics["TNP_BAND_INCOMPLETE"].SetDefault(true).Get<bool>();
+  m_foeventexponent = acraics["FIXED_ORDER_EVENT_EXPONENT"].SetDefault(true).Get<bool>();
+  m_hybridisrrmin = acraics["HYBRID_ISR_RMIN"].SetDefault(-1.).Get<double>();
+  m_virtualcombine = yfss["VIRTUAL_COMBINE"].SetDefault(virtualcombine::product)
+    .Get<virtualcombine::code>();
+  // the same default as Acraic_Base::RegisterDefaults, which runs later
+  m_tnpifivirtual = acraics["TNP_IFI_VIRTUAL"].SetDefault(tnpifivirtual::automatic)
+    .Get<tnpifivirtual::code>();
+  m_beta02on = acraics["BETA0_2_ON"].SetDefault(beta02on::born).Get<beta02on::code>();
+  m_beta2virtual = acraics["BETA2_VIRTUAL"].SetDefault(beta2virtual::none)
+    .Get<beta2virtual::code>();
 }
 
 void YFS_Weight_Builder::CalculateBeta() {
@@ -240,9 +229,7 @@ double YFS_Weight_Builder::TnpVirtualIF() const
 {
   // e+e- -> f fbar: ACRAIC's own boxes; the mirrored loop is exact only for a
   // charge-symmetric Born, which the gamma-Z interference is not
-  static const tnpifivirtual::code mode(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                                       ["TNP_IFI_VIRTUAL"].Get<tnpifivirtual::code>());
-  if (mode == tnpifivirtual::none) return 0.;
+  if (m_tnpifivirtual == tnpifivirtual::none) return 0.;
   // TNP_IFI_SPLIT line: the one-loop virtual is taken as even
   if (m_h.p_acraic->TnpIfiLine()) return 0.;
   double vown(0.);
@@ -270,8 +257,7 @@ double YFS_Weight_Builder::AcraicHybridRemainder()
   const Vec4D_Vector &cph(m_h.p_acraic->AllPhotonsLab());
   const Vec4D_Vector beams(m_h.BornMomenta());
   const size_t nisr(Min(m_h.p_acraic->NISRPhotons(), cph.size()));
-  static const double rc(ATOOLS::Settings::GetMainSettings()["ACRAIC"]["HYBRID_ISR_RMIN"]
-                         .SetDefault(-1.).Get<double>());
+  const double rc(m_hybridisrrmin);
   std::vector<double> dv(cph.size(), 0.);
   for (size_t j(0); j < nisr; ++j) {
     if (!m_h.p_acraic->PhotonHasM1(j)) continue;
@@ -376,10 +362,8 @@ double YFS_Weight_Builder::CalculateNLO(){
     real-virtual remainder, which is defined beyond (1 + v) x real. v x RR and
     v x R_n are O(alpha^3), left out with the singles-product double real.
   */
-  static const virtualcombine::code vcomb(ATOOLS::Settings::GetMainSettings()["YFS"]
-      ["VIRTUAL_COMBINE"].SetDefault(virtualcombine::product).Get<virtualcombine::code>());
   const bool vxr_real_only(m_h.p_nlo->RRSinglesProduct());
-  const bool addvxr((vcomb == virtualcombine::product && !m_h.p_nlo->HasRealVirtual())
+  const bool addvxr((m_virtualcombine == virtualcombine::product && !m_h.p_nlo->HasRealVirtual())
                     || m_h.p_nlo->RVRemainder());
   if (addvxr && m_h.m_born != 0.) {
     const double beyond_real(vxr_real_only ? 0. : m_h.m_ev.m_nlo_rr + m_h.m_ev.m_nlo_rn);
@@ -412,13 +396,11 @@ double YFS_Weight_Builder::CalculateNLO(){
   return m_h.p_nlo->DysonVPOn() ? with02 + m_h.m_ev.m_nlo_vp : with02;
 }
 // ACRAIC: BETA0_2_ON (YFS_Options.H). The per-helicity path keeps delta^(2) on A_0.
-static beta02on::code Beta02OnCode()
+beta02on::code YFS_Weight_Builder::Beta02On() const
 {
-  static const beta02on::code c(ATOOLS::Settings::GetMainSettings()["ACRAIC"]["BETA0_2_ON"]
-                                .SetDefault(beta02on::born).Get<beta02on::code>());
-  static bool said(false);
-  if (!said) {
-    said = true;
+  const beta02on::code c(m_beta02on);
+  if (!m_beta02onsaid) {
+    m_beta02onsaid = true;
     if (c == beta02on::beta1 || c == beta02on::beta1_rv_squared)
       msg_Info()<<"ACRAIC: BETA0_2_ON "<<c<<": delta^(2) on A_1 (Born-level and beta_1"
                 <<" terms) in the Born-weighted path."<<std::endl;
@@ -430,9 +412,9 @@ static beta02on::code Beta02OnCode()
   return c;
 }
 
-static bool Beta02OnBeta1()
+bool YFS_Weight_Builder::Beta02OnBeta1() const
 {
-  const beta02on::code c(Beta02OnCode());
+  const beta02on::code c(Beta02On());
   return c == beta02on::beta1 || c == beta02on::beta1_rv_squared;
 }
 
@@ -595,8 +577,7 @@ void YFS_Weight_Builder::GenerateWeight() {
   // the nominal; their columns stay as named weights
   const bool   bornonly   (m_h.m_nlotype == nlo_type::born);
   if (bornonly && m_h.m_useacraic) {
-    static bool shown(false);
-    if (!shown) { shown = true;
+    if (!m_bornonlyshown) { m_bornonlyshown = true;
       msg_Info()<<"YFS: NLO_Part: B - ACRAIC is not used for the nominal "
                 <<"weight (beta_0 only); its correction is kept in the named "
                 <<"weights only. Add R (and V) to NLO_Part to use it."<<std::endl; }
@@ -682,7 +663,7 @@ void YFS_Weight_Builder::ApplyExternalVirtual(AcraicColumns &c)
   c.tnp_vhalf = 0.5*v;
   c.tnp_vif = TnpVirtualIF();
   c.vext_fo = v;
-  if (AcraicStrictO1Stream() && rcr > 0.) {
+  if (m_stricto1stream && rcr > 0.) {
     const double s1((m_h.p_acraic->GetResult1() + v*m_h.p_acraic->GetResult01Order1())/rcr);
     if (!IsBad(s1)) c.corr_acraic_o1s = s1;
   }
@@ -723,7 +704,7 @@ void YFS_Weight_Builder::ApplyExternalVirtual(AcraicColumns &c)
   }
   // ACRAIC: REAL_VIRTUAL averaged/helicity/hybrid - the non-factorisable
   // real-virtual, YFS.NLO's per-photon v_{n+1} - v_B on each photon's M_1
-  const acraicrv::code rvmode(YFS::Acraic_Base::RealVirtualMode());
+  const acraicrv::code rvmode(m_h.p_acraic->RealVirtual());
   if ((rvmode == acraicrv::averaged || rvmode == acraicrv::helicity
        || rvmode == acraicrv::hybrid) && rcr > 0.) {
     if (m_h.p_acraic->SingleSided())
@@ -752,7 +733,7 @@ void YFS_Weight_Builder::ApplyExternalVirtual(AcraicColumns &c)
       c.loop2_shift = -m_rloop/rcr/(rvfrac < 1. ? rvfrac : 1.);
       // BETA0_2_ON beta1_rv_squared: the photons' dv at second order, on the
       // events with exact loops like the rest of the remainder
-      if (Beta02OnCode() == beta02on::beta1_rv_squared && c.acraicb02 && m_h.p_nlo->Beta02Ok()) {
+      if (Beta02On() == beta02on::beta1_rv_squared && c.acraicb02 && m_h.p_nlo->Beta02Ok()) {
         if (rvmode == acraicrv::helicity)
           THROW(not_implemented, "ACRAIC: BETA0_2_ON beta1_rv_squared needs REAL_VIRTUAL "
                 "averaged or hybrid.");
@@ -833,9 +814,8 @@ void YFS_Weight_Builder::ApplyHelicityVirtual(AcraicColumns &c)
   */
   std::vector<Complex> db(d), dhb(dh);
   const bool hb02(c.acraicb02 && m_h.p_nlo->Beta02Ok() && rcr > 0.);
-  static bool hb02on(false);
-  if (hb02 && ok && !hb02on && Beta02OnBeta1()) {
-    hb02on = true;
+  if (hb02 && ok && !m_hb02beta1warned && Beta02OnBeta1()) {
+    m_hb02beta1warned = true;
     msg_Error()<<"ACRAIC: BETA0_2_ON beta1 is not implemented in the per-helicity"
                <<" path: there delta^(2) stays on A_0."<<std::endl;
   }
@@ -943,14 +923,6 @@ void YFS_Weight_Builder::ApplyHelicityVirtual(AcraicColumns &c)
   }
 }
 
-//! ACRAIC: BETA2_VIRTUAL (default none)
-static beta2virtual::code Beta2VirtualCode()
-{
-  static const beta2virtual::code c(ATOOLS::Settings::GetMainSettings()["ACRAIC"]["BETA2_VIRTUAL"]
-                                    .SetDefault(beta2virtual::none).Get<beta2virtual::code>());
-  return c;
-}
-
 void YFS_Weight_Builder::FinalizeAcraicBeta02VP(AcraicColumns &c)
 {
   c.corr_acraic_nob02 = c.corr_acraic;
@@ -968,7 +940,7 @@ void YFS_Weight_Builder::FinalizeAcraicBeta02VP(AcraicColumns &c)
   c.corr_acraic_v2 = c.acraico2 && c.corr_acraic != 0. ? c.corr_acraic + c.dv2_acraic : 0.;
   // ACRAIC: BETA2_VIRTUAL factorised: into the nominal and its companion columns
   c.corr_acraic_nob2v = c.corr_acraic;
-  if (c.acraico2 && c.corr_acraic != 0. && Beta2VirtualCode() == beta2virtual::factorised) {
+  if (c.acraico2 && c.corr_acraic != 0. && m_beta2virtual == beta2virtual::factorised) {
     c.corr_acraic += c.b2v_acraic;
     c.corr_acraic_nob02 += c.b2v_acraic;
     c.corr_acraic_novp += c.b2v_acraic;
@@ -1052,7 +1024,7 @@ void YFS_Weight_Builder::ApplyIFFormFactorCut(AcraicColumns &c)
 
 void YFS_Weight_Builder::ComputeFixedOrderColumn(AcraicColumns &c)
 {
-  if (AcraicFixedOrderStream() && m_h.p_acraic && c.corr_acraic != 0. && m_h.p_dipoles &&
+  if (m_fixedorderstream && m_h.p_acraic && c.corr_acraic != 0. && m_h.p_dipoles &&
       m_h.p_acraic->GetRhoCrude() > 0.) {
     if (m_h.m_fullform < 1 || m_h.m_fullform > 2 || m_h.m_coulomb ||
         m_h.m_acraicvirtsrc == acraicvirt::helicity || m_h.p_dipoles->FormFactorSumDecay() != 0.)
@@ -1072,11 +1044,9 @@ void YFS_Weight_Builder::ComputeFixedOrderColumn(AcraicColumns &c)
       instead (false), the hard tail tilts as (1 - x)^(-gamma_F) against the exact
       tree.
     */
-    static const bool foevtexp(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                               ["FIXED_ORDER_EVENT_EXPONENT"].SetDefault(true).Get<bool>());
     const double yfo_born(yfo);
     // only for a single FSR photon: its exponent replaces the final-state part of the Born-point shift
-    if (foevtexp && nphot == 1 && m_h.p_fsr && m_h.p_fsr->YFSIR() > 0. && m_h.m_ev.m_FSRPhotons.size() == 1)
+    if (m_foeventexponent && nphot == 1 && m_h.p_fsr && m_h.p_fsr->YFSIR() > 0. && m_h.m_ev.m_FSRPhotons.size() == 1)
       yfo = yfo_born - m_h.p_dipoles->FormFactorShiftToRegionFinal(0.5*sqrt(m_h.m_s)*m_h.m_isrcut)
             + log(m_h.p_fsr->YFSIR());
     double rhofo(0.);
@@ -1152,18 +1122,17 @@ void YFS_Weight_Builder::BuildNamedWeights(double w_lo, double w_full) {
 
 void YFS_Weight_Builder::RefuseStreamsWithoutBreakdown() const
 {
-  static bool checked(false);
-  if (checked) return;
-  checked = true;
+  if (m_streamschecked) return;
+  m_streamschecked = true;
   std::vector<std::string> asked;
   if (m_h.m_nlo_columns) asked.push_back("YFS: NLO_Columns");
   if (m_h.m_ladder_weights) asked.push_back("YFS: Ladder_Weights");
-  if (DiffBudgetStreamsOn()) asked.push_back("YFS: DIFF_BUDGET_STREAMS");
+  if (m_diffbudgetstreams) asked.push_back("YFS: DIFF_BUDGET_STREAMS");
   if (m_h.m_useacraic) {
-    if (AcraicFixedOrderStream()) asked.push_back("ACRAIC: FIXED_ORDER_STREAM");
-    if (AcraicStrictO1Stream()) asked.push_back("ACRAIC: STRICT_O1_STREAM");
+    if (m_fixedorderstream) asked.push_back("ACRAIC: FIXED_ORDER_STREAM");
+    if (m_stricto1stream) asked.push_back("ACRAIC: STRICT_O1_STREAM");
     if (m_h.p_acraic && m_h.p_acraic->TnpOn()) asked.push_back("ACRAIC: TNP_STREAMS");
-    if (AcraicTnpBandStreams()) asked.push_back("ACRAIC: TNP_BAND_STREAMS");
+    if (m_h.m_tnpbandstreams) asked.push_back("ACRAIC: TNP_BAND_STREAMS");
   }
   if (asked.empty()) return;
   std::string list;
@@ -1186,6 +1155,10 @@ void YFS_Weight_Builder::RegisterColumnNames()
   const bool tnpon(m_h.m_useacraic && acraics["TNP_STREAMS"].Get<bool>());
   const bool tnpifion(tnpon && acraics["TNP_IFI"].Get<bool>());
   const bool full(m_h.m_nlo_weight_breakdown == namedweights::full);
+  // ACRAIC: REAL_VIRTUAL, from the settings where this event's process has no ACRAIC
+  const acraicrv::code rvmode(!m_h.m_useacraic ? acraicrv::off
+                              : m_h.p_acraic ? m_h.p_acraic->RealVirtual()
+                              : YFS::Acraic_Base::RealVirtualMode());
   // YFS: NLO_Columns asks for YFS.NLO by name
   if (!full && hasnlo && m_h.m_nlo_columns) names.push_back("NLO");
   if (full && (hasnlo || hasnnlo)) {
@@ -1216,7 +1189,7 @@ void YFS_Weight_Builder::RegisterColumnNames()
   if (m_h.m_useacraic && m_h.m_nlo_columns)
     names.push_back("NLO_EW");
   // YFS: DIFF_BUDGET_STREAMS
-  if (DiffBudgetStreamsOn())
+  if (m_diffbudgetstreams)
     for (const char *n : s_diffbudgetnames) names.push_back(n);
   // the same event without beta_0^(2)
   if (full && m_h.m_useacraic && m_h.p_nlo && m_h.p_nlo->Beta02Acraic().On() &&
@@ -1224,21 +1197,20 @@ void YFS_Weight_Builder::RegisterColumnNames()
     names.push_back("ACRAIC_NO_B02");
   // the same event with the isr_nll real-virtual remainder
   if (full && m_h.m_useacraic && m_h.m_acraicvirtsrc != acraicvirt::acraic &&
-      (YFS::Acraic_Base::RealVirtualMode() == acraicrv::hybrid ||
-       YFS::Acraic_Base::RealVirtualMode() == acraicrv::averaged))
+      (rvmode == acraicrv::hybrid || rvmode == acraicrv::averaged))
     names.push_back("ACRAIC_RVNLL");
   // ACRAIC: LOOP_BETA_MAX 2: the column without the exact two-photon one-loop residual
   if (full && m_h.m_useacraic && m_h.m_acraicvirtsrc != acraicvirt::acraic &&
-      YFS::Acraic_Base::RealVirtualMode() == acraicrv::helicity &&
+      rvmode == acraicrv::helicity &&
       YFS::NLO_Base::RequestedMaxLoopPhotons() >= 2)
     names.push_back("ACRAIC_NO_LOOP2");
   // ACRAIC: BETA0_2_ON beta1_rv_squared: the column without the photons' dv^2 terms
   if (full && m_h.m_useacraic && m_h.m_acraicvirtsrc != acraicvirt::acraic &&
-      Beta02OnCode() == beta02on::beta1_rv_squared)
+      Beta02On() == beta02on::beta1_rv_squared)
     names.push_back("ACRAIC_NO_RV2");
   // ACRAIC: BETA2_VIRTUAL factorised: the column without it
   if (full && m_h.m_useacraic && acraicorder2 &&
-      Beta2VirtualCode() == beta2virtual::factorised)
+      m_beta2virtual == beta2virtual::factorised)
     names.push_back("ACRAIC_NO_B2V");
   // without the beyond-one-loop W-pair Coulomb factor
   if (full && m_h.m_coulombho != coulombho::none) names.push_back("NoCoulombHO");
@@ -1253,14 +1225,14 @@ void YFS_Weight_Builder::RegisterColumnNames()
     for (const char *n : {"ACRAIC_EXTV","ACRAIC_L","ACRAIC_R","ACRAIC_EXTV_L","ACRAIC_EXTV_R"})
       names.push_back(n);
   if (m_h.m_useacraic) names.push_back("ACRAIC_O0");
-  if (m_h.m_useacraic && AcraicFixedOrderStream()) {
+  if (m_h.m_useacraic && m_fixedorderstream) {
     names.push_back("ACRAIC_FixedOrder");
     if (ATOOLS::Settings::GetMainSettings()["ACRAIC"]["ORDER"].SetDefault(1).Get<int>() == 2) {
       names.push_back("ACRAIC_FixedOrder2");
       names.push_back("ACRAIC_FixedOrder3");
     }
   }
-  if (m_h.m_useacraic && AcraicStrictO1Stream()) names.push_back("ACRAIC_O1S");
+  if (m_h.m_useacraic && m_stricto1stream) names.push_back("ACRAIC_O1S");
   // ACRAIC: ORDER 2 also carries the O(alpha^1) ACRAIC column of each event
   if (m_h.m_useacraic && acraicorder2) {
     names.push_back("ACRAIC_O1");
@@ -1280,7 +1252,7 @@ void YFS_Weight_Builder::RegisterColumnNames()
   }
   // ACRAIC: TNP_BAND_STREAMS - nominal +- N T per parameter, 1 (no shift) on
   // events without an ACRAIC weight
-  if (AcraicTnpBandStreams() && m_h.m_useacraic) {
+  if (m_h.m_tnpbandstreams && m_h.m_useacraic) {
     if (!tnpon)
       THROW(fatal_error, "ACRAIC: TNP_BAND_STREAMS needs ACRAIC: TNP_STREAMS true.");
     if (m_h.HasFSR())
@@ -1288,19 +1260,15 @@ void YFS_Weight_Builder::RegisterColumnNames()
             "parameters only (YFS: MODE ISR); with FSR combine the "
             "ACRAIC_TNP1_/ACRAIC_TNP2_ template weights instead.");
     const int k(acraicorder2 ? 2 : 1);
-    static bool shown(false);
-    if (!shown) {
-      shown = true;
-      if (k == 1)
-        msg_Info()<<"ACRAIC: TNP_BAND_STREAMS at O(alpha): the two-photon classes "
-                  <<"missing entirely at this order need an ORDER 2 run "
-                  <<"and are not in the band."<<std::endl;
-    }
+    if (k == 1)
+      msg_Info()<<"ACRAIC: TNP_BAND_STREAMS at O(alpha): the two-photon classes "
+                <<"missing entirely at this order need an ORDER 2 run "
+                <<"and are not in the band."<<std::endl;
     const double me(m_h.m_flavs[0].Mass() > 0. ? m_h.m_flavs[0].Mass() : 0.000510999);
     for (const TnpBandParam &b :
            TnpBandParams(sqr(rpa->gen.Ecms()), me, k,
                          m_h.p_nlo && m_h.p_nlo->Beta02Acraic().On(),
-                         AcraicTnpBandIncomplete())) {
+                         m_tnpbandincomplete)) {
       names.push_back("ACRAIC_TNPB_" + b.name + "_UP");
       names.push_back("ACRAIC_TNPB_" + b.name + "_DN");
     }
@@ -1310,8 +1278,7 @@ void YFS_Weight_Builder::RegisterColumnNames()
     tnpifi.push_back({"ACRAIC_TNP1_IFI", 0});
     if (acraicorder2) tnpifi.push_back({"ACRAIC_TNP2_IFI", 1});
     // ACRAIC: TNP_ODD_STREAM: Odd[w_1], a low-variance F - B for A_FB
-    static const bool oddstream(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                                ["TNP_ODD_STREAM"].SetDefault(false).Get<bool>());
+    const bool oddstream(acraics["TNP_ODD_STREAM"].SetDefault(false).Get<bool>());
     if (oddstream) tnpifi.push_back({"ACRAIC_TNP1_ODD", 2});
     for (const auto &t : tnpifi) names.push_back(t.first);
   }
@@ -1391,7 +1358,7 @@ void YFS_Weight_Builder::FillTnpColumns(ATOOLS::Weights &wyfs,
       if (!IsBad(m_h.m_ev.m_tnp2[c])) wyfs[tnpnames[n1 + c]] = m_h.m_ev.m_tnp2[c]/m_h.m_ev.m_corr_nominal;
   }
   // ACRAIC: TNP_BAND_STREAMS - 1 +- N sum_c T_c/corr, templates of the run's order
-  if (AcraicTnpBandStreams() && m_h.p_acraic && m_h.p_acraic->TnpOn() &&
+  if (m_h.m_tnpbandstreams && m_h.p_acraic && m_h.p_acraic->TnpOn() &&
       !IsZero(m_h.m_ev.m_corr_nominal)) {
     const int k(m_h.p_acraic->Order());
     const std::vector<double> &t(k == 2 ? m_h.m_ev.m_tnp2 : m_h.m_ev.m_tnp1);
@@ -1400,7 +1367,7 @@ void YFS_Weight_Builder::FillTnpColumns(ATOOLS::Weights &wyfs,
     for (const TnpBandParam &b :
            TnpBandParams(sqr(rpa->gen.Ecms()), me, k,
                          m_h.p_nlo && m_h.p_nlo->Beta02Acraic().On(),
-                         AcraicTnpBandIncomplete())) {
+                         m_tnpbandincomplete)) {
       double r(0.);
       for (int c : b.classes) if (c < (int)t.size()) r += t[c];
       r *= b.norm/m_h.m_ev.m_corr_nominal;
@@ -1421,7 +1388,7 @@ void YFS_Weight_Builder::FillTnpColumns(ATOOLS::Weights &wyfs,
 */
 void YFS_Weight_Builder::FillDiffBudgetColumns(ATOOLS::Weights &wyfs)
 {
-  if (DiffBudgetStreamsOn()) {
+  if (m_diffbudgetstreams) {
     std::map<std::string, double> q;
     for (const char *n : s_diffbudgetnames) q[n] = 0.;
     const double cnom(m_h.m_ev.m_corr_nominal);

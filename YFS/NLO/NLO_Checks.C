@@ -299,9 +299,7 @@ bool NLO_Base::CheckMomentumConservation(Vec4D_Vector p) {
 // YFS: VIRTUAL_CHECK: the loops checked in a second frame and dropped
 void NLO_Base::ReportVirtualCheck()
 {
-  static const bool vchk(ATOOLS::Settings::GetMainSettings()["YFS"]
-                         ["VIRTUAL_CHECK"].SetDefault(false).Get<bool>());
-  if (vchk)
+  if (m_vcheck)
     msg_Out()<<"YFS: VIRTUAL_CHECK (this rank): Born-level loops checked in a second "
              <<"frame "<<m_vLoopChecked<<", dropped as unstable "<<m_vLoopUnstable
              <<" (their share of the sum of m_born: "

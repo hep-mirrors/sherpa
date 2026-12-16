@@ -72,6 +72,7 @@ FSR::FSR()
   m_use_crude = s["FSR_CRU"].Get<bool>();
   m_eikonal_mode = s["FSR_EIK"].Get<bool>();
   m_fixed_ngamma = s["FSR_NGAMMA"].Get<int>();
+  m_deadconefloor = s["FSR_DEADCONE_FLOOR"].SetDefault(1e-3).Get<double>();
   p_fsrFormFact = std::make_unique<YFS::YFS_Form_Factor>();
 }
 
@@ -164,8 +165,7 @@ static double FSROneMinusBeta(const Vec4D &p)
 }
 
 void FSR::GenerateAngles() {
-  static const double floorfrac(ATOOLS::Settings::GetMainSettings()["YFS"]
-                                ["FSR_DEADCONE_FLOOR"].SetDefault(1e-3).Get<double>());
+  const double floorfrac(m_deadconefloor);
   double del1, del2, omc(0.), opc(0.);
   double am2 = sqr((m_mass[0]+m_mass[1])) / m_dip_sp;
   double weight = 1;

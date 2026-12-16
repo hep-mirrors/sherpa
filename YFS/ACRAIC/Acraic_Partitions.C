@@ -81,8 +81,7 @@ bool Acraic_Base::BuildStages() {
   bool neutral(true);
   for (size_t g(0); g < groups.size(); ++g) if (!IsZero(charge(groups[g]))) neutral = false;
   if (!neutral && groups.size() > 1) {
-    static bool warned(false);
-    if (!warned) { warned = true;
+    if (!m_warnedchargedgroup) { m_warnedchargedgroup = true;
       msg_Debugging()<<METHOD<<"(): a final-state group carries net charge; using"
                 <<" one flat final stage instead.\n"; }
     FinalGroup all;
@@ -116,9 +115,8 @@ bool Acraic_Base::BuildStages() {
     double qsum(0.);
     for (size_t i(0); i < m_stagelegs[g].size(); ++i) qsum += m_stagelegs[g][i].w;
     if (!IsZero(qsum)) {
-      static bool warned(false);
-      if (!warned) {
-        warned = true;
+      if (!m_warnedchargedstage) {
+        m_warnedchargedstage = true;
         msg_Error()<<METHOD<<"(): stage "<<g<<" carries net charge "<<qsum
                    <<", so its soft factor is gauge dependent. A valid stage "
                    <<"decomposition partitions the charged legs into "
@@ -141,8 +139,7 @@ bool Acraic_Base::BuildStages() {
     for (int g(0); g < m_nstages; ++g)
       if (g != m_initstage)
         for (size_t l(0); l < m_stagelegs[g].size(); ++l) m_stagelegs[g][l].w = 0.;
-    static bool shown(false);
-    if (!shown) { shown = true;
+    if (!m_shownisronly) { m_shownisronly = true;
       msg_Info()<<"ACRAIC: YFS MODE ISR with a charged final state - ISR only: "
                 <<"final-state emission vetoed in M_1/M_2, no initial-final "
                 <<"boxes or resonance exponentiation."<<std::endl; }
@@ -155,35 +152,33 @@ bool Acraic_Base::BuildStages() {
   if (m_fsronly) {
     for (size_t l(0); l < m_stagelegs[m_initstage].size(); ++l)
       m_stagelegs[m_initstage][l].w = 0.;
-    static bool shown(false);
-    if (!shown) { shown = true;
+    if (!m_shownfsronly) { m_shownfsronly = true;
       msg_Info()<<"ACRAIC: YFS MODE FSR with a charged initial state - FSR only: "
                 <<"initial-state emission vetoed in M_1/M_2, no initial-final "
                 <<"boxes or resonance exponentiation."<<std::endl; }
   }
-  { static bool shown(false);
-    if (!shown) { shown = true;
-      msg_Debugging()<<METHOD<<"(): "<<m_nstages<<" stages:";
-      for (size_t g(0); g < m_stagelegs.size(); ++g) {
-        msg_Debugging()<<" {";
-        for (size_t i(0); i < m_stagelegs[g].size(); ++i) {
-          const int leg(m_stagelegs[g][i].leg);
-          if (i) msg_Debugging()<<",";
-          // braced: msg_Debugging() is itself an if, and would take the else
-          if (IsResonanceLeg(leg)) {
-            msg_Debugging()<<ResonanceOf(leg).flav
-                           <<(m_stagelegs[g][i].w*ResonanceOf(leg).flav.Charge() < 0.
-                              ? "(in)" : "(out)");
-          }
-          else {
-            msg_Debugging()<<leg;
-          }
+  if (!m_shownstages) { m_shownstages = true;
+    msg_Debugging()<<METHOD<<"(): "<<m_nstages<<" stages:";
+    for (size_t g(0); g < m_stagelegs.size(); ++g) {
+      msg_Debugging()<<" {";
+      for (size_t i(0); i < m_stagelegs[g].size(); ++i) {
+        const int leg(m_stagelegs[g][i].leg);
+        if (i) msg_Debugging()<<",";
+        // braced: msg_Debugging() is itself an if, and would take the else
+        if (IsResonanceLeg(leg)) {
+          msg_Debugging()<<ResonanceOf(leg).flav
+                         <<(m_stagelegs[g][i].w*ResonanceOf(leg).flav.Charge() < 0.
+                            ? "(in)" : "(out)");
         }
-        msg_Debugging()<<"}"<<(g==(size_t)m_initstage?"(production)":""); }
-      msg_Debugging()<<"\n"; } }
+        else {
+          msg_Debugging()<<leg;
+        }
+      }
+      msg_Debugging()<<"}"<<(g==(size_t)m_initstage?"(production)":""); }
+    msg_Debugging()<<"\n";
+  }
   if (WStagesActive()) {
-    static bool shown(false);
-    if (!shown) { shown = true;
+    if (!m_shownwstages) { m_shownwstages = true;
       msg_Info()<<"ACRAIC: W stages active for "<<m_flavs.size()-2
                 <<"-fermion final state: "<<m_nstages<<" stages (production with "
                 <<m_resonances.size()<<" W legs, one decay stage per W)."
@@ -326,9 +321,7 @@ std::string Acraic_Base::NoIFIRefusal()
   if (ResonanceExponentiation())
     return "ACRAIC: RESONANCE_EXPONENTIATION exponentiates an initial-final "
            "logarithm";
-  static const beta1legs::code legsmode(Settings::GetMainSettings()["ACRAIC"]
-                                        ["BETA1_LEGS"].Get<beta1legs::code>());
-  if (legsmode == beta1legs::balanced)
+  if (m_beta1legs == beta1legs::balanced)
     return "ACRAIC: BETA1_LEGS balanced evaluates M_1 without propagator "
            "shifts, which carry the placement vetoes";
   if (m_hasvirtual && !AcraicOwnVirtual())
@@ -447,9 +440,8 @@ void Acraic_Base::CalculateSfactors() {
       const double den(std::abs(tot) + std::abs(sum));
       const double rel(den > 0. ? std::abs(sum - tot)/den : 0.);
       if (rel > 1e-10) {
-        static bool warned(false);
-        if (!warned) {
-          warned = true;
+        if (!m_warnedstageclosure) {
+          m_warnedstageclosure = true;
           msg_Error()<<METHOD<<"(): stage closure violated, |sum_g s_g - s| / "
                      <<"scale = "<<rel<<". The stage decomposition is counting "
                      <<"an emitter twice or missing one."<<std::endl;
@@ -541,11 +533,9 @@ bool Acraic_Base::RepairMomentumBalance()
 
 void Acraic_Base::PartitionStart(int &last) {
   const bool fsr(HasFSR());
-  static const double softcut(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                              ["SOFT_PARTITION_CUT"].Get<double>());
   // YFS: IFI false: no collapse - a collapsed photon carries the coherent
   // total eikonal, i.e. its soft initial-final interference
-  const double cut(m_ifi ? softcut : 0.);
+  const double cut(m_ifi ? m_softpartitioncut : 0.);
   const size_t n(m_allphotons.size());
   m_stage.assign(n, fsr ? 0 : m_initstage);
   m_fixedstage.assign(n, 0);
@@ -614,15 +604,13 @@ Acraic_Base::StageTableSwap::~StageTableSwap()
 // (largest y: all other photons on the initial stage).
 bool Acraic_Base::Beta1NeverEvaluated(size_t j) const
 {
-  static const double xcut(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                           ["BETA1_XCUT"].Get<double>());
   if (j >= m_allphotons.size() || m_pacraic.size() < 2 || WStagesActive())
     return false;
   Vec4D S(m_pacraic[0] + m_pacraic[1]);
   for (size_t i(0); i < m_allphotons.size(); ++i)
     if (i != j) S -= m_allphotons[i];
   if (!(S.Abs2() > 0.)) return false;
-  return !(Beta1Softness(m_allphotons[j], S) > xcut);
+  return !(Beta1Softness(m_allphotons[j], S) > m_beta1xcut);
 }
 
 double Acraic_Base::Beta1Softness(const Vec4D &k, const Vec4D &S) const
@@ -641,12 +629,10 @@ double Acraic_Base::Beta1Softness(const Vec4D &k, const Vec4D &S) const
 */
 bool Acraic_Base::SoftForEveryBornInvariant(const Vec4D &k, const Vec4D &S) const
 {
-  static const double xcut(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                           ["BETA1_XCUT"].Get<double>());
   const double S2(S.Abs2());
   if (!(S2 > 0.)) return false;
   const double scale2(m_bornscale2 > 0. && m_bornscale2 < S2 ? m_bornscale2 : S2);
-  return !(2.*(k*S)/scale2 > xcut);
+  return !(2.*(k*S)/scale2 > m_beta1xcut);
 }
 
 double Acraic_Base::SmallestBornInvariant(const Vec4D_Vector &p) const
@@ -756,10 +742,8 @@ double Acraic_Base::CrudeFromGenerator()
       Vec4D_Vector pb;
       Amplitude Cred;
       // ACRAIC: CRUDE_BORN_LEGS stage beyond 2 -> 2, as InfraredSubtractedME_0_0
-      static const crudebornlegs::code cbl(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                                           ["CRUDE_BORN_LEGS"].Get<crudebornlegs::code>());
       const bool legs(m_flavs.size() == 4 ? BornLegsAt(PX, pb)
-                      : cbl == crudebornlegs::stage ? StageBornAt(PX, pb)
+                      : m_crudebornlegs == crudebornlegs::stage ? StageBornAt(PX, pb)
                                                     : GeneratorBornAt(PX, pb));
       if (!legs || !ComixBornAmplitude(pb, Cred, NULL, -1., -1.)) return -1.;
       const double crudered(pflux * (m_s/X2)
@@ -823,15 +807,12 @@ double Acraic_Base::CrudeOfPhotonAssignment(const std::vector<size_t> &slot,
   carry the total eikonal s_tot(k) (m_sactu).
 */
 void Acraic_Base::PartitionStartCollapsed(int &last) {
-  static const size_t maxphot(Settings::GetMainSettings()["ACRAIC"]["MAX_PARTITION_PHOTONS"]
-                              .SetDefault(100).Get<int>());
-  if (m_allphotons.size() > maxphot) {
-    static bool warned(false);
-    if (!warned) {
-      warned = true;
+  if (m_allphotons.size() > m_maxpartitionphotons) {
+    if (!m_warnedmaxphotons) {
+      m_warnedmaxphotons = true;
       msg_Error()<<METHOD<<"(): "<<m_allphotons.size()<<" photons would need "
                  <<m_nstages<<"^"<<m_allphotons.size()<<" partitions. Above "
-                 <<"ACRAIC: MAX_PARTITION_PHOTONS = "<<maxphot<<" the softest "
+                 <<"ACRAIC: MAX_PARTITION_PHOTONS = "<<m_maxpartitionphotons<<" the softest "
                  <<"photons are collapsed (fixed stage, total eikonal, as "
                  <<"below SOFT_PARTITION_CUT) until that many are left to "
                  <<"enumerate. Reported once."
@@ -842,7 +823,7 @@ void Acraic_Base::PartitionStartCollapsed(int &last) {
     size_t nfree(0);
     for (size_t j(0); j < m_allphotons.size(); ++j)
       if (!m_fixedstage[j]) ++nfree;
-    while (nfree > maxphot) {
+    while (nfree > m_maxpartitionphotons) {
       size_t js(m_allphotons.size()); double emin(-1.);
       for (size_t j(0); j < m_allphotons.size(); ++j)
         if (!m_fixedstage[j] && (emin < 0. || m_allphotons[j][0] < emin))
@@ -898,10 +879,10 @@ void Acraic_Base::Calculate() {
   m_spincache.resize(1);
   m_spinvalid.assign(m_spincache.size(), 0);
   m_realphot.assign(m_allphotons.size(), Amplitude());
-  m_realphotM1.assign(RealVirtualMode() == acraicrv::averaged ||
-                     RealVirtualMode() == acraicrv::helicity ||
-                     RealVirtualMode() == acraicrv::isr_nll ||
-                     RealVirtualMode() == acraicrv::hybrid ? m_allphotons.size() : 0,
+  m_realphotM1.assign(m_realvirtual == acraicrv::averaged ||
+                     m_realvirtual == acraicrv::helicity ||
+                     m_realvirtual == acraicrv::isr_nll ||
+                     m_realvirtual == acraicrv::hybrid ? m_allphotons.size() : 0,
                       Amplitude());
   // the outgoing fermion pair's invariant, not legs 2 and 3 (e.g. H l+ l-)
   m_svarQ = (m_pacraic[m_if1] + m_pacraic[m_if2]).Abs2();
@@ -1003,7 +984,7 @@ void Acraic_Base::Calculate() {
     MakeProp();
     MakeBoxMandelstams(PX);
 
-    if (dobeta2 || m_treeprobe) ResetBeta1Record();
+    if (dobeta2) ResetBeta1Record();
     InfraredSubtractedME_0_0();
     ResetFactorisedTerms();
     if (AcraicOwnVirtual()) InfraredSubtractedME_0_1();
@@ -1015,9 +996,8 @@ void Acraic_Base::Calculate() {
       // beta_1: Comix's one-photon amplitude less the eikonal
       if (!ComixInfraredSubtracted_1_0(m_allphotons[j], m_PhoHel[j],
                                        (int)j)) {
-        static bool warned(false);
-        if (!warned) {
-          warned = true;
+        if (!m_warnedbeta1) {
+          m_warnedbeta1 = true;
           msg_Error()<<METHOD<<"(): beta_1 unavailable from Comix; it is "
                      <<"being dropped, not replaced.\n";
         }
@@ -1027,7 +1007,7 @@ void Acraic_Base::Calculate() {
     AddFactorisedRemainder();
     // ACRAIC: ORDER 2: tree residuals beta_m, 2 <= m <= TREE_BETA_MAX; after
     // this partition's beta_1 loop, whose M_1 and eikonals they subtract
-    if (dobeta2 || m_treeprobe) AddTreeBetas(dobeta2);
+    if (dobeta2) AddTreeBetas();
     // ACRAIC: BETA2_BELOW_XCUT next_to_soft: pairs below BETA2_XCUT
     if (m_order == 2) AddSoftPairCorrelations();
 
@@ -1057,8 +1037,7 @@ void Acraic_Base::Calculate() {
     const double rg(CrudeFromGenerator());
     if (rg >= 0.) m_rhocrud = rg;
     else {
-      static bool warned(false);
-      if (!warned) { warned = true;
+      if (!m_warnedcrudegen) { m_warnedcrudegen = true;
         msg_Error()<<METHOD<<"(): ACRAIC: CRUDE_FROM_GENERATOR asked for but the "
                    <<"generator crude could not be built; the per-partition "
                    <<"crude is used. Reported once."<<std::endl; }
@@ -1068,14 +1047,11 @@ void Acraic_Base::Calculate() {
   CheckPartitionCount(nparts);
 
   MakeRho();
-  if (m_order == 2 && m_treeprobe) TreeBetaClosure();   // ACRAIC: TREE_BETA_PROBE
 
-  static const double dumpxmin(ATOOLS::Settings::GetMainSettings()["ACRAIC"]["DUMP_XMIN"].Get<double>());
-  static const size_t dumpn(ATOOLS::Settings::GetMainSettings()["ACRAIC"]["DUMP_NPHOT"].Get<int>());
   const double xgam(!m_allphotons.empty() && m_momenta.size() >= 2 ?
                     2.*m_allphotons[0][0]/(m_momenta[0]+m_momenta[1]).Mass() : 0.);
-  if (m_checkxs && !m_acraicdumped && m_allphotons.size() == dumpn &&
-      xgam > dumpxmin && m_momenta.size() >= 6 && m_result0 != 0.) {
+  if (m_checkxs && !m_acraicdumped && m_allphotons.size() == m_dumpnphot &&
+      xgam > m_dumpxmin && m_momenta.size() >= 6 && m_result0 != 0.) {
     
     Vec4D bal(m_momenta[0] + m_momenta[1] - m_momenta[4] - m_momenta[5]);
     for (size_t i(0); i < m_allphotons.size(); ++i) bal -= m_allphotons[i];
@@ -1244,8 +1220,7 @@ void Acraic_Base::ResolveReducedBorn()
   if (BalancedMultiphoton()) m_redborn = true;
   // the reduced point is a 2 -> 2 construction: not with W stages
   if (WStagesActive() && m_redborn) {
-    static bool warned(false);
-    if (!warned) { warned = true;
+    if (!m_warnedredbornw) { m_warnedredbornw = true;
       msg_Error()<<METHOD<<"(): ACRAIC: the reduced t-channel Born is not defined "
                  <<"with W stages; ignored."<<std::endl; }
     m_redborn = false;

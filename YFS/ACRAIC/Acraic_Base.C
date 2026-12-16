@@ -39,6 +39,7 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
   m_crudegen     = s["CRUDE_FROM_GENERATOR"].Get<crudegen::code>();
   m_pfluxmassive = s["PSEUDOFLUX_MASSIVE"].Get<bool>();
   m_order        = s["ORDER"].Get<int>();
+  m_realvirtual  = RealVirtualMode();
   m_multiphoton  = s["MULTIPHOTON_SCHEME"].Get<multiphotonscheme::code>();
   if (BalancedMultiphoton())
     msg_Info()<<"ACRAIC: MULTIPHOTON_SCHEME "<<m_multiphoton<<" - the Born, M_1 "
@@ -87,7 +88,7 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
     if (m_loopbetamax > m_treebetamax)
       THROW(fatal_error, "ACRAIC: LOOP_BETA_MAX > TREE_BETA_MAX: a one-loop "
             "residual beta_m^[1] needs the tree beta_m of the same set.");
-    if (RealVirtualMode() != acraicrv::helicity)
+    if (m_realvirtual != acraicrv::helicity)
       THROW(fatal_error, "ACRAIC: LOOP_BETA_MAX > 1 needs ACRAIC: REAL_VIRTUAL helicity "
             "(the per-photon one-loop remainders and the Born's per-helicity "
             "factors enter the two-photon residual).");
@@ -102,7 +103,34 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
     msg_Info()<<"ACRAIC: TREE_BETA_MAX "<<m_treebetamax<<" - tree residuals "
               <<"beta_m for 2 <= m <= "<<m_treebetamax<<" from Comix m-photon "
               <<"amplitudes, photons with x > BETA2_XCUT."<<std::endl;
-  m_treeprobe = s["TREE_BETA_PROBE"].Get<int>() > 0;
+  m_beta1xcut        = s["BETA1_XCUT"].Get<double>();
+  m_beta2xcut        = s["BETA2_XCUT"].Get<double>();
+  m_beta1legs        = s["BETA1_LEGS"].Get<beta1legs::code>();
+  m_beta1belowxcut   = s["BETA1_BELOW_XCUT"].Get<beta1belowxcut::code>();
+  m_beta2belowxcut   = s["BETA2_BELOW_XCUT"].Get<beta2belowxcut::code>();
+  m_crudebornlegs    = s["CRUDE_BORN_LEGS"].Get<crudebornlegs::code>();
+  m_tchannelshift    = s["TCHANNEL_SHIFT"].Get<tristate::code>();
+  m_tchmultiphoton   = s["TCHANNEL_MULTIPHOTON"].Get<tchmultiphoton::code>();
+  m_beta1dressedfsr  = s["BETA1_DRESSED_FSR"].Get<bool>();
+  m_softpartitioncut = s["SOFT_PARTITION_CUT"].Get<double>();
+  m_maxpartitionphotons = s["MAX_PARTITION_PHOTONS"].SetDefault(100).Get<int>();
+  m_leptonlinestability = s["LEPTON_LINE_STABILITY"].SetDefault(1e-2).Get<double>();
+  m_beta02           = s["BETA0_2"].Get<beta02::code>();
+  m_virthelmaskset   = s["VIRT_HEL_MASK"].SetDefault(-1).Get<int>();
+  m_virthelncal      = s["VIRT_HEL_NCAL"].SetDefault(3).Get<int>();
+  m_rvhelmaskset     = s["RV_HEL_MASK"].SetDefault(-1).Get<int>();
+  m_rvhelncal        = s["RV_HEL_NCAL"].SetDefault(3).Get<int>();
+  m_dumpxmin         = s["DUMP_XMIN"].Get<double>();
+  m_dumpnphot        = s["DUMP_NPHOT"].Get<int>();
+  if (m_beta1belowxcut == beta1belowxcut::next_to_soft)
+    rpa->gen.AddCitation(1, "ACRAIC: BETA1_BELOW_XCUT next_to_soft takes beta_1 of soft"
+                         " photons from the soft-photon theorem \\cite{Low:1958sn,"
+                         "Burnett:1967km} in its amplitude-level form for massive"
+                         " emitters \\cite{Engel:2021ccn,Engel:2023rxp}.");
+  if (m_beta2belowxcut == beta2belowxcut::next_to_soft && m_order == 2 && m_ifi)
+    rpa->gen.AddCitation(1, "ACRAIC: BETA2_BELOW_XCUT next_to_soft adds the soft two-photon"
+                         " term of the next-to-eikonal exponentiation \\cite{Laenen:2010uz},"
+                         " in the multi-photon form of \\cite{Engel:2023rxp}.");
   string widthscheme = ss["WIDTH_SCHEME"].Get<string>();
   m_fixedwidth = (widthscheme == "Fixed" || widthscheme == "CMS");
   m_flavs = flavs;
@@ -236,20 +264,11 @@ void Acraic_Base::RegisterDefaults()
   s["BETA2_BELOW_XCUT"].SetDefault(beta2belowxcut::none);
   /* TREE_BETA_MAX (-1 = ORDER): highest tree residual beta_m. */
   s["TREE_BETA_MAX"].SetDefault(-1);
-  /*
-    TREE_BETA_PROBE N: for the first N events (ORDER 2) print the truncation
-    ladder |A_N|^2 against the exact Comix tree |M_n|^2 (@@@ BNCLOS). Closure
-    needs BETA1_XCUT, BETA2_XCUT, SOFT_PARTITION_CUT 0 and TREE_BETA_MAX >= n.
-  */
-  s["TREE_BETA_PROBE"].SetDefault(0);
   /* LOOP_BETA_MAX: highest photon multiplicity with a one-loop residual, 2 adds
      beta_2^[1] to A_2 (Acraic_LoopN.C). LOOP_BETA_XCUT (-1 = BETA2_XCUT, never
      below it): softer photons get no one-loop residual. */
   s["LOOP_BETA_MAX"].SetDefault(1);
   s["LOOP_BETA_XCUT"].SetDefault(-1.);
-  /* LOOP_LADDER_PROBE N: print the one-loop truncation ladder (@@@ LLCLOS)
-     for the first N events (LoopLadderProbe). */
-  s["LOOP_LADDER_PROBE"].SetDefault(0);
   /*
     REAL_VIRTUAL: the O(alpha^2) real-virtual. off: sum_h |A_1 + (v/2) A_0|^2.
     factorisable: sum_h |(1 + v/2) A_1|^2, as CEEX2's (1+d_I)(1+d_F). averaged:
@@ -413,14 +432,14 @@ void Acraic_Base::MakeRho() {
   m_result0v   = m_result0;
   m_vonbeta1   = false;
   
-  if (m_order == 1 && RealVirtualMode() != acraicrv::off) {
+  if (m_order == 1 && m_realvirtual != acraicrv::off) {
     m_result01 = m_result1;
     m_resultV  = m_result1;
     m_result0v = m_result01o1;
     m_vonbeta1 = true;
   }
   if (m_order == 2) {
-    static const bool vb1(RealVirtualMode() != acraicrv::off);
+    const bool vb1(m_realvirtual != acraicrv::off);
     double s2(0.), s12(0.), s02(0.);
     for (int f = 0; f < nh; ++f) {
       m_AmpExpo2.m_A[f] = m_AmpExpo1.m_A[f] + m_AmpBeta2.m_A[f];
@@ -474,12 +493,12 @@ double Acraic_Base::Xi(const Vec4D p, const Vec4D q) {
 
 acraicrv::code Acraic_Base::RealVirtualMode()
 {
-  static const acraicrv::code set(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-    ["REAL_VIRTUAL"].SetDefault(acraicrv::automatic).Get<acraicrv::code>());
-  static const acraicrv::code m(set != acraicrv::automatic ? set :
-    ATOOLS::Settings::GetMainSettings()["ACRAIC"]["ORDER"].SetDefault(1).Get<int>() == 2
-    ? acraicrv::averaged : acraicrv::factorisable);
-  return m;
+  Settings &s(Settings::GetMainSettings());
+  const acraicrv::code set(s["ACRAIC"]["REAL_VIRTUAL"]
+    .SetDefault(acraicrv::automatic).Get<acraicrv::code>());
+  if (set != acraicrv::automatic) return set;
+  return s["ACRAIC"]["ORDER"].SetDefault(1).Get<int>() == 2
+    ? acraicrv::averaged : acraicrv::factorisable;
 }
 
 bool Acraic_Base::PhotonHasM1(size_t j) const

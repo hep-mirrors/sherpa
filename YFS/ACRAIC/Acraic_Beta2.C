@@ -9,7 +9,6 @@
 #include "YFS/NLO/Real_Correction.H"
 
 #include <algorithm>
-#include <iomanip>
 #include <iostream>
 #include <set>
 
@@ -127,23 +126,20 @@ bool Acraic_Base::PrepareBeta2()
   m_b2elig.assign(n, 0);
   m_treebetacap = 0;
   m_lpP.clear(); m_lpQa.clear(); m_lpQb.clear();
-  if (m_treeprobe) m_treeorder.assign(Max(m_treebetamax, 1) + 1, Amplitude());
   if (m_bnterms.size() < (size_t)Max(m_treebetamax, 2) + 1) {
     m_bnterms.resize(Max(m_treebetamax, 2) + 1, 0);
     m_bnamps.resize(Max(m_treebetamax, 2) + 1, 0);
   }
   if (m_order != 2 || n < 2 || m_treebetamax < 2) return false;
-  static int state(0);   // 0 unchecked, 1 ok, -1 refused
-  static int provcap(2);
-  if (state == 0) {
+  if (m_b2provstate == 0) {
     const std::string why(TreeProviderRefusal(RealProvider(2), m_flavs, 2));
     if (!why.empty()) {
       msg_Error()<<METHOD<<"(): ACRAIC: ORDER 2 requested but beta_2 is OFF for "
                  <<"this run: "<<why<<". The ACRAIC column is O(alpha^1)."<<std::endl;
-      state = -1;
+      m_b2provstate = -1;
     }
     else {
-      state = 1;
+      m_b2provstate = 1;
       msg_Info()<<"ACRAIC: beta_2 from "<<RealProvider(2)->p_proc->Name()<<std::endl;
       for (int m(3); m <= m_treebetamax; ++m) {
         const std::string whym(TreeProviderRefusal(RealProvider(m), m_flavs, m));
@@ -153,15 +149,13 @@ bool Acraic_Base::PrepareBeta2()
                      <<"beta_"<<(m - 1)<<"."<<std::endl;
           break;
         }
-        provcap = m;
+        m_b2provcap = m;
         msg_Info()<<"ACRAIC: beta_"<<m<<" from "<<RealProvider(m)->p_proc->Name()
                   <<std::endl;
       }
     }
   }
-  if (state < 0) return false;
-  static const double xcut(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                           ["BETA2_XCUT"].Get<double>());
+  if (m_b2provstate < 0) return false;
   const double rs(m_s > 0. ? sqrt(m_s) : 0.);
   if (!(rs > 0.)) return false;
   int nradiating(0);
@@ -171,10 +165,10 @@ bool Acraic_Base::PrepareBeta2()
   size_t ne(0);
   for (size_t i(0); i < n; ++i) {
     if (nradiating > 1 && m_fixedstage.size() == n && m_fixedstage[i]) continue;
-    if (2.*m_allphotons[i][0]/rs > xcut) { m_b2elig[i] = 1; ++ne; }
+    if (2.*m_allphotons[i][0]/rs > m_beta2xcut) { m_b2elig[i] = 1; ++ne; }
   }
   if (ne < 2) return false;
-  m_treebetacap = Min(Min(provcap, m_treebetamax), (int)ne);
+  m_treebetacap = Min(Min(m_b2provcap, m_treebetamax), (int)ne);
   return true;
 }
 
@@ -397,9 +391,7 @@ bool Acraic_Base::ComixInfraredSubtracted_N_0(const PhotonSet &S)
   const bool addm(!m_ifi || placed);
   Amplitude M;
   if (addm) {
-    static const beta1legs::code legsmode(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                              ["BETA1_LEGS"].Get<beta1legs::code>());
-    const bool rebuild(legsmode == beta1legs::balanced || m_redborn);
+    const bool rebuild(m_beta1legs == beta1legs::balanced || m_redborn);
     Vec4D_Vector pb;
     PropShifts shifts;
     if (rebuild) { if (!SubsetPartitionLegs(S, pb)) { ++m_b2fail; return false; } }
@@ -413,9 +405,8 @@ bool Acraic_Base::ComixInfraredSubtracted_N_0(const PhotonSet &S)
     for (size_t q(0); q < m; ++q) pp.push_back(m_allphotons[S[q]]);
     if (!ComixRealNShifted(pp, S, M, shifts, rebuild)) {
       ++m_b2fail;
-      static bool warned(false);
-      if (!warned) {
-        warned = true;
+      if (!m_warnedtreebeta) {
+        m_warnedtreebeta = true;
         msg_Error()<<METHOD<<"(): Comix "<<m<<"-photon amplitude unavailable; "
                    <<"this set's beta_"<<m<<" is dropped. Reported once."<<std::endl;
       }
@@ -452,31 +443,13 @@ bool Acraic_Base::ComixInfraredSubtracted_N_0(const PhotonSet &S)
     if (factorised && IsBad(std::abs(add))) continue;
     m_AmpBeta2.m_A[f] += add;
     TnpAdd(tnpclass, f, add);
-    if (m_treeprobe && m < m_treeorder.size()) m_treeorder[m].m_A[f] += add;
   }
   return true;
 }
 
 
-// Rungs m = 0, 1 of the tree beta ladder: W_{} beta_{} and W_{j} beta_{j}.
-void Acraic_Base::AddProbeLowOrders()
-{
-  if (m_treeorder.size() < 2) return;
-  const size_t n(m_allphotons.size());
-  const PhotonSet all(PhotonRange(n));
-  const int nh(Amplitude::NHel());
-  const Complex w0(SoftProduct(all));
-  for (int f = 0; f < nh; ++f) m_treeorder[0].m_A[f] += w0*m_partborn0.m_A[f];
-  for (size_t j(0); j < n; ++j) {
-    const Amplitude &b(m_treebeta[PhotonSet{(int)j}]);
-    const Complex w(SoftProduct(Without(all, PhotonSet{(int)j})));
-    for (int f = 0; f < nh; ++f) m_treeorder[1].m_A[f] += w*b.m_A[f];
-  }
-}
-
-
 // Every beta_S of the current partition, smallest sets first.
-void Acraic_Base::AddTreeBetas(bool dobetan)
+void Acraic_Base::AddTreeBetas()
 {
   const size_t n(m_allphotons.size());
   if (m_b2on.size() != n) return;
@@ -487,8 +460,6 @@ void Acraic_Base::AddTreeBetas(bool dobetan)
     Amplitude &b(m_treebeta[PhotonSet{(int)j}]);
     for (int f = 0; f < nh; ++f) b.m_A[f] = RecordedBeta1((int)j, f);
   }
-  if (m_treeprobe) AddProbeLowOrders();
-  if (!dobetan) return;
   if (TchannelMultiphotonActive()) {
     AddFactorisedBeta2();
     return;
@@ -497,8 +468,7 @@ void Acraic_Base::AddTreeBetas(bool dobetan)
   // MULTIPHOTON_SCHEME balanced_factorised: pairs only
   const int top(FactorisedMultiphoton() ? Min(m_treebetacap, 2) : m_treebetacap);
   if (top < m_treebetacap) {
-    static bool shown(false);
-    if (!shown) { shown = true;
+    if (!m_shownpairsonly) { m_shownpairsonly = true;
       msg_Info()<<"ACRAIC: MULTIPHOTON_SCHEME balanced_factorised builds the "
                 <<"pair terms only; beta_m, m >= 3, are left out."<<std::endl; }
   }
@@ -610,7 +580,6 @@ void Acraic_Base::AddFactorisedBeta2()
     c[j] = proj/nb;
     ok[j] = 1;
   }
-  static long nfail(0);
   for (size_t j(0); j < n; ++j)
     for (size_t l(j + 1); l < n; ++l) {
       if (!ok[j] || !ok[l] || !Beta2PairEligible((int)j, (int)l)) continue;
@@ -633,11 +602,11 @@ void Acraic_Base::AddFactorisedBeta2()
       }
       if (!good) {
         ++m_b2fail;
-        ++nfail;
+        ++m_b2pairfail;
         long d(1);
-        while (d*10 <= nfail) d *= 10;
-        if (nfail == d)
-          msg_Error()<<METHOD<<"(): no two-photon point or amplitude for "<<nfail
+        while (d*10 <= m_b2pairfail) d *= 10;
+        if (m_b2pairfail == d)
+          msg_Error()<<METHOD<<"(): no two-photon point or amplitude for "<<m_b2pairfail
                      <<" pair(s) so far; their beta_2 is dropped."<<std::endl;
         continue;
       }
@@ -654,100 +623,8 @@ void Acraic_Base::AddFactorisedBeta2()
         if (IsBad(std::abs(add))) continue;
         m_AmpBeta2.m_A[f] += add;
         TnpAdd(tnpclass, f, add);
-        if (m_treeprobe && m_treeorder.size() > 2) m_treeorder[2].m_A[f] += add;
       }
     }
-}
-
-
-// ACRAIC: TREE_BETA_PROBE: A_N = sum_{m <= N} m_treeorder[m] against Comix's
-// unshifted n-photon tree; exact when every photon is eligible and cap >= n.
-void Acraic_Base::TreeBetaClosure()
-{
-  static const int nev(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                       ["TREE_BETA_PROBE"].Get<int>());
-  static int done(0);
-  const size_t n(m_allphotons.size());
-  if (!m_treeprobe || done >= nev || n < 1 || !m_cxbalignok
-      || m_treeorder.size() < 2) return;
-  ++done;
-  Vec4D_Vector pp(m_pacraic);
-  for (size_t j(0); j < n; ++j) pp.push_back(m_allphotons[j]);
-  Amplitude Mex;
-  // one radiating side (MODE ISR or FSR): M_n without the other side's
-  // emission, as the generator's M_m (AddTreeBetas)
-  PropShifts shifts;
-  if (SingleSided()) AddPlacementVetoes(PhotonRange(n), shifts);
-  const bool haveM(RealProvider(n) != NULL
-                   && ComixRealNShifted(pp, PhotonRange(n), Mex, shifts, shifts.empty()));
-  const int nh(Amplitude::NHel());
-  double nM(0.), maxM(0.);
-  for (int f = 0; f < nh; ++f) {
-    nM += std::norm(Mex.m_A[f]);
-    maxM = Max(maxM, std::abs(Mex.m_A[f]));
-  }
-  size_t ne(0), nfixed(0);
-  for (size_t j(0); j < n; ++j) {
-    if (j < m_b2elig.size() && m_b2elig[j]) ++ne;
-    if (m_fixedstage.size() == n && m_fixedstage[j]) ++nfixed;
-  }
-  // per photon x and rounding floor eps E_l^2/(p_l.k), max over charged legs
-  std::vector<std::pair<double, double> > xf;
-  const double rs(sqrt(m_s));
-  for (size_t j(0); j < n; ++j) {
-    const Vec4D &k(m_allphotons[j]);
-    double floor(0.);
-    for (size_t i(0); i < m_pacraic.size(); ++i) {
-      if (m_flavs[i].Charge() == 0.) continue;
-      const double pk(m_pacraic[i]*k);
-      if (pk > 0.) floor = Max(floor, 1.1e-16*sqr(m_pacraic[i][0])/pk);
-    }
-    xf.push_back(std::make_pair(2.*k[0]/rs, floor));
-  }
-  std::sort(xf.rbegin(), xf.rend());
-  std::vector<double> xs;
-  for (size_t j(0); j < n; ++j) xs.push_back(xf[j].first);
-  std::ostringstream o;
-  o<<std::setprecision(17)<<"@@@ BNCLOS n="<<n<<" nI="<<m_isrphotons.size()
-   <<" nF="<<m_fsrphotons.size()<<" elig="<<(n == 1 ? 1 : ne)
-   <<" fixed="<<nfixed<<" cap="<<(n == 1 ? 1 : m_treebetacap)<<" x=";
-  for (size_t j(0); j < n; ++j) o<<(j ? "," : "")<<xs[j];
-  o<<" floor=";
-  for (size_t j(0); j < n; ++j) o<<(j ? "," : "")<<std::setprecision(3)<<xf[j].second;
-  o<<std::setprecision(17)<<" M2="<<(haveM ? nM : -1.);
-  Amplitude A;
-  const size_t top(Min(m_treeorder.size() - 1, n));
-  double nA1(0.), nd1(0.);
-  for (size_t N(0); N <= top; ++N) {
-    double nA(0.), worst(0.);
-    for (int f = 0; f < nh; ++f) {
-      A.m_A[f] += m_treeorder[N].m_A[f];
-      nA += std::norm(A.m_A[f]);
-      // live helicities only: the mass-suppressed ones have |M| ~ 0
-      if (haveM && std::abs(Mex.m_A[f]) > 1e-6*maxM)
-        worst = Max(worst, std::abs(A.m_A[f] - Mex.m_A[f])/std::abs(Mex.m_A[f]));
-      if (N == 1) { nA1 += std::norm(A.m_A[f]);
-        nd1 += std::norm(A.m_A[f] - m_AmpExpo1.m_A[f]); }
-    }
-    o<<" A"<<N<<"="<<nA<<":"<<(haveM ? worst : -1.);
-  }
-  o<<" A1chk="<<(nA1 > 0. ? sqrt(nd1/nA1) : -1.)<<"\n";
-  // per photon: x, emitter side and its partition-summed beta_1 term T_j
-  // against M_n, |T_j|^2/|M_n|^2 and Re<M_n|T_j>/|M_n|^2 (-> 0 as k_j -> 0)
-  if (haveM && nM > 0. && m_realphot.size() == n) {
-    o<<"@@@ BNTERM n="<<n<<std::setprecision(6);
-    for (size_t j(0); j < n; ++j) {
-      double nT(0.), ovl(0.);
-      for (int f = 0; f < nh; ++f) {
-        nT += std::norm(m_realphot[j].m_A[f]);
-        ovl += std::real(std::conj(Mex.m_A[f])*m_realphot[j].m_A[f]);
-      }
-      o<<" "<<(j < m_isrphotons.size() ? "I" : "F")<<":"<<2.*m_allphotons[j][0]/rs
-       <<":"<<nT/nM<<":"<<ovl/nM;
-    }
-    o<<"\n";
-  }
-  std::cerr<<o.str();
 }
 
 

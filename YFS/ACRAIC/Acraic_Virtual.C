@@ -192,8 +192,7 @@ void Acraic_Base::InfraredSubtractedME_0_1() {
     F1_2 = F1_1 + F1_1^2/2 + 2 c_NLL (alpha/pi) Q^2 F1_1 (llnll), applied as
     (1 + F_ini)(1 + F_fin). The boxes are not dressed.
   */
-  static const beta02::code b02(Settings::GetMainSettings()["ACRAIC"]["BETA0_2"]
-                                .Get<beta02::code>());
+  const beta02::code b02(m_beta02);
   const Complex FI(b02 == beta02::none ? deltI
                    : Beta02VertexFactor(deltI, m_alpha, sqr(m_qe), b02));
   const Complex FF(b02 == beta02::none || !HasFSR() ? deltF

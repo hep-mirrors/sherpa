@@ -61,12 +61,8 @@ bool Acraic_Base::RealVirtualHelicityToAcraic(const RVHelicityFactors &rv,
     if (base[c] < 0 || base[c] >= 2*nh) return false;
   }
   if (m_comixflip < 0) return false;
-  static const int maskset(Settings::GetMainSettings()["ACRAIC"]["RV_HEL_MASK"]
-                           .SetDefault(-1).Get<int>());
-  static const int ncal(Settings::GetMainSettings()["ACRAIC"]["RV_HEL_NCAL"]
-                        .SetDefault(3).Get<int>());
-  if (maskset >= 0) m_rvmask = maskset;
-  else if (m_rvcal < ncal) {
+  if (m_rvhelmaskset >= 0) m_rvmask = m_rvhelmaskset;
+  else if (m_rvcal < m_rvhelncal) {
     /*
       Calibration at the (n+1)-point: Comix's one-photon amplitude at the
       same lab point, both photon helicities, already in ACRAIC's index
@@ -174,7 +170,7 @@ void Acraic_Base::AccumulateRealVirtualHelicity(bool anyhel, double addhel,
 void Acraic_Base::ReportRealVirtualHelicity()
 {
   // same decision on every rank, so the reductions below stay matched
-  if (RealVirtualMode() != acraicrv::helicity) return;
+  if (m_realvirtual != acraicrv::helicity) return;
   double buf[8] = {(double)m_rvh_n, (double)m_rvh_avg, (double)m_rvh_mapbad,
                    m_rvh_sumhel, m_rvh_sumavg, m_rvh_sumd, m_rvh_sumd2, 0.};
   double mx[1] = {m_rvh_dmax};

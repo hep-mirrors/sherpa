@@ -26,20 +26,16 @@ const double s_double_pole_tolerance = 1e-8;
 bool Massification::Enabled()
 {
   const bool on(Mode() != virtmassif::off);
-  static bool cited(false);
-  if (on && !cited) {
-    cited = true;
+  if (on)
     rpa->gen.AddCitation(1, "The massification of the virtual corrections (YFS: VIRTUAL_MASSIFICATION)"
                          " follows \\cite{Engel:2018fsb}.");
-  }
   return on;
 }
 
 virtmassif::code Massification::Mode()
 {
-  static const virtmassif::code mode(Settings::GetMainSettings()["YFS"]
-      ["VIRTUAL_MASSIFICATION"].SetDefault(virtmassif::off).Get<virtmassif::code>());
-  return mode;
+  return Settings::GetMainSettings()["YFS"]["VIRTUAL_MASSIFICATION"]
+    .SetDefault(virtmassif::off).Get<virtmassif::code>();
 }
 
 //! whether YFS: VIRTUAL_MASSIFICATION makes this species massless
@@ -62,11 +58,12 @@ Massification::Massification(const Flavour_Vector &flavs, const std::string &wha
   m_what(what), m_flavs(flavs), m_c(0.), m_n(0), m_nforward(0), m_ndeadcone(0)
 {
   const double s(sqr(rpa->gen.Ecms()));
+  const virtmassif::code mode(Mode());
   for (size_t i(0); i < flavs.size(); ++i) {
     const kf_code kf(flavs[i].Kfcode());
     m_provmass.push_back(flavs[i].Mass());
     if (flavs[i].IsPhoton()) m_photons.push_back(i);
-    if (!Massified(kf, Mode())) continue;
+    if (!Massified(kf, mode)) continue;
     const double m(flavs[i].Mass());
     if (!(m > 0.))
       THROW(fatal_error, "YFS: VIRTUAL_MASSIFICATION needs Massive: true for "
@@ -85,16 +82,12 @@ Massification::Massification(const Flavour_Vector &flavs, const std::string &wha
   // provider from the first process on, external or not. OpenLoops masses are
   // global and fixed once a process is registered, so in a multi-process card
   // a later process cannot add its species; and a closed c loop needs the
-  // massless-c library even where c is not external.
-  static bool s_registered(false);
-  const virtmassif::code mode(Mode());
-  if (!s_registered && (mode == virtmassif::light_fermions ||
-                        mode == virtmassif::light_fermions_charm)) {
+  // massless-c library even where c is not external. The species set ignores
+  // repeats.
+  if (mode == virtmassif::light_fermions || mode == virtmassif::light_fermions_charm)
     for (const kf_code kf : {kf_e, kf_mu, kf_u, kf_d, kf_s, kf_c})
       if (Massified(kf, mode) && Flavour(kf).Mass() > 0.)
         PHASIC::Virtual_ME2_Base::AddMasslessLoopSpecies(kf);
-    s_registered = true;
-  }
 }
 
 void Massification::Report()
@@ -131,13 +124,9 @@ void Massification::Attach(const PHASIC::Virtual_ME2_Base *me)
     for (const size_t i : m_legs) native = native && me->SmallMassLimit(m_flavs[i]);
     if (native) {
       m_native = true;
-      static bool s_told(false);
-      if (!s_told) {
-        msg_Info()<<"YFS: VIRTUAL_MASSIFICATION: the provider evaluates the light"
-                  <<" fermions in its own small-mass limit (Recola light fermions,"
-                  <<" RECOLA_LIGHT_FERMION_THRESHOLD); no Z factor there\n";
-        s_told = true;
-      }
+      msg_Info()<<"YFS: VIRTUAL_MASSIFICATION ("<<m_what<<"): the provider evaluates"
+                <<" the light fermions in its own small-mass limit (Recola light fermions,"
+                <<" RECOLA_LIGHT_FERMION_THRESHOLD); no Z factor there\n";
       return;
     }
   }

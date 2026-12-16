@@ -20,8 +20,8 @@ static double Kallen(double a, double b, double c)
   return a * a + b * b + c * c - 2. * (a * b + a * c + b * c);
 }
 
-Spacelike_FSR::Spacelike_FSR(double alpha, double eps, Random ran)
-  : m_alpha(alpha), m_eps(eps), m_ran(ran) {}
+Spacelike_FSR::Spacelike_FSR(double alpha, double eps, Random ran, int *nbarwarnings)
+  : m_alpha(alpha), m_eps(eps), m_ran(ran), p_nbarwarnings(nbarwarnings) {}
 
 double Spacelike_FSR::PairPhaseSpace(double s, double m12, double m22)
 {
@@ -240,8 +240,7 @@ Spacelike_FSR_Result Spacelike_FSR::Generate(const Vec4D &p, const Vec4D &pout,
   const double gF(m_alpha / (2. * M_PI) * N * (1. + beta * beta));
   const double nbar(gF * std::log(1. / m_eps));
   if (!std::isfinite(nbar) || nbar < 0. || nbar > 50.) {
-    static int nprint(0);
-    if (nprint++ < 5)
+    if (!p_nbarwarnings || (*p_nbarwarnings)++ < 5)
       msg_Error() << METHOD << "(): nbar = " << nbar << " (gamma_F " << gF
                   << ", eps " << m_eps << ", e' " << pout << ", Q " << Q << ")\n";
     return res;

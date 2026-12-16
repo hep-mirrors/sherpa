@@ -144,18 +144,6 @@ bool Acraic_Base::ComixBornShifted(const Vec4D_Vector &p, Amplitude &A,
                                  const PropShifts &shifts)
 {
   if (p_bornproc == NULL) return false;
-  static const bool probe(ATOOLS::Settings::GetMainSettings()["FF_SCALE_PROBE"]
-                          .SetDefault(false).Get<bool>());
-  static int nprobe(0);
-  if (probe && nprobe < 30 && p.size() > 3 && (p[2] + p[3]).Abs2() < 0.95*(p[0] + p[1]).Abs2()) {
-    ++nprobe;
-    std::cerr<<"@@@BSHIFT nphot="<<m_allphotons.size()<<" nstage="<<m_stage.size()
-             <<" nshifts="<<shifts.size()<<" (pi pair)^2/s="
-             <<(p.size() > 3 ? (p[2] + p[3]).Abs2()/(p[0] + p[1]).Abs2() : -1.);
-    for (size_t g(0); g < shifts.size(); ++g)
-      std::cerr<<"  [mask "<<shifts[g].first<<" shift "<<shifts[g].second<<"]";
-    std::cerr<<std::endl;
-  }
   std::vector<METOOLS::Spin_Amplitudes> amps;
   if (!p_bornproc->BornSpinAmplitudesShifts(p, amps, NULL, shifts)) return false;
   if (amps.empty()) return false;
@@ -197,19 +185,6 @@ void Acraic_Base::InfraredSubtractedME_0_0() {
       AddExchangeLineShifts(-1, sh);
       ok = ComixBornShifted(m_pacraic, C, sh);
       if (ok) bornsh = sh;
-      if (ok && m_checkxs && m_ffbar && m_nstages == 2) {
-        static int nchk(0);
-        if (nchk < 12) { ++nchk;
-          Amplitude Cp;
-          if (ComixBornAmplitude(m_pacraic, Cp, NULL, m_sp, m_svarY)) {
-            double nd(0.), nn(0.);
-            for (int f = 0; f < Amplitude::NHel(); ++f) {
-              nd += std::norm(C.m_A[f] - Cp.m_A[f]); nn += std::norm(Cp.m_A[f]); }
-            std::cerr<<"@@@ SHIFTCHK nphot="<<m_allphotons.size()
-                     <<" sp="<<m_sp<<" sY="<<m_svarY
-                     <<" |shift-pin|/|pin|="<<(nn>0.? sqrt(nd/nn) : -1.)
-                     <<std::endl; } }
-      }
     }
     if (!ok) ok = ComixBornAmplitude(m_pacraic, C, NULL, m_sp, m_svarY);
     if (ok) {
@@ -236,13 +211,12 @@ void Acraic_Base::InfraredSubtractedME_0_0() {
   const Complex fac(fac0 * m_Sprod), facA0(fac00 * m_Sprod);
   const int nhel(Amplitude::NHel());
   const double crudefac(std::norm(fac00) * m_crudeprod);
-  
-  static const crudebornlegs::code cbl(ATOOLS::Settings::GetMainSettings()["ACRAIC"]
-                                       ["CRUDE_BORN_LEGS"].Get<crudebornlegs::code>());
+
   // ACRAIC: CRUDE_BORN_LEGS stage: the partition's own channel point
   // (StageBornAt) beyond 2 -> 2; 2 -> 2 keeps BornLegsAt, which is the same point
-  const bool stagelegs(cbl == crudebornlegs::stage && m_flavs.size() > 4);
-  const bool genlegs(!stagelegs && (cbl == crudebornlegs::generator || m_flavs.size() > 4)
+  const bool stagelegs(m_crudebornlegs == crudebornlegs::stage && m_flavs.size() > 4);
+  const bool genlegs(!stagelegs && (m_crudebornlegs == crudebornlegs::generator
+                                    || m_flavs.size() > 4)
                      && m_prefsr.size() == m_flavs.size());
   // ACRAIC: MULTIPHOTON_SCHEME balanced_factorised beyond 2 -> 2: the Born sits at the
   // reduced point, the crude stays at the generator's

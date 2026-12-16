@@ -2,8 +2,7 @@
 #define YFS_NLO_NLO_Base_Internal_H
 
 // Private to the NLO_*.C files (not installed): helpers used by more than one
-// of them. Inline so that each function-local static (a cached YFS setting)
-// exists once per library.
+// of them.
 
 #include "ATOOLS/Math/MathTools.H"
 #include "ATOOLS/Math/Poincare.H"
@@ -35,13 +34,6 @@ using namespace std;
   the same convention (NLO_Base::m_rvdv). The double real is
   NLO_Base::RealRealRemainder.
 */
-// YFS: REAL_COMBINE, documented in NLO_Base::CalculateReal()
-inline realcombine::code RealCombineMode() {
-  static const realcombine::code m(ATOOLS::Settings::GetMainSettings()["YFS"]["REAL_COMBINE"]
-                                   .SetDefault(realcombine::product).Get<realcombine::code>());
-  return m;
-}
-
 /*
   The frame the Born's one-loop is called in (NLO_Base::BornLoopInCanonicalFrame).
   Loop amplitudes are not Lorentz invariant at the percent level for a leg
@@ -71,8 +63,8 @@ inline Vec4D_Vector CanonicalBeamFrame(const Vec4D_Vector &p)
 {
   Vec4D_Vector q(BeamRestFrameOnZ(p));
   // fixed generic rotation (z-y-z Euler angles 0.3, 0.7, 1.1)
-  static const double ca(cos(0.3)), sa(sin(0.3)), cb(cos(0.7)), sb(sin(0.7)),
-                      cc(cos(1.1)), sc(sin(1.1));
+  const double ca(cos(0.3)), sa(sin(0.3)), cb(cos(0.7)), sb(sin(0.7)),
+               cc(cos(1.1)), sc(sin(1.1));
   for (Vec4D &v : q) {
     double x(v[1]), y(v[2]), z(v[3]);
     double x1(ca*x - sa*y), y1(sa*x + ca*y);
@@ -89,8 +81,8 @@ inline Vec4D_Vector CanonicalBeamFrame(const Vec4D_Vector &p)
 inline Vec4D_Vector VirtualCheckFrame(const Vec4D_Vector &p)
 {
   Vec4D_Vector q(BeamRestFrameOnZ(p));
-  static const double ca(cos(1.9)), sa(sin(1.9)), cb(cos(2.3)), sb(sin(2.3)),
-                      cc(cos(0.4)), sc(sin(0.4));
+  const double ca(cos(1.9)), sa(sin(1.9)), cb(cos(2.3)), sb(sin(2.3)),
+               cc(cos(0.4)), sc(sin(0.4));
   for (Vec4D &v : q) {
     double x(v[1]), y(v[2]), z(v[3]);
     double x1(ca*x - sa*y), y1(sa*x + ca*y);

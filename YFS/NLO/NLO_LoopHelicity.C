@@ -10,7 +10,6 @@
 #include "ATOOLS/Math/MathTools.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/My_MPI.H"
-#include "ATOOLS/Org/Scoped_Settings.H"
 #include "PHASIC++/Process/Virtual_ME2_Base.H"
 #include "YFS/Main/Define_Dipoles.H"
 #include "YFS/NLO/NLO_Base.H"
@@ -35,8 +34,6 @@ static Complex LoopCnuA(double svar, double m1, double m2)
                    ? log(-z) + Complex(0., M_PI) : log(z));
   return Nu/xlam * lz;
 }
-
-static Settings &Main() { return Settings::GetMainSettings(); }
 
 
 bool NLO_Base::LoopHelicityIR(const Vec4D_Vector &p, double alpha, double mu2,
@@ -96,7 +93,6 @@ double NLO_Base::VirtualSubPhotonMass()
 void NLO_Base::BuildLoopHelicityFactors(double virt, double sub)
 {
   m_lhelok = false;
-  static const double minborn(Main()["ACRAIC"]["VIRT_HEL_MINBORN"].SetDefault(1e-3).Get<double>());
   PHASIC::Virtual_ME2_Base *lme(p_virt->p_loop_me.get());
   std::vector<Complex> a0, a1;
   std::vector<std::vector<int> > hel;
@@ -138,7 +134,7 @@ void NLO_Base::BuildLoopHelicityFactors(double virt, double sub)
   long nfall(0);
   double sd(0.);
   for (size_t c(0); c < a0.size(); ++c) {
-    if (std::abs(a0[c]) > minborn*amax) {
+    if (std::abs(a0[c]) > m_virthelminborn*amax) {
       ratio[c] = a1[c]/a0[c]; ratiook[c] = 1;
       delta[c] = ratio[c] + common;
     }
@@ -230,9 +226,7 @@ void NLO_Base::ReportLoopHelicity()
 */
 bool NLO_Base::RealVirtualHelicityRequested() const
 {
-  static const bool on(Main()["ACRAIC"]["REAL_VIRTUAL"].SetDefault(acraicrv::automatic)
-                       .Get<acraicrv::code>() == acraicrv::helicity);
-  return on && m_useacraic;
+  return m_acraicrv == acraicrv::helicity && m_useacraic;
 }
 
 
@@ -242,7 +236,6 @@ bool NLO_Base::BuildRealVirtualHelicityFactors(const Vec4D &k, double dv,
 {
   out = RVHelicityFactors();
   out.k = k; out.dv = dv; out.plab = plab;
-  static const double minborn(Main()["ACRAIC"]["VIRT_HEL_MINBORN"].SetDefault(1e-3).Get<double>());
   if (p_realvirt == NULL || !m_lhelok || !m_vborn_own_ok) {
     if (m_rvhel_fail++ == 0)
       msg_Error()<<METHOD<<"(): no per-helicity Born factors (the Born loop"
@@ -305,13 +298,13 @@ bool NLO_Base::BuildRealVirtualHelicityFactors(const Vec4D &k, double dv,
   long nfall(0), nbfall(0);
   for (size_t c(0); c < a0.size(); ++c) {
     Complex dnp1;
-    if (std::abs(a0[c]) > minborn*amax) dnp1 = a1[c]/a0[c] + commonR;
+    if (std::abs(a0[c]) > m_virthelminborn*amax) dnp1 = a1[c]/a0[c] + commonR;
     else { dnp1 = Complex(0.5*v1, 0.); ++nfall; }
     Complex dB(0.5*m_vborn_own, 0.);
     const std::vector<int> hb(hel[c].begin(), hel[c].end() - 1);
     const std::map<std::vector<int>, size_t>::const_iterator it(bornidx.find(hb));
     if (it != bornidx.end() && m_lratio_ok[it->second]) dB = m_lratio[it->second] + commonB;
-    else if (std::abs(a0[c]) > minborn*amax) ++nbfall;
+    else if (std::abs(a0[c]) > m_virthelminborn*amax) ++nbfall;
     rem[c] = dnp1 - dB;
     if (IsBad(rem[c].real()) || IsBad(rem[c].imag())) {
       if (m_rvhel_fail++ == 0)

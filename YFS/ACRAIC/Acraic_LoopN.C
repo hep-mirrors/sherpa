@@ -22,7 +22,6 @@
 #include "YFS/NLO/NLO_Base.H"
 
 #include <iomanip>
-#include <sstream>
 
 using namespace YFS;
 using namespace ATOOLS;
@@ -85,7 +84,6 @@ bool Acraic_Base::LoopNHelicityToAcraic(const LoopNHelicityFactors &f,
 double Acraic_Base::LoopNRemainderRho(const std::vector<LoopNHelicityFactors> &pairs,
                                       const std::vector<std::vector<Complex> > &r1)
 {
-  LoopLadderProbe(pairs, r1);
   if (m_loopbetamax < 2 || pairs.empty()) return 0.;
   const Amplitude &A(m_order == 2 ? m_AmpExpo2 : m_AmpExpo1);
   const Vec4D_Vector &cph(AllPhotonsLab());
@@ -101,7 +99,7 @@ double Acraic_Base::LoopNRemainderRho(const std::vector<LoopNHelicityFactors> &p
   };
   double rho(0.);
   for (const LoopNHelicityFactors &f : pairs) {
-    if (!f.ok || f.ks.size() != 2) continue;   // pair records only (triples: ladder probe)
+    if (!f.ok || f.ks.size() != 2) continue;   // pair records only
     const long a(match(f.k1)), b(match(f.k2));
     if (a < 0 || b < 0 || a == b) { ++m_lpn_nomatch; continue; }
     const PhotonSet S{(int)Min(a, b), (int)Max(a, b)};
@@ -132,104 +130,6 @@ double Acraic_Base::LoopNRemainderRho(const std::vector<LoopNHelicityFactors> &p
     m_lpn_sum += q; m_lpn_sum2 += q*q; m_lpn_max = Max(m_lpn_max, std::abs(q));
   }
   return rho;
-}
-
-
-void Acraic_Base::LoopLadderProbe(const std::vector<LoopNHelicityFactors> &pairs,
-                                  const std::vector<std::vector<Complex> > &r1)
-{
-  static const int nev(Settings::GetMainSettings()["ACRAIC"]["LOOP_LADDER_PROBE"].Get<int>());
-  static int done(0);
-  const size_t n(m_allphotons.size());
-  const int nh(Amplitude::NHel());
-  if (nev <= 0 || done >= nev || n < 1 || n > 3 || r1.size() < n) return;
-  for (size_t j(0); j < n; ++j) if ((int)r1[j].size() != nh) return;
-  // delta_T - delta_0 per subset (bit mask of photons), ACRAIC's index: the
-  // singles from REAL_VIRTUAL helicity, the larger sets from their records
-  std::map<int, std::vector<Complex> > rem;
-  for (size_t j(0); j < n; ++j) rem[1 << j] = r1[j];
-  if (n >= 2) {
-    const Vec4D_Vector &cph(AllPhotonsLab());
-    auto same = [](const Vec4D &a, const Vec4D &b) {
-      return (a - b).PSpat() + dabs(a[0] - b[0]) < 1e-9*Max(a[0], 1e-30); };
-    for (const LoopNHelicityFactors &f : pairs) {
-      if (!f.ok || f.ks.size() < 2) continue;
-      int T(0);
-      std::vector<int> phel;
-      bool ok(true);
-      for (const Vec4D &k : f.ks) {
-        int c(-1);
-        for (size_t q(0); q < n && q < cph.size(); ++q) if (same(cph[q], k)) c = (int)q;
-        if (c < 0 || (T & (1 << c))) { ok = false; break; }
-        T |= 1 << c; phel.push_back(PhotonHelicity(c));
-      }
-      std::vector<Complex> d;
-      if (ok && LoopNHelicityToAcraic(f, phel, d)) rem[T] = d;
-    }
-    // every subset of two or more photons needs its record
-    for (int T(1); T < (1 << n); ++T) if (!rem.count(T)) return;
-  }
-  // trees on the physical legs, no shifts; soft factors of every leg
-  const int all((1 << n) - 1);
-  std::map<int, Amplitude> M;
-  PropShifts none;
-  for (int T(1); T <= all; ++T) {
-    PhotonSet S;
-    Vec4D_Vector pp(m_pacraic);
-    for (size_t j(0); j < n; ++j)
-      if (T & (1 << j)) { S.push_back((int)j); pp.push_back(m_allphotons[j]); }
-    if (!ComixRealNShifted(pp, S, M[T], none, true)) return;
-  }
-  std::vector<Complex> s(n);
-  for (size_t j(0); j < n; ++j) s[j] = TotalEikonal(m_pacraic, m_allphotons[j], PhotonHelicity(j));
-  auto soft = [&](int U) { Complex p(1., 0.);
-    for (size_t j(0); j < n; ++j) if (U & (1 << j)) p *= s[j];
-    return p; };
-  auto bits = [](int T) { int c(0); while (T) { c += T & 1; T >>= 1; } return c; };
-  // rho_T, smallest sets first
-  std::map<int, std::vector<Complex> > rho;
-  for (int size(1); size <= (int)n; ++size)
-    for (int T(1); T <= all; ++T) {
-      if (bits(T) != size) continue;
-      std::vector<Complex> &r(rho[T]);
-      r.assign(nh, Complex(0., 0.));
-      for (int h(0); h < nh; ++h) r[h] = rem[T][h]*M[T].m_A[h];
-      for (int U(1); U < T; ++U) {
-        if ((U & T) != U) continue;
-        const Complex w(soft(T & ~U));
-        for (int h(0); h < nh; ++h) r[h] -= rho[U][h]*w;
-      }
-    }
-  double nM(0.), tgt(0.);
-  for (int h(0); h < nh; ++h) {
-    nM += std::norm(M[all].m_A[h]);
-    tgt += 2.*std::real(conj(M[all].m_A[h])*rem[all][h]*M[all].m_A[h]);
-  }
-  if (!(nM > 0.)) return;
-  ++done;
-  std::vector<double> xs;
-  const double rs(sqrt(m_s));
-  for (size_t j(0); j < n; ++j) xs.push_back(2.*m_allphotons[j][0]/rs);
-  std::sort(xs.rbegin(), xs.rend());
-  std::ostringstream o;
-  o<<std::setprecision(17)<<"@@@ LLCLOS n="<<n<<" x=";
-  for (size_t j(0); j < n; ++j) o<<(j ? "," : "")<<xs[j];
-  o<<" rem="<<tgt/nM;
-  std::vector<Complex> L(nh, Complex(0., 0.));
-  for (size_t J(0); J <= n; ++J) {
-    if (J > 0)
-      for (int T(1); T <= all; ++T) {
-        if (bits(T) != (int)J) continue;
-        const Complex w(soft(all & ~T));
-        for (int h(0); h < nh; ++h) L[h] += rho[T][h]*w;
-      }
-    double e(0.);
-    for (int h(0); h < nh; ++h)
-      e += 2.*std::real(conj(M[all].m_A[h])*(L[h] - rem[all][h]*M[all].m_A[h]));
-    o<<" d"<<J<<"="<<dabs(e)/nM;
-  }
-  o<<"\n";
-  std::cerr<<o.str();
 }
 
 

@@ -295,9 +295,8 @@ bool NLO_Base::RRSinglesProduct() const
 double NLO_Base::CalculateRealReal() {
   if (!m_rrtool)
     return 0;
-  static bool checked(false);
-  if (!checked) {
-    checked = true;
+  if (!m_rrsoftcuttold) {
+    m_rrsoftcuttold = true;
     if (m_rr_soft_cut > 0.)
       msg_Info()<<"YFS: double real with RR_SOFT_CUT "<<m_rr_soft_cut
                 <<": pairs below it keep the product's factorised double real; "

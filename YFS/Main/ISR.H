@@ -30,6 +30,8 @@ public:
   //! Mean ISR photon multiplicity.
   double  m_nbar;
   double m_massW;
+  //! YFS: ISR_DEADCONE_FLOOR
+  double m_deadconefloor;
   // per photon, indexed as m_photons
   std::vector<double> m_yini, m_del1, m_del2, m_zini, m_cos;
   // per event, from m_photonSum. m_AA, m_K2, m_PTK and m_scale are set only

@@ -111,6 +111,8 @@ namespace Griffin {
     static Griffin_Interface *p_instance;
 
     griffinorder::code      m_order    = griffinorder::nnlo;
+    //! GRIFFIN: HIGHER_ORDER_SCHEME, gmu or naive
+    std::string             m_hoscheme = "gmu";
     MODEL::ew_scheme::code  m_ewscheme = MODEL::ew_scheme::alphamZ;
     std::variant<griffin::SMval, griffin::SMvalGMwMz> m_griffin;
   };

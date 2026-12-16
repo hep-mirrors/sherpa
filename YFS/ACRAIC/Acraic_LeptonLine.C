@@ -66,8 +66,6 @@ bool Acraic_Base::LeptonLine(const Vec4D_Vector &born,
   const double q(m_flavs[lep].Charge());
   // ACRAIC: LEPTON_LINE_STABILITY: a photon whose |R_j|^2/|B|^2 differs from the
   // YFS.NLO ratio c_j by more than this times max(c_j, 1) enters as R_j = sqrt(c_j) B
-  static const double stabtol(Settings::GetMainSettings()["ACRAIC"]["LEPTON_LINE_STABILITY"]
-                              .SetDefault(1e-2).Get<double>());
   // per fermion helicity: sum_j <D_j> and sum_j (<|D_j|^2> - |<D_j>|^2)
   std::vector<Complex> dsum(nh, Complex(0., 0.));
   std::vector<double> dvar(nh, 0.);
@@ -103,7 +101,7 @@ bool Acraic_Base::LeptonLine(const Vec4D_Vector &born,
     }
     // LEPTON_LINE_STABILITY against the YFS.NLO ratio
     const double cstable(stable && j < stable->size() ? (*stable)[j] : -1.);
-    if (cstable >= 0. && !(std::abs(r2 / res.born - cstable) <= stabtol * std::max(cstable, 1.))) {
+    if (cstable >= 0. && !(std::abs(r2 / res.born - cstable) <= m_leptonlinestability * std::max(cstable, 1.))) {
       ++res.nunstable;
       r2 = cstable * res.born;
       for (int f(0); f < nh; ++f) {

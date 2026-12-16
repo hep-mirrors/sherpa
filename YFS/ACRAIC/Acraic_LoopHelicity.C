@@ -56,12 +56,8 @@ bool Acraic_Base::LoopHelicityToAcraic(const std::vector<std::vector<int> > &hel
     base[c] = b;
   }
   if (m_comixflip < 0) return false;
-  static const int maskset(Settings::GetMainSettings()["ACRAIC"]["VIRT_HEL_MASK"]
-                           .SetDefault(-1).Get<int>());
-  static const int ncal(Settings::GetMainSettings()["ACRAIC"]["VIRT_HEL_NCAL"]
-                        .SetDefault(3).Get<int>());
-  if (maskset >= 0) m_loopmask = maskset;
-  else if (m_loopcal < ncal) {
+  if (m_virthelmaskset >= 0) m_loopmask = m_virthelmaskset;
+  else if (m_loopcal < m_virthelncal) {
     // At the Born only a leg relabelling and a normalisation can differ, so
     // match the unit-normalised moduli.
     Amplitude C;

@@ -24,6 +24,8 @@ YFS_Handler::YFS_Handler()
 {
   if(Mode()!=YFS::yfsmode::off){
     p_dipoles = std::make_unique<Define_Dipoles>();
+    m_tnpbandstreams = Settings::GetMainSettings()["ACRAIC"]["TNP_BAND_STREAMS"]
+      .SetDefault(false).Get<bool>();
     p_weights = std::make_unique<YFS_Weight_Builder>(*this);
     p_coulomb = std::make_unique<Coulomb>(m_coulomb);
     p_fsr = std::make_unique<FSR>();

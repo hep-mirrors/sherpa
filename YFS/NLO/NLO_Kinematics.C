@@ -324,10 +324,6 @@ void NLO_Base::MapMomenta(Vec4D_Vector &p, Vec4D_Vector &k) {
   if (MapMomentaScaled(p, k)) return;
   if (MapMomentaFSRDipole(p, k)) return;
   if (MapMomentaFSR(p, k)) return;
-  static long nfall(0);
-  if (++nfall == 1000 && msg_LevelIsDebugging())
-    msg_Debugging() << METHOD << "(): 1000 photons on the rest-frame map"
-                    << std::endl;
   Vec4D Q;
   Vec4D QQ;
   Poincare boostLab(m_bornMomenta[0] + m_bornMomenta[1]);

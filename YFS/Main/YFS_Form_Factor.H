@@ -95,6 +95,8 @@ public:
     }
     bool   m_unitcharge = false;
     double m_alpha_unit = 0., m_alpi_unit = 0.;
+    //! the FULL_FORM==3 calibration and the BVV_WW breakdown are printed once
+    bool m_calibrationshown = false, m_bvvwwshown = false;
 };
 
 }

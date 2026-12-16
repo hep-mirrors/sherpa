@@ -2,6 +2,7 @@
 #define YFS_Main_YFS_Weight_Builder_H
 
 #include "ATOOLS/Phys/Weights.H"
+#include "YFS/Main/YFS_Options.H"
 
 #include <string>
 #include <utility>
@@ -15,13 +16,40 @@ namespace YFS {
   //! that works on the handler's state.
   class YFS_Weight_Builder {
   public:
-    explicit YFS_Weight_Builder(YFS_Handler &h) : m_h(h) {}
+    explicit YFS_Weight_Builder(YFS_Handler &h);
 
     void CalculateBeta();
     void GenerateWeight();
 
   private:
     YFS_Handler &m_h;
+
+    //! YFS: DIFF_BUDGET_STREAMS
+    bool m_diffbudgetstreams;
+    //! YFS: SIGN_PROBE
+    bool m_signprobe;
+    //! ACRAIC: STRICT_O1_STREAM, FIXED_ORDER_STREAM, TNP_BAND_INCOMPLETE
+    bool m_stricto1stream, m_fixedorderstream, m_tnpbandincomplete;
+    //! ACRAIC: FIXED_ORDER_EVENT_EXPONENT
+    bool m_foeventexponent;
+    //! ACRAIC: HYBRID_ISR_RMIN
+    double m_hybridisrrmin;
+    //! YFS: VIRTUAL_COMBINE
+    virtualcombine::code m_virtualcombine;
+    //! ACRAIC: TNP_IFI_VIRTUAL
+    tnpifivirtual::code m_tnpifivirtual;
+    //! ACRAIC: BETA0_2_ON, reported at its first use
+    beta02on::code m_beta02on;
+    mutable bool m_beta02onsaid = false;
+    //! ACRAIC: BETA2_VIRTUAL
+    beta2virtual::code m_beta2virtual;
+    //! messages and checks made once
+    bool m_bornonlyshown = false, m_hb02beta1warned = false;
+    mutable bool m_streamschecked = false;
+
+    //! ACRAIC: BETA0_2_ON, with its first-use message
+    beta02on::code Beta02On() const;
+    bool Beta02OnBeta1() const;
 
     //! The ACRAIC column pieces of one event
     struct AcraicColumns {

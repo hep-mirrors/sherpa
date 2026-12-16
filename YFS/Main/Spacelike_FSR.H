@@ -46,7 +46,9 @@ namespace YFS {
   public:
     typedef std::function<double()> Random;
 
-    Spacelike_FSR(double alpha, double eps, Random ran);
+    //! nbarwarnings (not owned, may be null): the caller's count of the
+    //! out-of-range nbar reports, at most five are printed
+    Spacelike_FSR(double alpha, double eps, Random ran, int *nbarwarnings = nullptr);
 
     /*
       The scaling of the dimensionless photons yhat (energy units of
@@ -104,6 +106,7 @@ namespace YFS {
   private:
     double m_alpha, m_eps;
     Random m_ran;
+    int *p_nbarwarnings;
 
     int NPhotons(double nbar) const;
   };

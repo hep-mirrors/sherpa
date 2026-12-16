@@ -37,7 +37,6 @@ struct Real_Config {
   std::string m_nmom;        //!< e.g. "N_Real_Momenta"
   std::string m_histdir;     //!< ME_Compare output directory
   std::string m_label;       //!< ME_Compare label
-  std::string m_tag;         //!< short tag on the per-point stderr line, e.g. "ROC"
   std::string m_what;        //!< human-readable name for error messages
 };
 
@@ -141,13 +140,13 @@ protected:
   void ToYFSOrder(std::vector<METOOLS::Spin_Amplitudes> &amps) const;
 
   size_t m_nphotons;
-  //! Not owned: points into the static per-multiplicity config table.
-  const Real_Config *p_cfg;
+  //! the runcard keys and labels of m_nphotons (ConfigFor)
+  Real_Config m_cfg;
   //! Dump momenta/ME values for the external cross-check (Check_Real / Check_RR).
   int m_dump;
   std::ofstream m_me_out, m_ps_out;
 
-  static const Real_Config &ConfigFor(size_t nphotons);
+  static Real_Config ConfigFor(size_t nphotons);
 };
 
 //! One photon.

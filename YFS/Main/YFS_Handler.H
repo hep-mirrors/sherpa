@@ -23,6 +23,7 @@
 
 
 namespace ATOOLS { class Blob_Data_Base; }
+namespace PHASIC { class YFS_Process; }
 
 
 namespace YFS {
@@ -183,6 +184,8 @@ namespace YFS {
         void AddLeptonHadronACRAIC(ATOOLS::Weights &wyfs, double corr);
         //! ACRAIC: TNP_BAND_STREAMS on the lepton line (nominal +- N_t T_t per parameter)
         void AddLeptonHadronTnpBand(ATOOLS::Weights &wyfs, const std::vector<double> &tnpw);
+        //! ACRAIC: TNP_BAND_STREAMS, also read by YFS_Weight_Builder
+        bool m_tnpbandstreams = false;
         /*
           MC@NLO with lepton-line QED: lepton-line Born and real for one parton
           multiplicity, S (e q -> e q) or H (e q -> e q g). The set matching the
@@ -203,6 +206,8 @@ namespace YFS {
         //! of the Born process's own differential
         double LeptonHadronBornME() const;
         long m_lh_acraic_fail = 0;
+        //! out-of-range nbar reports of the lepton line's ISR and FSR sets
+        int m_lh_isr_nbarwarnings = 0, m_lh_fsr_nbarwarnings = 0;
         //! ACRAIC lepton line: photons taken from the stable squared real (this rank)
         long m_lh_acraic_unstable = 0, m_lh_acraic_photons = 0;
         //! ACRAIC: TNP_STREAMS on the lepton line: worst |sum_c T_c / nominal - 2| (this rank)
@@ -281,8 +286,13 @@ namespace YFS {
         using Underlying_Born = YFS::Underlying_Born;
         inline void SetUnderlyingBorn(const Underlying_Born *ub) { p_underlying = ub; }
         inline bool UseACRAIC() const { return m_useacraic; }
+        //! every YFS process of the run by its flavours (YFS_Process.C), for
+        //! the processes that take their weight from an underlying Born
+        inline std::map<std::string, PHASIC::YFS_Process*> &YFSProcesses()
+        { return m_yfsprocesses; }
     private:
         const Underlying_Born *p_underlying = nullptr;
+        std::map<std::string, PHASIC::YFS_Process*> m_yfsprocesses;
         void GenerateWeightOnUnderlyingBorn();
     public:
         //! The YFS.* column names this configuration emits, fixed from the

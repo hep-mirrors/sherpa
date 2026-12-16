@@ -58,6 +58,7 @@ NLO_Base::NLO_Base() {
   m_zero_real_amp = 0;
   m_softRV = 0;
   m_softRR = 0;
+  ReadNLOSettings();
   InitBeta02();
   if (m_check_poles == 1) {
     if (!ATOOLS::DirectoryExists(m_debugDIR_NLO))
@@ -67,6 +68,48 @@ NLO_Base::NLO_Base() {
     m_histograms1d["OneLoopEpsYFS"] = std::make_unique<Histogram>(0, -1.5, -0.5, 50);
     m_histograms1d["relativediff"] = std::make_unique<Histogram>(0, -20., -5.0, 50);
   }
+}
+
+void NLO_Base::ReadNLOSettings()
+{
+  Scoped_Settings yfs(Settings::GetMainSettings()["YFS"]);
+  Scoped_Settings acraic(Settings::GetMainSettings()["ACRAIC"]);
+  m_realcombine = yfs["REAL_COMBINE"].SetDefault(realcombine::product).Get<realcombine::code>();
+  m_photonemin = yfs["NLO_PHOTON_EMIN"].SetDefault(0.0).Get<double>();
+  m_sub8fsrlegs = yfs["SUB8_FSR_LEGS"].SetDefault(sub8fsrlegs::point_density)
+                  .Get<sub8fsrlegs::code>();
+  m_sub8y0 = yfs["SUB8_Y0"].SetDefault(0.01).Get<double>();
+  m_vcheck = yfs["VIRTUAL_CHECK"].SetDefault(false).Get<bool>();
+  m_vcheckabove = yfs["VIRTUAL_CHECK_ABOVE"].SetDefault(0.).Get<double>();
+  m_vchecktol = yfs["VIRTUAL_CHECK_TOL"].SetDefault(1e-2).Get<double>();
+  m_vrmin = yfs["VIRTUAL_RMIN"].SetDefault(0.).Get<double>();
+  m_vfraction = yfs["VIRTUAL_FRACTION"].SetDefault(1.).Get<double>();
+  if (!(m_vfraction > 0.) || m_vfraction > 1.)
+    THROW(fatal_error, "YFS: VIRTUAL_FRACTION must be in (0, 1].");
+  m_vfracv0fixed = yfs["VIRTUAL_FRACTION_V0"].IsSetExplicitly();
+  m_vfracv0 = yfs["VIRTUAL_FRACTION_V0"].SetDefault(0.).Get<double>();
+  m_rvfraction = RealVirtualFraction();
+  m_tnpifi = m_useacraic
+    && acraic["TNP_STREAMS"].SetDefault(false).Get<bool>()
+    && acraic["TNP_IFI"].SetDefault(true).Get<bool>()
+    // TNP_IFI_SPLIT line takes the virtual as even: no mirrored loop
+    && acraic["TNP_IFI_SPLIT"].SetDefault(tnpifisplit::stage)
+       .Get<tnpifisplit::code>() != tnpifisplit::line;
+  m_acraicrv = acraic["REAL_VIRTUAL"].SetDefault(acraicrv::automatic).Get<acraicrv::code>();
+  m_virthelminborn = acraic["VIRT_HEL_MINBORN"].SetDefault(1e-3).Get<double>();
+  m_hybridisrrmin = acraic["HYBRID_ISR_RMIN"].SetDefault(-1.).Get<double>();
+  m_rvloopcheckangle = yfs["RV_LOOP_CHECK_ANGLE"].SetDefault(1e-4).Get<double>();
+  m_rvloopchecktol = yfs["RV_LOOP_CHECK_TOL"].SetDefault(1e-3).Get<double>();
+  m_rvbeamcone = yfs["RV_BEAM_CONE"].SetDefault(-1.).Get<double>();
+  m_rvpoletol = yfs["RV_POLE_TOL"].SetDefault(0.).Get<double>();
+  m_rvntsxcut = yfs["RV_NEXT_TO_SOFT_XCUT"].Get<double>();
+  m_rvntsvmin = yfs["RV_NEXT_TO_SOFT_VMIN"].Get<double>();
+  m_rvphotonct = yfs["RV_PHOTON_CT"].SetDefault(rvphotonct::analytic).Get<rvphotonct::code>();
+  m_loopbetaxcut = acraic["LOOP_BETA_XCUT"].SetDefault(-1.).Get<double>();
+  // ACRAIC uses a pair only above BETA2_XCUT (its tree beta_2)
+  m_loopbetaxcut = Max(m_loopbetaxcut, acraic["BETA2_XCUT"].SetDefault(0.05).Get<double>());
+  m_loopsoftfloor = yfs["LOOP_SOFT_FLOOR"].SetDefault(1e-4).Get<double>();
+  m_b02powercut = yfs["BETA0_2_DIPHOTON_POWER_CUT"].SetDefault(1e-3).Get<double>();
 }
 
 void NLO_Base::SetS(const double s) {
@@ -206,9 +249,8 @@ size_t NLO_Base::MaxRealPhotons() const
 
 size_t NLO_Base::RequestedMaxRealPhotons()
 {
-  static const int n
-    (ATOOLS::Settings::GetMainSettings()["YFS"]["NLO_MAX_PHOTONS"]
-     .SetDefault(2).Get<int>());
+  const int n(ATOOLS::Settings::GetMainSettings()["YFS"]["NLO_MAX_PHOTONS"]
+              .SetDefault(2).Get<int>());
   return n < 1 ? 1 : (size_t)n;
 }
 

@@ -41,15 +41,6 @@ using namespace MODEL;
 using namespace ATOOLS;
 using namespace std;
 
-// YFS: VIRTUAL_FRACTION f: the loop on a hashed fraction f, control variate around v0
-static double VirtualFraction()
-{
-  static const double f(ATOOLS::Settings::GetMainSettings()["YFS"]
-                        ["VIRTUAL_FRACTION"].SetDefault(1.).Get<double>());
-  if (!(f > 0.) || f > 1.) THROW(fatal_error, "YFS: VIRTUAL_FRACTION must be in (0, 1].");
-  return f;
-}
-
 /*
   YFS: Dim_Reg false subtracts the photon-mass B (YFS_Form_Factor::BVirt), but the
   loop provider's finite part is the dim.-reg. one. The dim.-reg. subtraction
@@ -89,18 +80,15 @@ double NLO_Base::KinematicsHash(const ATOOLS::Vec4D_Vector &p)
 
 double NLO_Base::RealVirtualFraction()
 {
-  static const double f(ATOOLS::Settings::GetMainSettings()["ACRAIC"]["RV_FRACTION"]
-                        .SetDefault(1.).Get<double>());
+  const double f(ATOOLS::Settings::GetMainSettings()["ACRAIC"]["RV_FRACTION"]
+                 .SetDefault(1.).Get<double>());
   if (!(f > 0.) || f > 1.) THROW(fatal_error, "ACRAIC: RV_FRACTION must be in (0, 1].");
   return f;
 }
 
 double NLO_Base::VirtualFractionV0() const
 {
-  static ATOOLS::Scoped_Settings s(ATOOLS::Settings::GetMainSettings()["YFS"]["VIRTUAL_FRACTION_V0"]);
-  static const bool fixed(s.IsSetExplicitly());
-  static const double v0(s.SetDefault(0.).Get<double>());
-  if (fixed) return v0;
+  if (m_vfracv0fixed) return m_vfracv0;
   return m_vFracEvaluated > 0 ? m_vFracSum/m_vFracEvaluated : 0.;
 }
 
@@ -132,18 +120,13 @@ double NLO_Base::CalculateVirtual() {
   CheckMassReg();
   // ACRAIC: TNP_IFI: the loop at the mirrored Born point first, so the provider
   // is left as the call below leaves it (MirroredOneLoop)
-  static const bool tnpifi(m_useacraic &&
-    ATOOLS::Settings::GetMainSettings()["ACRAIC"]["TNP_STREAMS"].SetDefault(false).Get<bool>() &&
-    ATOOLS::Settings::GetMainSettings()["ACRAIC"]["TNP_IFI"].SetDefault(true).Get<bool>() &&
-    // TNP_IFI_SPLIT line takes the virtual as even: no mirrored loop
-    ATOOLS::Settings::GetMainSettings()["ACRAIC"]["TNP_IFI_SPLIT"]
-      .SetDefault(tnpifisplit::stage).Get<tnpifisplit::code>() != tnpifisplit::line);
   double vifmirror(0.);
   bool vifmirrorok(false);
-  // YFS: VIRTUAL_FRACTION: no loop on this event, v = v0
-  const double vfrac(VirtualFraction());
+  // YFS: VIRTUAL_FRACTION f: the loop on a hashed fraction f, control variate
+  // around v0; no loop on this event, v = v0
+  const double vfrac(m_vfraction);
   if (vfrac < 1.) {
-    if ((tnpifi && m_flavs.size() == 4) || (m_useacraic && (m_acraicvirtsrc == acraicvirt::helicity ||
+    if ((m_tnpifi && m_flavs.size() == 4) || (m_useacraic && (m_acraicvirtsrc == acraicvirt::helicity ||
                                                             RealVirtualHelicityRequested())))
       THROW(fatal_error, "YFS: VIRTUAL_FRACTION < 1 needs the loop on every event with "
                          "ACRAIC: TNP_IFI (2 -> 2), ACRAIC_Virtual helicity or REAL_VIRTUAL helicity.");
@@ -167,7 +150,7 @@ double NLO_Base::CalculateVirtual() {
       return m_oneloop;
     }
   }
-  if (tnpifi)
+  if (m_tnpifi)
     vifmirrorok = MirroredOneLoop(vsub, vifmirror);
   if (BornLoopInCanonicalFrame())
     virt = p_virt->CalcInFrame(m_plab, CanonicalBeamFrame(m_plab), m_born);
@@ -262,7 +245,7 @@ double NLO_Base::CalculateVirtual() {
     m_vFracSum += vl;
   }
   // ACRAIC: TNP_IFI: the charge-odd (initial-final) part of v
-  if (tnpifi) {
+  if (m_tnpifi) {
     if (vifmirrorok && m_born != 0. && !IsBad(m_oneloop)) {
       m_vifodd = 0.5*(m_oneloop - vifmirror)/m_born;
       m_vifok = !IsBad(m_vifodd);
@@ -343,17 +326,9 @@ void NLO_Base::ReportVirtualIFOdd() const
 */
 void NLO_Base::CheckVirtualStability(double &virt, const double sub)
 {
-  static const bool vchk(ATOOLS::Settings::GetMainSettings()["YFS"]
-                         ["VIRTUAL_CHECK"].SetDefault(false).Get<bool>());
-  static const double vabove(ATOOLS::Settings::GetMainSettings()["YFS"]
-                             ["VIRTUAL_CHECK_ABOVE"].SetDefault(0.).Get<double>());
-  static const double vtol(ATOOLS::Settings::GetMainSettings()["YFS"]
-                           ["VIRTUAL_CHECK_TOL"].SetDefault(1e-2).Get<double>());
-  static const double vrmin(ATOOLS::Settings::GetMainSettings()["YFS"]
-                            ["VIRTUAL_RMIN"].SetDefault(0.).Get<double>());
   if (m_born == 0. || p_virt->p_loop_me->Mode() != 0) return;
-  if (vchk || vrmin > 0.) m_vLoopBornSum += std::abs(m_born);
-  if (vrmin > 0. && BornPhotonNearBeam(vrmin)) {
+  if (m_vcheck || m_vrmin > 0.) m_vLoopBornSum += std::abs(m_born);
+  if (m_vrmin > 0. && BornPhotonNearBeam(m_vrmin)) {
     ++m_vLoopRmin;
     m_vLoopRminBorn += std::abs(m_born);
     m_virt_raw = sub * m_born / m_rescale_alpha;
@@ -361,12 +336,12 @@ void NLO_Base::CheckVirtualStability(double &virt, const double sub)
     virt = m_virt_raw;
     return;
   }
-  if (vchk) {
-    if (std::abs(m_oneloop/m_born) > vabove) {
+  if (m_vcheck) {
+    if (std::abs(m_oneloop/m_born) > m_vcheckabove) {
       ++m_vLoopChecked;
       const double virt2(p_virt->CalcInFrame(m_plab, VirtualCheckFrame(m_plab), m_born));
       if (IsBad(virt2) || IsBad(virt)
-          || std::abs(virt2 - virt) > vtol*std::abs(m_born)) {
+          || std::abs(virt2 - virt) > m_vchecktol*std::abs(m_born)) {
         ++m_vLoopUnstable;
         m_vLoopUnstableBorn += std::abs(m_born);
         m_virt_raw = sub * m_born / m_rescale_alpha;
@@ -454,8 +429,7 @@ void NLO_Base::CheckVVPoles()
   p_dipoles->MakeDipolesIF(m_flavs, m_plab, m_plab);
   p_dipoles->p_yfsFormFact->p_virt = p_virt->p_loop_me.get();
   if (!m_dim_reg) {
-    static bool warned(false);
-    if (!warned) { warned = true;
+    if (!m_vvpoleswarned) { m_vvpoleswarned = true;
       msg_Error()<<METHOD<<"(): the double virtual's pole check needs YFS: Dim_Reg true;"
                  <<" no check.\n"; }
     return;

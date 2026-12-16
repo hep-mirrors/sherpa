@@ -274,21 +274,10 @@ bool Acraic_Base::NextToSoftAvailable() const
 
 bool Acraic_Base::NextToSoftBelowCut() const
 {
-  static const beta1belowxcut::code mode(Settings::GetMainSettings()["ACRAIC"]
-                                         ["BETA1_BELOW_XCUT"].Get<beta1belowxcut::code>());
-  if (mode != beta1belowxcut::next_to_soft) return false;
-  static bool cited(false);
-  if (!cited) {
-    cited = true;
-    rpa->gen.AddCitation(1, "ACRAIC: BETA1_BELOW_XCUT next_to_soft takes beta_1 of soft"
-                         " photons from the soft-photon theorem \\cite{Low:1958sn,"
-                         "Burnett:1967km} in its amplitude-level form for massive"
-                         " emitters \\cite{Engel:2021ccn,Engel:2023rxp}.");
-  }
+  if (m_beta1belowxcut != beta1belowxcut::next_to_soft) return false;
   if (NextToSoftAvailable()) return true;
-  static bool warned(false);
-  if (!warned) {
-    warned = true;
+  if (!m_warnednexttosoft) {
+    m_warnednexttosoft = true;
     msg_Error()<<METHOD<<"(): ACRAIC: BETA1_BELOW_XCUT next_to_soft needs spin 0"
                <<" and 1/2 charged legs, the Comix Born and no W stages. Photons"
                <<" below BETA1_XCUT keep their next-to-soft flux here. Reported"
@@ -453,23 +442,12 @@ Complex Acraic_Base::SoftPairCorrelation(const Vec4D_Vector &p, const Vec4D &ki,
 */
 void Acraic_Base::AddSoftPairCorrelations()
 {
-  static const beta2belowxcut::code mode(Settings::GetMainSettings()["ACRAIC"]
-                                         ["BETA2_BELOW_XCUT"].Get<beta2belowxcut::code>());
-  static const double xcut(Settings::GetMainSettings()["ACRAIC"]
-                           ["BETA2_XCUT"].Get<double>());
-  if (mode != beta2belowxcut::next_to_soft || m_order != 2 || !m_ifi) return;
+  if (m_beta2belowxcut != beta2belowxcut::next_to_soft || m_order != 2 || !m_ifi) return;
   const size_t n(m_allphotons.size());
   if (n < 2 || m_sactu.size() != n || m_stage.size() != n || !(m_s > 0.)) return;
-  static bool cited(false);
-  if (!cited) {
-    cited = true;
-    rpa->gen.AddCitation(1, "ACRAIC: BETA2_BELOW_XCUT next_to_soft adds the soft two-photon"
-                         " term of the next-to-eikonal exponentiation \\cite{Laenen:2010uz},"
-                         " in the multi-photon form of \\cite{Engel:2023rxp}.");
-  }
   const double rs(sqrt(m_s));
   std::vector<char> soft(n, 0);
-  for (size_t i(0); i < n; ++i) soft[i] = !(2.*m_allphotons[i][0]/rs > xcut);
+  for (size_t i(0); i < n; ++i) soft[i] = !(2.*m_allphotons[i][0]/rs > m_beta2xcut);
   auto placed = [&](size_t i) {
     const bool fixed(m_fixedstage.size() == n && m_fixedstage[i]);
     return fixed || m_stagereduces[m_stage[i]]; };

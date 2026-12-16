@@ -209,14 +209,13 @@ namespace YFS {
     }
     for (int l : legs) {
       if (used.count(l)) continue;
-      static bool warned(false);
-      if (!warned) {
+      if (!m_unpairedwarned) {
         msg_Error() << METHOD << "(): charged final-state particle at position "
                     << l << " enters no radiating dipole, so the final-state "
                     << "eikonal current does not conserve charge. This is "
                     << "expected for an odd number of charged final-state "
                     << "particles. Further warnings suppressed." << std::endl;
-        warned = true;
+        m_unpairedwarned = true;
       }
       msg_Debugging() << METHOD << "(): unpaired charged leg at " << l << std::endl;
     }
@@ -305,12 +304,8 @@ namespace YFS {
     // changes the exponent alone.
     for (std::size_t i : m_idxFF) m_dipoles[i]->SetResonance(emission);
 
-    static bool cited(false);
-    if (!cited) {
-      cited = true;
-      rpa->gen.AddCitation(1, "The W pole-scheme decay stage of YFS follows"
-                           " \\cite{Jadach:1995sp,Placzek:2003zg}.");
-    }
+    rpa->gen.AddCitation(1, "The W pole-scheme decay stage of YFS follows"
+                         " \\cite{Jadach:1995sp,Placzek:2003zg}.");
     // decay stage: one (W, charged lepton) dipole per W, built as ifi so the parent W
     // carries the opposite theta to its daughter (charge conserving, eq (12) of
     // hep-ph/0302065).

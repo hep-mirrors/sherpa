@@ -173,7 +173,7 @@ bool YFS_Handler::MakeLeptonHadronPhotons(const Vec4D_Vector &p)
   const double epsI(m_lh.emin / (0.5 * Phat.Mass()));
   const double deltaI(m_deltacut / m_isrcut * epsI);
   if (m_lh.v < deltaI) return false;
-  const Spacelike_ISR isr(m_alpha, epsI, deltaI, Uniform);
+  const Spacelike_ISR isr(m_alpha, epsI, deltaI, Uniform, &m_lh_isr_nbarwarnings);
   const Spacelike_ISR_Result ri(isr.Generate(pe, pq, m_lh.ptin, ptout,
                                              m_lh.v, m_lh.spdf));
   if (!ri.ok) return false;
@@ -197,7 +197,8 @@ bool YFS_Handler::MakeLeptonHadronPhotons(const Vec4D_Vector &p)
     return false;
   Vec4D Q(pI);
   for (const Vec4D &h : hadI) Q += h;
-  const Spacelike_FSR fsr(m_alpha, m_lh.emin / (0.5 * Q.Mass()), Uniform);
+  const Spacelike_FSR fsr(m_alpha, m_lh.emin / (0.5 * Q.Mass()), Uniform,
+                          &m_lh_fsr_nbarwarnings);
   const Spacelike_FSR_Result rf(fsr.Generate(pe, pI, hadI));
   if (!rf.ok) return false;
 
@@ -574,9 +575,7 @@ void YFS_Handler::AddLeptonHadronACRAIC(Weights &wyfs, const double corr)
 */
 void YFS_Handler::AddLeptonHadronTnpBand(Weights &wyfs, const std::vector<double> &tnpw)
 {
-  static const bool on(Settings::GetMainSettings()["ACRAIC"]["TNP_BAND_STREAMS"]
-                       .SetDefault(false).Get<bool>());
-  if (!on) return;
+  if (!m_tnpbandstreams) return;
   if (!(p_acraic && p_acraic->TnpOn()))
     THROW(fatal_error, "ACRAIC: TNP_BAND_STREAMS needs ACRAIC: TNP_STREAMS true.");
   double g(0.);

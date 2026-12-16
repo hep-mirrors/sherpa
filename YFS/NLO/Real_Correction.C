@@ -3,7 +3,6 @@
 #include "ATOOLS/Math/Random.H"
 #include "ATOOLS/Org/Run_Parameter.H"
 #include "ATOOLS/Org/Shell_Tools.H"
-#include "ATOOLS/Phys/Spinor.H"
 #include "EXTAMP/External_ME_Interface.H"
 #include "METOOLS/Main/Spin_Structure.H"
 #include "MODEL/Main/Running_AlphaQED.H"
@@ -19,8 +18,6 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
-#include <map>
-#include <mutex>
 
 using namespace YFS;
 using namespace MODEL;
@@ -34,17 +31,10 @@ using namespace ATOOLS;
       n=2   RR_Generator      Compare_RR     RR_Histogram          RRC
       n=3   RRR_Generator     Compare_RRR    RRR_Histogram         RRRC
 */
-const Real_Config &Real_Correction::ConfigFor(size_t nphotons)
+Real_Config Real_Correction::ConfigFor(size_t nphotons)
 {
-  static std::map<size_t, Real_Config> s_cfg;
-  static std::mutex s_mtx;
-  std::lock_guard<std::mutex> lock(s_mtx);
-
   if (nphotons == 0)
     THROW(fatal_error, "A real correction needs at least one photon.");
-
-  std::map<size_t, Real_Config>::const_iterator it(s_cfg.find(nphotons));
-  if (it != s_cfg.end()) return it->second;
 
   Real_Config c;
   if (nphotons == 1) {
@@ -55,7 +45,6 @@ const Real_Config &Real_Correction::ConfigFor(size_t nphotons)
     c.m_nmom      = "N_Real_Momenta";
     c.m_histdir   = "Real_Histogram";
     c.m_label     = "Real";
-    c.m_tag       = "ROC";
     c.m_what      = "real";
   } else {
     const std::string pre(nphotons, 'R');      // RR, RRR, RRRR, ...
@@ -69,28 +58,27 @@ const Real_Config &Real_Correction::ConfigFor(size_t nphotons)
     c.m_nmom       = "N_" + pre + "_Momenta";
     c.m_histdir    = pre + "_Histogram";
     c.m_label      = label;
-    c.m_tag        = pre + "C";
     c.m_what       = what;
   }
-  return s_cfg.insert(std::make_pair(nphotons, c)).first->second;
+  return c;
 }
 
 Real_Correction::Real_Correction(const PHASIC::Process_Info &pi, size_t nphotons)
   : p_proc(nullptr), p_ampl(nullptr),
     m_sym(1.), m_factor(1.), m_check(false), m_writemom(false), m_nmom(100),
     m_fill(0), p_cmp(nullptr), m_nphotons(nphotons),
-    p_cfg(&ConfigFor(nphotons)), m_dump(0)
+    m_cfg(ConfigFor(nphotons)), m_dump(0)
 {
   Scoped_Settings s{ Settings::GetMainSettings()["YFS"] };
   const std::string gen
-    (s[p_cfg->m_generator].SetDefault("Comix").Get<std::string>());
+    (s[m_cfg.m_generator].SetDefault("Comix").Get<std::string>());
   m_gen = gen;
   // optional second external generator, compared directly with the first
   const std::string gen2
-    (s[p_cfg->m_generator2].SetDefault("").Get<std::string>());
-  m_check    = s[p_cfg->m_compare].SetDefault(0).Get<bool>();
-  m_writemom = s[p_cfg->m_writemom].SetDefault(0).Get<bool>();
-  m_nmom     = s[p_cfg->m_nmom].SetDefault(100).Get<int>();
+    (s[m_cfg.m_generator2].SetDefault("").Get<std::string>());
+  m_check    = s[m_cfg.m_compare].SetDefault(0).Get<bool>();
+  m_writemom = s[m_cfg.m_writemom].SetDefault(0).Get<bool>();
+  m_nmom     = s[m_cfg.m_nmom].SetDefault(100).Get<int>();
   // Check_Real / Check_RR exist only for n = 1, 2
   m_dump     = (m_nphotons == 1 ? m_check_real
                                 : (m_nphotons == 2 ? m_check_rr : 0));
@@ -108,7 +96,7 @@ Real_Correction::Real_Correction(const PHASIC::Process_Info &pi, size_t nphotons
     p_real_me.reset(PHASIC::Tree_ME2_Base::GetME2(args));
     if (!p_real_me) {
       msg_Error()<<pi;
-      THROW(not_implemented, std::string("Couldn't find ")+p_cfg->m_what
+      THROW(not_implemented, std::string("Couldn't find ")+m_cfg.m_what
                              +" ME for this process.");
     }
     MODEL::s_model->GetCouplings(m_cpls);
@@ -120,15 +108,15 @@ Real_Correction::Real_Correction(const PHASIC::Process_Info &pi, size_t nphotons
 
   if (gen2 != "" && gen2 != "Comix" && gen2 != "Amegic") {
     if (!p_real_me)
-      THROW(fatal_error, std::string(p_cfg->m_generator2)+" requires an "
-                         "external "+p_cfg->m_generator+" too.");
+      THROW(fatal_error, std::string(m_cfg.m_generator2)+" requires an "
+                         "external "+m_cfg.m_generator+" too.");
     PHASIC::External_ME_Args args2(pi.m_ii.GetExternal(),
                                    pi.m_fi.GetExternal(),
                                    pi.m_maxcpl,
                                    gen2);
     p_real_me2.reset(PHASIC::Tree_ME2_Base::GetME2(args2));
     if (!p_real_me2)
-      THROW(not_implemented, std::string("Couldn't find ")+p_cfg->m_what
+      THROW(not_implemented, std::string("Couldn't find ")+m_cfg.m_what
                              +" ME for this process (generator 2).");
     p_real_me2->SetCouplings(m_cpls);
   }
@@ -144,7 +132,7 @@ Real_Correction::Real_Correction(const PHASIC::Process_Info &pi, size_t nphotons
     m_ps_out<<"MOMENTA:"<<std::endl;
   }
 
-  p_cmp = std::make_unique<ME_Compare>(m_check, p_cfg->m_histdir, p_cfg->m_label);
+  p_cmp = std::make_unique<ME_Compare>(m_check, m_cfg.m_histdir, m_cfg.m_label);
 }
 
 Real_Correction::~Real_Correction() = default;
@@ -187,16 +175,6 @@ double Real_Correction::Calc_R(const ATOOLS::Vec4D_Vector& p)
       p_proc->FillAmplitudes(m_spinamps, cols);
       ToYFSOrder(m_spinamps);
     }
-    // rounding-error estimate: re-evaluate with the spinor reference axis rotated
-    double gaugedev(-1.0);
-    if (m_check && iR.Nominal()!=0.0) {
-      int sd(ATOOLS::Spinor<double>::DefaultGauge());
-      ATOOLS::Spinor<double>::SetGauge(sd>0?sd-1:sd+1);
-      Weights_Map iR2 = p_proc->Differential
-        (*p_ampl, Variations_Mode::nominal_only,rmode);
-      ATOOLS::Spinor<double>::ResetGauge();
-      gaugedev=std::abs(iR2.Nominal()/iR.Nominal()-1.0);
-    }
     if(iR.Nominal()==0) {
       if(p_ampl) p_ampl->Delete();
       if(m_check) msg_Out()<<"Real is 0"<<std::endl;
@@ -222,11 +200,6 @@ double Real_Correction::Calc_R(const ATOOLS::Vec4D_Vector& p)
       m_fill++;
     } 
     if(p_ampl) p_ampl->Delete();
-    if (m_check && external_real!=0.0) {
-      std::cerr<<"@@@ "<<p_cfg->m_tag<<" ratio="<<iR.Nominal()/external_real
-               <<" dev="<<std::abs(iR.Nominal()/external_real-1.0)
-               <<" gauge="<<gaugedev<<std::endl;
-    }
     if(m_check) p_cmp->CheckAgreement(p, iR.Nominal(), external_real,
                                        m_flavs, p_proc->NIn());
     return m_ifi ? iR.Nominal() : iR.Nominal()*NoIFIRatio(p);

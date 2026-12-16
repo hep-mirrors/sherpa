@@ -469,6 +469,36 @@ namespace YFS {
     //! run total of the incoherent Born (RhoCrud)
     double m_rhocrudsum = 0.;
     bool   m_acraicdumped = false, m_justdumped = false;
+    //! ACRAIC: DUMP_XMIN, DUMP_NPHOT: the point dump of CHECK_XS
+    double m_dumpxmin = 0.;
+    size_t m_dumpnphot = 1;
+    //! ACRAIC settings read once in the constructor
+    acraicrv::code m_realvirtual = acraicrv::off;          //!< REAL_VIRTUAL resolved
+    double m_beta1xcut = 1e-3;                             //!< BETA1_XCUT
+    double m_beta2xcut = 0.05;                             //!< BETA2_XCUT
+    beta1legs::code m_beta1legs = beta1legs::physical;     //!< BETA1_LEGS
+    beta1belowxcut::code m_beta1belowxcut = beta1belowxcut::flux;   //!< BETA1_BELOW_XCUT
+    beta2belowxcut::code m_beta2belowxcut = beta2belowxcut::none;   //!< BETA2_BELOW_XCUT
+    crudebornlegs::code m_crudebornlegs = crudebornlegs::generator; //!< CRUDE_BORN_LEGS
+    tristate::code m_tchannelshift = tristate::automatic;  //!< TCHANNEL_SHIFT
+    tchmultiphoton::code m_tchmultiphoton = tchmultiphoton::partition_legs; //!< TCHANNEL_MULTIPHOTON
+    bool m_beta1dressedfsr = false;                        //!< BETA1_DRESSED_FSR
+    double m_softpartitioncut = 0.;                        //!< SOFT_PARTITION_CUT
+    size_t m_maxpartitionphotons = 100;                    //!< MAX_PARTITION_PHOTONS
+    double m_leptonlinestability = 1e-2;                   //!< LEPTON_LINE_STABILITY
+    beta02::code m_beta02 = beta02::none;                  //!< BETA0_2
+    int m_virthelmaskset = -1, m_virthelncal = 3;          //!< VIRT_HEL_MASK, VIRT_HEL_NCAL
+    int m_rvhelmaskset = -1, m_rvhelncal = 3;              //!< RV_HEL_MASK, RV_HEL_NCAL
+    //! messages reported once per instance
+    bool m_warnedchargedgroup = false, m_warnedchargedstage = false;
+    bool m_shownisronly = false, m_shownfsronly = false;
+    bool m_shownstages = false, m_shownwstages = false;
+    bool m_warnedstageclosure = false, m_warnedmaxphotons = false;
+    bool m_warnedbeta1 = false, m_warnedcrudegen = false;
+    bool m_warnedredbornw = false, m_warnedredbornres = false;
+    bool m_warnedpartcount = false, m_warnedtreebeta = false;
+    bool m_shownpairsonly = false, m_tnpifichecked = false;
+    mutable bool m_warnednexttosoft = false;
     //! worst relative violation of the soft-factor identity over the run
     double m_sfacworst = 0.;
     long   m_sfacn = 0;
@@ -622,9 +652,12 @@ namespace YFS {
     std::map<PhotonSet, Amplitude> m_treebeta;   //!< this partition's beta_S, |S| >= 2
     std::vector<long> m_bnterms, m_bnamps;       //!< per |S|: terms, M_|S| evaluations
     long m_b2fail = 0;
-    //! ACRAIC: TREE_BETA_PROBE: per order m, sum_{|S| = m} W_S beta_S
-    std::vector<Amplitude> m_treeorder;
-    bool m_treeprobe = false;
+    //! pairs without a two-photon point or amplitude (AddFactorisedBeta2)
+    long m_b2pairfail = 0;
+    //! the tree providers of beta_m, m >= 2, for this process: 0 not yet
+    //! checked, 1 available up to m_b2provcap, -1 refused (PrepareBeta2)
+    int m_b2provstate = 0;
+    int m_b2provcap = 2;
     //! per event: which photons may enter beta_m (m >= 2), and the cap
     bool PrepareBeta2();
     void ReportBeta2() const;
@@ -654,7 +687,7 @@ namespace YFS {
     //! beta_S for one S in the current partition, added with its W_S
     bool ComixInfraredSubtracted_N_0(const PhotonSet &S);
     //! every beta_S of the current partition, 2 <= |S| <= cap, by size
-    void AddTreeBetas(bool dobetan);
+    void AddTreeBetas();
     //! the event with only the photons of S, scaled as OnePhotonScaledLegs
     //! (TCHANNEL_MULTIPHOTON factorised); kpt gets S's photons in order
     bool SubsetScaledLegs(const PhotonSet &S, ATOOLS::Vec4D_Vector &legs,
@@ -664,10 +697,6 @@ namespace YFS {
     void AddFactorisedBeta2();
     //! beta_1(k_j) of this partition used photon j's one-photon point
     std::vector<char> m_b2onept;
-    //! the m = 0 and m = 1 rungs of the probe ladder for this partition
-    void AddProbeLowOrders();
-    //! ACRAIC: TREE_BETA_PROBE: |A_N|^2 for N = 0..cap against |M_n|^2
-    void TreeBetaClosure();
     double m_result1 = 0.;     //!< rho_1 = sum|A_1|^2/4, always
     double m_result01o1 = 0.;  //!< Re<A_0,A_1>/4, always
     double m_result2 = 0.;     //!< rho_2 = sum|A_2|^2/4 (0 unless ORDER 2)
@@ -711,8 +740,10 @@ namespace YFS {
     bool OwnBoxVirtualIF(double &vif);
     //! end-of-run line: the per-event closure sum_c B_c = A_1, A_beta2
     void ReportTnp() const;
-    //! ACRAIC: REAL_VIRTUAL (Acraic_Base.C, RealVirtualMode)
+    //! ACRAIC: REAL_VIRTUAL resolved from the settings (Acraic_Base.C)
     static acraicrv::code RealVirtualMode();
+    //! the same, as read when this instance was built
+    inline acraicrv::code RealVirtual() const { return m_realvirtual; }
     //! ACRAIC: REAL_VIRTUAL 2: sum_j dv_j Re<A, M_1j>/4, A = A_1 (A_2 at
     //! ORDER 2), dv_j = v_{n+1,j} - v_B per photon (0 where unknown)
     double RealVirtualRemainderRho(const std::vector<double> &dv) const;
@@ -749,15 +780,6 @@ namespace YFS {
     //! the same for any set: phel[q] the drawn helicity of the record's q-th photon
     bool LoopNHelicityToAcraic(const LoopNHelicityFactors &f, const std::vector<int> &phel,
                                std::vector<Complex> &d) const;
-    /*!
-      ACRAIC: LOOP_LADDER_PROBE (Acraic_LoopN.C): the one-loop analogue of
-      TREE_BETA_PROBE on the physical legs. Residuals
-        rho_T = (delta_T - delta_0) M_T - sum_{U subset T} rho_U prod_{T\U} s
-      summed to |T| <= J give d_J = |sum_h 2 Re[conj(M_n)(L_J - (delta_n - delta_0) M_n)]|
-      / sum_h |M_n|^2. J = 1 is REAL_VIRTUAL helicity alone, J = n the closure.
-    */
-    void LoopLadderProbe(const std::vector<LoopNHelicityFactors> &pairs,
-                         const std::vector<std::vector<Complex> > &r1);
     long   m_lpn_ev = 0, m_lpn_pairs = 0, m_lpn_nomatch = 0, m_lpn_nomap = 0;
     double m_lpn_sum = 0., m_lpn_sum2 = 0., m_lpn_max = 0.;
     void ReportLoopN();
