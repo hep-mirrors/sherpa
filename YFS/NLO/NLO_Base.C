@@ -265,3 +265,12 @@ size_t NLO_Base::RequestedMaxProviderPhotons()
   }
   return n;
 }
+
+bool NLO_Base::AcraicNeedsRealReal()
+{
+  ATOOLS::Settings &s(ATOOLS::Settings::GetMainSettings());
+  if (!s["YFS"]["ACRAIC"].SetDefault(true).Get<bool>()
+      || s["ACRAIC"]["ORDER"].SetDefault(1).Get<int>() != 2) return false;
+  const int t(s["ACRAIC"]["TREE_BETA_MAX"].SetDefault(-1).Get<int>());
+  return t < 0 || t >= 2;
+}

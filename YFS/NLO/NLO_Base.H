@@ -220,6 +220,8 @@ public:
   //! NLO_MAX_PHOTONS, or ACRAIC: TREE_BETA_MAX at ORDER 2. YFS.NLO's R_n
   //! still stops at RequestedMaxRealPhotons().
   static size_t RequestedMaxProviderPhotons();
+  //! ACRAIC: ORDER 2 with its two-photon term: off with TREE_BETA_MAX 0 or 1
+  static bool AcraicNeedsRealReal();
 
   
   bool RealMEForSubset(unsigned mask, double &me, std::vector<double> &subloc);

@@ -42,14 +42,14 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
   m_realvirtual  = RealVirtualMode();
   m_multiphoton  = s["MULTIPHOTON_SCHEME"].Get<multiphotonscheme::code>();
   if (BalancedMultiphoton())
-    msg_Info()<<"ACRAIC: MULTIPHOTON_SCHEME "<<m_multiphoton<<" - the Born, M_1 "
+    msg_Tracking()<<"ACRAIC: MULTIPHOTON_SCHEME "<<m_multiphoton<<" - the Born, M_1 "
               <<"and M_2 of an event with further photons are taken on real "
               <<"phase-space points without those photons, and the beta_1 "
               <<"terms of several photons are combined along the Born."<<std::endl;
   m_resexpmode   = s["RESONANCE_EXPONENTIATION"].Get<acraicresexp::code>();
   if (m_resexpmode == acraicresexp::automatic &&
       s["BETA1_LEGS"].Get<beta1legs::code>() == beta1legs::balanced) {
-    msg_Info()<<"ACRAIC: RESONANCE_EXPONENTIATION auto - none: BETA1_LEGS "
+    msg_Tracking()<<"ACRAIC: RESONANCE_EXPONENTIATION auto - none: BETA1_LEGS "
               <<"balanced carries no propagator shifts."<<std::endl;
     m_resexpmode = acraicresexp::none;
   }
@@ -58,7 +58,7 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
       THROW(fatal_error, "ACRAIC: RESONANCE_EXPONENTIATION: greco needs "
             "ACRAIC: BETA1_LEGS physical; the balanced legs evaluate M_1 "
             "without propagator shifts, which carry the factor.");
-    msg_Info()<<"ACRAIC: RESONANCE_EXPONENTIATION greco - the resonant "
+    msg_Tracking()<<"ACRAIC: RESONANCE_EXPONENTIATION greco - the resonant "
               <<"initial-final log of each final stage's resonance is "
               <<"exponentiated into its propagator in every amplitude and "
               <<"taken out of the virtual."<<std::endl;
@@ -69,7 +69,7 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
     m_order = 1;
   }
   if (m_order == 2)
-    msg_Info()<<"ACRAIC: ORDER 2 - tree-level double real beta_2 from Comix "
+    msg_Tracking()<<"ACRAIC: ORDER 2 - tree-level double real beta_2 from Comix "
               <<"two-photon amplitudes, pairs with x = 2E/sqrt(s) > "
               <<s["BETA2_XCUT"].Get<double>()<<"."<<std::endl;
   m_treebetamax = s["TREE_BETA_MAX"].Get<int>();
@@ -95,12 +95,12 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
     if (m_loopbetamax > 3)
       THROW(fatal_error, "ACRAIC: LOOP_BETA_MAX > 3: the four-photon one-loop "
             "amplitude is not implemented.");
-    msg_Info()<<"ACRAIC: LOOP_BETA_MAX "<<m_loopbetamax<<" - one-loop "
+    msg_Tracking()<<"ACRAIC: LOOP_BETA_MAX "<<m_loopbetamax<<" - one-loop "
               <<m_loopbetamax<<"-photon providers built (x > "<<m_loopbetaxcut
               <<"). The two-photon one-loop residual enters the amplitude."<<std::endl;
   }
   if (m_order == 2 && m_treebetamax != 2)
-    msg_Info()<<"ACRAIC: TREE_BETA_MAX "<<m_treebetamax<<" - tree residuals "
+    msg_Tracking()<<"ACRAIC: TREE_BETA_MAX "<<m_treebetamax<<" - tree residuals "
               <<"beta_m for 2 <= m <= "<<m_treebetamax<<" from Comix m-photon "
               <<"amplitudes, photons with x > BETA2_XCUT."<<std::endl;
   m_beta1xcut        = s["BETA1_XCUT"].Get<double>();
@@ -140,7 +140,7 @@ Acraic_Base::Acraic_Base(const Flavour_Vector &flavs)
   m_ffbar = (flavs.size() == 4 && flavs[2].IsFermion()
              && flavs[3] == flavs[2].Bar());
   if (!m_ffbar) {
-    msg_Info()<<"ACRAIC: this process has "<<flavs.size()<<" legs. Born and"
+    msg_Tracking()<<"ACRAIC: this process has "<<flavs.size()<<" legs. Born and"
               <<" beta_1 (Comix's one-photon amplitude less the stage eikonals"
               <<" times the Comix Born, for every photon) are general; ACRAIC's"
               <<" own virtual is 2 -> 2 (use YFS: ACRAIC_Virtual: external)."
@@ -277,7 +277,7 @@ void Acraic_Base::RegisterDefaults()
     REAL_VIRTUAL: the O(alpha^2) real-virtual. off: sum_h |A_1 + (v/2) A_0|^2.
     factorisable: sum_h |(1 + v/2) A_1|^2, as CEEX2's (1+d_I)(1+d_F). averaged:
     plus the remainder (v_{n+1,j} - v_B)/2 on photon j's M_1, from YFS.NLO (needs
-    E in NLO_Part). helicity: that remainder per helicity. isr_nll: dv_j = 2 Re V_2
+    RV in NNLO_Part). helicity: that remainder per helicity. isr_nll: dv_j = 2 Re V_2
     of KKMC's MakeVini on initial-state photons. hybrid: isr_nll for ISR, averaged
     for FSR photons. auto (default): averaged at ORDER 2, else factorisable.
     HYBRID_ISR_RMIN r_c >= 0: V_2 only where min(p_i.k)/p_1.p_2 < r_c.

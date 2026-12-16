@@ -130,7 +130,6 @@ void YFS_Process::Init(const Process_Info &pi,
   mpi.m_special+=" YFS";
   m_gens.InitializeProcess(mpi, true);
   p_yfs = yfs;
-  PRINT_VAR(pi.ExtractFlavours());
   p_yfs->resetparticles();
   p_yfs->SetFlavours(pi.ExtractFlavours());
   Process_Info ypi(pi), vpi(pi);
@@ -138,6 +137,11 @@ void YFS_Process::Init(const Process_Info &pi,
   if (pi.Has(nlo_type::rsub) || pi.Has(nlo_type::vsub)) {
     THROW(fatal_error, "YFS subtraction terms cannot be seperated. Only use BVR in NLO_Part");
   }
+  // the lepton line of electron-ion running is O(alpha) only
+  if (pi.Has(nlo_type::real) && !pi.Has(nlo_type::realreal) &&
+      !p_yfs->LeptonHadron() && YFS::NLO_Base::AcraicNeedsRealReal())
+    THROW(fatal_error, "ACRAIC: ORDER 2 needs the two-photon amplitudes: set "
+          "NNLO_Part: [RR], or ACRAIC: TREE_BETA_MAX: 1 to leave them out.");
   m_name = GenerateName(ypi.m_ii, ypi.m_fi);
   Process_Base::Init(ypi, beam, isr, yfs);
   // The Born process is always built (phase space), but without 'B' in NLO_Part

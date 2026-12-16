@@ -12,9 +12,9 @@ std::ostream &ATOOLS::operator<<(std::ostream &str,const nlo_type::code &c)
   if (c&nlo_type::vsub) out+="I";
   if (c&nlo_type::real) out+="R";
   if (c&nlo_type::rsub) out+="S";
-  if (c&nlo_type::rvirt) out+="E";
-  if (c&nlo_type::realreal) out+="W";
-  if (c&nlo_type::vv) out+="M";
+  if (c&nlo_type::rvirt) out+="+RV";
+  if (c&nlo_type::realreal) out+="+RR";
+  if (c&nlo_type::vv) out+="+VV";
   return str<<out;
 }
 
@@ -28,10 +28,29 @@ std::istream &ATOOLS::operator>>(std::istream &str,nlo_type::code &c)
   if (tag.find('I')!=std::string::npos) c|=nlo_type::vsub;
   if (tag.find('R')!=std::string::npos) c|=nlo_type::real;
   if (tag.find('S')!=std::string::npos) c|=nlo_type::rsub;
-  if (tag.find('E')!=std::string::npos) c|=nlo_type::rvirt;
-  if (tag.find('W')!=std::string::npos) c|=nlo_type::realreal;
-  if (tag.find('M')!=std::string::npos) c|=nlo_type::vv;
   return str;
+}
+
+nlo_type::code ATOOLS::NLOParts(const std::string &parts)
+{
+  if (parts.find_first_not_of("BVIRS")!=std::string::npos)
+    THROW(fatal_error,"Unknown NLO_Part '"+parts+"', use the letters B, V, I, R "
+          "and S. Second-order pieces are set with NNLO_Part.");
+  return ToType<nlo_type::code>(parts);
+}
+
+nlo_type::code ATOOLS::NNLOParts(const std::string &parts)
+{
+  nlo_type::code c(nlo_type::lo);
+  MyStrStream str(parts);
+  std::string part;
+  while (str>>part) {
+    if      (part=="RV") c|=nlo_type::rvirt;
+    else if (part=="RR") c|=nlo_type::realreal;
+    else if (part=="VV") c|=nlo_type::vv;
+    else THROW(fatal_error,"Unknown NNLO_Part '"+part+"', use RV, RR or VV.");
+  }
+  return c;
 }
 
 std::ostream & ATOOLS::operator<<(std::ostream & s,

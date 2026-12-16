@@ -94,8 +94,8 @@ static std::string TreeProviderRefusal(YFS::Real_Correction *prov,
                                        const Flavour_Vector &flavs, size_t m)
 {
   if (prov == NULL || prov->p_proc == NULL)
-    return "no "+ToString(m)+"-photon real provider (YFS: NLO_Part must "
-           "contain W, and YFS builds the m-photon processes up to "
+    return "no "+ToString(m)+"-photon real provider (NNLO_Part must "
+           "contain RR, and YFS builds the m-photon processes up to "
            "max(YFS: NLO_MAX_PHOTONS, ACRAIC: TREE_BETA_MAX))";
   const Flavour_Vector &pf(prov->p_proc->Flavours());
   const size_t nl(flavs.size()), nin(prov->p_proc->NIn());

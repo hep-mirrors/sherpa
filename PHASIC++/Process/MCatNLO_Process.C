@@ -206,8 +206,11 @@ void MCatNLO_Process::InitYFSBorn(const Process_Info &pi,
   Process_Info ypi(pi);
   ypi.m_nlomode = nlo_mode::yfs;
   ypi.m_fi.m_nlocpl = std::vector<double>{0., 1.};
-  ypi.m_fi.SetNLOType(ToType<nlo_type::code>
-                      (ys["UNDERLYING_NLO_PART"].SetDefault("BVRW").Get<std::string>()));
+  nlo_type::code parts(NLOParts(ys["UNDERLYING_NLO_PART"].SetDefault("BVR").Get<std::string>()));
+  const std::vector<std::string> nnloparts(ys["UNDERLYING_NNLO_PART"]
+    .SetDefault(std::vector<std::string>{"RR"}).GetVector<std::string>());
+  for (const std::string &part : nnloparts) parts|=NNLOParts(part);
+  ypi.m_fi.SetNLOType(parts);
   ypi.m_loopgenerator = ys["UNDERLYING_LOOP_GENERATOR"].SetDefault("ISR").Get<std::string>();
   ypi.m_megenerator = ypi.m_rsmegenerator = "Comix";
   p_yfsbornmap = new NLOTypeStringProcessMap_Map();

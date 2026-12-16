@@ -21,7 +21,7 @@ using namespace ATOOLS;
 using namespace std;
 
 /*
-  The squared-level real-virtual (NLO_Part with E). With v = V_sub/B of the
+  The squared-level real-virtual (NNLO_Part RV). With v = V_sub/B of the
   event, v_{n+1} the same at photon j's (n+1)-body point and
   rho_j = R_j/(crude_j B), the one-photon O(alpha^2) weight
     beta_0 (1 + v) + [R (1 + v_{n+1}) - S B (1 + v)]/crude

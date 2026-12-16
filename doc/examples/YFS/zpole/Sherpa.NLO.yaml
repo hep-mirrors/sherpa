@@ -26,7 +26,8 @@ PROCESSES:
 - 11 -11 -> 13 -13:
     Order: {QCD: 0, EW: 2}
     NLO_Mode: YFS
-    NLO_Part: BVRWE
+    NLO_Part: BVR
+    NNLO_Part: [RV, RR]
     NLO_Order: {EW: 1, QCD: 0}
     Loop_Generator: OpenLoops
     RV_Generator: OpenLoops

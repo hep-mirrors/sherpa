@@ -172,7 +172,7 @@ void YFS_Weight_Builder::PrintAcraicRunSummary() const
   if (!m_h.m_runhasnlo)
     warnings.push_back("no NLO_Mode YFS process: no hard-photon amplitudes, ACRAIC = ACRAIC_O0");
   if (RealVirtualNeedsProvider(rv) && !(nlo && nlo->RVRemainder()))
-    warnings.push_back("REAL_VIRTUAL " + AsText(rv) + " without RV provider (NLO_Part lacks E):"
+    warnings.push_back("REAL_VIRTUAL " + AsText(rv) + " without RV provider (NNLO_Part lacks RV):"
                        " beta_1 has the Born-level v/2 only");
   if (RealVirtualNeedsProvider(rv) &&
       yfss["RV_PHOTON_CT"].SetDefault(rvphotonct::analytic).Get<rvphotonct::code>()

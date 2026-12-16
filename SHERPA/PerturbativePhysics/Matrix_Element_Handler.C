@@ -851,7 +851,8 @@ void Matrix_Element_Handler::ReadFinalStateMultiSpecificProcessSettings(
         || subkey == "Min_Amplitude_Order"
         || subkey == "NLO_Order") {
       value = MakeOrderString(proc[rawsubkey]);
-    } else if (subkey == "Associated_Contributions") {
+    } else if (subkey == "Associated_Contributions"
+               || subkey == "NNLO_Part") {
       value = MakeString(
           proc[rawsubkey].SetDefault<std::string>({}).GetVector<std::string>());
     } else {
@@ -888,6 +889,7 @@ void Matrix_Element_Handler::ReadFinalStateMultiSpecificProcessSettings(
     else if (subkey == "Enhance_Observable") ExtractMPvalues(value, range, nf, args.pbi.m_veobs);
     else if (subkey == "NLO_Mode")           ExtractMPvalues(value, range, nf, args.pbi.m_vnlomode);
     else if (subkey == "NLO_Part")           ExtractMPvalues(value, range, nf, args.pbi.m_vnlopart);
+    else if (subkey == "NNLO_Part")          ExtractMPvalues(value, range, nf, args.pbi.m_vnnlopart);
     else if (subkey == "NLO_Order")          ExtractMPvalues(value, range, nf, args.pbi.m_vnlocpl);
     else if (subkey == "Subdivide_Virtual")  ExtractMPvalues(value, range, nf, args.pbi.m_vnlosubv);
     else if (subkey == "Associated_Contributions")
@@ -1093,7 +1095,12 @@ void Matrix_Element_Handler::BuildSingleProcessList(
 	}
         if (cpi.m_nlomode!=nlo_mode::none) {
           if (GetMPvalue(args.pbi.m_vnlopart,nfs,pnid,ds)) {
-            cpi.m_fi.m_nlotype=ToType<nlo_type::code>(ds);
+            cpi.m_fi.m_nlotype=NLOParts(ds);
+          }
+          if (GetMPvalue(args.pbi.m_vnnlopart,nfs,pnid,ds)) {
+            if (cpi.m_nlomode!=nlo_mode::yfs)
+              THROW(fatal_error,"NNLO_Part needs NLO_Mode: YFS.");
+            cpi.m_fi.m_nlotype|=NNLOParts(ds);
           }
           if (GetMPvalue(args.pbi.m_vnlocpl,nfs,pnid,ds)) {
             cpi.m_fi.m_nlocpl = ToVector<double>(ds);

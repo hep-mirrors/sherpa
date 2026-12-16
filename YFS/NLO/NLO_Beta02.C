@@ -98,7 +98,7 @@ void NLO_Base::BuildBeta02()
   // e+e- -> gamma gamma: the AGT two-loop hard function on top of two_loop
   if (m_b02.ok && twoloop) {
     // the hard function comes from the double-virtual provider
-    // (NLO_Part with M, VV_Generator: Internal)
+    // (NNLO_Part VV, VV_Generator: Internal)
     PHASIC::Virtual_ME2_Base *vv(p_vv != NULL ? p_vv->p_loop_me.get() : NULL);
     bool provided(false), skipped(false);
     AddPhotonicTwoLoopDiphoton(m_b02, vv, m_plab, m_b02acraic.alpha,
@@ -107,7 +107,7 @@ void NLO_Base::BuildBeta02()
     if (!provided && m_flavs.size() == 4 && m_flavs[2].IsPhoton()
         && m_flavs[3].IsPhoton() && m_b02aa_novv++ == 0)
       msg_Error()<<METHOD<<"(): e+e- -> gamma gamma with BETA0_2 two_loop but"
-                 <<" no VV_Generator: Internal double virtual (NLO_Part with M):"
+                 <<" no VV_Generator: Internal double virtual (NNLO_Part VV):"
                  <<" the two-loop hard function is not added.\n";
   }
   if (!m_b02.ok) {

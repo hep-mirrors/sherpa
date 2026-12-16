@@ -37,6 +37,10 @@ namespace ATOOLS {
 
   std::ostream &operator<<(std::ostream &str,const nlo_type::code &c);
   std::istream &operator>>(std::istream &str,nlo_type::code &c);
+  //! NLO_Part, any of the letters B, V, I, R and S
+  nlo_type::code NLOParts(const std::string &parts);
+  //! NNLO_Part, any of RV, RR and VV, separated by blanks
+  nlo_type::code NNLOParts(const std::string &parts);
 
   struct asscontrib {
     enum type {

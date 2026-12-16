@@ -476,6 +476,10 @@ should be performed. Possible values are:
   perform an MC\@NLO-type matching of a fixed-order next-to-leading order
   calculation to the resummation of the parton shower
 
+``YFS``
+  add the fixed-order photonic corrections to the YFS resummation of soft
+  photons
+
 The usual multiplicity identifier applies to this switch as well.
 Note that using a value other than ``None`` implies ``NLO_Part: BVIRS`` for
 the relevant multiplicities.
@@ -511,6 +515,28 @@ Different pieces can be combined in one processes setup. Only pieces
 with the same number of final state particles and the same order in
 alpha_S and alpha can be treated as one process, otherwise they will
 be automatically split up.
+
+With ``NLO_Mode: YFS`` the pieces are ``B``, ``V`` and ``R``, where ``R`` is
+the real correction, e.g. ``NLO_Part: BVR``.
+
+.. _NNLO_Part:
+
+NNLO_Part
+=========
+
+Adds second-order pieces to the ones chosen with :ref:`NLO_Part`. It needs
+``NLO_Mode: YFS``. Possible choices are
+
+``RV``
+  one-loop correction with one real photon, from the ``RV_Generator``
+
+``RR``
+  correction with two real photons. It needs ``R`` in ``NLO_Part``.
+
+``VV``
+  two-loop correction, from the ``VV_Generator``
+
+They can be combined, e.g. ``NNLO_Part: [RV, RR]``.
 
 .. _NLO_Order:
 
