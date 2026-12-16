@@ -640,6 +640,13 @@ void YFS_Weight_Builder::GenerateWeight() {
   }
   ProbeSign(w_full);
   BuildNamedWeights(w_lo, w_full);
+  // after the columns are registered, which the summary lists
+  if (!m_summarydone) {
+    m_summarydone = true;
+    if (m_h.m_useacraic &&
+        ATOOLS::Settings::GetMainSettings()["ACRAIC"]["RUN_SUMMARY"].Get<bool>())
+      PrintAcraicRunSummary();
+  }
 }
 
 //! ACRAIC_Virtual: external/automatic. The squared-level provider's virtual v

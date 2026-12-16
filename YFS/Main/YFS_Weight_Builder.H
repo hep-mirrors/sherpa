@@ -127,6 +127,9 @@ namespace YFS {
     double AcraicBeta02RhoOnBeta1(double d2, double v) const;
     void BuildNamedWeights(double w_lo, double w_full);
     void RefuseStreamsWithoutBreakdown() const;
+    //! ACRAIC: RUN_SUMMARY - what the run computes, once at the first event (YFS_Run_Summary.C)
+    void PrintAcraicRunSummary() const;
+    bool m_summarydone = false;
     //! ACRAIC: TNP_IFI columns: name and index in m_ev.m_tnpifi
     typedef std::vector<std::pair<std::string, size_t> > TnpIfiColumns;
     //! the run's YFS.* columns, made at the first event (templates default to 0)

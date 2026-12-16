@@ -21,6 +21,9 @@ namespace YFS{
         ~Virtual();
         double Calc(const ATOOLS::Vec4D_Vector momenta, double b);    
         std::unique_ptr<PHASIC::Virtual_ME2_Base> p_loop_me;
+        //! Loop_Generator as configured
+        std::string m_gen;
+        inline std::string ActiveGenName() const { return m_gen.empty()?"none":m_gen; }
         //! the Born current's alignment with the beams (Virtual_ME2_Base::NeedsCurrentAlignment)
         typedef std::function<bool(const ATOOLS::Vec4D_Vector &, double &)> AlignmentSource;
         inline void SetAlignmentSource(AlignmentSource f) { m_alignment = std::move(f); }

@@ -19,6 +19,7 @@ set(YFSMain_SOURCES Beta0_2.C
                  YFS_Handler_LeptonHadron.C
                  YFS_Weight_Builder.C
                  YFS_Weight_Checks_LO.C
+                 YFS_Run_Summary.C
                  YFS_Options.C)
 
 set(YFSMain_HEADERS Beta0_2.H

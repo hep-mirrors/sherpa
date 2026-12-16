@@ -28,6 +28,7 @@ Virtual::Virtual(const PHASIC::Process_Info& pi)
     if (Massification::Enabled())
       p_massif.reset(new Massification(loop_pi.ExtractFlavours(), "virtual"));
     p_loop_me.reset(PHASIC::Virtual_ME2_Base::GetME2(loop_pi));
+    m_gen = loop_pi.m_loopgenerator;
     if (!p_loop_me)  {
       msg_Error()<<loop_pi<<std::endl;
       THROW(not_implemented, "Couldn't find virtual ME for this process.");

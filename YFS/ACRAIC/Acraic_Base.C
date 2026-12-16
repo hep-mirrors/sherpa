@@ -251,6 +251,10 @@ void Acraic_Base::RegisterDefaults()
      kept in the pair rest frame. reduced: in the reduced system's frame, which
      differs by the recoil against a hard final-state photon. */
   s["CRUDE_BORN_LEGS"].SetDefault(crudebornlegs::generator);
+  /* RUN_SUMMARY: print once, at the first event, what the run computes: the
+     order, the tree and loop content of each beta, the weights and the known
+     silent traps (YFS_Run_Summary.C). */
+  s["RUN_SUMMARY"].SetDefault(false);
   /* Diagnostics, all off by default. */
   s["DUMP_XMIN"].SetDefault(0.0);      // min x_gamma for the point dump
   s["DUMP_NPHOT"].SetDefault(1);       // photon multiplicity to dump at
