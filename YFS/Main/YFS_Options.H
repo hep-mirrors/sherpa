@@ -77,9 +77,9 @@ namespace YFS {
   struct isrsprimechannels {
     enum code { all = 0, leading_log = 1 };
   };
-  //! YFS: BETA0_2_HIGHER - BETA0_2 two_loop beyond O(alpha^2). none, or exponentiated:
-  //! exp(delta_f)(1 + NLL) - 1 - delta_f minus its O(alpha^2) part, the LL
-  //! delta_f^3/6 and beyond (Beta0_2.H).
+  //! YFS: BETA0_2_HIGHER - BETA0_2 two_loop beyond O(alpha^2). exponentiated
+  //! (default): exp(delta_f)(1 + NLL) - 1 - delta_f minus its O(alpha^2) part,
+  //! the LL delta_f^3/6 and beyond (Beta0_2.H). none: delta^(2) stops at O(alpha^2).
   struct beta02higher {
     enum code { none = 0, exponentiated = 1 };
   };

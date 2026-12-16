@@ -125,7 +125,9 @@ void YFS_Base::RegisterDefaults(){
     (arXiv:2212.06481). BETA0_2 on retires the VV_EEX estimate.
   */
   s["BETA0_2"].SetDefault(beta02::none);
-  s["BETA0_2_HIGHER"].SetDefault(beta02higher::none);
+  // exponentiated: beta_0's factorisable exponent to all orders, the O(alpha^3)
+  // LL gamma^3/48 and the LL x NLL cross term (no effect unless BETA0_2 two_loop)
+  s["BETA0_2_HIGHER"].SetDefault(beta02higher::exponentiated);
   s["NO_PHOTON_REGION"].SetDefault(nophotonregion::smeared);
   Settings::GetMainSettings()["ACRAIC"]["BETA0_2"].SetDefault(beta02::none);
   s["DYSON_VP"].SetDefault(dysonvp::none);
