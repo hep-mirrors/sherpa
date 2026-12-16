@@ -100,6 +100,13 @@ namespace YFS {
 
     void InitNLO();
     double CalculateNLO();
+    //! the squared-level YFS.NLO weight of this event is read: it is the nominal
+    //! weight, or a column or check asks for it
+    bool NeedsYFSNLO() const;
+    //! ACRAIC: REAL_VIRTUAL takes its remainder from CalculateRealVirtual()
+    bool AcraicNeedsRealVirtual() const;
+    //! the fixed-order pieces ACRAIC reads, without the rest of CalculateNLO()
+    void CalculateAcraicInputs();
     double AcraicRealVirtualRemainder();
     //! ACRAIC: REAL_VIRTUAL isr_nll, the analytic LL+NLL ISR remainder
     double AcraicIsrNllRemainder();

@@ -135,13 +135,16 @@ void YFS_Weight_Builder::CalculateBeta() {
     }
   }
 
-  if(m_h.m_nlotype!=nlo_type::born && m_h.p_nlo) {
-    if(m_h.m_no_born) m_h.m_ev.m_real=CalculateNLO()/m_h.m_born;
+  const bool fixedorder(m_h.m_nlotype!=nlo_type::born && m_h.p_nlo);
+  const bool skipyfsnlo(fixedorder && !NeedsYFSNLO());
+  if (fixedorder) {
+    if (skipyfsnlo) CalculateAcraicInputs();
+    else if(m_h.m_no_born) m_h.m_ev.m_real=CalculateNLO()/m_h.m_born;
     else m_h.m_ev.m_real=(m_h.m_born+CalculateNLO())/m_h.m_born;
     m_h.m_ev.m_nlo_current = true;
   }
 
-  if (haveacraic) {
+  if (haveacraic && !skipyfsnlo) {
     m_h.m_acraicstats.AddOverEex(m_h.m_ev.m_real != 0. ? acraicfac/m_h.m_ev.m_real : 0.);
   }
 }
@@ -329,6 +332,40 @@ double YFS_Weight_Builder::AcraicRealVirtualHelicityRemainder()
   if (rcr > 0.) m_h.p_acraic->AccumulateRealVirtualHelicity(anyhel, rhel/rcr, ravg/rcr);
   return rhel;
 }
+
+bool YFS_Weight_Builder::NeedsYFSNLO() const
+{
+  // an event without an ACRAIC weight carries YFS.NLO as its nominal weight
+  if (!m_h.m_useacraic || !m_h.p_acraic || m_h.m_ev.m_acraicfactor == 0.) return true;
+  if (m_h.m_nlo_columns || m_h.m_nlo_weight_breakdown == namedweights::full
+      || m_diffbudgetstreams) return true;
+  return m_signprobe || m_h.m_check_real_sub || m_h.m_check_real || m_h.m_check_rr;
+}
+
+bool YFS_Weight_Builder::AcraicNeedsRealVirtual() const
+{
+  if (!m_h.p_nlo->RVRemainder()) return false;
+  const acraicrv::code rv(m_h.p_acraic->RealVirtual());
+  return rv == acraicrv::averaged || rv == acraicrv::helicity || rv == acraicrv::hybrid;
+}
+
+void YFS_Weight_Builder::CalculateAcraicInputs()
+{
+  const bool realvirtual(AcraicNeedsRealVirtual());
+  if (realvirtual) {
+    // leaves the (n+1)-body points that CalculateRealVirtual() starts from
+    InitNLO();
+    m_h.m_ev.m_nlo_real = m_h.p_nlo->CalculateReal();
+  }
+  InitNLO();
+  m_h.m_ev.m_nlo_virtual = m_h.p_nlo->CalculateVirtual();
+  if (m_h.p_nlo->HasVV()) m_h.p_nlo->CheckVVPoles();
+  if (realvirtual) {
+    InitNLO();
+    m_h.m_ev.m_nlo_rv = m_h.p_nlo->CalculateRealVirtual();
+  }
+}
+
 double YFS_Weight_Builder::CalculateNLO(){
   InitNLO();
   m_h.m_ev.m_nlo_real = m_h.p_nlo->CalculateReal();
