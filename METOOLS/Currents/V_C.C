@@ -241,7 +241,11 @@ void CV<SType>::AddPropagator()
 {
   // add propagator for off-shell leg
   SComplex p2(SType(this->m_p.Abs2())), prop(-M_I/(p2-m_cmass2));
-  if (this->m_osd) prop=SComplex(M_I);
+  // narrow-width limit |prop|^2 -> pi/(m Gamma) delta(p^2-m^2): the factor
+  // belongs to the amplitude (as in AMEGIC), the phase space sets p^2=m^2
+  // with weight 1
+  if (this->m_osd)
+    prop=SComplex(M_I)*SType(sqrt(M_PI/(this->m_mass*this->m_width)));
 #ifdef DEBUG__BG
   msg_Debugging()<<"propagator: "<<prop<<"\n";
 #endif
