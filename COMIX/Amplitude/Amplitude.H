@@ -1,7 +1,6 @@
 #ifndef COMIX_Amplitude_Amplitude_H
 #define COMIX_Amplitude_Amplitude_H
 
-#include "METOOLS/Currents/YFS_Stable_Current.H"
 #include "PHASIC++/Process/Subprocess_Info.H"
 #include "PHASIC++/Process/Virtual_ME2_Base.H"
 #include "PHASIC++/Selectors/Combined_Selector.H"
@@ -11,6 +10,7 @@
 #include "ATOOLS/Phys/NLO_Subevt.H"
 #include "ATOOLS/Phys/NLO_Types.H"
 #include "ATOOLS/Phys/Weight_Info.H"
+#include "ATOOLS/Math/DDouble.H"
 #include "ATOOLS/Org/CXXFLAGS.H"
 
 #ifdef USING__Threading 
@@ -25,6 +25,7 @@ namespace PHASIC {
 namespace METOOLS {
   class Dipole_Info;
   class Spin_Amplitudes;
+  class YFS_Stable_Current;
 }
 
 namespace PDF {
@@ -85,12 +86,14 @@ namespace COMIX {
 
     ATOOLS::Flavour_Vector m_fl, m_ndc;
     ATOOLS::Vec4D_Vector   m_p;
-    
+
     std::vector<ATOOLS::Vec4<ATOOLS::DDouble> > m_pw;
     bool m_yfs=false;
     METOOLS::Current *NewCurrent(const METOOLS::Current_Key &key) const;
     static METOOLS::YFS_Stable_Current *YFSPart(METOOLS::Current *const c);
     static void SetPropScale(METOOLS::Current *const c,const double &s);
+    template <typename Function> void ForEachInternalCurrent(Function f) const;
+    size_t PhotonMask() const;
 
     ATOOLS::DecayInfo_Vector m_decid;
 
@@ -318,7 +321,6 @@ namespace COMIX {
 
     inline void SetMinNTChannel(const size_t &ntc) { m_minntc=ntc; }
 
-    //! internal momenta, all outgoing (incoming legs negated)
     inline const ATOOLS::Vec4D_Vector   &Momenta() const  { return m_p;  }
     //! the momenta in the convention SetMomenta takes
     inline ATOOLS::Vec4D_Vector ExternalMomenta() const

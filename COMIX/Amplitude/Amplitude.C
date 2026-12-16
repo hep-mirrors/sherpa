@@ -4,6 +4,7 @@
 #include "PHASIC++/Main/Color_Integrator.H"
 #include "PHASIC++/Main/Helicity_Integrator.H"
 #include "PHASIC++/Process/Process_Base.H"
+#include "METOOLS/Currents/YFS_Stable_Current.H"
 #include "METOOLS/Explicit/Dipole_Kinematics.H"
 #include "METOOLS/Main/Spin_Structure.H"
 #include "ATOOLS/Phys/Spinor.H"
@@ -1983,32 +1984,42 @@ Amplitude::Scoped_Prop_Shifts::Scoped_Prop_Shifts
 Amplitude::Scoped_Prop_Shifts::~Scoped_Prop_Shifts()
 { if (p_amp != NULL) p_amp->SetPropShifts(Prop_Shifts()); }
 
+template <typename Function>
+void Amplitude::ForEachInternalCurrent(Function f) const
+{
+  for (size_t j(2);j<m_cur.size();++j)
+    for (size_t i(0);i<m_cur[j].size();++i) f(m_cur[j][i]);
+  for (size_t i(0);i<m_scur.size();++i) f(m_scur[i]);
+}
+
+size_t Amplitude::PhotonMask() const
+{
+  size_t phomask(0);
+  for (size_t i(0); i < m_n && i < m_fl.size(); ++i)
+    if (m_fl[i].Kfcode() == kf_photon) phomask |= (1<<i);
+  return phomask;
+}
+
 void Amplitude::SetPropShifts(const Prop_Shifts &shiftsin)
 {
   /*
-    Classify every internal current by its leg content and give it the
-    momentum shift the partition wants for its pole. 
+    Give every internal current the momentum shift the partition wants for
+    its pole, by the legs the current is built from.
 
-    (a) Time-like lines: A current holding both initial legs, or a whole
-        final stage, or neither initial leg. The fermion propagator next to the
-        emission, which must be the external fermion plus the photon. That
-        is the current with the smaller complement, and it takes the whole
-        imbalance
+    (a) Space-like exchange lines hold exactly one incoming leg, a proper
+        non-empty subset of the shifted final legs and no whole final stage
+        (the t-channel boson of Bhabha, the t- and u-channel electrons of
+        e+e- -> gamma gamma, the neutrino of W pair production). They take
+        the sum of the leg shifts inside them.
 
-    (b) Space-like exchange lines:  A current holding exactly ONE initial
-        leg together with a proper, non-empty subset of the Born final legs
-        and no whole final stage: Bhabha's t-channel boson {1,3}, the t- and
-        u-channel electrons {1,2}, {1,3} of e+e- -> gamma gamma, the
-        t-channel neutrino of W pair production. 
-  
+    (b) Every other line takes the shifts of the stages it contains. A stage
+        it holds only partly goes with it when its other side is the smaller
+        one: for the propagator next to an emission, that side is the
+        external leg plus its photons.
   */
   // every external leg: the id of the whole amplitude
   const size_t all((1<<m_n)-1);
-  /*
-    Resonance entries (ACRAIC: RESONANCE_EXPONENTIATION) move no pole: they
-    are set aside here, and everything below sees only the pole shifts, in
-    their original order.
-  */
+  // resonance and veto entries move no pole: they are set aside here
   Prop_Shifts shifts;
   Prop_Shifts resonances;
   Prop_Shifts vetoes;
@@ -2048,11 +2059,8 @@ void Amplitude::SetPropShifts(const Prop_Shifts &shiftsin)
   }
   // the shifted legs on the final-state side
   const size_t bornfin(bornlegs & ~inimask);
-  size_t phomask(0);
-  for (size_t i(0); i < m_n && i < m_fl.size(); ++i)
-    // collect the photon legs
-    if (m_fl[i].Kfcode() == kf_photon) phomask |= (1<<i);
-  auto apply = [&](METOOLS::Current *c) {
+  const size_t phomask(PhotonMask());
+  ForEachInternalCurrent([&](Current *c) {
     YFS_Stable_Current *y(YFSPart(c));
     if (y==NULL) return;
     if (!any) { y->SetPropShift(Vec4D()); return; }
@@ -2103,21 +2111,15 @@ void Amplitude::SetPropShifts(const Prop_Shifts &shiftsin)
       else if ((id & m) != 0 && smaller) sh += shifts[g].second; // partly, root side
     }
     y->SetPropShift(sh);
-  };
-  for (size_t j(2);j<m_cur.size();++j)
-    for (size_t i(0);i<m_cur[j].size();++i) apply(m_cur[j][i]);
-  for (size_t i(0);i<m_scur.size();++i) apply(m_scur[i]);
+  });
 }
 
 void Amplitude::SetResonanceExponents(const Prop_Shifts &resonances)
 {
   // every external leg, and the incoming ones
   const size_t all((1<<m_n)-1), inimask((1<<m_nin)-1);
-  size_t phomask(0);
-  for (size_t i(0); i < m_n && i < m_fl.size(); ++i)
-    // collect the photon legs
-    if (m_fl[i].Kfcode() == kf_photon) phomask |= (1<<i);
-  auto apply = [&](METOOLS::Current *c) {
+  const size_t phomask(PhotonMask());
+  ForEachInternalCurrent([&](Current *c) {
     double a(0.);
     bool linear(false);
     if (!resonances.empty() && c->Width() > 0.) {
@@ -2141,17 +2143,14 @@ void Amplitude::SetResonanceExponents(const Prop_Shifts &resonances)
       }
     }
     if (YFS_Stable_Current *y=YFSPart(c)) y->SetResonanceExponent(a, linear);
-  };
-  for (size_t j(2);j<m_cur.size();++j)
-    for (size_t i(0);i<m_cur[j].size();++i) apply(m_cur[j][i]);
-  for (size_t i(0);i<m_scur.size();++i) apply(m_scur[i]);
+  });
 }
 
 void Amplitude::SetLineVetoes(const Prop_Shifts &vetoes)
 {
   // every external leg: the id of the whole amplitude
   const size_t all((1<<m_n)-1);
-  auto apply = [&](METOOLS::Current *c) {
+  ForEachInternalCurrent([&](Current *c) {
     bool veto(false);
     // the external legs this current is built from
     const size_t id(c->CId() & all);
@@ -2162,10 +2161,7 @@ void Amplitude::SetLineVetoes(const Prop_Shifts &vetoes)
       veto = (id == legs || (all ^ id) == legs);
     }
     if (YFS_Stable_Current *y=YFSPart(c)) y->SetPropVeto(veto);
-  };
-  for (size_t j(2);j<m_cur.size();++j)
-    for (size_t i(0);i<m_cur[j].size();++i) apply(m_cur[j][i]);
-  for (size_t i(0);i<m_scur.size();++i) apply(m_scur[i]);
+  });
 }
 
 void Amplitude::SetPropScale(const double &s, const double &sdec,
@@ -2173,42 +2169,25 @@ void Amplitude::SetPropScale(const double &s, const double &sdec,
 {
   if (!(s>0.0)) {
     if (!m_yfs) return;
-    for (size_t j(2);j<m_cur.size();++j)
-      for (size_t i(0);i<m_cur[j].size();++i) SetPropScale(m_cur[j][i],-1.0);
-    for (size_t i(0);i<m_scur.size();++i) SetPropScale(m_scur[i],-1.0);
+    ForEachInternalCurrent([](Current *c) { SetPropScale(c,-1.0); });
     return;
   }
   if (!m_yfs)
     THROW(fatal_error,"Propagator scales need the YFS currents of a YFS process.");
   // every external leg, and the final-state ones (all but the incoming)
   const size_t all((1<<m_n)-1), fin(all^((1<<m_nin)-1));
-  for (size_t j(2);j<m_cur.size();++j)
-    for (size_t i(0);i<m_cur[j].size();++i) {
-      const size_t c(m_cur[j][i]->CId());
-      // the s-channel line, built from either side
-      if (c==fin || c==(all^fin)) SetPropScale(m_cur[j][i],s);
-    }
-  for (size_t i(0);i<m_scur.size();++i) {
-    const size_t c(m_scur[i]->CId());
-    // the s-channel line, built from either side
-    if (c==fin || c==(all^fin)) SetPropScale(m_scur[i],s);
-  }
   // each resonant propagator gets its own shifted invariant: hep-ph/0006359
   // after eq.(29), arXiv:1906.09071 eqs.(4.10)-(4.11), hep-ph/0007012
-  if (sdec>0.0 && deccid) {
-    for (size_t j(2);j<m_cur.size();++j)
-      for (size_t i(0);i<m_cur[j].size();++i) {
-        const size_t c(m_cur[j][i]->CId());
-        // the decay line, built from either side
-        if (c==deccid || c==(all^deccid)) SetPropScale(m_cur[j][i],sdec);
-      }
-    for (size_t i(0);i<m_scur.size();++i) {
-      const size_t c(m_scur[i]->CId());
-      // the decay line, built from either side
-      if (c==deccid || c==(all^deccid)) SetPropScale(m_scur[i],sdec);
-    }
-  }
+  const bool decay(sdec>0.0 && deccid);
+  ForEachInternalCurrent([&](Current *c) {
+    const size_t id(c->CId());
+    // the s-channel line, built from either side
+    if (id==fin || id==(all^fin)) SetPropScale(c,s);
+    // the decay line, built from either side
+    if (decay && (id==deccid || id==(all^deccid))) SetPropScale(c,sdec);
+  });
 }
+
 
 void Amplitude::SetGauge(const size_t &n)
 {
