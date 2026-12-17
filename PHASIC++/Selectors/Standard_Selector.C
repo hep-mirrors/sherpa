@@ -238,12 +238,14 @@ namespace PHASIC {
   // inclusive selectors
   // -----------------------------
   class Multiplicity_Selector : public Selector_Base {
-    size_t  m_nmin, m_nmax;
+    // double rather than size_t: avoids silent truncation of the parsed input value if e.g. 2.5.
+    // Exact for all realistic integer multiplicities (IEEE 754 represents integers exactly up to 2^53).
+    double m_nmin, m_nmax;
     ATOOLS::Flavour m_flav;
   public:
     Multiplicity_Selector(Process_Base *const);
     ~Multiplicity_Selector();
-    void     SetRange(ATOOLS::Flavour,size_t,size_t);
+    void     SetRange(ATOOLS::Flavour,double,double);
     bool     Trigger(ATOOLS::Selector_List &);
     void     BuildCuts(Cut_Data *);
   };
@@ -297,6 +299,7 @@ namespace PHASIC {
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/MyStrStream.H"
 #include <algorithm>
+#include <limits>
 
 using namespace PHASIC;
 using namespace ATOOLS;
@@ -411,6 +414,7 @@ bool PT_Selector::Trigger(Selector_List &sl)
   DEBUG_FUNC(m_on);
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
+    if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
     if (m_flav.Includes(sl[i].Flavour())) {
       double pti = sl[i].Momentum().PPerp();
       if (!m_sel_log->CountingIdentity( ((pti>=m_ptmin) && (pti<=m_ptmax)) )) return false;
@@ -508,6 +512,7 @@ bool ET_Selector::Trigger(Selector_List &sl)
   DEBUG_FUNC(m_on);
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
+    if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
     if (m_flav.Includes(sl[i].Flavour())) {
       double eti = sl[i].Momentum().MPerp();
       if (!m_sel_log->CountingIdentity( ((eti>=m_etmin) && (eti<=m_etmax)) )) return false;
@@ -599,6 +604,7 @@ bool E_Selector::Trigger(Selector_List &sl)
   DEBUG_FUNC(m_on);
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
+    if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
     if (m_flav.Includes(sl[i].Flavour())) {
       Vec4D mom = sl[i].Momentum(); 
       if(m_labframe) p_proc->Integrator()->Beam()->BoostBackLab(mom);
@@ -676,6 +682,7 @@ bool Polar_Angle_Selector::Trigger(Selector_List &sl)
   DEBUG_FUNC(m_on);
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
+    if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
     if (m_flav.Includes(sl[i].Flavour())) {
       Vec4D mom = sl[i].Momentum();
       if(m_labframe) p_proc->Integrator()->Beam()->BoostBackLab(mom);
@@ -916,6 +923,7 @@ bool IMass_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour()) ) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1016,6 +1024,7 @@ bool IQ2_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (int i=0;i<m_nin;i++) {
     for (int j=m_nin;j<sl.size();j++) {
+      if (sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1101,6 +1110,7 @@ bool PT2_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1186,6 +1196,7 @@ bool Apoll_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1280,6 +1291,7 @@ bool MT2_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1365,6 +1377,7 @@ bool MT2_v2_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1451,7 +1464,7 @@ bool DeltaY_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
-      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1535,7 +1548,7 @@ bool DeltaEta_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
-      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1619,7 +1632,7 @@ bool DeltaPhi_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
-      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1703,7 +1716,7 @@ bool DeltaR_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
-      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1787,7 +1800,7 @@ bool DeltaRy_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
-      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1871,7 +1884,7 @@ bool PhiStar_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   for (size_t i=m_nin;i<sl.size();i++) {
     for (size_t j=i+1;j<sl.size();j++) {
-      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
+      if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.) || sl[j].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
       if ( (m_flav1.Includes(sl[i].Flavour()) &&
             m_flav2.Includes(sl[j].Flavour())) ||
            (m_flav1.Includes(sl[j].Flavour()) &&
@@ -1963,6 +1976,7 @@ bool Multiplicity_Selector::Trigger(Selector_List &sl)
   if (!m_on) return true;
   double cnt(0);
   for (size_t i=m_nin;i<sl.size();i++) {
+    if (sl[i].Momentum()==Vec4D(0.,0.,0.,0.)) continue;
     if (m_flav.Includes(sl[i].Flavour())) {
       cnt++;
     }
@@ -1976,7 +1990,7 @@ void Multiplicity_Selector::BuildCuts(Cut_Data * cuts)
 {
 }
 
-void Multiplicity_Selector::SetRange(Flavour fl,size_t min,size_t max)
+void Multiplicity_Selector::SetRange(Flavour fl,double min,double max)
 {
   m_flav=fl;
   m_nmin=min;
@@ -2004,6 +2018,7 @@ operator()(const Selector_Key &key) const
   const auto kf = s.Interprete<int>(parameters[1]);
   const auto min = s.Interprete<double>(parameters[2]);
   const auto max = s.Interprete<double>(parameters[3]);
+  if (min>max) THROW(fatal_error,"Inconsistent setup.");
   Flavour flav = Flavour((kf_code)abs(kf),kf<0);
   Multiplicity_Selector *sel = new Multiplicity_Selector(key.p_proc);
   sel->SetRange(flav,min,max);
@@ -2269,6 +2284,9 @@ double Isolation_Cut::Chi(double eg,double dr)
 
 double Isolation_Cut::DR(const Vec4D & p1,const Vec4D & p2)
 {
+  // a particle without transverse momentum is never inside the cone
+  if (p1.PPerp2()==0. || p2.PPerp2()==0.)
+    return std::numeric_limits<double>::max();
   return  sqrt(sqr(DEta12(p1,p2)) + sqr(DPhi12(p1,p2)));
 }
 double Isolation_Cut::DEta12(const Vec4D & p1,const Vec4D & p2)
@@ -2281,9 +2299,8 @@ double Isolation_Cut::DEta12(const Vec4D & p1,const Vec4D & p2)
 
 double Isolation_Cut::DPhi12(const Vec4D & p1,const Vec4D & p2)
 {
-  double pt1=sqrt(p1[1]*p1[1]+p1[2]*p1[2]);
-  double pt2=sqrt(p2[1]*p2[1]+p2[2]*p2[2]);
-  return acos((p1[1]*p2[1]+p1[2]*p2[2])/(pt1*pt2));
+  // DPhi keeps the cosine within [-1,1], so rounding cannot give NaN
+  return p1.DPhi(p2);
 }
 
 DECLARE_GETTER(Isolation_Cut,"IsolationCut",Selector_Base,Selector_Key);
@@ -2298,7 +2315,7 @@ operator()(const Selector_Key &key) const
     THROW(critical_error, "Invalid syntax");
   const auto kf = s.Interprete<int>(parameters[1]);
   const auto dR = s.Interprete<double>(parameters[2]);
-  const auto exp = s.Interprete<int>(parameters[3]);
+  const auto exp = s.Interprete<double>(parameters[3]);
   const auto emax = s.Interprete<double>(parameters[4]);
   auto massmax = 0.0;
   if (parameters.size() > 5)

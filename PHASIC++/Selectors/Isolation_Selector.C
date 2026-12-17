@@ -18,7 +18,8 @@ namespace PHASIC {
   private:
     double m_dR,m_exp,m_emax;
     double m_ptmin,m_etmin,m_etamin,m_etamax,m_ymin,m_ymax;
-    size_t m_nmin, m_nmax;
+    // double, so that expressions such as 1+1 are evaluated
+    double m_nmin, m_nmax;
     ATOOLS::Flavour m_iflav;
     ATOOLS::Flavour_Vector m_rejflav;
     kf_code m_outisokf;
@@ -72,7 +73,7 @@ Isolation_Selector::Isolation_Selector(const Selector_Key &key) :
   m_etamax(std::numeric_limits<double>::max()),
   m_ymin(-std::numeric_limits<double>::max()),
   m_ymax(std::numeric_limits<double>::max()),
-  m_nmin(0), m_nmax(std::numeric_limits<size_t>::max()),
+  m_nmin(0.), m_nmax(std::numeric_limits<double>::max()),
   m_iflav(Flavour(kf_none)), m_outisokf(kf_none),
   m_removeiso(false), m_removenoniso(false)
 {
@@ -112,10 +113,10 @@ Isolation_Selector::Isolation_Selector(const Selector_Key &key) :
   m_ymin = isolation["YMIN"].SetDefault(-y).Get<double>();
 
   // jet numbers
-  m_nmin = s["NMin"].SetDefault(0).Get<size_t>();
+  m_nmin = s["NMin"].SetDefault(0).Get<double>();
   m_nmax = s["NMax"]
-    .SetDefault(std::numeric_limits<size_t>::max())
-    .Get<size_t>();
+    .SetDefault(std::numeric_limits<double>::max())
+    .Get<double>();
 
   ReadInSubSelectors(key);
 
@@ -279,6 +280,9 @@ double Isolation_Selector::Chi(double eg,double dr)
 
 double Isolation_Selector::DR(const Vec4D & p1,const Vec4D & p2)
 {
+  // a particle without transverse momentum is never inside the cone
+  if (p1.PPerp2()==0. || p2.PPerp2()==0.)
+    return std::numeric_limits<double>::max();
   return  sqrt(sqr(DEta12(p1,p2)) + sqr(DPhi12(p1,p2)));
 }
 double Isolation_Selector::DEta12(const Vec4D & p1,const Vec4D & p2)
@@ -291,9 +295,8 @@ double Isolation_Selector::DEta12(const Vec4D & p1,const Vec4D & p2)
 
 double Isolation_Selector::DPhi12(const Vec4D & p1,const Vec4D & p2)
 {
-  double pt1=sqrt(p1[1]*p1[1]+p1[2]*p1[2]);
-  double pt2=sqrt(p2[1]*p2[1]+p2[2]*p2[2]);
-  return acos((p1[1]*p2[1]+p1[2]*p2[2])/(pt1*pt2));
+  // DPhi keeps the cosine within [-1,1], so rounding cannot give NaN
+  return p1.DPhi(p2);
 }
 
 DECLARE_GETTER(Isolation_Selector,"Isolation_Selector",
