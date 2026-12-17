@@ -1,0 +1,100 @@
+# SPINDLE++ settings for the fixed tarball (SPINDLE_fixed_2).
+#
+# Merge into your Sherpa.yaml: replace your FRAGMENTATION/SPINDLE blocks with
+# these and keep your own beams, processes, shower and decay settings.  Every
+# key SPINDLE reads is listed at its current default unless noted, so a value
+# you had tuned has to be copied back in by hand -- the keys marked CHANGED are
+# the ones whose meaning or default moved.  Choices are given by number; the
+# comment lists the names in order.
+
+FRAGMENTATION: Spindle
+
+ANALYSIS: Rivet
+RIVET:
+  --analyses:
+    - DELPHI_1996_I424112
+    - SLD_1999_I469925
+    - SLD_2002_I582951
+    - PDG_HADRON_MULTIPLICITIES
+    - MC_SPINDLE_HEMI
+    - MC_SPINDLE_HFDECAYS
+
+SPINDLE:
+  ANALYSIS: false  # true writes Spindle_Analysis/ (needed for J_redraw, decay_light, ...)
+  L_MAX: 100
+  ORBITAL_CAP: 0  # 0 off, 1 radius
+  ORBITAL_CAP_RADIUS: 1.0
+  FORMATION_SCALE: 1.0
+  POSITION_SMEARING: 1.0
+  RANDOMISE_HELICITIES: true
+  FORMATION_MODE: 0  # 0 scale_times_mass, 1 lambda_times_mass, 2 lambda, 3 max_scale
+  POSITION_SMEARING_SCALE: 0  # 0 virtuality_plus_kappa, 1 virtuality, 2 none, 3 system_mass, 4 kappa, 5 kt2_plus_kappa
+  POSITION_SMEARING_MODE: 0  # 0 transverse, 1 isotropic
+  MASSIFICATION_DONORS: 0  # 0 grouped, 1 democratic, 2 per_singlet
+  SINGLET_RESCUE_DONOR: 0  # 0 whole_remainder, 1 nearest_singlet
+  GLUON_T0: 1.0
+  GLUON_KT2MAX: 4.0
+  PAIR_3P0_KT2: 1.0
+  STRING_TENSION: 0.18
+  LINEAR_GLUON_POLARISATION: true
+  SPIN_RECOIL_ROTATION: true
+  GLUON_POL_GUESS: true
+  PAIR_ENTANGLEMENT: true
+  GLUON_TRIALS: 200
+  PAIR_SPIN_MODEL: 0  # 0 perturbative, 1 three_p_zero, 2 below_scale
+  DECAY_DELTA: 1.0
+  DECAY_DELTA_HEAVY: 1.0
+  DECAY_KT_WIDTH: 0.35
+  DECAY_KT_MAX: 1.0
+  DECAY_KT_M0: 2.0
+  DECAY_TRIALS: 50
+  DECAY_MAXDEPTH: 20
+  DECAY_Z: 0  # 0 splitting_function, 1 two_step, 2 two_step_zeta
+  DECAY_KT: 0  # 0 none, 1 gaussian, 2 inverse_square
+  DECAY_KT_SCALING: 0  # 0 fixed, 1 sqrt_mass
+  DECAY_END: 0  # 0 inside_out, 1 random, 2 weighted, 3 mixed
+  DECAY_3P0_BETA: 0.4
+  DECAY_RADIUS: 1.0
+  DECAY_RADIUS_M0: 1.0
+  HADRON_SPIN_DENSITY: true
+  DECAY_LS_RECOUPLING: false
+  RESONANCE_WEIGHT: 0.0001
+  RESONANCE_WIDTH_MIN: 0.1
+  RESONANCE_WIDTH_MIN_SS: 0.1
+  RESONANCE_REACH: 1.0
+  SINGLET_WEIGHT: 2.0  # CHANGED: RENAMED from SINGLET_MODIFIER; same meaning, same default
+  Mixing_0+: -0.24609142453120048
+  Mixing_0++: 0.6154797086703873
+  Mixing_1-: 0.635299847725936
+  Mixing_2+: 0.47123889803846897
+  Mixing_3-: 0.5411
+  Mixing_4+: 0.6283
+  ETA_MODIFIER: 1.0
+  ETA_PRIME_MODIFIER: 1.0
+  SINGLETBARYON_MODIFIER: 1.0  # CHANGED: now multiplies, and applies to Lambda, Lambda_1, Lambda_Q only (no longer Sigma_Q)
+  CHARMBARYON_ENHANCEMENT: 1.0  # CHANGED: now applied once (was twice for pairs): an old tuned X corresponds to about X^2 now
+  BEAUTYBARYON_ENHANCEMENT: 1.0  # CHANGED: now applied once: an old tuned X corresponds to about X^2 now
+  CHARMSTRANGE_ENHANCEMENT: 1.0  # CHANGED: now applied once: an old tuned X corresponds to about X^2 now
+  BEAUTYSTRANGE_ENHANCEMENT: 1.0  # CHANGED: now applied once: an old tuned X corresponds to about X^2 now
+  BEAUTYCHARM_ENHANCEMENT: 1.0
+  STRANGE_FRACTION: 0.7  # CHANGED: default was 1.0 in the original tarball
+  BARYON_FRACTION: 0.4  # CHANGED: default was 1.0 in the original tarball; p is +26% and Lambda +44% at 0.4 -- scan 0.30-0.40 after the fix
+  P_QQ1_by_P_QQ0: 0.6
+  P_QS_by_P_QQ_norm: 0.56    # strange-light diquarks, times STRANGE_FRACTION
+  P_SS_by_P_QQ_norm: 0.056   # strange-strange diquarks, times STRANGE_FRACTION^2
+  # multiplet weights, by anchor (0 removes the multiplet)
+  MULTI_WEIGHT_111: 1.0   # pi
+  MULTI_WEIGHT_113: 1.0   # rho
+  MULTI_WEIGHT_115: 1.0   # a_2
+  MULTI_WEIGHT_117: 1.0   # rho_3
+  MULTI_WEIGHT_9000111: 0.0   # a_0(980), f_0(500), f_0(980)
+  MULTI_WEIGHT_10111: 0.0   # a_0(1450), K_0*(1430), f_0(1370), f_0(1710); CHANGED: default 0; did nothing before (classifier), now builds the multiplet
+  MULTI_WEIGHT_10113: 0.0   # b_1, h_1, K_1B, D_1, D_s1(2536), ...; CHANGED: NEW key, default 0; at 1 D_s1 came out 4.5x the data
+  MULTI_WEIGHT_20113: 1.0   # a_1, f_1, K_1A, ...
+  MULTI_WEIGHT_2112: 1.0   # N
+  MULTI_WEIGHT_1114: 1.0   # Delta
+  MULTI_WEIGHT_102112: 1.0   # N(1440)
+  MULTI_WEIGHT_202112: 1.0   # N(1520)
+  # also read, per flavour, if you set them: MASS_KIN_<f>, MASS_DRESS_<f>, POP_WEIGHT_<f>
+
+# Removed: SINGLET_MODIFIER (now SINGLET_WEIGHT); SPINDLE no longer reads it.

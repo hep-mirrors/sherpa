@@ -1,0 +1,2712 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue!60!black},
+  commentstyle=\color{green!35!black}\itshape,
+  stringstyle=\color{red!60!black},
+  frame=single,
+  framesep=4pt,
+  rulecolor=\color{black!25},
+  breaklines=true,
+  showstringspaces=false,
+  columns=fullflexible,
+}
+
+% ---- notation switches (change here, everywhere follows) ----
+\newcommand{\Id}{\mathbf{1}}         % identity (amssymb has no \mathbb digit)
+\newcommand{\Prob}{\mathcal{P}}      % probability   (P_\ell stays Legendre)
+\newcommand{\Par}{\Pi}               % parity        (P^\mu stays four-momentum)
+\newcommand{\kv}{\bm{\kappa}}        % complex wave vector; \bm{d} would clash with
+\newcommand{\ks}{\kappa}             % Wigner d^J_{M\lambda} and with dr, d\Omega
+% -------------------------------------------------------------
+\newcommand{\dx}{\Delta x}
+\newcommand{\bperp}{\bm{b}_\perp}
+\newcommand{\pstar}{\bm{p}^{*}}
+\newcommand{\lbar}{\bar{\ell}}
+\newcommand{\Ord}{\mathcal{O}}
+
+\title{Orbital angular momentum of two-parton clusters:\\
+       covariant definition, partial-wave decomposition,\\
+       and implementation notes}
+\author{}
+\date{\today}
+
+\providecommand{\code}[1]{\texttt{\small #1}}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Starting from polarised Catani--Seymour $g\to q\bar q$ splitting and large-$N_c$ colour
+flow to form the clusters, we then ask: given two partons with four-momenta $p_{1,2}$ produced at four-positions $x_{1,2}$ and
+forming a colour-singlet cluster, we construct the unique translation-invariant measure of
+their relative orbital angular momentum, show that it is automatically free of the
+equal-time (synchronisation) ambiguity, and give a closed-form, $m$-resolved partial-wave decomposition
+of the associated Gaussian wavepacket in a canonically defined intrinsic frame.
+Spins are then coupled in the same frame to give the total angular momentum
+$\vec{J}=\vec{L}+\vec{S}_1+\vec{S}_2$ for $q\bar q$ and quark--diquark clusters, and the
+resulting aligned density matrix is fed through a helicity-formalism two-body decay
+$C\to h_1h_2$.  All formulae have been verified numerically against
+independent direct evaluation; the reference implementation is included.  We also state
+plainly the three places where the construction is \emph{not} trustworthy --- quantum
+smearing of $\Ord(\lbar)$, the angular momentum carried by the colour field, and the
+gauge/prescription dependence of the $x_i$ --- and propose falsifiable tests.
+\end{abstract}
+
+\section{Conventions}
+
+Metric $g=\mathrm{diag}(+,-,-,-)$, $\epsilon^{0123}=+1$, natural units $\hbar=c=1$ unless
+stated otherwise ($1\,\mathrm{fm}=5.0677\,\mathrm{GeV}^{-1}$, $\hbar c = 0.19733\,
+\mathrm{GeV\,fm}$).  Four-vectors are written $p=(E,\bm{p})$.  Because the letter $P$ would otherwise
+carry four distinct meanings, it is split: $\Prob$ denotes a probability, $P_\ell$ and
+$P_\ell^m$ the Legendre and associated Legendre functions, $\Par$ an intrinsic parity, and
+$P^\mu$ the cluster four-momentum (always with a Lorentz index, or squared).  Wigner
+functions are $d^{J}_{M\lambda}$ and $D^{J}_{M\lambda}$.  The cluster momentum is
+$P=p_1+p_2$ with invariant mass $M=\sqrt{P^2}$, and
+\begin{equation}
+  \dx \;\equiv\; x_1-x_2 .
+\end{equation}
+Starred quantities are evaluated in the cluster rest frame, where
+$\pstar \equiv \bm{p}_1^{*} = -\bm{p}_2^{*}$ and
+\begin{equation}
+  |\pstar| \;=\; \frac{\lambda^{1/2}(M^2,m_1^2,m_2^2)}{2M},
+  \qquad \lambda(a,b,c)=a^2+b^2+c^2-2ab-2bc-2ca .
+  \label{eq:pstar}
+\end{equation}
+
+\section{Cluster formation}
+\label{sec:formation}
+
+Everything downstream consumes three inputs: the parton momenta $p_{1,2}$, their production
+points $x_{1,2}$, and their spin states.  This section supplies all three.  It is placed
+first because it is logically first, but it is also the part with the most model
+dependence, and the reader who only wants the angular-momentum construction may start at
+\S\ref{sec:invariant}.
+
+\subsection{Setting}
+
+At the shower cut-off $Q_0\simeq1$~GeV the final state is a set of quarks, antiquarks and
+gluons.  Cluster hadronisation requires colour-singlet pairs, so the gluons must first be
+removed by forcing $g\to q\bar q$ (for mesons) or $g\to[qq][\overline{qq}]$ (for baryons).
+This is a non-perturbative step dressed in perturbative clothing: the kernel and the
+kinematics are taken from the collinear limit of QCD, but the scale at which they are
+applied is precisely where that limit is least justified.  We use it anyway, because it is
+the only structure available, and flag the consequences in \S\ref{sec:formlimits}.
+
+\subsection{Polarised \texorpdfstring{$g\to q\bar q$}{g -> q qbar}}
+
+Let $\hat{n}$ be the gluon direction and $\hat{\epsilon}_{1,2}$ two transverse unit vectors.
+The gluon spin state is a $2\times2$ density matrix, conveniently parametrised by a Stokes
+vector $\bm{\zeta}$,
+\begin{equation}
+  \rho^{(g)} = \tfrac12\bigl(\Id + \bm{\zeta}\cdot\bm{\tau}\bigr),
+  \qquad
+  |\bm{\zeta}|\le1 ,
+  \label{eq:stokes}
+\end{equation}
+with $\zeta_2$ the circular polarisation (net helicity) and $(\zeta_1,\zeta_3)$ the linear
+polarisation, of magnitude $\zeta_\perp=\sqrt{\zeta_1^2+\zeta_3^2}$ and orientation
+$\phi_\epsilon = \tfrac12\arg(\zeta_3+i\zeta_1)$.
+
+\paragraph{Helicity or linear basis?}
+The two carry identical information and are related by a fixed unitary.  Writing the
+helicity-basis density matrix as $\rho^{(g)}=\tfrac12(\Id+\bm{\xi}\cdot\bm{\tau})$ in the
+$(+,-)$ basis with $\hat{\epsilon}_\pm=\mp(\hat{\epsilon}_1\pm i\hat{\epsilon}_2)/\sqrt2$,
+\begin{equation}
+  \bigl(\xi_1,\xi_2,\xi_3\bigr) = \bigl(-\zeta_3,\,-\zeta_1,\,\zeta_2\bigr),
+  \label{eq:stokesdict}
+\end{equation}
+so the two bases simply exchange which Stokes component is the circular one: $\xi_3$ is the
+net helicity, $(\xi_1,\xi_2)$ the linear polarisation.  Helicity is the more natural
+interface to the shower, which propagates helicity amplitudes; the linear basis is used
+below only because it makes the azimuthal modulation readable directly, the linear
+polarisation angle $\phi_\epsilon$ appearing as the phase of $\cos2(\phi-\phi_\epsilon)$.
+Convert with \eqref{eq:stokesdict} as convenient.  (The signs follow the Condon--Shortley
+phase in $\hat{\epsilon}_\pm$; flipping that convention flips $\xi_1,\xi_2$.)
+
+\paragraph{How the density matrix contracts with the kernel.}
+$\rho^{(g)}$ carries polarisation indices $a,b\in\{1,2\}$ while the kernel below carries
+Lorentz indices, so one converts the former to the latter with the polarisation vectors
+themselves.  In the frame where the gluon moves along $\hat{n}$, set
+$\hat{\epsilon}_a^\mu=(0,\hat{\epsilon}_a)$, so $\hat{\epsilon}_a\!\cdot\!\hat{\epsilon}_b
+=-\delta_{ab}$, and define
+\begin{equation}
+  \rho^{\mu\nu} \;=\; \sum_{a,b=1,2}\rho^{(g)}_{ab}\;
+        \hat{\epsilon}_a^{\mu}\,\hat{\epsilon}_b^{\nu\,*},
+  \qquad
+  \bigl\langle\hat{\mathcal{V}}\bigr\rangle \;=\;
+        \rho^{\mu\nu}\,\hat{\mathcal{V}}_{\mu\nu}\,.
+  \label{eq:contraction}
+\end{equation}
+Both Lorentz indices of the kernel are contracted, one against each polarisation vector;
+no index is left free.  Two checks fix the normalisation: for an unpolarised gluon
+$\rho^{(g)}=\tfrac12\Id$ gives $\langle\hat{\mathcal{V}}\rangle=\bar{P}(z)$, and for a pure
+linear state along $\hat{\epsilon}_1$ it gives $a(z)-b(z)\cos^2\phi$ with $\phi$ measured
+from $\hat{\epsilon}_1$ --- which is \eqref{eq:azimuth}.
+
+\medskip
+\noindent
+The spin-dependent kernel is
+\begin{equation}
+  \hat{\mathcal{V}}^{\mu\nu}_{g\to q\bar q}(z,k_\perp)
+  = T_R\left[-g^{\mu\nu} + 4z(1-z)\,\frac{k_\perp^\mu k_\perp^\nu}{k_\perp^2}\right],
+  \label{eq:Vgqq}
+\end{equation}
+$z$ being the quark momentum fraction.  Contracting with $\rho^{(g)}$ gives two effects,
+both of which have been checked against explicit Dirac-spinor amplitudes
+(Appendix~\ref{app:val}).
+
+\paragraph{Azimuthal correlation from linear polarisation.}
+With $\phi$ the azimuth of $\bm{k}_\perp$ about $\hat{n}$, contracting \eqref{eq:Vgqq}
+with $\rho^{(g)}$ gives
+\begin{equation}
+  \frac{d\Prob}{dz\,d\phi} \;\propto\;
+  z^2+(1-z)^2 \;-\; 2z(1-z)\,\zeta_\perp\cos2(\phi-\phi_\epsilon),
+  \label{eq:azqq}
+\end{equation}
+the $S=\tfrac12$ case of the general form \eqref{eq:azimuth} derived in
+\S\ref{sec:diquark}.  The $q\bar q$ plane is preferentially \emph{perpendicular} to the
+gluon polarisation.  The modulation depth $2z(1-z)/[z^2+(1-z)^2]$ reaches unity at
+$z=\tfrac12$: for a fully linearly polarised gluon the symmetric splitting is completely
+forbidden at $\phi=\phi_\epsilon$.  This is the mechanism that correlates $\bperp$ with the shower
+history rather than leaving it random, and it is therefore the origin of any non-trivial
+$\Prob(\ell)$.
+
+\paragraph{Longitudinal transfer from circular polarisation.}
+Massless $g\to q\bar q$ conserves helicity, so the quark and antiquark always emerge with
+\emph{opposite} helicities; the only freedom is which of the two configurations, and
+\begin{equation}
+  \Prob\bigl(\lambda_q = +\tfrac12\bigr)
+  = \frac12\left[1 + \zeta_2\,\frac{z^2-(1-z)^2}{z^2+(1-z)^2}\right]
+  = \frac12\left[1 + \xi_3\,\frac{z^2-(1-z)^2}{z^2+(1-z)^2}\right],
+  \qquad \lambda_{\bar q} = -\lambda_q ,
+  \label{eq:heltransfer}
+\end{equation}
+whose numerator $z^2-(1-z)^2$ is the familiar $\Delta P_{qg}$.  Read it literally:
+$\lambda_q$ is the projection of the quark spin on \emph{its own} momentum, so
+$\lambda_q=+\tfrac12$ means spin parallel to its direction of motion, and \eqref{eq:heltransfer}
+is the probability of that given a gluon of net helicity $\xi_3=\zeta_2$.  The second form
+shows why the helicity basis is the natural one here: only $\xi_3$ enters, the linear
+components being irrelevant to the longitudinal transfer just as $\xi_3$ is irrelevant to
+the azimuthal modulation \eqref{eq:azimuth}.  Note also that both daughters move
+essentially along $\hat{n}$, so opposite helicities means $S_z=0$ along the axis; the
+gluon's $J_z=\pm1$ is carried entirely by $L_z=\pm1$ of the pair, and it is the
+interference between those two orbital states that produces the $\cos2\phi$ term.  The two
+effects are the diagonal and off-diagonal parts of the same density matrix.  Note the consequence for
+\S\ref{sec:decay}: the two-parton spin state produced this way is \emph{not} the
+unpolarised mixture assumed there, but a definite $\lambda_q=-\lambda_{\bar q}$
+combination.  Whether that survives to the cluster depends on colour connection
+(\S\ref{sec:colour}), since the two partons of a cluster generally come from
+\emph{different} gluon splittings.
+
+\paragraph{With masses.}  For quarks of mass $m$ and the massless gluon,
+$\tilde k_T^2=k_T^2+m^2$, and per gluon helicity $\lambda$ the helicity channels are
+\begin{equation}
+  \frac{d\Prob_{\lambda\to q\bar q}}{dz\,dk_T^2}\propto\frac{W}{\tilde k_T^4},\qquad
+  W_{(\lambda,-\lambda)}=k_T^2z^2,\quad W_{(-\lambda,\lambda)}=k_T^2\bar z^2,\quad
+  W_{(\lambda,\lambda)}=m^2,\quad W_{(-\lambda,-\lambda)}=0 ,
+  \label{eq:qqmassive}
+\end{equation}
+the third the ultra-collinear helicity flip.  Divided by $z\bar z s$, $s$ the pair's mass
+squared, they sum to $z^2+\bar z^2+2m^2/s$, the massive quasi-collinear kernel.  The two
+opposite-helicity states interfere with $-\ell\,k_T^2z\bar z\cos2\Delta\phi$ each, so the
+modulation of \eqref{eq:azqq} becomes
+\begin{equation}
+  1-2z\bar z\,\zeta_\perp\cos2(\phi-\phi_\epsilon)\,
+  \frac{k_T^2}{(z^2+\bar z^2)k_T^2+m^2} ,
+\end{equation}
+a relative factor on the whole kernel, dipole normalisation included, and
+\eqref{eq:heltransfer} holds for the opposite-helicity pairs with the flip on top.
+\texttt{Gluon\_Splitting\_Function} applies this factor to the rate, and
+\texttt{Pair\_Kernel} draws the two helicities from \eqref{eq:qqmassive} with the
+gluon's $\zeta_2$ and its linear polarisation at the sampled azimuth, in
+\texttt{Cluster\_Emission} (through \texttt{Pair\_Spin::Assign}), the endpoint's split
+included, so the polarisation a gluon carries reaches the pair it makes.
+
+\subsection{Diquarks: scalar and vector kernels}
+\label{sec:diquark}
+
+There is no QCD splitting kernel for $g\to[qq][\overline{qq}]$, but there is a better
+substitute than reusing \eqref{eq:Vgqq} with a tuned weight.  A diquark is a colour
+$\bar{3}$ object of spin $0$ or $1$, so take the \emph{spin} structure from the
+corresponding gauge-theory splitting --- a gluon into a pair of scalars for
+$[qq]_{S=0}$, a gluon into a pair of vectors for $[qq]_{S=1}$ --- while keeping the
+colour factor and colour flow of the quark case.  Writing all three uniformly as
+\begin{equation}
+  \hat{\mathcal{V}}^{\mu\nu} = \mathcal{N}\left[-g^{\mu\nu}\,a(z)
+        + b(z)\,\frac{k_\perp^\mu k_\perp^\nu}{k_\perp^2}\right],
+  \qquad
+  \bar{P}(z) = a(z) - \tfrac12 b(z),
+  \qquad
+  \mathcal{A}(z) = \frac{-b(z)}{2\bar{P}(z)},
+  \label{eq:unified}
+\end{equation}
+every case reduces to the single statement
+\begin{equation}
+  \boxed{\;
+  \frac{d\Prob}{dz\,d\phi} \;\propto\;
+  \bar{P}(z)\,\Bigl[\,1 + \mathcal{A}(z)\,\zeta_\perp\cos2(\phi-\phi_\epsilon)\Bigr] \;}
+  \label{eq:azimuth}
+\end{equation}
+of which \eqref{eq:Vgqq} is the $S=\tfrac12$ special case.  The three kernels are
+
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+splitting & $a(z)$ & $b(z)$ & $\bar{P}(z)/\mathcal{N}$ \\
+\midrule
+$g\to q\bar q$ \hfill ($S=\tfrac12$)      & $1$ & $+4z(1-z)$ & $z^2+(1-z)^2$ \\
+$g\to \phi\phi^{*}$ \hfill ($S=0$)        & $0$ & $-2z(1-z)$ & $z(1-z)$ \\
+$g\to gg$ \hfill ($S=1$)                  & $\dfrac{z}{1-z}+\dfrac{1-z}{z}$ & $-4z(1-z)$
+  & $\dfrac{z}{1-z}+\dfrac{1-z}{z}+z(1-z)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+with $\mathcal{N}=T_R$ in all three cases (see below), and correspondingly
+\begin{equation}
+  \mathcal{A}_{q\bar q} = \frac{-2z(1-z)}{z^2+(1-z)^2},
+  \qquad
+  \mathcal{A}_{\phi\phi^{*}} = +1,
+  \qquad
+  \mathcal{A}_{gg} = \frac{z(1-z)}{\dfrac{z}{1-z}+\dfrac{1-z}{z}+z(1-z)} .
+  \label{eq:asymmetries}
+\end{equation}
+The scalar case is fixed independently by the $\beta$-function sum rule: the vertex is
+$\propto(p_1-p_2)^\mu$, giving $\bar{P}_{\phi}=T_R\,z(1-z)$, and
+$\int_0^1\bar{P}_\phi/\int_0^1\bar{P}_{q} = 1/4$, exactly the ratio of a complex scalar to
+a Dirac fermion in $\beta_0$ (Appendix~\ref{app:val}).
+
+\paragraph{The signs are opposite, and that is the point.}
+$\mathcal{A}_{q\bar q}<0$ but $\mathcal{A}_{\phi\phi^{*}},\mathcal{A}_{gg}>0$: a
+\emph{fermion} pair prefers the plane perpendicular to the gluon polarisation, a
+\emph{boson} pair the plane containing it.  Since the diquark phase space forces
+\begin{equation}
+  \bigl|2z-1\bigr| \le \beta = \sqrt{1-\frac{4m_{[qq]}^2}{s_{ij}}}\,,
+  \label{eq:zrange}
+\end{equation}
+i.e.\ $z\to\tfrac12$ near threshold --- which is where most diquark pairs sit, given
+$m_{[qq]}\simeq0.8$~GeV against $s_{ij}$ of a few GeV$^2$ --- the relevant values are the
+$z=\tfrac12$ endpoints:
+\begin{equation}
+  \mathcal{A}_{q\bar q}\bigl(\tfrac12\bigr) = -1,
+  \qquad
+  \mathcal{A}_{\phi\phi^{*}}\bigl(\tfrac12\bigr) = +1,
+  \qquad
+  \mathcal{A}_{gg}\bigl(\tfrac12\bigr) = +\tfrac19 .
+\end{equation}
+Mesonic and (scalar-diquark) baryonic clusters therefore inherit \emph{maximal and
+opposite} azimuthal correlations, and hence oppositely-oriented $\bperp$ distributions
+relative to the gluon polarisation.  This is a falsifiable qualitative prediction, not a
+tuning: baryon and meson orbital content should differ in sign, not merely in size.
+Equation \eqref{eq:zrange} also disposes of the $z\to0,1$ poles of $\bar{P}_{gg}$, which
+are unreachable for massive daughters.
+
+\paragraph{Three mismatches, stated plainly.}
+\begin{itemize}
+\item \emph{Colour.}  $g\to gg$ carries $C_A$ and an adjoint colour flow; a diquark pair is
+      $(3,\bar{3})$ and must carry $T_R$ with the fundamental flow, or the chains of
+      \S\ref{sec:colour} do not close.  Take the spin structure from $g\to gg$, the colour
+      from $g\to q\bar q$.  This is the substitution $\mathcal{N}\to T_R$ above.
+\item \emph{Longitudinal polarisations.}  A massive vector diquark has a longitudinal mode
+      that a gluon does not.  It is absent from $\bar{P}_{gg}$; the helicities, longitudinal
+      ones included, come from the massive kernel of \S\ref{sec:vecpair}.
+\item \emph{The $a(z)$ term.}  For a massive colour-triplet vector the $-g^{\mu\nu}a(z)$
+      piece is fixed only by assuming the minimal ($\kappa=1$) coupling of a point-like
+      vector, which is what \S\ref{sec:vecpair} does.  Its size controls
+      $\mathcal{A}$ entirely: dropping it gives $\mathcal{A}=+1$ like the scalar, keeping
+      the full gluon form gives $+\tfrac19$.  \textbf{The spin-1 diquark asymmetry is
+      therefore only bracketed, $ \tfrac19 \le \mathcal{A}_{[qq]_1}(\tfrac12) \le 1$, and
+      that bracket should be propagated as a systematic} rather than collapsed to one
+      number.
+\end{itemize}
+The scalar-diquark channel is on much firmer ground than the vector one: $\mathcal{A}=+1$
+there is exact, $z$-independent, and follows from the vertex structure alone.
+
+\subsection{Vector-diquark pairs: helicities}
+\label{sec:vecpair}
+
+A gluon splitting into a vector-diquark pair is a massless vector splitting into two
+massive vectors.  For point-like vectors with minimal ($\kappa=1$) coupling this is the
+$\gamma\to W^+W^-$ splitting with $\alpha\to\alpha_sT_R$, whose helicity-resolved kernels,
+longitudinal modes included, are those of Chen, Han and Tweedie (arXiv:1611.00788,
+Tables~2 and~5).  Daughter $a$ carries the three-momentum fraction $z$, $b$ carries
+$\bar z=1-z$, $k_T$ is $a$'s momentum transverse to the pair, and both have mass $m$.  For
+parent helicity $\lambda=\pm1$,
+\begin{equation}
+  \frac{d\Prob_{\lambda\to ab}}{dz\,dk_T^2} = \frac{\alpha_sT_R}{2\pi}\,
+  \frac{W_{ab}}{\tilde k_T^4},
+  \qquad
+  \tilde k_T^2 = k_T^2+\bar z\,m_a^2+z\,m_b^2 ,
+  \label{eq:vecpair}
+\end{equation}
+with
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+channel & $(2\lambda_a,2\lambda_b)$ & $W_{ab}$ \\
+\midrule
+$TT$ & $(\lambda,\lambda)$   & $k_T^2/(z\bar z)$ \\
+     & $(\lambda,-\lambda)$  & $k_T^2\,z^3/\bar z$ \\
+     & $(-\lambda,\lambda)$  & $k_T^2\,\bar z^3/z$ \\
+     & $(-\lambda,-\lambda)$ & $0$ \\
+$LT$ & $(0,\lambda)$         & $2m^2\,\bar z/z$ \\
+$TL$ & $(\lambda,0)$         & $2m^2\,z/\bar z$ \\
+$LL$ & $(0,0)$               & $k_T^2\,z\bar z$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+$TT$ and $LL$ are the collinear kernels times the mass rescaling $k_T^4/\tilde k_T^4$;
+$LT$ and $TL$ are ultra-collinear, $\propto m^2/\tilde k_T^4$, and dominate for
+$k_T\lesssim m$.  In the mixed channels the transverse daughter carries the parent's
+helicity: $|\mathcal M|^2\propto m^2$ has no power of $k_T$, so no orbital $L_z$
+compensates a change.
+
+The gluon enters through its density matrix in the helicity basis, $p_\pm=(1\pm\zeta_2)/2$
+on the diagonal and a linear polarisation of degree $\ell$ along an axis at azimuth
+$\chi$.  The final states reached from both parent helicities --- $(\lambda,-\lambda)$,
+$(-\lambda,\lambda)$ and $(0,0)$ --- interfere, with $\sqrt{W_+W_-}=k_T^2z\bar z$ for each,
+so their weight is
+\begin{equation}
+  w = \frac{p_+W_+ + p_-W_- + \ell\,k_T^2z\bar z\cos2\Delta\phi}{\tilde k_T^4},
+  \qquad \Delta\phi=\phi_a-\chi ,
+  \label{eq:vecpairlin}
+\end{equation}
+and the others carry no linear-polarisation term.  Summed over the transverse
+helicities this is $2[z/\bar z+\bar z/z+z\bar z+z\bar z\cos2\Delta\phi]$ for $TT$ and
+$z\bar z(1+\cos2\Delta\phi)$ for $LL$, in units of $k_T^2/\tilde k_T^4$; every weight is
+non-negative for $\ell\le\sqrt{1-\zeta_2^2}$.
+
+\texttt{Pair\_Kernel} draws $(2\lambda_a,2\lambda_b)$ from \eqref{eq:vecpairlin}
+wherever a gluon makes a vector-diquark pair, in \texttt{Cluster\_Emission}, at the
+pair's own $z$ and $k_T$.  A definite helicity is drawn
+for each daughter, so the populations are exact, while the linear polarisation the
+mixed channels pass to the transverse daughter is not kept.  Vector diquarks are
+massive vectors throughout: their spin axes are Wigner-rotated into the cluster frame
+like a quark's, Eq.~\eqref{eq:wigner}.
+
+\paragraph{Emission off a polarised vector diquark.}  The same kernels with a massive
+parent give $V\to Vg$: the vector keeps the fraction $z$, the gluon takes $\bar z$, the
+common denominator is $\tilde k_T^2=k_T^2+\bar z^2m^2$, and for $(2\lambda_V,2\lambda_g)$
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+emitter & channel & $W$ \\
+\midrule
+$T$, helicity $\lambda$ & $(\lambda,\lambda)$, $(\lambda,-\lambda)$, $(-\lambda,\lambda)$
+   & $k_T^2/(z\bar z)$, $k_T^2z^3/\bar z$, $k_T^2\bar z^3/z$ \\
+  & $(0,\lambda)$ & $2m^2\bar z^3/z$ \\
+$L$ & $(0,\pm1)$ & $k_T^2\,z/\bar z$ each \\
+  & $(-\lambda,\lambda)$ & $2m^2\bar z^3/z$ each \\
+\bottomrule
+\end{tabular}
+\end{center}
+Per $dz\,dt/t$, $t=2p_i\cdot p_j$, a transverse emitter radiates with
+$(2z/\bar z+z\bar z)(1-\bar z m^2/zt)+2m^2\bar z^2/(z^2t)$ --- the emitter's half of the
+$TT$ kernel, which carries the soft-gluon pole, plus the $TL$ term --- and a longitudinal
+one with $2z/\bar z-2m^2/t+4m^2\bar z^2/(z^2t)$, whose first two terms are the massive
+scalar kernel.  Both tend to $2/\bar z-2m^2/t$ as the gluon becomes soft, independently of
+the polarisation, as the eikonal limit requires; an unpolarised emitter radiates with
+$\tfrac13(2T+L)$.
+
+\paragraph{The polarisation of an emitted gluon.}  Quarks and scalar diquarks are treated
+the same way.  With $h$ the quark's helicity sign and the same $1/\tilde k_T^4$,
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+emitter & $(2\lambda_e,2\lambda_g)$ & $W$ \\
+\midrule
+quark   & $(h,2h)$, $(h,-2h)$ & $k_T^2/\bar z$, $k_T^2z^2/\bar z$ \\
+        & $(-h,2h)$           & $m^2\bar z^3$ \quad (helicity flip) \\
+scalar  & $(0,\pm2)$          & $k_T^2\,z/\bar z$ each \\
+\bottomrule
+\end{tabular}
+\end{center}
+Divided by $z\bar zt$ they sum to $(1+z^2)/\bar z-2m^2/t$ and $2z/\bar z-2m^2/t$, the
+massive quasi-collinear kernels: the mass enters as $k_T^2\,dk_T^2/\tilde k_T^4$ for the
+helicity-conserving channels plus the flip, not as $dk_T^2/\tilde k_T^2$.  These are the
+Catani--Seymour kernels the emission rate uses.
+
+After an accepted emission \texttt{Emission\_Polarisation} draws a polarised emitter's
+final helicity from the summed weights.  The gluon is left in the pure state the two
+amplitudes reaching that final helicity make, $\zeta_2=(a_+-a_-)/(a_++a_-)$ and linear
+degree $2\sqrt{a_+a_-}/(a_++a_-)$, with its axis in the emission plane --- the eikonal
+polarisation, which every pair of amplitudes here tends to as the gluon becomes soft.
+From a quark of helicity $h$ that is $\zeta_2=h(1-z^2)/(1+z^2)$ and linear degree
+$2z/(1+z^2)$; from a scalar a fully linear gluon.  An unpolarised emitter stays
+unpolarised and gives the gluon the average over its helicities, no circular part and,
+from a quark, the linear degree $2z/(1+z^2)$.  The gluon is given its Stokes $\zeta_2$ and
+its linear-polarisation vector, not a definite helicity.
+
+\subsection{Catani--Seymour kinematics}
+\label{sec:CSkin}
+
+Use a final--final dipole with the colour-connected partner as spectator $k$.  In the
+generation direction, from an on-shell pair $(\tilde{p}_{ij},\tilde{p}_k)$ and variables
+$(\tilde{z},y,\phi)$,
+\begin{equation}
+  p_i = \tilde{z}\,\tilde{p}_{ij} + (1-\tilde{z})\,y\,\tilde{p}_k + k_\perp,
+  \quad
+  p_j = (1-\tilde{z})\,\tilde{p}_{ij} + \tilde{z}\,y\,\tilde{p}_k - k_\perp,
+  \quad
+  p_k = (1-y)\,\tilde{p}_k ,
+  \label{eq:CSforward}
+\end{equation}
+with $k_\perp\!\cdot\!\tilde{p}_{ij}=k_\perp\!\cdot\!\tilde{p}_k=0$ and
+\begin{equation}
+  k_\perp^2 = -\,\tilde{z}(1-\tilde{z})\,y\,s,
+  \qquad s = 2\,\tilde{p}_{ij}\!\cdot\!\tilde{p}_k .
+\end{equation}
+Momentum is conserved exactly and all three partons are on shell.  Inverting via
+\begin{equation}
+  y=\frac{p_ip_j}{p_ip_j+p_ip_k+p_jp_k},
+  \qquad
+  \tilde{z}=\frac{p_ip_k}{p_ip_k+p_jp_k}
+  \label{eq:CSinverse}
+\end{equation}
+round-trips to machine precision (Appendix~\ref{app:val}).  Construct $k_\perp$ in the rest frame of
+$Q=\tilde{p}_{ij}+\tilde{p}_k$, where $\tilde{p}_{ij}$ and $\tilde{p}_k$ are back to back;
+the azimuth $\phi$ there is the one appearing in \eqref{eq:azimuth}, and this is the frame
+in which $\hat{\epsilon}$ must also be expressed.
+
+For massive daughters (diquarks) the massless map fails and one needs the massive dipole,
+\begin{equation}
+  \tilde{p}_k^\mu =
+  \frac{\lambda^{1/2}(Q^2,m_{ij}^2,m_k^2)}{\lambda^{1/2}(Q^2,s_{ij},m_k^2)}
+  \left(p_k^\mu - \frac{Q\!\cdot\!p_k}{Q^2}Q^\mu\right)
+  + \frac{Q^2+m_k^2-m_{ij}^2}{2Q^2}\,Q^\mu,
+  \qquad \tilde{p}_{ij} = Q-\tilde{p}_k ,
+  \label{eq:CSmassive}
+\end{equation}
+which reproduces $\tilde{p}_k^2=m_k^2$ and $\tilde{p}_{ij}^2=m_{ij}^2$ exactly.
+
+\subsection{The transverse-momentum prescription}
+\label{sec:ktpres}
+
+\emph{Implementation note.}  $\sigma_\perp$ is not a free parameter: it is fixed by the same
+string tension that fixes the break size \eqref{eq:breaksize}, through the Lund relation
+$\sigma_\perp^2=\kappa/\pi$.  With $\kappa=0.18$~GeV$^2$ that is $\sigma_\perp=0.239$~GeV and
+$1/\sqrt\kappa=0.47$~fm.
+
+What the code samples is a gluon given a virtual mass by its own pair: the flavour by its
+popping weight, $z$ from the kernel ($z^2+\bar z^2$ for quarks, or $z\bar z$), and $k_T^2$ from
+the measure
+\begin{equation}
+  \frac{dt}{t+t_0}=\frac{dk_T^2}{k_T^2+t_0(z)},\qquad t_0(z)=m^2+z(1-z)\,t_0 ,
+  \label{eq:tgz}
+\end{equation}
+below \code{gluon\_kt2max}, $m^2=m_f^2$, fixing $m_*^2=(k_T^2+m_f^2)/(z\bar z)$, which the gluon's
+system pays by a common rescaling --- the singlet in formation, the three partons at the
+endpoint --- before the gluon decays in its rest frame with that $z$ and $k_T$.
+
+\subsection{Choosing the flavour: when, and by what}
+\label{sec:flavsel}
+
+\paragraph{When: after the emission, before the splitting.}
+The emission step fixes \emph{both} dipole invariants,
+\begin{equation}
+  s_{q'g} = y\,M^2, \qquad s_{g\bar{q}} = (1-\tilde{z})(1-y)\,M^2,
+  \label{eq:twodipole}
+\end{equation}
+and those are exactly what the two hadronic thresholds of the formation walk act on.
+Choosing the flavour earlier means vetoing against a threshold that cannot yet be
+evaluated; choosing it later means the kinematics were generated for a flavour that is then
+changed.
+
+\paragraph{By what: the phase space of \emph{both} splitter--spectator systems.}
+The gluon has two colour partners at large $N_c$, and exactly one daughter joins each, so
+the weight is not a function of one dipole mass but of the pair \eqref{eq:twodipole}:
+\begin{equation}
+  W_f\bigl(s_{q'g},\,s_{g\bar{q}}\bigr) \;=\;
+  \int\! dk_T^2\,dz\;
+  \frac{e^{-(k_T^2+m_f^2)/2\sigma_\perp^2}}{k_T^2+k_0^2}\;\bar{P}_f(z)\;
+  \Theta\!\bigl(M_1-m^{(1)}_{\min}\bigr)\Theta\!\bigl(M_2-m^{(2)}_{\min}\bigr),
+  \label{eq:flavourweight}
+\end{equation}
+normalised over the open flavours.  This is cheap: the $\Theta$-functions are evaluated on
+daughter masses that the step-2 kinematics already supplies, so $W_f$ costs one extra pass
+over the flavour list.
+
+\subsection{Production points}
+
+The splitting also fixes $x_i$, and hence the $\dx$ that drives everything downstream.
+\emph{What is implemented} (\code{formation\_mode}~0, the default) takes the proper formation
+time from the scale at which the parton was produced,
+\begin{equation}
+  x_i^\mu = x_{\tilde{ij}}^\mu + \frac{1}{\sqrt{t_i}}\,\frac{p_i^\mu}{\max(m_i,\Lambda)},
+  \qquad \tau_{0,i}=1/\sqrt{t_i},
+  \label{eq:formationtime}
+\end{equation}
+with $t_i$ the shower's \code{tProd} for partons read in and the splitting virtuality for
+partons SPINDLE makes itself, $\sqrt{t_i}\to\Lambda$ without one.  A constant $\tau_0$ would give
+every parton of the same momentum the same displacement whatever made it; with
+$\Lambda=1$~GeV a $45$~GeV quark would move $8.9$~fm, and the displacements, not the physics of
+the break, would set $\ell$.
+
+The chain that matters is still the same one: $\bperp$ is generated by the geometry the
+splitting leaves, and is inherited by $\bm{L}$.  But note what actually supplies it.  The
+displacement in \eqref{eq:formationtime} is collinear with $p$, so it feeds $\bperp$ only
+through the angle between the two partons and is largely projected out; the transverse part
+comes from the vertex smearing, of width $c/\sqrt{t_{\rm prod}}$ per parton.
+
+For the non-perturbative splittings --- the $g\to q\bar q$ of \S\ref{sec:formation} and the
+decays of clusters into a hadron and a cluster --- \eqref{eq:formationtime} is a category error and is not
+used.  $\tau_0\gamma$ is a statement about a parton that must travel before it can be
+resolved; a quark popped out of the vacuum appears where the string breaks.  Its daughters
+are placed at the break point with a transverse offset of width
+\begin{equation}
+  \sigma_x = c/\sqrt{\kappa},
+  \label{eq:breaksize}
+\end{equation}
+$\kappa$ the string tension, so the size of a break is a property of the string and not of
+the virtuality of that particular break.  Every cluster straddles two breaks, so
+$\langle\bperp\rangle\simeq\sqrt2\,\sigma_x$; that factor is physical.
+
+If $\tau_i$ is instead assigned at random, uncorrelated with the splitting, the chain is
+broken and $\Prob(\ell)$ carries no shower information.  \emph{Both should be run}, and the
+difference is the measure of how much of the effect is dynamics.
+
+\subsection{Polarisation bookkeeping}
+\label{sec:polbook}
+
+A shower that propagates spin correlations properly requires the Collins--Knowles
+algorithm: a density matrix is passed down each branch and a decay matrix back up, so that
+azimuthal correlations between successive splittings are retained.  Short of that, three
+options, in decreasing order of honesty:
+\begin{enumerate}
+\item \textbf{Full Collins--Knowles.}  Correct, and the only version in which
+      \eqref{eq:azimuth} means what it says.
+\item \textbf{Random pure polarisations.}  Sample a pure state $|\psi_a\rangle$ with
+      probabilities $p_a$ such that $\sum_a p_a|\psi_a\rangle\langle\psi_a| = \rho^{(g)}$.
+      Since every observable is linear in $\rho$, \emph{any} such ensemble decomposition is
+      unbiased --- this is what makes ``assign a random but meaningful polarisation''
+      legitimate rather than a fudge.  The catch is sharp: it is unbiased for observables
+      of a \emph{single} cluster.  Two clusters descending from the same ancestor gluon are
+      correlated, and reproducing that requires sampling the joint density matrix, not two
+      independent draws.  For an unpolarised gluon, $\rho^{(g)}=\tfrac12\Id$ and the
+      simplest valid decomposition is a linear polarisation with $\phi_\epsilon$ uniform in
+      $[0,\pi)$ --- which, through \eqref{eq:azimuth}, still generates a fully anisotropic
+      splitting event by event while averaging to isotropy.
+\item \textbf{Unpolarised throughout.}  Set $\bm{\zeta}=0$, so \eqref{eq:azimuth} is flat.
+      This is the current situation and the baseline against which the other two must be
+      compared.
+\end{enumerate}
+Option 2 is the recommended starting point: it costs almost nothing, is provably unbiased
+at the single-cluster level, and already exercises the entire machinery of
+\S\S\ref{sec:frame}--\ref{sec:decay}.
+
+\subsection{Colour flow and cluster assignment}
+\label{sec:colour}
+
+At large $N_c$ every gluon is a coherent $(3,\bar{3})$ pair and the colour topology is a set
+of open chains and closed loops.  After all gluons have been split, each chain reads
+\begin{equation}
+  q_0\;\bar{q}_1\,|\,q_1\;\bar{q}_2\,|\,q_2\;\cdots\;\bar{q}_n ,
+\end{equation}
+and the clusters are the colour-singlet neighbours $(q_i,\bar{q}_{i+1})$ --- \emph{not} the
+pairs produced together in a splitting.  This matters twice over:
+\begin{itemize}
+\item The helicity anticorrelation \eqref{eq:heltransfer} pairs $q$ with $\bar q$ from the
+      \emph{same} splitting, whereas the cluster pairs partons from \emph{adjacent}
+      splittings.  The clean anticorrelation is therefore largely lost at the cluster level,
+      which is the strongest argument for the unpolarised spin treatment of
+      \S\ref{sec:decay} being an adequate first approximation.  It also means the
+      polarised extension of \S5.4 requires tracking two independent chains, not one.
+\item The orbital correlation is not lost in the same way: $\bperp$ is built from the two
+      partons' production points, which are causally linked through the shared chain even
+      when the partons come from different splittings.
+\end{itemize}
+Closed gluon loops have no endpoint quarks and need the usual special case (split one
+gluon, then treat as an open chain).  A cluster below the lightest hadron pair its states
+reach becomes one hadron of its $J^{PC}$, the event recoiling; its $\ell$ is drawn with
+that outcome, from the packet's $P(\ell)$ (\texttt{spindle\_algorithms.tex}, the draw), so
+the recoil does not need to touch $\bperp$.
+
+\subsection{What this fixes, and what it does not}
+\label{sec:formlimits}
+
+Fixed: $p_{1,2}$ and $x_{1,2}$ with exact momentum conservation and on-shell partons; the
+gluon spin density matrix and its transfer to the quarks; the colour topology.
+
+Not fixed, and each an independent source of uncertainty: the value of $Q_0$; the diquark
+sector in its entirety; the formation-time prescription; and the use of a collinear kernel
+at a scale where the collinear expansion is not converging.  The last is the deepest
+problem --- \eqref{eq:Vgqq} is the leading term of an expansion in $k_\perp^2/Q^2$ evaluated
+where that ratio is of order one.  Nothing in this note repairs that, and any claim of
+quantitative accuracy for $\Prob(\ell)$ inherits it.
+
+\section{The classical invariant}
+\label{sec:invariant}
+
+\subsection{Why not \texorpdfstring{$\bm{r}\times\bm{p}$}{r x p}}
+
+The naive object $\bm{L}=\dx\times\bm{p}$ is not usable as it stands: the total angular
+momentum tensor
+\begin{equation}
+  J^{\mu\nu} \;=\; \sum_{i=1,2}\left(x_i^\mu p_i^\nu - x_i^\nu p_i^\mu\right)
+  \label{eq:Jmunu}
+\end{equation}
+depends on the choice of origin, and separately one must decide at which \emph{time} the
+two positions are to be compared --- a frame-dependent question with no canonical answer in
+a shower, where the two partons are in general produced at different times.
+
+\subsection{Pauli--Lubanski construction}
+
+Both problems are solved at once by the Pauli--Lubanski vector, which is translation
+invariant by construction:
+\begin{equation}
+  W^\mu \;=\; -\tfrac12\,\epsilon^{\mu\nu\rho\sigma} J_{\nu\rho} P_\sigma .
+  \label{eq:PLdef}
+\end{equation}
+Inserting \eqref{eq:Jmunu}, placing the origin at $x_2$ (legitimate, since $W$ is
+origin-independent), and using $\epsilon^{\mu\nu\rho\sigma}\dx_\nu p_{1\rho}p_{1\sigma}=0$,
+\begin{equation}
+  \boxed{\;
+  W^\mu \;=\; -\,\epsilon^{\mu\nu\rho\sigma}\,\dx_\nu\, p_{1\rho}\, p_{2\sigma}\;}
+  \label{eq:Wexplicit}
+\end{equation}
+which is manifestly antisymmetric in the three vectors and symmetric under
+$1\leftrightarrow2$.  Since $W\cdot P=0$ and $P$ is timelike, $W$ is spacelike, so
+\begin{equation}
+  \boxed{\;
+  L^2 \;\equiv\; -\,\frac{W^2}{M^2}\;\ge\;0\;}
+  \label{eq:L2}
+\end{equation}
+is always well defined and non-negative.  There are no special cases and no sign
+ambiguities; the overall sign convention in \eqref{eq:PLdef} drops out of \eqref{eq:L2}.
+
+\subsection{The synchronisation ambiguity cancels}
+
+Equation \eqref{eq:Wexplicit} is invariant under
+\begin{equation}
+  \dx \;\longrightarrow\; \dx + \alpha\, p_1 + \beta\, p_2 ,
+  \qquad \alpha,\beta\in\mathbb{R},
+  \label{eq:gauge}
+\end{equation}
+because $\epsilon^{\mu\nu\rho\sigma}p_{1\nu}p_{1\rho}p_{2\sigma}=0$ and likewise for
+$p_2$.  In particular $\dx\to\dx+\alpha P$ is a symmetry: \emph{the choice of equal-time
+hypersurface does not affect the result.}  Only the two components of $\dx$ orthogonal to
+the plane spanned by $p_1$ and $p_2$ survive --- i.e.\ exactly the impact parameter.  This
+is the single most important structural property of the construction, and it is what makes
+the object well defined in a shower at all.
+
+\subsection{Rest-frame reduction}
+
+In the cluster rest frame the terms involving $\dx^{*0}$ carry a factor
+$\bm{p}_1^{*}\times\bm{p}_2^{*}=0$ and die.  With $\bm{n}=\pstar/|\pstar|$ and
+\begin{equation}
+  \bperp \;=\; \dx^{*}_{\rm sp} - (\dx^{*}_{\rm sp}\!\cdot\bm{n})\,\bm{n},
+\end{equation}
+one finds the compact and directly implementable result
+\begin{equation}
+  \boxed{\;
+  \bm{L} \;=\; \bperp \times \pstar ,
+  \qquad
+  L^2 \;=\; |\bperp|^2\,|\pstar|^2 \;=\; -\frac{W^2}{M^2}\;}
+  \label{eq:restframe}
+\end{equation}
+Equations \eqref{eq:L2} and \eqref{eq:restframe} agree to machine precision on random
+configurations (Table~\ref{tab:val}), including under the shift \eqref{eq:gauge}.
+
+\subsection{Magnitude}
+
+Restoring $\hbar$, the semiclassical value is
+\begin{equation}
+  \lbar \;\equiv\; \frac{|\bperp|\,|\pstar|}{\hbar}
+  \;=\; \frac{b\,[\mathrm{fm}]\;p^{*}[\mathrm{GeV}]}{0.19733}.
+  \label{eq:lbar}
+\end{equation}
+For a $M=2$~GeV cluster of constituent-mass partons ($m\simeq0.33$~GeV,
+$p^{*}=0.94$~GeV) and $b=0.3$~fm one gets $\lbar\simeq1.4$.  This is an $\Ord(1)\,\hbar$
+effect, not a small correction --- which is precisely why it is both interesting and
+dangerous.
+
+\section{Partial waves}
+
+\subsection{What ``quantisation'' can honestly mean}
+
+$L^2$ from \eqref{eq:L2} is a continuous number and will essentially never equal
+$\hbar^2\ell(\ell+1)$.  The only defensible reading is that the classical configuration
+labels a \emph{state}, not a quantum number, and that one extracts a \emph{distribution}
+$\Prob(\ell)$.  Concretely, promote the relative coordinate to a minimum-uncertainty wavepacket
+centred on the classical values,
+\begin{equation}
+  \psi(\bm{r}) \;\propto\;
+  \exp\!\left[-\frac{(\bm{r}-\bperp)^2}{4\sigma^2} + i\,\pstar\!\cdot\bm{r}\right],
+  \label{eq:packet}
+\end{equation}
+where $\sigma$ is the transverse resolution at which the parton was last resolved
+(\S\ref{sec:sigma}), expand
+$\psi(\bm{r})=\sum_{\ell m}R_{\ell m}(r)Y_{\ell m}(\hat{r})$, and define
+\begin{equation}
+  \Prob(\ell) \;=\;
+  \frac{\sum_{m}\int_0^\infty \! dr\,r^2\,|R_{\ell m}(r)|^2}
+       {\int\! d^3r\,|\psi(\bm{r})|^2}\,,
+  \qquad \sum_\ell \Prob(\ell)=1 .
+  \label{eq:Pl}
+\end{equation}
+Because \eqref{eq:gauge} has already removed the longitudinal component,
+$\bperp\perp\pstar$ always, and \eqref{eq:Pl} admits a closed form.
+
+\subsection{Closed form}
+
+Writing $\kv=\bperp/2\sigma^2 + i\,\pstar$ and using the modified spherical Bessel
+expansion of $e^{\bm{r}\cdot\kv}$ together with the addition theorem continued to
+complex arguments (Appendix~\ref{app:deriv}), one obtains
+\begin{equation}
+  \boxed{\;
+  \Prob(\ell) \;=\;
+  \frac{4\pi\,(2\ell+1)}{(2\pi\sigma^2)^{3/2}}\;
+  e^{-b^2/2\sigma^2}\;
+  P_\ell(u)\;
+  \int_0^\infty \!\! dr\; r^2\, e^{-r^2/2\sigma^2}\,\bigl|i_\ell(r\ks)\bigr|^2 \;}
+  \label{eq:closed}
+\end{equation}
+with $b\equiv|\bperp|$, $p\equiv|\pstar|$ and
+\begin{equation}
+  \ks \;=\; \sqrt{\kv\cdot\kv} \;=\; \sqrt{\frac{b^2}{4\sigma^4}-p^2}\,,
+  \qquad
+  u \;=\; \frac{\kv\cdot\kv^{*}}{|\ks|^2}
+        \;=\; \frac{b^2/4\sigma^4+p^2}{\bigl|b^2/4\sigma^4-p^2\bigr|} \;\ge\; 1 .
+\end{equation}
+Note $\ks$ is real or purely imaginary, so $|i_\ell(r\ks)|^2$ is either $i_\ell^2$ or
+$j_\ell^2$.  The apparent singularity at $\ks\to0$ (i.e.\ $b=2\sigma^2 p$) is removable: both
+$P_\ell(u)|\ks|^{2\ell}$ and $|i_\ell(r\ks)|^2/|\ks|^{2\ell}$ are regular, and the implementation
+in \S\ref{sec:impl} uses that grouping.
+
+\subsection{Closed form: no quadrature is needed}
+\label{sec:fastPl}
+
+Equation \eqref{eq:closed} still contains a radial integral, and evaluating it by quadrature
+for every $\ell$ of every cluster is far too slow for a generator.  It is not necessary: the
+integral is elementary.  Using
+$\int_0^\infty\! e^{-p^2t^2}I_\mu(at)I_\mu(bt)\,t\,dt
+=\tfrac{1}{2p^2}e^{(a^2+b^2)/4p^2}I_\mu(ab/2p^2)$ and $i_\ell(z)=\sqrt{\pi/2z}\,I_{\ell+1/2}(z)$,
+\begin{equation}
+  \int_0^\infty\!\! dr\,r^2 e^{-r^2/2\sigma^2}\bigl|i_\ell(r\ks)\bigr|^2
+  \;=\; \sqrt{\tfrac{\pi}{2}}\;\sigma^3\,e^{w}\,i_\ell(|w|),
+\end{equation}
+valid for $\ks$ real \emph{and} imaginary.  The prefactor of \eqref{eq:closed} then cancels
+exactly, leaving
+\begin{equation}
+  \boxed{\;
+  \Prob(\ell) \;=\; (2\ell+1)\,e^{-v}\,P_\ell\!\left(\frac{v}{|w|}\right) i_\ell\bigl(|w|\bigr),
+  \qquad
+  v = \frac{b^2}{4\sigma^2}+\frac{p^2\sigma^2}{\hbar^2},
+  \quad
+  w = \frac{b^2}{4\sigma^2}-\frac{p^2\sigma^2}{\hbar^2} \;}
+  \label{eq:Pfast}
+\end{equation}
+No integrals, no special-function evaluation beyond a recurrence.  This is the form to
+implement; \eqref{eq:closed} is kept only because the derivation runs through it.
+
+\paragraph{Everything collapses onto $(v,w)$.}
+These two combinations supersede the pair \eqref{eq:dimless}: writing $A=b^2/4\sigma^2$ and
+$B=p^2\sigma^2/\hbar^2$, so that $v=A+B$ and $w=A-B$,
+\begin{equation}
+  \lbar = 2\sqrt{AB}\,, \qquad
+  \cosh\eta = \frac{v}{|w|}\,, \qquad
+  \bigl\langle \ell(\ell+1)\bigr\rangle = \lbar^{\,2} + 2v ,
+  \label{eq:vwidentities}
+\end{equation}
+the last replacing \eqref{eq:L2exp} in a single term.  Since $v=A+B\ge2\sqrt{AB}=\lbar$ by
+the AM--GM inequality, with equality exactly at $A=B$, the bound \eqref{eq:bound} is now
+immediate --- and $A=B$ is the same $\sigma_{\rm opt}$, the same $w=0$, and the same
+maximal-alignment point $\eta\to\infty$ identified in \S\ref{sec:frame}.  Three separate
+statements turn out to be one.
+
+\paragraph{Numerically stable evaluation.}
+$P_\ell(v/|w|)$ diverges and $i_\ell(|w|)$ vanishes as $w\to0$; their product does neither.
+Recurse on the regular combinations $\tilde{P}_\ell=P_\ell(v/|w|)\,|w|^\ell$ and
+$\tilde{\imath}_\ell=i_\ell(|w|)/|w|^\ell$:
+\begin{equation}
+  (\ell+1)\,\tilde{P}_{\ell+1} = (2\ell+1)\,v\,\tilde{P}_\ell - \ell\,w^2\,\tilde{P}_{\ell-1},
+  \qquad \tilde{P}_0=1,\ \ \tilde{P}_1=v,
+  \label{eq:Precurrence}
+\end{equation}
+which is a polynomial in $v$ and $w^2$ with no reference to $|w|$ at all, while
+$\tilde{\imath}_\ell$ comes from the entire series already used for \eqref{eq:closed}.  Then
+$\Prob(\ell)=(2\ell+1)e^{-v}\tilde{P}_\ell\,\tilde{\imath}_\ell$.
+
+\paragraph{The normalisation is exact.}
+From $e^{z\cos\theta}=\sum_\ell(2\ell+1)i_\ell(z)P_\ell(\cos\theta)$ continued to
+$\cos\theta=v/|w|>1$,
+\begin{equation}
+  \sum_{\ell=0}^{\infty}\Prob(\ell) = e^{-v}\,e^{|w|\cdot v/|w|} = 1
+\end{equation}
+identically, so any shortfall in a numerical sum is pure $\ell_{\max}$ truncation and can be
+used directly as the stopping criterion.
+
+\paragraph{Cost.}
+Against adaptive quadrature the closed form is a factor $\simeq200$ faster
+($11.5$~ms versus $54\,\mu$s per cluster at $\ell_{\max}=20$ in the reference
+implementation), and the remaining cost is dominated by the $\tilde{\imath}_\ell$ series.
+\emph{Tabulation and interpolation are therefore not needed}, and would be worse: they would
+introduce interpolation error into a distribution that is available exactly.  The one thing
+worth precomputing is the $m$-table of \eqref{eq:Pml}: the factor
+$\frac{(\ell-m)!}{(\ell+m)!}[P^m_\ell(0)]^2$ is independent of all kinematics, so it is a
+static triangular array built once at initialisation, after which sampling $m$ costs
+$2\ell+1$ multiplications by $e^{m\eta}$.
+
+\subsection{Scaling and the uncertainty bound}
+
+Two exact statements follow, and both matter for how the result may be used.
+
+\paragraph{(i) Two-parameter dependence.}
+$\Prob(\ell)$ depends on $(b,p,\sigma)$ only through the dimensionless pair
+\begin{equation}
+  \beta \;=\; b/\sigma, \qquad \varpi \;=\; p\,\sigma/\hbar,
+  \qquad\text{with}\qquad \lbar = \beta\varpi .
+  \label{eq:dimless}
+\end{equation}
+A two-dimensional lookup table would therefore suffice --- but \S\ref{sec:fastPl} shows that
+no table is needed at all, and recasts the same statement in the more useful variables
+$(v,w)$.
+
+\paragraph{(ii) Irreducible spread.}
+The exact first moment of the packet \eqref{eq:packet} is
+\begin{equation}
+  \boxed{\;
+  \bigl\langle \bm{L}^2 \bigr\rangle
+  \;=\; \sum_\ell \Prob(\ell)\,\hbar^2\ell(\ell+1)
+  \;=\; b^2p^2 \;+\; 2\sigma^2 p^2 \;+\; \frac{\hbar^2 b^2}{2\sigma^2}\;}
+  \label{eq:L2exp}
+\end{equation}
+(derived in Appendix~\ref{app:moment}, verified in Table~\ref{tab:val}).  The last two
+terms are pure quantum smearing.  Minimising over $\sigma$ at fixed $b,p$ gives
+$\sigma^2_{\rm opt}=\hbar b/2p$ and
+\begin{equation}
+  \bigl\langle \ell(\ell+1)\bigr\rangle \;\ge\; \lbar^2 + 2\lbar
+  \;>\; \lbar(\lbar+1),
+  \label{eq:bound}
+\end{equation}
+so \emph{no} choice of $\sigma$ makes the distribution narrower than
+$\Delta\ell\sim\Ord(1)$ around $\lbar$.  For the reference point
+$b=0.3$~fm, $M=2$~GeV, $\sigma=0.2$~fm one finds $\lbar=1.44$ but
+$\langle\ell(\ell+1)\rangle=5.02$, against $\lbar(\lbar+1)=3.51$.  \textbf{Event-by-event
+values of $\ell$ are therefore meaningless; only the ensemble distribution is.}  This
+should be treated as a hard constraint on what may be claimed, not as a caveat to be
+relegated to a footnote.
+
+
+\subsection{The intrinsic frame and the \texorpdfstring{$m$}{m}-distribution}
+\label{sec:frame}
+
+Everything so far is a statement about $\ell$; to couple in spin we need a common
+quantisation axis.  The construction supplies one canonically.  Define the right-handed
+orthonormal triad of the cluster rest frame
+\begin{equation}
+  \hat{e}_1 = \hat{b}_\perp, \qquad
+  \hat{e}_2 = \hat{p}^{*}, \qquad
+  \hat{e}_3 = \hat{e}_1\times\hat{e}_2 = \hat{L}\,,
+  \label{eq:triad}
+\end{equation}
+so that $\hat{e}_3$ is the normal to the orbit plane.  \textbf{This is the recommended
+global quantisation axis for both orbital and spin angular momentum.}  It is degenerate
+only when $b\to0$ or $p^{*}\to0$, where $\ell\to0$ anyway and the assignment is isotropic
+by default.
+
+With $\bperp\perp\pstar$ the vector $\kv$ of \eqref{eq:closed} lies in the
+$\hat{e}_1$--$\hat{e}_2$ plane, and the $m$-dependence factorises.  Introducing the
+\emph{alignment rapidity}
+\begin{equation}
+  \eta \;=\; \ln\rho, \qquad
+  \rho \;=\; \frac{b/2\sigma^2+p}{\bigl|b/2\sigma^2-p\bigr|}\;\ge\;1,
+  \qquad u = \cosh\eta ,
+  \label{eq:eta}
+\end{equation}
+one finds, using $\sum_m \frac{(\ell-m)!}{(\ell+m)!}\bigl[P_\ell^m(0)\bigr]^2 e^{m\eta}
+= P_\ell(\cosh\eta)$,
+\begin{equation}
+  \boxed{\;
+  \Prob(m\,|\,\ell) \;=\;
+  \frac{\dfrac{(\ell-m)!}{(\ell+m)!}\,\bigl[P_\ell^m(0)\bigr]^2\,e^{m\eta}}
+       {P_\ell(\cosh\eta)}\;}
+  \label{eq:Pml}
+\end{equation}
+with $\Prob(\ell,m)=\Prob(\ell)\Prob(m|\ell)$.  Three consequences, all verified numerically
+(Appendix~\ref{app:val}):
+
+\paragraph{Selection rule.}
+$P_\ell^m(0)=0$ for $\ell+m$ odd, so $\Prob(\ell,m)$ \emph{vanishes identically unless
+$\ell+m$ is even}.  This is the reflection symmetry of the packet through the orbit plane,
+and it is exact.
+
+\paragraph{The state is strongly aligned, not isotropic in $m$.}
+Since $\rho>1$, positive $m$ is exponentially favoured.  At the reference point
+($b=0.3$~fm, $M=2$~GeV, $\sigma=0.2$~fm) one has $\eta=2.11$ and
+$\Prob(m{=}\ell\,|\,\ell)\simeq0.99$ for every $\ell\ge1$: the orbital state is very nearly the
+stretched state $|\ell,\ell\rangle_{\hat{L}}$.  Sampling $m$ uniformly in $[-\ell,\ell]$
+would be badly wrong and would wash out precisely the spin--orbit correlations one is
+trying to extract.
+
+\paragraph{Exact first moment.}
+\begin{equation}
+  \langle m\rangle \;=\; \frac{b\,p}{\hbar} \;=\; \lbar ,
+  \qquad
+  \langle m^2\rangle \;=\; b^2p^2 + \sigma^2p^2 + \frac{\hbar^2b^2}{4\sigma^2},
+  \label{eq:mmoments}
+\end{equation}
+the first being simply $\langle\bm{L}\rangle=\langle\bm{r}\rangle\times\langle\bm{p}\rangle$
+for the uncorrelated packet.  Comparing with \eqref{eq:L2exp}, $\langle m^2\rangle$
+saturates $\langle\bm{L}^2\rangle$ up to the two transverse components.
+
+Note finally that $\eta\to\infty$ exactly at $\sigma^2=\hbar b/2p$ --- the same
+$\sigma_{\rm opt}$ that minimises the spread in \eqref{eq:bound}.  \emph{The
+minimum-uncertainty choice is also the maximal-alignment choice}, and there the orbital
+state is the pure stretched state $|\ell,\ell\rangle$.
+
+\section{Spin and total angular momentum}
+
+\subsection{Parton content}
+
+The cluster constituents are a spin-$\tfrac12$ quark or antiquark, or a diquark of spin
+$0$ (``good'', scalar) or spin $1$ (``bad'', axial-vector).  The relevant combinations are
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+cluster & $s_1\otimes s_2$ & $S$ & $J$ \\
+\midrule
+$q\bar q$              & $\tfrac12\otimes\tfrac12$ & $0,1$ & integer \\
+$q\,[qq]_{S=0}$        & $\tfrac12\otimes 0$       & $\tfrac12$ & half-integer \\
+$q\,[qq]_{S=1}$        & $\tfrac12\otimes 1$       & $\tfrac12,\tfrac32$ & half-integer \\
+\bottomrule
+\end{tabular}
+\end{center}
+Which diquark is formed, and with what mass, is a model input and not determined by
+anything in this note.
+
+\subsection{Spin basis}
+
+Quantise \emph{everything} on $\hat{e}_3=\hat{L}$ of \eqref{eq:triad}.  A shower that
+tracks helicity delivers spins along $\pm\hat{p}^{*}=\pm\hat{e}_2$, which in the frame
+\eqref{eq:triad} has polar angles $(\theta,\phi)=(\tfrac\pi2,\pm\tfrac\pi2)$.  The change
+of basis is therefore a single Wigner rotation through $\beta=\pi/2$,
+\begin{equation}
+  \bigl|s\lambda\bigr\rangle_{\pm\hat{e}_2}
+  \;=\; \sum_{m_s} e^{\mp i m_s \pi/2}\, d^{\,s}_{m_s\lambda}(\tfrac{\pi}{2})\,
+        \bigl|s\,m_s\bigr\rangle_{\hat{e}_3},
+  \label{eq:helrot}
+\end{equation}
+with the two matrices actually needed,
+\begin{equation}
+  d^{1/2}(\tfrac\pi2)=\frac{1}{\sqrt2}
+  \begin{pmatrix} 1 & -1\\ 1 & 1\end{pmatrix},
+  \qquad
+  d^{1}(\tfrac\pi2)=
+  \begin{pmatrix}
+    \tfrac12 & -\tfrac{1}{\sqrt2} & \tfrac12\\[2pt]
+    \tfrac{1}{\sqrt2} & 0 & -\tfrac{1}{\sqrt2}\\[2pt]
+    \tfrac12 & \tfrac{1}{\sqrt2} & \tfrac12
+  \end{pmatrix},
+\end{equation}
+rows ordered by $m_s$ descending, columns by $\lambda$ descending.  Parton~2 uses the
+lower sign in \eqref{eq:helrot}.  The maximal $\beta=\pi/2$ is not an accident: the spin
+axis (the momentum direction) is by construction orthogonal to the orbital axis, so
+helicity and $L_3$ eigenstates are maximally mixed.  Any scheme that quantises spin and
+orbit on the \emph{same} axis is therefore misusing one of them.
+
+\subsection{Coupling}
+
+With $\vec{S}=\vec{S}_1+\vec{S}_2$ and $\vec{J}=\vec{L}+\vec{S}$, and unpolarised partons
+--- the default, since ordinary showers do not propagate spin correlations --- the
+two-parton spin density matrix is $\propto\Id$, giving
+\begin{equation}
+  w_S = \frac{2S+1}{(2s_1+1)(2s_2+1)}, \qquad \sum_S w_S = 1,
+\end{equation}
+and $m_S$ uniform.  The orbital part is \emph{not} uniform, so the Clebsch--Gordan sum must
+be done explicitly:
+\begin{equation}
+  \boxed{\;
+  \Prob(J) = \sum_{\ell,m} \Prob(\ell,m) \sum_S w_S \sum_{m_S}
+         \frac{1}{2S+1}\,
+         \bigl|\langle \ell\,m;\,S\,m_S \,|\, J,\,m{+}m_S\rangle\bigr|^2 \;}
+  \label{eq:PJ}
+\end{equation}
+which is correctly normalised, $\sum_J \Prob(J)=1$, for each $(\ell,m,S,m_S)$ separately.  The
+joint distribution $\Prob(J,\ell,S)$ obtained by not summing is what the hadronisation model
+actually needs, since $\ell$ and $S$ fix the parity and $C$-parity.
+
+\paragraph{What the implementation does.}
+\code{Cluster\_Spin} does not assume unpolarised partons.  Each constituent carries a
+definite helicity $\lambda_i$, rotated onto $\hat{e}_3$ with \eqref{eq:helrot}, and the pair
+spin is drawn from the resulting amplitude,
+\begin{equation}
+  \mathcal{A}_{S m_S} = \sum_{m_1} c^{(1)}_{m_1}\,c^{(2)}_{m_S-m_1}\,
+     \langle s_1\,m_1;\,s_2\,m_S{-}m_1\,|\,S\,m_S\rangle ,
+  \qquad
+  c^{(i)}_{m} = e^{\mp i m\pi/2}\,d^{\,s_i}_{m\lambda_i}(\tfrac\pi2),
+  \qquad
+  \Prob(S,m_S) = |\mathcal{A}_{S m_S}|^2 ,
+  \label{eq:PSmS}
+\end{equation}
+followed by $J$ from $|\langle\ell\,m;\,S\,m_S|J,\,m{+}m_S\rangle|^2$.  Drawing $(\ell,m)$,
+$(S,m_S)$ and $J$ in sequence is exact for the probabilities, because for fixed $(J,M_J,S)$
+only one pair $(m,m_S)$ contributes.  For $q\bar q$, equal helicities give
+$\Prob(S{=}0)=\tfrac12$ and $\Prob(1,\pm1)=\tfrac14$; opposite helicities give pure $S=1$
+with $\Prob(1,0)=\tfrac12$, $\Prob(1,\pm1)=\tfrac14$.  Averaging \eqref{eq:PSmS} over
+$\lambda_1,\lambda_2$ returns $w_S$ with $m_S$ uniform, so \eqref{eq:PJ} is the
+helicity-averaged case of what is implemented.  The cluster keeps the drawn $(S,m_S)$ and
+$J$; its orbital state is not reduced to one $m$ but kept as the coherent superposition over
+$m$ of \S\ref{sec:clstate}, so coherences between different $m$ are kept and those between
+different $m_S$ are not.
+
+\paragraph{Spin axes and the Wigner rotation.}
+\eqref{eq:PSmS} takes each helicity along $\pm\hat e_2$, which is exact only for massless
+partons. The implementation carries, for each parton, the axis $\hat n$ its spin is
+quantised on in its rest frame reached by a pure boost from the event frame (its canonical
+axis); a helicity set in some frame is $\hat n=\hat p$ there. In the cluster frame the axis
+is
+\begin{equation}
+  s^\mu = \Big(\frac{\boldsymbol p\cdot\hat n}{m},\;
+          \hat n + \frac{(\boldsymbol p\cdot\hat n)\,\boldsymbol p}{m(E+m)}\Big)
+  \;\xrightarrow{\ \Lambda\ }\; s^\mu_C,
+  \qquad
+  \hat n_C = \boldsymbol s_C - \frac{s^0_C}{E_C+m}\,\boldsymbol p_C ,
+  \label{eq:wigner}
+\end{equation}
+the boost to the cluster frame followed by undoing the boost to the rest frame; its
+deviation from $\hat p_C$ is the Wigner rotation, $\mathcal O(m/|\boldsymbol p|)$. With
+$\hat n_C$ at angles $(\theta,\phi)$ in the triad, $c(m)=e^{-im\phi}d^{\,s}_{m\lambda}(\theta)$
+replaces \eqref{eq:helrot}; $(\theta,\phi)=(\pi/2,\pm\pi/2)$ recovers it. Gluons keep their helicity along the momentum; vector diquarks are massive
+vectors (\S\ref{sec:vecpair}) and are rotated like any massive parton.
+
+\subsection{The state the cluster decays from}
+\label{sec:clstate}
+
+At a given $\ell$ the packet is a pure state in $m$, $|\ell\rangle=\sum_m c_m|\ell\,m\rangle$
+with $|c_m|^2=\Prob(m|\ell)$ and the phases of \eqref{eq:alm}.  The implementation fixes them
+so that the angular wave function in the orbit plane,
+$\sum_m c_m Y_{\ell m}(\tfrac\pi2,\phi)\propto\sum_m c_m e^{im\phi}d^\ell_{m0}(\tfrac\pi2)$, has
+all its terms in phase along $\hat e_2$, the relative momentum:
+\begin{equation}
+  c_m=\sqrt{\Prob(m|\ell)}\;\mathrm{sgn}\,d^\ell_{m0}(\tfrac\pi2)\;e^{-im\pi/2} .
+  \label{eq:cm}
+\end{equation}
+Coupled with the constituents' $(S,m_S)$ the cluster's state of total $J$ is
+\begin{equation}
+  |J\rangle=\sum_M a_M|J\,M\rangle,\qquad
+  a_M\propto c_{M-m_S}\,\langle \ell,M{-}m_S;S\,m_S|J\,M\rangle,\qquad \sum_M|a_M|^2=1,
+  \label{eq:aM}
+\end{equation}
+which is \eqref{eq:rhoJ} at a definite $m_S$, $\rho^J=|J\rangle\langle J|$, and what the
+two-body decay and a single hadron start from.  Two properties follow.  A state of one $\ell$
+has $|\psi(-\bm r)|^2=|\psi(\bm r)|^2$, so it lines the decay up with the axis $\pm\hat e_2$
+but cannot tell $+\hat e_2$ from $-\hat e_2$: a hadron does not leave preferentially on the
+side of the constituent it contains, which only an interference between $\ell$ of opposite
+parity could give.  And the minimum-uncertainty width of \S\ref{sec:sigma} puts $\Prob(m|\ell)$
+entirely on $m=\ell$, so with a definite $m_S$ the default cluster is an eigenstate of $J_3$
+and its decay azimuth is flat; the alignment along $\hat e_2$ appears for wider or narrower
+packets, where several $m$ contribute.
+
+\paragraph{$J$ is conserved in the decay.}  Formation's $J$ is the cluster's.  Below the
+critical mass the decay draw keeps it and redraws only $\ell$, with $\Prob(\ell)\sum_m
+\Prob(m|\ell)|\langle\ell m;Sm_S|JM\rangle|^2$ times the widths of the outcomes, and
+\eqref{eq:aM} at the drawn $\ell$.  Where no $\ell$ of the packet reaches $J$ with an outcome,
+$J$ is redrawn with $\ell$.  A cluster $C'$ made in $C\to h\,C'$ takes its $J'$ from its own
+$\ell'$ and $S'$, as at formation: the relative orbital angular momentum of $h$ and $C'$,
+which is not followed, carries the difference.  Taking $J'$ from $J_C$ with $h$ and $C'$ in a
+relative $S$-wave instead hands the large $J$ of heavy clusters down to light clusters whose
+packets cannot hold it.
+
+\subsection{Polarised extension}
+\label{sec:polext}
+
+If the shower does propagate spin --- via a spin density matrix, or a Collins-type
+azimuthal correlation --- replace $w_S\,\delta_{m_Sm_S'}/(2S+1)$ in \eqref{eq:PJ} by the
+two-parton density matrix $\rho^{(S)}_{m_Sm_S'}$ of \eqref{eq:rhoS}, rotated onto
+$\hat{e}_3$, and take the trace against $|J,m{+}m_S\rangle\langle J,m{+}m_S'|$.
+\textbf{\S\ref{sec:rhoprop} works this out in full}: what each parton carries, how it is
+initialised when the shower delivers nothing, how it transports through the two splitting
+kernels, and which approximations the coupling to the cluster makes.
+Because the orbital state is nearly stretched along $\hat{e}_3$
+(\S\ref{sec:frame}), this is the regime in which genuine spin--orbit correlations survive
+into the hadron spectrum, and it is the physically interesting version of the calculation.
+Only its pure-state special case is implemented, \eqref{eq:PSmS}: a pure state per parton,
+a definite projection on its own axis, no off-diagonal elements between partons --- a pair
+created entangled is resolved into such states when its first parton enters a cluster.  The general density matrix is not --- but the
+initialisation of \S\ref{sec:rhoinit} needs no shower input at all and can be built first.
+
+\subsection{Quantum numbers}
+
+\begin{equation}
+  q\bar q:\quad \Par=(-1)^{\ell+1},\quad C=(-1)^{\ell+S},\quad G=(-1)^{\ell+S+I};
+  \qquad
+  q\,[qq]:\quad \Par=(-1)^{\ell},
+\end{equation}
+the latter because the quark and diquark carry the same intrinsic parity, correctly giving
+$J^P=\tfrac12^+,\tfrac32^+$ for the $\ell=0$ ground-state octet and decuplet.  For $q\bar q$,
+$\ell=1$ generates the full $S=1$ triplet $0^{++},1^{++},2^{++}$ ($a_0/f_0$, $a_1/f_1$,
+$a_2/f_2$) together with the $S=0$ state $1^{+-}$ ($b_1$, $h_1$).
+
+\subsection{What this buys, and one thing it does not}
+
+Cluster decay is at present essentially $S$-wave, with $P$-wave multiplets ($a_1$, $b_1$,
+$f_2$, $K_1$, and the orbitally excited baryons) populated by tuned weights.  Equation
+\eqref{eq:PJ} replaces those weights with a computed distribution that varies with cluster
+mass and with the shower kinematics that produced the cluster --- which is the falsifiable
+content.  Table~\ref{tab:J} shows that even at the modest reference point the
+$J=1$ channel receives less than half its weight from $^3S_1$, the rest coming from
+$\ell\ge1$; the $J\ge2$ tail is not negligible.
+
+The one thing it does not buy: $\ell$ and $S$ are \emph{not} separately observable.  They
+are basis labels, and physical states of given $J^{PC}$ mix them ($^3S_1$--$^3D_1$ being
+the standard example).  Only $J^{PC}$ and the resulting hadron yields may be confronted
+with data; a claimed measurement of ``the $P$-wave fraction'' would be a claim about the
+scheme, not about QCD.
+
+\section{Implementation}
+\label{sec:impl}
+
+\subsection{Choice of \texorpdfstring{$\sigma$}{sigma}}
+\label{sec:sigma}
+
+$\sigma$ is not free: it is the transverse resolution scale at which the parton ceased to
+be resolved, i.e.
+\begin{equation}
+  \sigma \;\simeq\; \frac{\hbar}{k_{\perp,\rm last}}
+  \qquad\text{or}\qquad
+  \sigma \;\simeq\; \frac{\hbar}{Q_0},
+\end{equation}
+with $k_{\perp,\rm last}$ the transverse momentum of the last branching that produced the
+parton and $Q_0$ the shower cut-off.  For $Q_0\simeq1$~GeV, $\sigma\simeq0.2$~fm.  The
+$k_\perp$-dependent choice is the physically motivated one and makes $\Prob(\ell)$ correlate
+with shower history; the fixed choice is the conservative baseline.  \emph{Both should be
+run:} the difference is a direct measure of how much of the result is dynamics and how much
+is prescription.
+
+\paragraph{What the implementation does.}
+A parton's position is the centre of a Gaussian wavepacket whose variance is the spatial
+uncertainty of its production -- of width \code{position\_smearing}$/\sqrt{\max(t,0)+\kappa}$
+for a shower parton, the same rule for a split daughter, whose variance adds its own to its
+parent's.  The two constituents' positions are drawn from their packets, $b_\perp$ taken from
+them, and the relative packet is given the minimum-uncertainty width $\sigma=\sqrt{\hbar
+b/2p^{*}}$, so that $A=B$, $v=\bar\ell$ and, from \eqref{eq:Pfast} with $w=0$,
+$\Prob(\ell)=e^{-\bar\ell}\bar\ell^{\,\ell}/\ell!$ with $m=\ell$:
+$\tilde P_\ell=\bar\ell^{\,\ell}(2\ell-1)!!/\ell!$ and $\tilde\imath_\ell(0)=1/(2\ell+1)!!$.
+The $\ell$ spectrum is then set by the geometry alone, without the quantum spread a narrow
+or wide packet would add, which with narrow packets carried clusters to $\ell$ far above
+what their size allows.
+
+\paragraph{The scale of the split smear.}
+Most constituents come from non-perturbative gluon splits, smeared by
+$c/\sqrt{\mu^2}$ with $\mu^2$ chosen by \code{position\_smearing\_scale}, the same
+setting as for shower partons. With $\mu^2=\kappa$ (value 4) every
+split is smeared by the string's scale,
+$1/\sqrt\kappa\approx0.47$~fm, whatever the split. Two forms let a hard split
+be localised by its own scale and keep $\kappa$ as the floor:
+\begin{equation}
+  \mu^2 = \max(t,0)+\kappa \quad(\text{value }0,\text{ the default}),\qquad
+  \mu^2 = k_T^2+\kappa \quad(\text{value }5),
+\end{equation}
+with $t=(p_a+p_b)^2$ the split's virtuality and $k_T$ the daughters' momentum
+transverse to the pair's flight. In the reference events $t$ has median
+$2.2$~GeV$^2$ and $k_T^2$ median $0.13$~GeV$^2$, so the first is set mostly by
+$t$ and the second mostly by $\kappa$. Over 150 events:
+\begin{center}
+\begin{tabular}{lccccc}
+\toprule
+$\mu^2$ & median $\sigma$ [GeV$^{-1}$] & $\Prob(\ell{=}0)$ & $\Prob(\ell{\ge}3)$ & $\langle\ell\rangle$ & parents of $C\to h\,C'$, $J\ge4$\\
+\midrule
+$\kappa$ (value 4) & $3.45$ & $0.12$ & $0.54$ & $5.8$ & $73\%$\\
+$\max(t,0)+\kappa$ (value 0) & $1.14$ & $0.42$ & $0.20$ & $1.9$ & $26\%$\\
+$k_T^2+\kappa$ (value 5) & $2.63$ & $0.20$ & $0.39$ & $3.3$ & $48\%$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Algorithm}
+
+\begin{enumerate}
+\item Form $P=p_1+p_2$, $M=\sqrt{P^2}$; reject if $M^2\le(m_1+m_2)^2$.
+\item Boost $\dx=x_1-x_2$ and $p_1$ into the rest frame of $P$.
+\item Project out $\bperp$ transverse to $\pstar$; discard the time component and the
+      longitudinal part (they are pure gauge, \eqref{eq:gauge}).
+\item Set $b=|\bperp|$, $p=|\pstar|$ from \eqref{eq:pstar}; assert
+      $b^2p^2 = -W^2/M^2$ from \eqref{eq:Wexplicit} as a unit test.
+\item Fix $\sigma$ from $(b,p)$ (\S\ref{sec:sigma}); form $(v,w)$ and evaluate $\Prob(\ell)$
+      from \eqref{eq:Pfast}, with the loop bound set by
+      $\sqrt{\langle\ell(\ell+1)\rangle}=\sqrt{\bar\ell^{\,2}+2v}$; validate against
+      \eqref{eq:L2exp}.
+\item Build the triad \eqref{eq:triad}; sample $\ell$ from $\Prob(\ell)$, then $m$ from
+      $\Prob(m|\ell)$ of \eqref{eq:Pml} --- \emph{not} uniformly --- about $\hat{e}_3=\hat{L}$.
+\item Sample $(S,m_S)$ from the parton helicities via \eqref{eq:PSmS} (which reduces to
+      $w_S$ with uniform $m_S$ for random helicities); couple with Clebsch--Gordan to $J$;
+      assign $\Par$, $C$ and hence the accessible multiplets.
+\end{enumerate}
+
+\subsection{Pair creation in the \texorpdfstring{${}^3P_0$}{3P0} state}
+\label{sec:3p0}
+
+A quark pair created with vacuum quantum numbers, the ${}^3P_0$ model, has
+$J^{PC}=0^{++}$ from $L=1$ and $S=1$.  For a definite direction $\hat k$ of the pair's
+relative momentum in its rest frame, the orbital part $Y_1^m(\hat k)$ is non-zero only for
+$m=0$ along $\hat k$, so the spins are in the triplet $|1,0\rangle$ quantised along $\hat k$,
+\begin{equation}
+  |\psi\rangle = \tfrac{1}{\sqrt2}\bigl(|{\uparrow\downarrow}\rangle+|{\downarrow\uparrow}\rangle\bigr)_{\hat k},
+  \qquad
+  \langle\sigma_i\otimes\sigma_j\rangle = \mathrm{diag}(1,1,-1)_{ij}\ \text{with } z\parallel\hat k ,
+  \label{eq:3p0}
+\end{equation}
+each parton alone unpolarised.  If one parton is found with its spin along $\hat n$, the
+other is left with its spin along
+\begin{equation}
+  \hat n' = \hat n - 2(\hat n\cdot\hat k)\,\hat k :
+  \label{eq:3p0reflect}
+\end{equation}
+$\hat n$ reflected in the plane perpendicular to $\hat k$ --- antiparallel along $\hat k$,
+parallel across it.
+
+\texttt{Pair\_Spin} creates such a pair unpolarised and links its two partons, with
+$\hat k$.  The first of the two whose cluster is given its quantum numbers is resolved in
+the basis the coupling uses: projection $\pm\tfrac12$ on the cluster's $e_3$, the sign drawn
+as the coupling would draw it for an unpolarised parton.  That axis is carried back to the
+event frame by the inverse of the Wigner rotation \eqref{eq:wigner}, and the partner is
+given the conditional state \eqref{eq:3p0reflect}.  For a measurement along the resolved
+axis this reproduces the correlation of \eqref{eq:3p0} exactly.  The order is fixed by the
+construction: wherever a gluon makes a pair, in \texttt{Cluster\_Emission}, the first
+member's cluster is built and given its spin immediately and the second member's later.  A link also ends when a parton is given a
+helicity by any other stage, and when either is deleted.
+
+\code{pair\_spin\_model} selects the model for quark pairs made in gluon splits: $0$, the
+default, the perturbative helicity kernels of the polarised gluon (\S\ref{sec:vecpair}
+and \eqref{eq:qqmassive}), so that every pair in the module is treated perturbatively; $1$ ${}^3P_0$
+for every quark pair, $2$ ${}^3P_0$ for $k_T^2<$ \code{pair\_3p0\_kt2} and the perturbative
+kernels above.  Diquark pairs always take the perturbative kernels.  Only the spin structure
+of ${}^3P_0$ is used: the $L=1$ relative motion is not imposed on the pair's momenta.  In
+150 LEP events model $1$ links 1177 quark pairs and model $2$ (scale 1~GeV$^2$) 1008, all
+resolved.  Single-cluster observables barely move, as they should, each parton being
+unpolarised on its own; the signature is the correlation between the neighbouring clusters
+a pair feeds.
+
+\subsubsection*{Is \texorpdfstring{${}^3P_0$}{3P0} a limit of the perturbative kernel?}
+
+No: the two are different vertices, and the perturbative framework contains ${}^3P_0$ only as
+the splitting of a scalar source.  Four statements make this explicit.
+
+\paragraph{Quantum numbers.}  A fermion pair with orbital $L$ and spin $S$ has
+\begin{equation}
+  \Par = (-1)^{L+1},\qquad C = (-1)^{L+S}.
+  \label{eq:qqPC}
+\end{equation}
+A vector source, $J^{PC}=1^{--}$ (the photon; the gluon is its colour-octet analogue),
+therefore makes $L$ even and $S=1$: ${}^3S_1$ or ${}^3D_1$.  ${}^3P_0$ is $0^{++}$.  Current
+conservation removes the $J=0$ part of the vector coupling outright: with $q=p_1+p_2$ and
+equal masses,
+\begin{equation}
+  q_\mu\,\bar u(p_1)\gamma^\mu v(p_2)
+  = \bar u(p_1)\,(\gamma\!\cdot\!p_1+\gamma\!\cdot\!p_2)\,v(p_2)
+  = m\,\bar u v - m\,\bar u v = 0 ,
+  \label{eq:currcons}
+\end{equation}
+so no gluon polarisation --- transverse, longitudinal or time-like, on shell or off --- feeds
+a $J=0$ pair.
+
+\paragraph{The vertices in the pair's rest frame.}  With $\bm p_q=\bm p$, $\bm p_{\bar q}=-\bm p$,
+$E=\sqrt{p^2+m^2}$, Dirac spinors
+$u=\sqrt{E+m}\,(\chi,\ \bm\sigma\!\cdot\!\bm p\,\chi/(E+m))$ and
+$v=\sqrt{E+m}\,(\bm\sigma\!\cdot\!\bm p_{\bar q}\,\eta/(E+m),\ \eta)$, and $\eta$ the antiquark's
+two-spinor in the convention in which $\chi^\dagger\eta$ is the spin singlet and
+$\chi^\dagger\sigma^i\eta$ the triplet, the three couplings are, exactly,
+\begin{align}
+  \bar u(\bm p)\,v(-\bm p)          &= -2\,\chi^\dagger\,\bm\sigma\!\cdot\!\bm p\,\eta ,
+  \label{eq:nrS}\\
+  \bar u(\bm p)\,\gamma^0 v(-\bm p) &= 0 ,
+  \label{eq:nrV0}\\
+  \bar u(\bm p)\,\gamma^i v(-\bm p) &= \chi^\dagger\Bigl[\,2E\,\sigma^i
+        - \frac{2\,p^i\,\bm\sigma\!\cdot\!\bm p}{E+m}\Bigr]\eta .
+  \label{eq:nrVi}
+\end{align}
+The scalar density \eqref{eq:nrS} couples the triplet spin to the relative momentum,
+$\bm\sigma\!\cdot\!\bm p$: $S=1$, $L=1$, $J=0$, which is ${}^3P_0$, at every $p$ and not only
+near threshold.  The vector current has no time component in this frame \eqref{eq:nrV0}, and
+its spatial part \eqref{eq:nrVi}, with
+$p^ip^j=\tfrac13p^2\delta^{ij}+(p^ip^j-\tfrac13p^2\delta^{ij})$, is ${}^3S_1$ plus ${}^3D_1$ and
+no $P$-wave.  ${}^3P_0$ is the scalar density, not a corner of the vector current.
+
+\paragraph{Correlation tensors.}  Write $T^{ij}=\langle\sigma_q^i\sigma_{\bar q}^j\rangle$ for the
+pair's spin correlation in its rest frame; $\operatorname{tr}T=\langle\bm\sigma_q\!\cdot\!\bm\sigma_{\bar q}\rangle$
+is $+1$ for a triplet and $-3$ for a singlet.  Then, with $\hat n$ the gluon's direction and
+$\hat e$ a linear-polarisation axis,
+\begin{align}
+  {}^3P_0\ (\text{at fixed }\hat k): \quad & T = \Id - 2\,\hat k\hat k^{\mathsf T},
+  \qquad \langle T\rangle_{\hat k} = \tfrac13\Id ,
+  \label{eq:T3p0}\\
+  g_\pm\to q\bar q\ \text{at threshold}: \quad & |1,\pm1\rangle_{\hat n},
+  \qquad T_{\rm unpol} = \hat n\hat n^{\mathsf T} ,
+  \label{eq:Tcirc}\\
+  g_{\rm lin}(\hat e)\to q\bar q\ \text{at threshold}: \quad & |1,0\rangle_{\hat e},
+  \qquad T = \Id - 2\,\hat e\hat e^{\mathsf T} .
+  \label{eq:Tlin}
+\end{align}
+\eqref{eq:Tcirc} is the helicity-flip channel $W_{(\lambda,\lambda)}=m^2$ of
+\eqref{eq:qqmassive}, the only one left for $k_T\ll m$: both helicities equal the gluon's, and
+the pair carries the gluon's spin.  \eqref{eq:Tlin} has the ${}^3P_0$ form with $\hat k$
+replaced by $\hat e$, and this is the only place the two meet: the spin structures coincide
+when a pair from a vector field linearly polarised along $\hat e$ happens to separate along
+$\hat e$.  The difference is what the axis is tied to.  For ${}^3P_0$ it follows the relative
+momentum event by event, so that $\langle T\rangle$ averages to an isotropic $\tfrac13\Id$; for
+the vector it is the field's polarisation, fixed whatever the pair does.  A radiated gluon
+is polarised transversely to $\hat n$ while a near-collinear pair separates mostly along it,
+so in the kinematics of a gluon split the two are generically orthogonal.  (A
+chromoelectric field along a string, with the pair tunnelling apart along it, is the case
+in which they agree.)  For $k_T\gg m$ the helicity-conserving channels dominate, with opposite
+helicities and the gluon's $J_z=\pm1$ carried by $L_z=\pm1$ of the pair.  Neither limit is
+${}^3P_0$.
+
+\paragraph{The scalar splitting.}  A $0^+$ source splitting into a fermion pair must give
+$L=1$, $S=1$, $J=0$, by \eqref{eq:qqPC}, so its perturbative kernel is the ${}^3P_0$ kernel.
+Chen, Han and Tweedie list it as the Yukawa splitting $H\to f\bar f$ (their Table~3,
+$P=\tfrac12$, flat in $z$, same helicities).  With the mass rescaling of \S\ref{sec:vecpair},
+and since $\sum|\bar u v|^2=2(s-4m^2)$ and
+$s-4m^2=\bigl(k_T^2+(z-\bar z)^2m^2\bigr)/(z\bar z)$ for $\tilde k_T^2=k_T^2+m^2$,
+\begin{equation}
+  \frac{d\Prob_{S\to q\bar q}}{dz\,dk_T^2} \;\propto\;
+  \frac{k_T^2+(z-\bar z)^2\,m^2}{\tilde k_T^4},
+  \qquad
+  |\psi\rangle_{\rm collinear} = \tfrac{1}{\sqrt2}\bigl(|{+}{+}\rangle+|{-}{-}\rangle\bigr),
+  \label{eq:scalarkernel}
+\end{equation}
+which vanishes at threshold as $s-4m^2=4p^2$, a $P$-wave, where the ${}^3S_1$ flip channel of
+\eqref{eq:qqmassive} stays finite.  In the collinear frame the two helicities are equal, so
+$S_z=\pm1$ along the axis and $J_z=0$ needs $L_z=\mp1$: an amplitude $\propto k_T e^{\mp i\phi}$,
+the $L=1$ of ${}^3P_0$.  In the pair's rest frame equal helicities with back-to-back momenta
+are spins antiparallel along $\hat k$, the $|1,0\rangle_{\hat k}$ of \eqref{eq:3p0}.
+
+\paragraph{Consequences.}  The perturbative kernels describe pairs from a radiated gluon, a
+vector source that passes on its polarisation; ${}^3P_0$ describes pairs from a Lorentz
+scalar, the usual picture of a confining string breaking.  They are complementary channels.
+Every pair made in the formation splittings is treated perturbatively.
+${}^3P_0$ is used where it belongs, for the pair popped in a cluster's two-body decay
+(\S\ref{sec:decay3p0}), whose amplitudes it supplies from the cluster's internal
+structure.
+
+\subsection{Spins through recoils, and the shower gluons' polarisation}
+\label{sec:transport}
+
+A parton's spin is stored as a canonical axis $\hat n$: the rest-frame spin direction
+reached from the event frame by a pure boost.  When a recoil moves the parton from $p$ to
+$p'$, its spin must follow the Lorentz transformation of the recoil.  Every recoil in the
+module happens in the rest frame of a system $Q$ --- the dipole of an emission or a split,
+the three partons of an endpoint, the singlet in the mass shift --- and there it turns the
+parton's direction and rescales its momentum.  \code{Spin\_Transport} takes the
+transformation that rotates $\hat p_Q$ onto $\hat p'_Q$ and then boosts along it.  With
+the polarisation vector $s(p,\hat n)=\bigl(\bm p\cdot\hat n/m,\
+\hat n+(\bm p\cdot\hat n)\,\bm p/m(E+m)\bigr)$ and a subscript $Q$ for $Q$'s rest frame,
+\begin{equation}
+\begin{aligned}
+  \hat n_Q &= \bm s_Q-\frac{s_Q^0}{E_Q+m}\,\bm p_Q ,
+  &\quad s_Q &= \Lambda_Q\, s(p,\hat n),\\
+  \hat n'_Q &= R(\hat p_Q\to\hat p'_Q)\,\hat n_Q ,\\
+  \hat n' &= \bm s'-\frac{s'^0}{E'+m}\,\bm p' ,
+  &\quad s' &= \Lambda_Q^{-1}\, s(p'_Q,\hat n'_Q),
+\end{aligned}
+  \label{eq:transport}
+\end{equation}
+with $\Lambda_Q$ the boost into $Q$'s frame; a collinear boost there leaves a canonical
+axis unchanged.  The difference
+between $\hat n$ and $\hat n'$ is the recoil's Wigner rotation.  It is small for a light
+parton and a gentle recoil.  Keeping $\hat n$ fixed instead --- \code{spin\_recoil\_rotation}
+off --- makes a helicity state slowly stop being one.  A massless parton's spin is its
+helicity and follows the momentum.  The same two maps, into and out of a frame, are the
+Wigner rotation \eqref{eq:wigner} into the cluster frame and its inverse.
+
+Shower partons arrive without polarisations; the shower's branchings are not seen.  A
+quark is given a random helicity, an unravelling of its unpolarised state.  A gluon is
+given the state an emission by its likelier emitter would leave
+(\code{gluon\_pol\_guess}, on by default).  Its colour neighbours in the singlet are its
+candidate emitters, and the one with the smaller $p_g\!\cdot\!p_n$ --- the more collinear,
+later branching --- is taken, with
+\begin{equation}
+  z=\frac{p_n\!\cdot\!P}{(p_n+p_g)\!\cdot\!P},
+  \qquad P=\sum_{\rm singlet}p ,
+\end{equation}
+the pair's relative $k_T$ and the plane of the two momenta.  With the emitter's present
+helicity $f$ taken as its final one and its initial helicity summed over incoherently,
+\begin{equation}
+  a_\pm=\sum_{\rm in}W(\mathrm{in},f,\pm2),\qquad
+  \zeta_2=\frac{a_+-a_-}{a_++a_-},\qquad
+  \ell=\frac{\sum_{\rm in}2\sqrt{W(\mathrm{in},f,+2)\,W(\mathrm{in},f,-2)}}{a_++a_-},
+  \label{eq:guess}
+\end{equation}
+with the channels $W$ of the emission kernels and the linear axis in the plane.  From a
+massless quark of helicity $h$ this is $\zeta_2=h(1-z^2)/(1+z^2)$ and $\ell=2z/(1+z^2)$, the
+state an observed emission would leave; an unpolarised neighbour gives the averaged
+$\ell$ and no circular part.  Gluon rings close on themselves.
+
+\subsection{Entangled pairs}
+\label{sec:entangled}
+
+A quark pair from a gluon is not in a product of two helicity states: its spins are
+entangled.  \code{Pair\_State} holds the pair's state as
+\begin{equation}
+  |\psi\rangle=\sum_{s,t}a_{st}\,|s\rangle_q|t\rangle_{\bar q},
+  \label{eq:pairstate}
+\end{equation}
+$|s\rangle$ canonical spin states quantised along $\hat e_z$ of a frame
+$(\hat e_x,\hat e_y,\hat e_z)$ in event coordinates, $\hat e_x$ fixing the phases.  ${}^3P_0$ is
+$a_{\uparrow\downarrow}=a_{\downarrow\uparrow}=1/\sqrt2$ with $\hat e_z=\hat k$
+(\S\ref{sec:3p0}).  For $g\to q\bar q$ the amplitudes are the tree-level ones at the momenta
+the splitting produced,
+\begin{equation}
+  a_{st}\propto\bar u(p_q,s)\,\gamma\!\cdot\!\varepsilon\,v(p_{\bar q},t)
+  =-\bigl[u_\uparrow^\dagger(\bm\sigma\!\cdot\!\bm\varepsilon)\,v_\downarrow
+          +u_\downarrow^\dagger(\bm\sigma\!\cdot\!\bm\varepsilon)\,v_\uparrow\bigr],
+  \label{eq:pairamp}
+\end{equation}
+with massive Dirac spinors $u=\sqrt{E+m}\,(\chi_s,\bm\sigma\!\cdot\!\bm p\,\chi_s/(E+m))$ and
+$v=\sqrt{E+m}\,(\bm\sigma\!\cdot\!\bm p\,\eta_t/(E+m),\eta_t)$, $\eta_t=-i\sigma_2\chi_t^*$, and
+$\chi_s=U(R)e_s$ the SU(2) image of the frame rotation.  $\hat e_z$ is the pair's direction and
+$\hat e_x$ the gluon's linear-polarisation axis.  The gluon's density matrix in the
+$(\hat e_x,\hat e_z\times\hat e_x)$ basis,
+\begin{equation}
+  \rho_g=\tfrac12\begin{pmatrix}1+\ell & -i\zeta_2\\ i\zeta_2 & 1-\ell\end{pmatrix},
+\end{equation}
+is unravelled into its eigenstates, one drawn with its eigenvalue as the probability, and
+$\bm\varepsilon$ is that state.  Summed over the draw, the pair's populations and coherences
+are those of the full density matrix; the rate has already been accepted with the kernel.
+\eqref{eq:pairamp} reproduces the kernel's channels: for a helicity-$+$ gluon at
+$z=0.3$ the populations $(+-,-+,++)$ go to $(0.15254,0.83051,0.01695)$, the
+$W_{(\lambda,-\lambda)}:W_{(-\lambda,\lambda)}:W_{(\lambda,\lambda)}=k_T^2z^2:k_T^2\bar z^2:m^2$
+of \eqref{eq:qqmassive}, as the pair becomes collinear, and for a linearly polarised gluon the
+spin-summed rate has the relative azimuthal factor of the kernel to $3\cdot10^{-5}$.
+
+The two partons are created unpolarised and linked.  When the first one's cluster is given
+its spin, it is projected on $\pm$ the cluster's $\hat e_3$, carried to the event frame
+($\hat n$), with the Born probability of its share of the state,
+\begin{equation}
+  P(\pm)=\bigl\|(\langle\hat n,\pm|\otimes1)|\psi\rangle\bigr\|^2
+        =\tfrac12\bigl(1\pm\bm b_q\!\cdot\!\hat n\bigr),
+  \qquad
+  |\phi_{\bar q}\rangle\propto(\langle\hat n,\pm|\otimes1)|\psi\rangle,
+  \label{eq:born}
+\end{equation}
+$\bm b_q$ its reduced Bloch vector, and its partner left in the pure conditional state
+$|\phi_{\bar q}\rangle$, a spin along that state's Bloch vector.  A link that ends otherwise ---
+a helicity set by another stage, or a parton deleted --- gives the partner its own reduced
+state, unravelled: spin along $\bm b$ with probability $(1+|\bm b|)/2$, against it otherwise.  A
+linked parton that recoils before it is resolved carries its share of the state with it: its
+slot is rotated by $W=U(F)^\dagger U(F')$, $F'$ the frame carried by the recoil's Wigner
+rotation (\S\ref{sec:transport}).  \code{pair\_entanglement} (on) switches the linking;
+off draws definite helicities from the kernel.  Vector-diquark pairs keep the definite
+helicities of their kernel (\S\ref{sec:vecpair}).  In 2000 LEP events the linking changes the multiplicity
+by about one hadron per event (32.0 against 33.0) and $V/P$ from $0.471$ to $0.490$, and
+leaves $\rho_{00}$ as it was: the resolved partners' conditional states shift the clusters'
+$(S,J)$, and through the ${}^3P_0$ spin factors their decay channels.
+
+\section{Decay into two hadrons}
+\label{sec:decay}
+
+\subsection{The distinction that must not be blurred}
+
+The cluster carries internal labels $(\ell,S)$ describing its \emph{partons}.  The decay
+$C\to h_1h_2$ has its own orbital angular momentum $L'$ and total hadron spin $S'$.  These
+are different objects: $\ell\neq L'$ and $S\neq S'$ in general, and there is no
+kinematic relation between them.  The parton labels enter the decay \emph{only} through
+the conserved quantum numbers
+\begin{equation}
+  J, \qquad \Par_C=(-1)^{\ell+1}\ \ (q\bar q), \qquad C_C=(-1)^{\ell+S},
+\end{equation}
+and nothing else.  That is the entire physical content of having computed $\ell$ and $S$
+separately rather than only $J$: they fix the parity and $C$-parity, which in turn fix
+which decay channels are open and with which $L'$.
+
+\subsection{Kinematics and channel selection}
+
+With $q^{*}=\lambda^{1/2}(M^2,m_1^2,m_2^2)/2M$ the decay momentum, the channel is open if
+$M>m_1+m_2$.  Parity conservation fixes the parity of $L'$ \emph{uniquely},
+\begin{equation}
+  (-1)^{L'} \;=\; \Par_C\,\Par_1\,\Par_2 ,
+  \label{eq:Lparity}
+\end{equation}
+$S'$ runs over $s_1\otimes s_2$, and the triangle rule $|L'-S'|\le J\le L'+S'$ closes the
+set.  For a self-conjugate final state $C_C=C_1C_2$ is a further constraint, with an
+antibaryon's intrinsic parity opposite to its baryon's; for identical particles Bose or
+Fermi symmetry removes half the $(L',S')$ pairs, and for two members of one isospin
+multiplet the generalised Bose symmetry $(-1)^{L'+s_1+s_2-S'+I_1+I_2-I}=+1$ does so per
+isospin $I$.  For a light $q\bar q$ cluster and non-strange mesons $G=(-1)^{\ell+S+I}$ must
+equal $G_1G_2$.  The implementation keeps, per $(L',S')$, the fraction of the channel's
+isospin content these rules allow (\code{Isospin}; the algorithm note's selection rules).  Worked examples with
+$(\ell,S)=(1,1)$, i.e.\ $\Par_C=C_C=+1$:
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+ & $J^{PC}=0^{++}$ & $1^{++}$ & $2^{++}$ \\
+\midrule
+$\pi\pi$   & allowed, $L'{=}0$ & \textbf{forbidden} & allowed, $L'{=}2$ \\
+$\rho\pi$  & forbidden & allowed, $L'{=}0,2$ & allowed, $L'{=}2$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+which reproduces the familiar pattern $f_0\to\pi\pi$, $a_1\not\to\pi\pi$ but
+$a_1\to\rho\pi$, $f_2\to\pi\pi$ --- a useful check that the bookkeeping is right.
+
+\subsection{The decay density matrix}
+
+Because the orbital state \eqref{eq:packet} is \emph{pure}, the $m$-amplitudes are coherent
+and their relative phases matter.  Extracting them from the same expansion that gave
+\eqref{eq:Pml},
+\begin{equation}
+  a_{\ell m} \;\propto\; N_{\ell m}\,P_\ell^m(0)\, e^{m\eta/2}\, e^{-im\phi_0},
+  \qquad
+  \phi_0 = \begin{cases} 0 & b/2\sigma^2 > p\\[2pt] \pi/2 & b/2\sigma^2 < p\end{cases}
+  \label{eq:alm}
+\end{equation}
+with $|a_{\ell m}|^2=\Prob(m|\ell)$.  Since $e^{-im\phi_0}$ is just a rotation about
+$\hat{e}_3$, one may absorb it by rotating $\hat{e}_1$ by $\phi_0$ in the orbit plane,
+after which \emph{all $a_{\ell m}$ are real}.  With unpolarised spin the spin state is a
+mixture and the density matrix of the decaying cluster is
+\begin{equation}
+  \boxed{\;
+  \rho^{J}_{M M'} =
+  \frac{1}{2S+1}\sum_{m_S} a_{\ell,M-m_S}\,a^{*}_{\ell,M'-m_S}\,
+  \langle \ell,M{-}m_S;S,m_S|J,M\rangle\,
+  \langle \ell,M'{-}m_S;S,m_S|J,M'\rangle \;}
+  \label{eq:rhoJ}
+\end{equation}
+with $\mathrm{Tr}\,\rho^J = \Prob(J|\ell,S)$, verified in Appendix~\ref{app:val}.  The
+off-diagonal elements are non-zero: this is what generates azimuthal structure.
+
+\subsection{Helicity amplitudes}
+
+Work in the helicity basis, with $(\theta,\phi)$ the direction of $h_1$ in the triad
+\eqref{eq:triad} and $\lambda=\lambda_1-\lambda_2$.  Rather than imposing parity on the
+$H_{\lambda_1\lambda_2}$ directly --- easy to get wrong --- build them from the $L'S'$
+couplings $G_{L'S'}$, for which parity is automatic via \eqref{eq:Lparity}:
+\begin{equation}
+  \boxed{\;
+  H_{\lambda_1\lambda_2} =
+  \sum_{L'S'} \sqrt{\frac{2L'+1}{2J+1}}\;
+  \langle L'\,0;\,S'\,\lambda\,|\,J\,\lambda\rangle\;
+  \langle s_1\lambda_1;\,s_2\,{-}\lambda_2\,|\,S'\lambda\rangle\;
+  G_{L'S'} \;}
+  \label{eq:JW}
+\end{equation}
+This is the Jacob--Wick relation; it is orthogonal, so
+$\sum_{\lambda_1\lambda_2}|H|^2=\sum_{L'S'}|G|^2$.
+
+\emph{Implementation.} \code{Cluster\_To\_Hadrons} does \eqref{eq:JW}: the helicity pair from
+$|H_{\lambda_1\lambda_2}|^2$ and $(\theta,\phi)$ from $|f_\lambda|^2$,
+$f_\lambda(\theta,\phi)=\sum_Ma_Me^{iM\phi}d^J_{M\lambda}(\theta)$ with the state
+\eqref{eq:aM}.  The
+orthogonality above is what makes the barrier's place --- in the amplitude rather than the
+channel weight --- leave every decay rate unchanged, verified to $2.8\times10^{-15}$ over
+$113$ cases with random $G_{L'S'}$ and half-integer daughter spins; and since
+$\langle L'0;S'\lambda|J\lambda\rangle$ vanishes for $|\lambda|>J$, those combinations carry
+zero weight by construction.
+
+\subsection{Angular distribution and rate}
+
+\begin{equation}
+  \boxed{\;
+  \frac{d\Gamma}{d\Omega} = \frac{(2J+1)\,q^{*}}{32\pi^2M^2}\,W(\theta,\phi),
+  \quad
+  W = \sum_{\lambda_1\lambda_2}\bigl|H_{\lambda_1\lambda_2}\bigr|^2
+      \sum_{M,M'} \rho^J_{MM'}\, e^{i(M-M')\phi}\,
+      d^{J}_{M\lambda}(\theta)\, d^{J}_{M'\lambda}(\theta) \;}
+  \label{eq:W}
+\end{equation}
+normalised by $\int W\,d\Omega = \frac{4\pi}{2J+1}\sum_{\lambda_1\lambda_2}|H|^2\,
+\mathrm{Tr}\rho^J$, so that
+$\Gamma = \frac{q^{*}}{8\pi M^2}\sum|H|^2\,\mathrm{Tr}\rho^J$.  The factor $2J+1$ is the
+normalisation of the $D$-functions, $\int|D^J_{M\lambda}|^2d\Omega=4\pi/(2J+1)$: a state of
+definite $J$ decays with a width that depends on neither $M$ nor $J$ through the angular
+part, and there is no average over $2J+1$ states for a cluster that is in one of them.
+
+\subsection{Dynamical input --- model, not derived}
+
+Nothing in this note determines $G_{L'S'}$.  The construction supplies the \emph{kinematics
+and group theory}; the dynamics must come from the hadronisation model.  A minimal and
+conventional placeholder is a centrifugal barrier,
+\begin{equation}
+  G_{L'S'} = g_{S'}\,(q^{*}R)^{L'}\,B_{L'}(q^{*}R),
+  \label{eq:barrier}
+\end{equation}
+with $B_{L'}$ the Blatt--Weisskopf factor.  \emph{Implementation note:} $R$ is the radius
+of the decaying cluster, taken as its own $\bperp$ (floored), not a constant --- a barrier
+radius should be the size of the object that is decaying, and a cluster is an excited hadron
+whose size is already measured and grows with its mass.  Note also that the von
+Hippel--Quigg $B_L$ used here already carry the threshold behaviour, $B_L\sim(qR)^{2L}$ as
+$q\to0$, tending to $L$-dependent constants ($2,13,277,12746$) rather than to $1$ at large
+$qR$.  Multiplying them by a further $(qR)^{2L}$ applies the centrifugal barrier twice and gives
+$q^{4L}$ at threshold; small $q^*$ is a heavy hadron pair, so that double count would suppress
+precisely the heavier channels.
+cluster size --- another prescription to be varied).
+
+\subsection{\texorpdfstring{${}^3P_0$}{3P0} amplitudes from the cluster's structure}
+\label{sec:decay3p0}
+
+A cluster decaying into two hadrons pops a pair, and the ${}^3P_0$ model is the standard
+description of that pair.  It supplies the spin-angular part of $G_{L'S'}$ from the
+cluster's internal state, which the barrier \eqref{eq:barrier} alone ignores: only $J$,
+$M$, $P$ and $C$ enter there.  Let the cluster be $|(l\,S)J\,M\rangle$ with constituents
+of spin $s_1$ and $s_2$, constituent~1 going into hadron~$B$ (spin $j_B$) and constituent~2
+into $C$ (spin $j_C$), and let the pair be created in $|(1\,1)0\rangle$, $L=1$ and $S=1$
+coupled to $J=0$.  For hadrons in $S$ waves all of $l\otimes1$ goes into the relative
+orbital $L'$, and the four spins recouple from $((s_1s_2)S,(\bar s_3s_3)1)$ to
+$((s_1\bar s_3)j_B,(s_2s_3)j_C)$.  Then
+\begin{equation}
+  G_{L'S'} = f_{L'}(q^*)\;\mathcal O_{L'S'}\;\mathcal Q_{S'},
+  \label{eq:g3p0}
+\end{equation}
+\begin{align}
+  \mathcal O_{L'S'} &= \sqrt{(2J+1)(2L'+1)(2S'+1)}\;
+     \begin{Bmatrix} l & S & J\\ 1 & 1 & 0\\ L' & S' & J\end{Bmatrix},
+  \label{eq:o3p0}\\
+  \mathcal Q_{S'} &= \sqrt{(2S+1)\cdot3\cdot(2j_B+1)(2j_C+1)}\;
+     \begin{Bmatrix} s_1 & s_2 & S\\ \tfrac12 & \tfrac12 & 1\\ j_B & j_C & S'\end{Bmatrix},
+  \label{eq:q3p0}
+\end{align}
+with $f_{L'}$ the radial overlap below.
+$\mathcal O$ recouples the cluster's $(l,S)J$ and the pair's $(1,1)0$ into $(L',S')J$;
+$\mathcal Q$ recouples the quark spins into the hadrons.  A channel-wide phase from the order
+of the partons inside each hadron drops out; the relative signs between the $(L',S')$ of one
+channel do not, and are what the barrier alone left undetermined (\S\ref{sec:whereG}).  The
+triangle $(l,1,L')$ gives $L'=l\pm1$, the values parity allows.
+
+Two identities check \eqref{eq:o3p0}--\eqref{eq:q3p0} exactly.  Both recouplings are
+unitary, so $\sum_{j_B,j_C,L',S'}(\mathcal O\mathcal Q)^2=1$ for every $(l,S,J)$.  For a
+${}^3S_1$ cluster the shares of the final spin states are
+\begin{equation}
+  PP : (PV+VP) : VV \;=\; 1 : 4 : 7 ,
+  \label{eq:147}
+\end{equation}
+the spin counting of ${}^3P_0$ pair creation familiar from $\psi\to D\bar D,D\bar D^*,D^*\bar D^*$;
+a ${}^1S_0$ cluster has no $PP$ at all.
+
+\paragraph{The radial overlap.}  For harmonic-oscillator states --- the cluster
+$\psi_A(\bm k)=\mathcal Y_l^m(\bm k)\,e^{-k^2/2\beta_A^2}$, the hadrons
+$\psi_{B,C}(\bm k)=\pi^{-3/4}\beta_{B,C}^{-3/2}e^{-k^2/2\beta_{B,C}^2}$, with
+$\mathcal Y_l^m(\bm k)=k^lY_l^m(\hat k)$ --- momentum conservation leaves one integration.  With
+the cluster's constituents at $\pm\bm k$, the popped pair at $\pm(\bm k-\bm q)$ and $B$, $C$
+at $\pm\bm q$, both hadrons' relative momenta are $\bm k-\bm q/2$ and the pair's is
+$2(\bm k-\bm q)$, so
+\begin{equation}
+  I_{m\mu}(\bm q) = \int d^3k\;\psi_A(\bm k)\,\psi_B^*(\bm k-\tfrac{\bm q}{2})\,
+                    \psi_C^*(\bm k-\tfrac{\bm q}{2})\,\mathcal Y_1^\mu(\bm k-\bm q).
+  \label{eq:overlap}
+\end{equation}
+Completing the square, with $b=1/2\beta_B^2+1/2\beta_C^2$, $\alpha=1/2\beta_A^2+b$ and
+$\kappa=b/2\alpha$, $\bm k=\bm u+\kappa\bm q$ and the Gaussian is
+$e^{-\alpha u^2}\exp[-\tfrac14 bq^2(1-b/\alpha)]$ --- $e^{-q^2/12\beta^2}$ for equal widths.
+The pair's solid harmonic is linear,
+$\mathcal Y_1^\mu(\bm u+(\kappa-1)\bm q)=\mathcal Y_1^\mu(\bm u)+(\kappa-1)\mathcal Y_1^\mu(\bm q)$,
+and by the addition theorem
+$\mathcal Y_l^m(\bm u+\kappa\bm q)=\sum_\lambda c_{l\lambda}
+[\mathcal Y_\lambda(\bm u)\otimes\mathcal Y_{l-\lambda}(\kappa\bm q)]_l^m$ with
+$c_{l\lambda}=\sqrt{4\pi(2l+1)!/(2\lambda+1)!(2l-2\lambda+1)!}$.  The angular integral over
+$\hat u$ keeps exactly two terms: $\lambda=0$ with the pair's constant part, and $\lambda=1$
+with its linear part,
+\begin{equation}
+  I_{m\mu} = e^{-\frac14bq^2(1-b/\alpha)}\,N_BN_C\Bigl[(\kappa-1)\,\mathcal Y_1^\mu(\bm q)
+     \mathcal Y_l^m(\kappa\bm q)\,G_0
+   + c_{l1}\!\sum_\nu\langle1\nu\,l{-}1\,m{-}\nu|lm\rangle
+     \mathcal Y_{l-1}^{m-\nu}(\kappa\bm q)\,\frac{3}{4\pi}\frac{(-1)^\nu\delta_{\nu,-\mu}}{2\alpha}\,G_0
+   \Bigr],
+  \label{eq:overlapterms}
+\end{equation}
+$G_0=(\pi/\alpha)^{3/2}$.  The partial waves follow from
+$I_{m\mu}(\bm q)=\sum_{L'}\langle lm\,1\mu|L'\,m{+}\mu\rangle\,Y_{L'}^{m+\mu}(\hat q)\,f_{L'}(q)$:
+with $\bm q$ along $z$ only $\mu=-m$ survives, and the $m=0$ and $m=1$ equations give
+$f_{l-1}$ and $f_{l+1}$.  For equal widths and $x=q/\beta$ they are
+\begin{equation}
+  l=0:\ f_1\propto x\,e^{-x^2/12};\qquad
+  l=1:\ f_0\propto\Bigl(1-\frac{2x^2}{9}\Bigr)e^{-x^2/12},\ \ f_2\propto x^2e^{-x^2/12};\qquad
+  l=2:\ f_1\propto x\Bigl(1-\frac{2x^2}{15}\Bigr)e^{-x^2/12},
+  \label{eq:overlapshapes}
+\end{equation}
+the known ${}^3P_0$ oscillator results, node at $x^2=9/2$ included; \code{weight\_test}
+checks them.  The cluster and the hadrons share one width, \code{decay\_3p0\_beta}
+($0.4$~GeV).  Tying $\beta_A$ to the cluster's own radius instead,
+$\beta_A=\sqrt{l+3/2}\,/R$ from $\langle r^2\rangle=(l+3/2)/\beta^2$, would give comparable
+values for the default radius, $R=R_0(M^*+M_0)/M_0$ with $R_0=1$~fm, and is left as an
+option to add.  The overlap replaces the barrier wherever the spin factors apply.
+
+The decay uses \eqref{eq:g3p0} at the exact level,
+where the decay conserves the cluster's $J$, for a popped quark pair --- two mesons from a
+$q\bar q$ cluster, a meson and a baryon from a $q[qq]$ one --- between $S$-wave hadrons, and
+for a cluster whose $(l,S,J)$ satisfy the triangle.  Diquark pairs, the relaxed levels and
+$1$ keep the barrier alone.  Because the spin shares now differ between channels, the rates
+change as well as the helicity distribution: in 100 LEP events the barrier gives
+$V/P=0.56$ and $\rho_{00}=0.21$, the ${}^3P_0$ spin factors $0.48$ and $0.27$.  With the
+oscillator overlap in place of the barrier, 2000 events give $V/P=0.490$ against $0.542$
+and leave $\rho_{00}$ unchanged ($0.263$ against $0.268$).
+
+\subsection{The hadrons' spin density matrices}
+\label{sec:hadronrho}
+
+At the drawn polar angle the two hadrons are in the pure state
+\begin{equation}
+  A_{\lambda_1\lambda_2}=H_{\lambda_1\lambda_2}\,d^J_{M,\lambda_1-\lambda_2}(\theta),
+  \label{eq:pairstate2h}
+\end{equation}
+the phase $e^{iM\phi}$ being common, and tracing out the partner gives each hadron's density
+matrix in its Jacob--Wick helicity frame,
+\begin{equation}
+  \rho^{(1)}_{\lambda\lambda'}=\frac{\sum_{\lambda_2}A_{\lambda\lambda_2}A_{\lambda'\lambda_2}}{\sum|A|^2},
+  \qquad
+  \rho^{(2)}_{\mu\mu'}=(-1)^{\mu-\mu'}\frac{\sum_{\lambda_1}A_{\lambda_1\mu}A_{\lambda_1\mu'}}{\sum|A|^2}.
+  \label{eq:rho2h}
+\end{equation}
+Hadron~1's frame has $z_1=\hat p_1$ and $x_1=R(\phi,\theta,0)\hat x$ in the cluster's triad;
+hadron~2's is rotated by $\pi$ about $y$, $z_2=-z_1$ and $x_2=-x_1$, which with the
+second-particle phases $(-1)^{j_2-\lambda_2}$ gives the sign in \eqref{eq:rho2h}.  The axes are
+carried from the cluster frame to the event frame's canonical axes by the same map as
+\eqref{eq:transport}, and the matrix rotated there,
+\begin{equation}
+  \rho_{\rm event}=D(R)\,\rho\,D(R)^\dagger,\qquad
+  D_{m\lambda}(R)=e^{-im\alpha}\,d^j_{m\lambda}(\beta)\,e^{-i\lambda\gamma},
+\end{equation}
+with $(\alpha,\beta,\gamma)$ the $zyz$ Euler angles of the rotation onto the carried frame.  The
+result is in the convention every spin in SPINDLE uses: canonical, quantised along the event
+$z$ axis, $x$ fixing the phases.  \code{Spindle::FillOutgoingParticles} hands them to the
+event record as one \code{Blob\_Data<std::vector<double> >} named \code{SPINDLE\_SpinDensities}:
+for each hadron that has one, its \code{Number()}, its $2J$ and the $(2J+1)^2$ entries as
+$(\mathrm{Re},\mathrm{Im})$, row by row with $2m=2J,\dots,-2J$.  Every hadron of a two-body
+cluster decay has one (\code{hadron\_spin\_density}), and so has a cluster's single hadron
+of its $J^{PC}$, which inherits the cluster's $|J\,M\rangle$.  In 300 test decays every matrix is Hermitian, of unit trace and positive.
+
+\subsection{Where \texorpdfstring{$G_{L'S'}$}{G} enters, and where it does not}
+\label{sec:whereG}
+
+$G_{L'S'}$ enters the model in exactly two places, and it is worth being explicit because
+everything else is fixed upstream:
+\begin{enumerate}
+\item the \emph{channel weight}, through $\sum_{L'S'}|G_{L'S'}|^2$ in step~3 of
+      \S\ref{sec:algo} --- i.e.\ how often $C\to h_1h_2$ is chosen at all;
+\item the \emph{angular shape}, through the $H_{\lambda_1\lambda_2}$ of \eqref{eq:JW} and
+      hence $W(\theta,\phi)$ in \eqref{eq:W}.
+\end{enumerate}
+It enters nothing else.  In particular $\Prob(\ell)$, $\Prob(m|\ell)$, $\Prob(J)$,
+the triad \eqref{eq:triad} and the density matrix $\rho^J$ of \eqref{eq:rhoJ} are all
+determined by the shower kinematics and by symmetry, with no reference to $G$:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+quantity & fixed by & model input? \\
+\midrule
+$\bperp,\;p^{*},\;\hat{e}_{1,2,3}$ & shower kinematics & no \\
+$\Prob(\ell),\;\Prob(m|\ell),\;a_{\ell m}$ & Eqs.~\eqref{eq:closed}, \eqref{eq:Pml}, \eqref{eq:alm}; needs $\sigma$ & $\sigma$ only \\
+$\Prob(J),\;\rho^J$ & Clebsch--Gordan, Eqs.~\eqref{eq:PJ}, \eqref{eq:rhoJ} & no \\
+$\Par_C,\;C_C$, allowed $(L',S')$ & parity, Eq.~\eqref{eq:Lparity} & no \\
+$H_{\lambda_1\lambda_2}$, $W(\theta,\phi)$, channel weight & Eq.~\eqref{eq:JW} \emph{and} $G_{L'S'}$ & \textbf{yes} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Matching to the existing tune.}
+Write
+\begin{equation}
+  \bigl|G_{L'S'}\bigr|^2 \;=\; \mathcal{W}_{h_1h_2}\;\hat{g}^{\,2}_{L'S'},
+  \qquad
+  \sum_{L'S'} \hat{g}^{\,2}_{L'S'} \;=\; 1,
+  \label{eq:Gsplit}
+\end{equation}
+with $\mathcal{W}_{h_1h_2}$ the flavour/multiplet weight the hadronisation model already
+carries.  Because the Jacob--Wick transformation is orthogonal,
+$\sum_{\lambda_1\lambda_2}|H|^2 = \sum_{L'S'}|G|^2$, the partial-wave profile
+$\hat{g}_{L'S'}$ then \emph{cancels exactly} out of the channel weight
+\eqref{eq:chanweight}, leaving
+\begin{equation}
+  \Gamma^{(J)}_{h_1h_2} \;=\; \frac{q^{*}}{8\pi M^2}\;
+  \mathrm{Tr}\,\rho^J\; \mathcal{W}_{h_1h_2}\,.
+  \label{eq:shapeonly}
+\end{equation}
+This suggests two ways to run the model, and they should be run in this order.
+
+\paragraph{Mode A --- shape only.}
+Impose the normalisation in \eqref{eq:Gsplit}, e.g.
+$\hat{g}^{\,2}_{L'S'} \propto (q^{*}R)^{2L'}B^2_{L'}(q^{*}R)$ rescaled to unit sum.  Then
+$\hat{g}$ has \emph{no} effect on any yield whatsoever --- it only shapes
+$W(\theta,\phi)$.  Yields do still shift relative to the current model, through
+$\Prob(J)$ and the parity selection rules of \S\ref{sec:decay}, but that shift is a
+\emph{prediction} and not a knob.  This is the mode with no retuning risk and the one to
+test first.
+
+\paragraph{Mode B --- dynamical.}
+Drop the normalisation and let the unnormalised barrier \eqref{eq:barrier} multiply the
+channel weight, so that channels requiring large $L'$ are suppressed near threshold.  This
+changes yields as well as shapes and therefore requires a full retune; the difference
+between Modes A and B is a direct measure of how much of any improvement is physics and how
+much is refitting.
+
+Equation \eqref{eq:barrier} is the least defensible link in the chain.  Everything
+above it in the table is fixed by symmetry; if $\mathcal{W}_{h_1h_2}$ cannot be held to its
+current tuned values while switching on Mode A, that is itself evidence that the
+$J$-assignment is wrong.
+
+\subsection{Positivity, and what \texorpdfstring{$G_{L'S'}$}{G} is and is not free to be}
+\label{sec:positivity}
+
+The quark-jet framework of Matevosyan, Kotzinian and Thomas (arXiv:1610.05624)
+attacks the same problem from the opposite end --- a polarised quark emitting hadrons
+sequentially, with the spin carried by a polarisation \emph{vector} propagated through
+$\vec{s}_{q_1} = \vec{\beta}_q/\alpha_q$, and the dynamics supplied by eight input TMD
+splitting functions.  Their central technical obstacle is worth importing before the
+polarised extension of the polarised extension of \S5.4 is written, because the architecture here either
+avoids it or inherits it depending on one decision.
+
+\paragraph{Their problem.}  They parametrise the elementary splitting as a
+\emph{difference},
+\begin{equation}
+  \hat f^{q\to q_1}(z,\bm{p}_\perp;\vec s)
+  = \hat D + \frac{(\bm{p}_\perp\times\bm{s}_T)\cdot\hat{\bm{z}}}{z\mathcal{M}}\,
+    \hat H^{\perp},
+\end{equation}
+with $\hat D$ (T-even) computed at tree level and $\hat H^\perp$ (T-odd) at one loop.
+Nothing then guarantees $\hat f \ge 0$.  Applying the Bacchetta \emph{et al.}\ positivity
+relations they find that the tree-level spectator functions \emph{saturate}
+$|\hat H| = \tfrac12(\hat D + \hat G_L)$ and
+$|\hat H_T^{\perp[1]}| = \tfrac12(\hat D - \hat G_L)$, which exhausts the remaining
+inequalities and forces $\hat H^\perp = \hat D_T^\perp = 0$: the model's own Collins
+function is required to vanish.  They proceed with an ansatz, inflating $\hat D$ by
+$1.1$ and choosing a Collins coefficient of $0.4$ purely to stay inside the bounds.
+
+\paragraph{Why it does not arise here.}  Every rate in this construction is a modulus
+squared of an amplitude against a density matrix that is positive semi-definite by
+construction.  $\rho^J$ of \eqref{eq:rhoJ} is a sum of outer products
+$a\,a^{\dagger}$; $W(\theta,\phi)$ of \eqref{eq:W} is
+\begin{equation}
+  W \;=\; \sum_{\lambda_1\lambda_2}\bigl|H_{\lambda_1\lambda_2}\bigr|^2
+     \sum_{m_S}\Bigl|\sum_M c^{(m_S)}_M\, d^J_{M\lambda}(\theta)\,e^{iM\phi}\Bigr|^2
+  \;\ge\; 0
+\end{equation}
+for \emph{any} $G_{L'S'}$ whatsoever.  \textbf{Positivity therefore places no constraint on
+$G_{L'S'}$ at all in the unpolarised model.}  That is not luck: it is the consequence of
+sampling from $|\mathcal{A}|^2$ rather than from a moment expansion.
+
+\paragraph{The rule this dictates for the polarised extension of \S5.4.}  The immunity is conditional and
+ends precisely where the polarised extension begins.  It survives if the initial
+polarisation enters by \emph{modifying the amplitudes} --- i.e.\ by replacing the
+unpolarised spin mixture $\tfrac{1}{2S+1}\sum_{m_S}$ in \eqref{eq:rhoJ} with a polarised
+$\rho^{\rm spin}$ that is itself a density matrix.  It is destroyed the moment one writes
+\begin{equation}
+  W \;=\; W_{\rm unpol} \;+\; s_T\,\Delta W ,
+  \label{eq:donotdothis}
+\end{equation}
+and chooses $\Delta W$ from anywhere other than the same amplitudes.  Equation
+\eqref{eq:donotdothis} is exactly the step that costs Matevosyan \emph{et al.}\ their
+Collins function.  \emph{Parametrise the amplitude, never the modulation.}
+
+\paragraph{The constraint that does exist: Cauchy--Schwarz on the interference.}
+What the bounds become here is a statement about \emph{interference between partial waves}.
+Write $\hat{g}$ for the unit-normalised profile of \eqref{eq:Gsplit},
+$\sum_{L'S'}\hat g^2_{L'S'} = 1$.  Any angular observable is a ratio of bilinear forms,
+\begin{equation}
+  \mathcal{O}[\hat g] \;=\;
+  \frac{\hat g^{\dagger} A\,\hat g}{\hat g^{\dagger} B\,\hat g},
+  \qquad B \succ 0,
+  \label{eq:rayleigh}
+\end{equation}
+so its attainable range over all admissible $G$ is the interval between the smallest and
+largest generalised eigenvalues of $(A,B)$.  This is the working form of the Soffer-type
+bound: \textbf{the maximum of any interference observable at fixed rate.}  It is
+computable once and for all from Clebsch--Gordan coefficients, with no model input, and it
+is the honest way to state what the model predicts before $\hat g$ is chosen.
+
+\paragraph{T-odd observables vanish identically, and that is a theorem, not an omission.}
+The $G_{L'S'}$ of \eqref{eq:barrier} are \emph{real}: nothing in this construction supplies
+an absorptive part.  Every observable proportional to $\mathrm{Im}\,(G_{L'}G^{*}_{L''})$ is
+therefore identically zero, which includes every single-spin asymmetry of Collins type.
+This is the same statement as the one-loop requirement in the spectator models: a T-odd
+function needs a relative phase between amplitudes and cannot be generated at tree level.
+Consequently the polarised extension of \S5.4 cannot produce a Collins effect by adding polarisation
+alone --- it must also introduce a relative phase $\delta_{L'S'}$ between partial waves, and
+that phase, not the polarisation, is the new free parameter.  Its effect is bounded by
+\begin{equation}
+  \bigl|\mathrm{Im}\,G_{L'}G^{*}_{L''}\bigr| \;\le\;
+  |G_{L'}|\,|G_{L''}| \;\le\; \tfrac12\bigl(|G_{L'}|^2 + |G_{L''}|^2\bigr),
+\end{equation}
+saturated when the two waves are equal in magnitude and $\pi/2$ out of phase.
+
+%--------------------------------------------------------------------------
+\subsection{Using the bound constructively: which \texorpdfstring{$\rho_{00}$}{rho00} are predictions}
+\label{sec:rho00bound}
+
+The bound is not only a guard.  For the one spin observable this model already produces it
+converts $\rho_{00}$ from a number into a statement, and it does so channel by channel.
+
+Consider $C \to V P$, a vector and a pseudoscalar, so $S'=1$ and $\lambda_2=0$.  Then
+\eqref{eq:JW} reduces to
+\begin{equation}
+  H_{\lambda} \;=\; \sum_{L'} c_{L'\lambda}\,G_{L'},
+  \qquad
+  c_{L'\lambda} \;=\; \sqrt{\tfrac{2L'+1}{2J+1}}\,
+  \langle L'\,0;\,1\,\lambda\,|\,J\,\lambda\rangle .
+\end{equation}
+Integrating $W$ over the decay angles, the orthogonality of the Wigner functions kills every
+off-diagonal element in both $M$ and $\lambda$ and leaves $\mathrm{Tr}\,\rho^J$ as an overall
+factor.  Hence
+\begin{equation}
+  \boxed{\;
+  \rho_{00} \;=\;
+  \frac{\bigl|H_{0}\bigr|^{2}}{\sum_{\lambda}\bigl|H_{\lambda}\bigr|^{2}}
+  \;=\; \frac{\hat g^{\dagger} A\, \hat g}{\hat g^{\dagger} B\, \hat g},
+  \qquad
+  A_{L'L''} = c_{L'0}c_{L''0}, \quad
+  B_{L'L''} = \textstyle\sum_{\lambda} c_{L'\lambda}c_{L''\lambda} \;}
+  \label{eq:rho00G}
+\end{equation}
+\textbf{The angle-integrated $\rho_{00}$ depends on $G$ alone.}  It is independent of
+$\ell$, of $m$, of $\sigma$, and of the entire orbital construction of
+\S\ref{sec:invariant} onwards --- those enter only through
+$\mathrm{Tr}\,\rho^J$, which cancels in the ratio.  Whatever else $\rho_{00}$ measures, it
+is a direct readout of the one quantity the model does not derive.
+
+Applying \eqref{eq:rayleigh} to \eqref{eq:rho00G} splits the channels into two classes.
+
+\paragraph{Single-wave channels: $\rho_{00}$ is fixed by group theory.}
+When parity and the triangle rule admit only one $L'$, $\hat g$ is a unit scalar, it cancels
+identically, and $\rho_{00}$ is a pure Clebsch--Gordan number:
+
+\begin{center}
+\begin{tabular}{ccccl}
+\toprule
+$J^{\Par}$ & allowed $L'$ & $\rho_{00}$ & window & \\
+\midrule
+$0^{-}$ & $1$      & $1$ & --- & purely longitudinal, $|\lambda|\le J$ forces $\lambda=0$\\
+$1^{-}$ & $1$      & $0$ & --- & $\langle 1\,0;1\,0|1\,0\rangle = 0$: purely transverse\\
+$2^{+}$ & $2$      & $0$ & --- & \\
+$3^{-}$ & $3$      & $0$ & --- & \\
+\midrule
+$1^{+}$ & $0,2$    & --- & $[0,1]$ & unconstrained\\
+$2^{-}$ & $1,3$    & --- & $[0,1]$ & unconstrained\\
+$3^{+}$ & $2,4$    & --- & $[0,1]$ & unconstrained\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+These are \emph{parameter-free predictions}.  A $1^{-}$ cluster decaying to $VP$ must give
+$\rho_{00}=0$ exactly --- a fully transverse vector --- and a $0^{-}$ cluster must give
+$\rho_{00}=1$.  Neither depends on \eqref{eq:barrier}, on $R$, or on any tune.  They test
+the $J$-assignment machinery of \S5 and nothing else.
+
+\paragraph{Multi-wave channels: $\rho_{00}$ predicts nothing.}
+Where two waves are open the generalised eigenvalues of $(A,B)$ span the whole of $[0,1]$,
+so \emph{any} value of $\rho_{00}$ is reachable with a suitable $\hat g$.  And the barrier
+ansatz \eqref{eq:barrier} does in fact traverse most of that window as $q^{*}R$ varies:
+
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+$q^{*}R$ & $0.5$ & $1.0$ & $2.0$ & $5.0$\\
+\midrule
+$\rho_{00}$, $J^{\Par}=1^{+}$, $L'=0,2$ & $0.268$ & $0.029$ & $0.565$ & $0.656$\\
+$\rho_{00}$, $J^{\Par}=2^{-}$, $L'=1,3$ & $0.348$ & $0.010$ & $0.544$ & $0.596$\\
+$\rho_{00}$, $J^{\Par}=3^{+}$, $L'=2,4$ & $0.373$ & $0.005$ & $0.525$ & $0.570$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+The near-zero at $q^{*}R\simeq1$ is a cancellation between the two waves and is a property
+of the ansatz, not of the physics; it is a warning that $\rho_{00}$ in these channels is a
+sensitive function of a quantity that was chosen for convenience.
+
+\paragraph{What this says about the inclusive number.}
+The measured $\rho_{00}=0.188$ is an average over all vector mesons from all two-hadron
+decays, i.e.\ over a mixture of channels whose individual $\rho_{00}$ are in one case rigid
+and in the other completely free.  \textbf{Reported inclusively it cannot be interpreted.}
+The census should be split by $(J,\Par)$ and by the final-state spins, so that the
+single-wave channels --- which are a genuine test --- are not averaged against the
+multi-wave ones, which are a readout of \eqref{eq:barrier}.  If the single-wave channels do
+not come out at $0$ and $1$ to within statistics, the fault is upstream of $G$ entirely.
+
+\subsection{Algorithm}
+\label{sec:algo}
+
+\begin{enumerate}
+\item From the sampled $(\ell,S,J)$ form $\Par_C$, $C_C$ and $\rho^J$ from \eqref{eq:rhoJ}.
+\item Enumerate final states $h_1h_2$ with $M>m_1+m_2$; for each, get the allowed
+      $(L',S')$ from \eqref{eq:Lparity} and the triangle rule.  Drop channels with an
+      empty set.
+\item Weight each surviving channel by
+      \begin{equation}
+        \Gamma^{(J)}_{h_1h_2} \;=\;
+        \frac{q^{*}}{8\pi M^2}\;
+        \Bigl(\,\sum_{L'S'} \bigl|G_{L'S'}\bigr|^2 \Bigr)\;
+        \mathrm{Tr}\,\rho^J ,
+        \label{eq:chanweight}
+      \end{equation}
+      and select one.  For a ${}^3P_0$ channel the recoupling $\mathcal Q$ of \eqref{eq:q3p0} counts the
+      hadrons' spin states, so $\mathcal W_{h_1h_2}$ enters it without their spin weights
+      $(2j_1+1)(2j_2+1)$.  See \S\ref{sec:whereG} for how $G_{L'S'}$ is fixed and how
+      \eqref{eq:chanweight} matches onto the model's existing flavour weights.
+\item Sample $(\lambda_1,\lambda_2)$ and $(\theta,\phi)$ from \eqref{eq:W} in the triad.
+      \emph{This factorises exactly, and no rejection is needed on the pair}: since
+      $\int_{-1}^{1}\mathrm{d}\cos\theta\,|d^J_{M\lambda}|^2=2/(2J+1)$ independently
+      of both $M$ and $\lambda$, the $(\lambda_1,\lambda_2)$ marginal is
+      $|H_{\lambda_1\lambda_2}|^2$ itself; for the superposition \eqref{eq:aM} the terms
+      of different $M$ do not interfere once $\phi$ is integrated, so the same holds.  Draw
+      the pair from it, then $(\theta,\phi)$ by hit-or-miss on the sphere from
+      $|f_\lambda|^2$, bounded by $(\sum_M|a_M|)^2$; $\phi$ is flat for definite $M$.
+\item Build $q^{*}$ along $(\theta,\phi)$, boost the two hadrons back to the lab.
+\end{enumerate}
+
+\subsection{Consequences and tests}
+
+\paragraph{Unpolarised limit is isotropic (exact).}
+If $\rho^J_{MM'}=\delta_{MM'}/(2J+1)$ then $W$ is constant.  \emph{All} the angular
+structure therefore comes from the alignment of \S\ref{sec:frame}; if the orbital
+$m$-distribution were sampled uniformly, this entire section would collapse to the
+isotropic decay the model already has.  This is the sharpest statement of why the
+$m$-resolution matters.
+
+\paragraph{Decays happen in the orbit plane.}
+For a stretched state $M=J$ and $\lambda=0$ (e.g.\ two spinless hadrons),
+\eqref{eq:W} reduces exactly to
+\begin{equation}
+  W(\theta) \;\propto\; \sin^{2J}\theta,
+\end{equation}
+with $\theta$ measured from $\hat{e}_3=\hat{L}$: the hadrons emerge in the plane spanned by
+$\hat{b}_\perp$ and $\hat{p}^{*}$, increasingly sharply as $J$ grows.  Since
+$\Prob(m{=}\ell|\ell)\simeq0.99$ at the reference point, this is close to the actual situation.
+$\hat{e}_3$ is not directly reconstructible, but $\hat{e}_2=\hat{p}^{*}$ approximately is
+(the parton/jet axis), and a planar distribution containing $\hat{e}_2$ projects onto an
+enhancement of decays \emph{along} the parton axis.  The size of that enhancement depends
+on $\lambda\neq0$ contributions and hence on \eqref{eq:barrier}; it must be computed, not
+assumed.
+
+\paragraph{Sanity checks that must hold.}
+$J=0$ decays isotropically for any $\rho$ and any $G$; the $\pi\pi/\rho\pi$ selection
+pattern above must be reproduced; and switching off the alignment ($\eta\to0$) must
+recover the current model's isotropic behaviour channel by channel.  All are implemented as
+assertions.
+
+\paragraph{The prediction, and how much of the event it covers.}
+$\rho_{00}$ in the helicity frame over all vector mesons from two-hadron decays
+comes out at about $0.32$ in LEP events at the defaults, against the $1/3$ a flat draw
+gives by construction, so the alignment is a prediction rather than a discarded quantity.
+It reaches essentially every cluster: in 1000 LEP events 26 of the 21\,079 decaying
+clusters are forced to a single hadron, and the rest decay into two through \eqref{eq:JW}.
+
+\paragraph{The relaxed levels are not isotropic.}
+The implementation grades its selection rules.  Handing $J=M=0$ to everything past
+the exact $J^{PC}$ match would make a large share of the decays isotropic, decided by
+whether a channel search succeeded rather than by any property of the cluster, and that
+is not what \eqref{eq:W} says: a cluster that fails a $J^{PC}$ match still has an oriented
+$\rho^J$. Relaxing $J$ means the decay need not \emph{conserve} the cluster's
+$J$, not that it has none, so each channel is routed through the reachable $J$
+nearest the cluster's with $M$ truncated to it.
+
+\paragraph{The assumption underneath all of it.}
+Equation \eqref{eq:W} treats the cluster as a resonance of \emph{definite} $J$.  Clusters
+are broad continuum objects with a mass spectrum, not narrow resonances, and $J$ is sharp
+only to the extent that the decomposition of \S\ref{sec:frame} is.  For clusters whose
+width is comparable to the spacing of the states they decay into --- which is most of them
+--- interference between different $J$ is not obviously negligible, and \eqref{eq:W} is
+then an approximation of uncontrolled accuracy.  This is a genuine weakness and the most
+likely point of attack.
+
+\section{Where this is not trustworthy}
+\label{sec:limits}
+
+These are stated first because they are the points on which the construction will be
+attacked, and three of them are fatal to the strong version of the claim.
+
+\paragraph{Quantum smearing is the same size as the signal.}
+Equation \eqref{eq:bound} is not a soft caveat but a theorem: $\Delta\ell\gtrsim1$.  In a
+shower $\dx$ is only defined to $\Ord(1/Q)$ while $p^{*}\sim\Ord(Q)$, so the two
+uncertainties are maximally in tension.  Any claim at the level of individual clusters is
+unsupportable.
+
+\paragraph{The colour field carries angular momentum too.}
+$J^{\mu\nu}$ built from partons alone is not conserved --- the Ji / Jaffe--Manohar
+decomposition problem in miniature; the field's share is not included.
+
+\paragraph{The positions are not observables.}
+They are outputs of whatever formation-time prescription generated them, and are neither
+gauge invariant nor unique.  The construction inherits exactly the credibility of the
+space-time picture feeding it --- which is why it belongs in a shower that takes space-time
+structure seriously, and not bolted onto a standard one.
+
+\paragraph{Global angular momentum conservation is not automatic.}
+Hadronisation currently conserves four-momentum and nothing else.  Once $\ell$ is assigned
+cluster by cluster, $\sum_{\rm clusters} J^{\mu\nu}$ must reproduce the $J^{\mu\nu}$ of the
+hard process, and it will not do so of its own accord.  This is a genuine bookkeeping
+problem --- and equally a genuine falsifiable test.
+
+\section{Spin density matrices through the splittings}
+\label{sec:rhoprop}
+
+What follows is the design for taking a spin density matrix from the shower and carrying
+it through formation to the cluster. It is written before the shower delivers
+one, deliberately: the place where a polarised input would enter is also the place where
+several of the model's approximations become visible, and it is cheaper to see them now.
+
+Nothing here is implemented. \S\ref{sec:rhoinit} is the part that can be implemented
+immediately, because it needs no input from the shower at all.
+
+%--------------------------------------------------------------------------
+\subsection{The object every parton carries}
+\label{sec:rhoobject}
+
+Each \code{Proto\_Particle} carries a spin density matrix in the helicity basis,
+\begin{equation}
+  \rho_{\lambda\lambda'}, \qquad
+  \rho = \rho^{\dagger}, \qquad
+  \rho \succeq 0, \qquad
+  \mathrm{tr}\,\rho = 1 ,
+\end{equation}
+of dimension $2s+1$ --- $2\times2$ for a quark, an antiquark or a gluon (only
+$\lambda=\pm1$ propagates), $1\times1$ for a scalar diquark, $3\times3$ for a vector one.
+For the two-state cases it is equivalent to a Stokes vector, \eqref{eq:stokes}, and the
+gluon already carries part of it: its circular degree and its linear polarisation
+(\code{Spin\_State::Circular()}, \code{Spin\_State::LinearPol()}). What changes is that
+quarks stop carrying an integer helicity and carry the same object.
+
+\textbf{That replacement is the whole structural change.} A definite helicity is the
+special case $\rho = |\lambda\rangle\langle\lambda|$; the unpolarised mixture is
+$\rho = \Id/(2s+1)$; and everything in between --- including transverse polarisation,
+which lives entirely in the off-diagonal elements --- is unrepresentable in an integer and
+representable here.
+
+\paragraph{Frames, which are the easiest thing to get wrong.}
+Helicity is defined against the parton's own momentum direction, so $\rho$ is basis
+dependent and SPINDLE changes basis twice: once when a daughter's momentum is not parallel
+to its parent's, and once when the cluster quantises everything on $\hat{e}_3=\hat{L}$
+\eqref{eq:triad}. Both are rotations,
+\begin{equation}
+  \rho \;\longrightarrow\; D^{s}(R)\,\rho\,D^{s}(R)^{\dagger},
+  \label{eq:rhorot}
+\end{equation}
+with $D^{s}$ the Wigner matrix of the rotation $R$ taking the old quantisation axis to the
+new one. \textbf{The diagonal elements are invariant under a rotation about the axis and
+the off-diagonal ones are not}: an unpolarised or purely longitudinal $\rho$ can be
+transported carelessly and still be right, which is precisely why a bug here would not show
+until the first polarised run. \eqref{eq:rhorot} must be applied at every frame change, and
+the boost to the cluster rest frame carries a Wigner rotation of its own.
+
+%--------------------------------------------------------------------------
+\subsection{Initialisation when the shower delivers nothing}
+\label{sec:rhoinit}
+
+Two modes, and they are not equivalent.
+
+\paragraph{Maximally mixed (the default, and the correct one).}
+\begin{equation}
+  \rho \;=\; \frac{\Id}{2s+1} .
+\end{equation}
+Every observable is linear in $\rho$, so propagating the mixture reproduces the
+unpolarised answer exactly, with no sampling noise and --- unlike the alternative below ---
+with the correlations between clusters descending from one ancestor kept intact, because
+nothing was collapsed.
+
+\paragraph{Randomised diagonal (the fallback \S\ref{sec:polbook} calls Option 2).}
+Draw a definite helicity uniformly and set $\rho = |\lambda\rangle\langle\lambda|$. This is
+a valid ensemble decomposition of $\Id/(2s+1)$, so it is \emph{unbiased for any
+single-cluster observable}. Its two costs must be stated wherever it is offered:
+\begin{enumerate}
+\item it adds sampling variance to a quantity that could have been computed exactly;
+\item it is \emph{wrong for joint observables}. Two clusters from one ancestor gluon are
+      correlated, and two independent draws cannot reproduce that. \S\ref{sec:polbook}
+      says this; \S\ref{sec:open} now attaches a size to it, $\langle\cos\phi_b\rangle
+      = -0.575$ for the orbital plane against the emission plane.
+\end{enumerate}
+It is worth having as a switch --- it is what the code does today, in effect, and running
+both is the only way to measure what the collapse costs --- but it should not be the
+default once the matrix machinery exists.
+
+\paragraph{Diagonal is not the same as unpolarised.} A shower that delivers a diagonal
+$\rho$ with $\rho_{++}\ne\rho_{--}$ is delivering longitudinal polarisation, which is
+perfectly meaningful and must not be averaged away. Only $\rho_{+-}=0$ is being asserted,
+i.e.\ no transverse polarisation. The code must therefore accept a diagonal-but-unequal
+input and not shortcut it to the mixture.
+
+%--------------------------------------------------------------------------
+\subsection{Transport through a splitting}
+\label{sec:rhotransport}
+
+For a splitting $a\to b\,c$ with helicity amplitudes $M^{\lambda_a}_{\lambda_b\lambda_c}$,
+the daughters' matrices follow from the parent's by the forward half of the
+Collins--Knowles construction:
+\begin{equation}
+  \boxed{\;
+  \rho^{(b)}_{\lambda_b\lambda_b'} \;=\; \frac{1}{\mathcal{N}}
+  \sum_{\lambda_a\lambda_a'}\sum_{\lambda_c}
+  \rho^{(a)}_{\lambda_a\lambda_a'}\,
+  M^{\lambda_a}_{\lambda_b\lambda_c}\,
+  M^{*\,\lambda_a'}_{\lambda_b'\lambda_c} \;}
+  \label{eq:rhoforward}
+\end{equation}
+and $b\leftrightarrow c$ for the other daughter, with $\mathcal{N}$ fixing $\mathrm{tr}\,\rho=1$.
+The splitting probability is the same object traced over both daughters,
+\begin{equation}
+  \Prob \;\propto\; \sum_{\lambda_a\lambda_a'\lambda_b\lambda_c}
+  \rho^{(a)}_{\lambda_a\lambda_a'}
+  M^{\lambda_a}_{\lambda_b\lambda_c} M^{*\,\lambda_a'}_{\lambda_b\lambda_c},
+  \label{eq:rhoprob}
+\end{equation}
+which is where a polarised parent modifies the sampling and not merely the bookkeeping.
+
+Three properties are worth stating because they are what makes this safe:
+$\rho^{(b)}$ is positive semi-definite whenever $\rho^{(a)}$ is, since
+\eqref{eq:rhoforward} is $M\rho M^{\dagger}$ summed over a traced index; it reduces to the
+present code when $\rho^{(a)}=\Id/2$; and it is linear in $\rho^{(a)}$, so the
+randomised-diagonal ensemble of \S\ref{sec:rhoinit} averages to it exactly.
+
+\paragraph{What \eqref{eq:rhoforward} omits.} The full Collins--Knowles algorithm also
+passes a decay matrix back up the chain, so that a splitting's azimuth can be correlated
+with what happens to its daughters later. \eqref{eq:rhoforward} is forward-only. For
+SPINDLE that is a defensible truncation --- it sits at the end of the shower and the
+daughters go into clusters, not into further branchings whose azimuths we resolve --- but
+it is a truncation, and it is the reason a full implementation belongs in the shower rather
+than here.
+
+%--------------------------------------------------------------------------
+\subsection{The two kernels}
+
+\paragraph{$g\to q\bar q$ (formation).} Helicity is conserved on the quark line, so
+$\lambda_{\bar q}=-\lambda_q$ and the amplitude matrix is $2\times2$ in $\lambda_g$. In the
+gluon helicity basis the kernel is
+\begin{equation}
+  \bigl\langle\lambda\bigl|\hat P_{g\to q\bar q}\bigr|\lambda'\bigr\rangle
+  \;=\; T_R\Bigl[\,\bigl(z^2+(1-z)^2\bigr)\,\delta_{\lambda\lambda'}
+   \;-\; 2z(1-z)\,\delta_{\lambda,-\lambda'}\,e^{2i\lambda\phi}\Bigr],
+  \label{eq:Pgqq}
+\end{equation}
+with $\phi$ the azimuth of the pair plane about the gluon direction. \textbf{Both existing
+pieces of the code are the two terms of this one object.} The diagonal term is
+the $g\to q\bar q$ helicity rule of the algorithms note, the $z_a^2$ against $(1-z_a)^2$ choice of which daughter carries the
+gluon's helicity, driven by $\rho_{++}-\rho_{--}$. The off-diagonal term is
+\eqref{eq:azimuth}, the $\cos2\phi$ modulation, driven by $\rho_{+-}$ --- i.e.\ by the
+linear polarisation, $\zeta_\perp$ and $\phi_\epsilon$: the helicities and the azimuthal
+modulation are two halves of one kernel.
+
+\paragraph{$q\to qg$ (the end's gluon in the two-step decay $C\to h\,C'$).} Helicity is conserved along the quark line, so the
+emitter keeps $\lambda_E$ and the gluon takes what is left, the $q\to qg$ helicity rule of the algorithms note. The point
+that matters for a polarised input is that the diagonal and off-diagonal elements of
+$\rho^{(q)}$ do not evolve with the same function:
+\begin{equation}
+  \rho_{++}+\rho_{--} \;\propto\; P_{qq}(z)=C_F\frac{1+z^2}{1-z},
+  \qquad
+  \rho_{+-} \;\propto\; \delta P_{qq}(z)=C_F\frac{2z}{1-z} ,
+\end{equation}
+the second being the transversity splitting function. Their ratio $2z/(1+z^2)\le1$ says
+that \textbf{transverse polarisation is degraded relative to longitudinal at every
+emission}, with equality only at $z=1$. Any estimate of how much transverse polarisation
+survives the shower has to carry this factor once per emission, and it is the quantitative
+form of the warning in \S\ref{sec:colour} that the azimuthal reference washes out.
+
+%--------------------------------------------------------------------------
+\subsection{From two partons to the cluster}
+
+A cluster's two constituents arrive with $\rho^{(1)}$ and $\rho^{(2)}$, each rotated onto
+$\hat{e}_3$ by \eqref{eq:rhorot}. Coupling them to total spin $S$ gives the object that
+replaces $w_S\,\delta_{m_Sm_S'}/(2S+1)$ in \eqref{eq:PJ} and \eqref{eq:rhoJ}:
+\begin{equation}
+  \rho^{(S)}_{m_S m_S'} \;=\;
+  \sum_{\lambda_1\lambda_1'\lambda_2\lambda_2'}
+  \langle s_1\lambda_1;s_2\lambda_2|S\,m_S\rangle
+  \langle s_1\lambda_1';s_2\lambda_2'|S\,m_S'\rangle\,
+  \rho^{(1)}_{\lambda_1\lambda_1'}\rho^{(2)}_{\lambda_2\lambda_2'} .
+  \label{eq:rhoS}
+\end{equation}
+Then $\rho^J$ follows from \eqref{eq:rhoJ} with $\rho^{(S)}$ in place of the mixture, and
+$W(\theta,\phi)$ from \eqref{eq:W} unchanged. \textbf{The decay side needs no new code at
+all}: it already consumes a general $\rho^J$ with off-diagonal elements, which is why the
+$\rho_{00}$ machinery of \S\ref{sec:rho00bound} works today.
+
+Two approximations are being made in \eqref{eq:rhoS} and both should be declared rather
+than discovered:
+\begin{enumerate}
+\item \textbf{The product form $\rho^{(1)}\rho^{(2)}$ assumes the two constituents are
+      uncorrelated.} They are not, in general --- but in this model they come from
+      \emph{adjacent} splittings rather than the same one (\S\ref{sec:colour}), which is
+      exactly the circumstance in which the product form is the right first approximation.
+      Its error is the same quantity \S\ref{sec:polbook} calls the joint density matrix.
+\item \textbf{Coherence between different $S$ is dropped.} \eqref{eq:rhoS} also generates
+      $\rho_{S m_S,\,S'm_S'}$ with $S\ne S'$, and the present machinery samples $S$ and
+      then $J$, which cannot carry it. Keeping it would mean sampling $J$ from a matrix
+      coherent in $S$. Recommended as a second step, not a first, and recorded here so
+      that its absence is a choice.
+\end{enumerate}
+
+%--------------------------------------------------------------------------
+\subsection{What this does and does not buy}
+
+It buys the longitudinal sector in full: a shower delivering $\rho_{++}\ne\rho_{--}$ feeds
+straight through \eqref{eq:rhoforward}, \eqref{eq:rhoS} and \eqref{eq:rhoJ} into the
+angular distribution, with no free parameter anywhere in the chain.
+
+It does \textbf{not} buy a Collins asymmetry. \S\ref{sec:openphase} shows that with real
+$G_{L'S'}$ every azimuthal modulation is a cosine, and nothing in this section changes
+that: $\rho$ being complex is necessary and not sufficient. A $\sin\varphi_C$ still
+requires a relative phase between at least two open $(L',S')$, which the barrier ansatz
+\eqref{eq:barrier} does not supply. \textbf{Both are needed, and this is the cheaper
+half.}
+
+\section{Open questions}
+\label{sec:open}
+
+Collected in one place, and ordered by how much rests on them.  Each is a question this
+note does not answer, not a task list: several could be settled on paper before any code is
+written, and two of them decide whether a planned observable exists at all.
+
+%--------------------------------------------------------------------------
+\subsection{Is the phase in \texorpdfstring{$G_{L'S'}$}{G} needed, and where does it come from?}
+\label{sec:openphase}
+
+\S\ref{sec:positivity} establishes that with real $G_{L'S'}$ every azimuthal modulation is a
+cosine: $\rho^J$ is real symmetric once $e^{-im\phi_0}$ is absorbed into a rotation of
+$\hat{e}_1$, the $d^J_{M\lambda}$ are real, and $W$ is therefore even in $\phi$.  A
+Collins-type $\sin\varphi_C$ modulation cannot occur.  Since Collins asymmetries are the
+first observable this construction is meant to reach, that is not a detail.
+
+Three things are needed and only the first is a phase:
+\begin{enumerate}
+\item a relative phase between at least two open $(L',S')$ --- an overall phase is
+      unobservable, so a \emph{single-wave channel can never show a Collins asymmetry},
+      whatever phase is put in;
+\item a polarised $\rho^J$ (\S5.4), or there is no axis for $\varphi_C$ to be measured
+      against and the $\sin$ term averages to zero over the ensemble;
+\item survival of the azimuthal reference through formation.  \S\ref{sec:colour} already
+      warns that the cluster pairs partons from \emph{adjacent} splittings, so the helicity
+      anticorrelation is largely washed out; the same washing applies to a transverse
+      polarisation, and how much survives is unmeasured.  What \emph{is} now measured is
+      that the reference $\hat{e}_1$ is strongly locked to the emission plane and that the
+      emission plane is not locked to $\bm{s}_T$ --- see below.
+\end{enumerate}
+
+\paragraph{Where the phase should come from.}  A free $\delta_{L'S'}$ per channel would be
+the least defensible parameter in the model.  Watson's theorem gives it instead: below the
+inelastic threshold the phase of a two-hadron decay amplitude equals the elastic scattering
+phase shift in that partial wave, so
+\begin{equation}
+  G_{L'S'} \;=\; \bigl|G_{L'S'}\bigr|\,e^{i\delta_{L'S'}},
+\end{equation}
+with $\delta$ the measured $\pi\pi$ or $\pi K$ phase shift.  The resulting analysing power
+is then bounded, not fitted:
+\begin{equation}
+  \frac{2|G_{L'}||G_{L''}|\,\sin(\delta_{L'}-\delta_{L''})}
+       {|G_{L'}|^2+|G_{L''}|^2} \;\le\; 1,
+\end{equation}
+saturated at equal magnitudes and $\Delta\delta = \pi/2$.  \textbf{Open:} whether the
+inelastic threshold is low enough, at the $q^{*}$ this model produces, for Watson to apply
+at all.  If not, the phase is genuinely a model parameter and should be declared as one.
+
+\paragraph{There is no intrinsic geometric source.}
+One might seem to exist, and the reasoning that removes it is instructive.  The orbital
+amplitudes \eqref{eq:alm}
+carry $e^{-im\phi_0}$ with $\phi_0 \in \{0,\pi/2\}$ according to whether
+$b/2\sigma^2\gtrless p$.  The value is right: writing $\bm{k}=\hat{e}_1\,b/2\sigma^2 +
+i\,\hat{e}_2\,p$, the azimuthal factor in $Y_{\ell m}(\hat{k})$ is
+$[(k_1+ik_2)/\kappa]^m$, which is real for $b/2\sigma^2>p$ and picks up a factor $i^m$
+below it, since there $\kappa$ is purely imaginary.  The argument would be that once \S5.4
+fixes the spin axis externally the rotation of $\hat{e}_1$ is no longer free, so that
+$\cos(\phi-\pi/2)=\sin\phi$ would turn a population of clusters into a $\sin$ modulation
+with no phase in $G$ at all.
+
+It does not.  Keeping the phase through the polarised density matrix,
+\begin{equation}
+  a_{\ell,M-m_S}\,a^{*}_{\ell,M'-m_S'}
+  \;=\; |a|\,|a|\;e^{-i(M-M')\phi_0}\;e^{+i(m_S-m_S')\phi_0},
+\end{equation}
+the first factor combines with $e^{i(M-M')\phi}$ in \eqref{eq:W} to give
+$e^{i(M-M')(\phi-\phi_0)}$ --- the azimuth shift the argument relied on.  But the second
+factor multiplies $\rho^{\rm spin}_{m_S m_S'}$, and $e^{i(m_S-m_S')\phi_0}$ \emph{is} a
+rotation of the spin density matrix about $\hat{e}_3$ by $\phi_0$: a transverse spin at
+azimuth $\phi_s$ moves to $\phi_s-\phi_0$.  So $W$ is a function of $(\phi-\phi_0)$ with
+its spin axis at $(\phi_s-\phi_0)$, and \textbf{the Collins angle $\phi-\phi_s$ is
+invariant.}  The $m_S$ dependence cancels identically, which is why the phase looked
+removable in the unpolarised case and is in fact removable in every case.  $\phi_0$ is
+unobservable for any value it takes.
+
+\paragraph{And the geometry closes the same door independently.}
+It is worth recording why, because the intuition that the space-time picture ought to
+supply a $T$-odd correlation is a good one and the place it fails is not where one expects.
+
+Take a quark along $+z$ emitting a gluon with $\bm{k}_T$ along $+x$, so the emission plane
+is $z$--$x$; displace it by $dx^\mu=p^\mu/\Lambda^2$; split it there into $q\bar q$ with its
+own azimuth; form a cluster from the recoil quark and one daughter; boost and gauge-project
+as \S\ref{sec:frame} prescribes.  The common origin does exactly what one would hope:
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+& $\langle\cos\phi_b\rangle$ & $\langle\cos2\phi_b\rangle$ & $\langle\sin\phi_b\rangle$\\
+\midrule
+unpolarised gluon (what the code does) & $-0.575$ & $+0.065$ & $+0.002$\\
+gluon linearly polarised in the plane  & $-0.544$ & $-0.123$ & $+0.001$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+with $\phi_b$ the azimuth of $\bperp$ about $\hat{z}$, over $4\times10^4$ configurations.
+$\hat{e}_1$ is locked to the emission plane at the $0.57$ level, and it is a
+\emph{directed}, first-harmonic correlation rather than a $\cos2\phi$ alignment: $\bperp$
+points preferentially \emph{against} the gluon's $\bm{k}_T$, because the recoil quark's
+displacement runs one way in the plane and the gluon's the other.  $\langle\sin\phi_b\rangle
+=0$, as the reflection symmetry of the configuration demands.  (This is a hand-built
+geometry --- no CS map, no mass shift, no formation-time fluctuation --- so the number is
+indicative of the size, not the model's own.)
+
+The chain breaks one step earlier.  $\hat{e}_1$ is locked to the emission plane, but the
+emission plane is not locked to $\bm{s}_T$, and that is forced by symmetry rather than by
+any dynamical accident:
+\begin{itemize}
+\item $\bm{s}_T\cdot\bm{k}_T$, a $\cos(\phi_e-\phi_s)$ correlation, is \emph{parity-odd};
+\item $\bm{s}_T\cdot(\hat{z}\times\bm{k}_T)$, $\sin(\phi_e-\phi_s)$, is P-even but
+      naive-$T$-odd, so it vanishes at tree level for the same reason everything else in
+      this section does;
+\item $\cos2(\phi_e-\phi_s)$ is quadratic in $\bm{s}_T$, and the probability must be
+      \emph{linear} in the polarisation vector of a spin-$\tfrac12$ particle --- the same
+      linearity Matevosyan, Kotzinian and Thomas (arXiv:1610.05624) use as their central
+      numerical test.
+\end{itemize}
+All three harmonics are excluded, the azimuth of the first emission about a transversely
+polarised quark is flat, and $\hat{e}_1$ therefore carries no memory of $\bm{s}_T$.  Two
+independent arguments, one algebraic and one from symmetry, agree: \textbf{there is no free
+lunch and the phase in $G_{L'S'}$ is unavoidable.}
+
+\paragraph{What the correlation is for instead, and what to do first.}
+The $0.57$ lock is not useless; it is simply $T$-even.  Two consequences, and the second
+changes the order of work:
+\begin{enumerate}
+\item \textbf{Clusters sharing an ancestor gluon have correlated orbital planes.}
+      $\hat{e}_3=\hat{e}_1\times\hat{e}_2$ inherits the lock, so the two daughters' orbit
+      normals are correlated with each other and with the event plane.  That is the joint
+      density matrix \S\ref{sec:polbook} lists as deliberately not done, now with a size
+      attached, and it is a measurable prediction of the space-time picture that nobody has
+      looked at.
+\item \textbf{The one place a phase can enter geometrically is the $g\to q\bar q$
+      polarisation term} of \eqref{eq:azimuth}, which the code has and currently feeds with
+      a \emph{random} linear polarisation --- Option~2 of \S\ref{sec:polbook}.  The table
+      above shows that term doing real work, moving $\langle\cos2\phi_b\rangle$ from
+      $+0.065$ to $-0.123$.  With the polarisation drawn independently of the emission
+      rather than correlated with it, that shift is noise in the ensemble instead of
+      physics.  Correlating it --- Option~1, Collins--Knowles --- is therefore a better
+      first step than any further work on the phase, because it is a $T$-even correlation
+      the model half-implements and then randomises away.
+\end{enumerate}
+
+%--------------------------------------------------------------------------
+\subsection{Does the orbital correlation survive cluster formation at all?}
+
+\S\ref{sec:colour} argues that the helicity anticorrelation of a $g\to q\bar q$ splitting is
+largely lost because clusters pair \emph{adjacent} partons, while the orbital correlation is
+not lost in the same way because $\bperp$ is built from production points that share a
+causal chain.  The first half of that claim is measured (it is why the unpolarised
+treatment was adopted); the second half is asserted and never has been.  A direct
+measurement --- the correlation of $\hat{e}_3$ between clusters sharing an ancestor gluon
+--- would settle it, and it is the load-bearing assumption for every orbital observable in
+\S\ref{sec:invariant} onwards.
+
+%--------------------------------------------------------------------------
+\subsection{The \texorpdfstring{$\ell$}{l} tail reaches the decayer}
+
+The cap $\ell_{\max}=100$ was reported never to bite at LEP.  That is true of the cap and
+false of its consequences: the channel-class census now shows clusters decaying at
+$2J=100$ and $2J=106$, routed through partial waves with $L'\simeq 50$.  A cluster with
+$J\simeq 53$ decaying in an $L'=51$ wave is not physics, and the fact that the truncation
+counter reads zero says only that the tail is inside the cap, not that it is reasonable.
+
+Open: whether the fault is the formation-time definition $dx^\mu = p^\mu/\Lambda^2$, which
+gives $\bar\ell = b\,p^{*}$ with no upper bound.
+
+%--------------------------------------------------------------------------
+\subsection{\texorpdfstring{$\rho_{00}$}{rho00} in multi-wave channels measures the barrier, not the model}
+
+\S\ref{sec:rho00bound} shows the attainable range of $\rho_{00}$ is the whole of $[0,1]$
+wherever two $(L',S')$ are open, and that the barrier ansatz \eqref{eq:barrier} traverses
+most of it as $q^{*}R$ varies from $0.5$ to $5$.  The single-wave classes are
+parameter-free and have now been verified to land on their Clebsch--Gordan values.  What is
+open is everything else: there is no argument for \eqref{eq:barrier} beyond convention, and
+until there is, any multi-wave $\rho_{00}$ quoted from this model is a statement about
+$R$ and nothing more.
+
+%--------------------------------------------------------------------------
+\subsection{\texorpdfstring{$G_{L'S'}$}{G} is the only undetermined object, and it is undetermined twice}
+
+Worth stating plainly because the table in \S\ref{sec:whereG} makes the model look more
+constrained than it is.  Everything above $G$ in that table is fixed by symmetry or by
+shower kinematics.  $G$ itself is unfixed in two independent ways --- its magnitudes
+$|G_{L'S'}|$ (the barrier, above) and its phases (\S\ref{sec:openphase}) --- and the two
+control different observables: the magnitudes set $\rho_{00}$ and the yields, the phases
+set every $T$-odd asymmetry.  A tune that fits one tells you nothing about the other.
+
+%--------------------------------------------------------------------------
+\subsection{The recoupling only does work on multiplets that are switched off}
+
+\code{decay\_ls\_recoupling} is a model choice, not a derivation, and the $9j$ is
+identically $1$ for every $L=0$ multiplet loaded today.  It begins to act only once the
+$L=1$ and $L=2$ mesons are switched back on --- and those are precisely the multiplets the
+census is short of.  So the two open questions are one question, and turning the
+resonances on and wiring the recoupling into the channel weight should be done together, so
+that the resonances arrive with the coupling that decides their rate rather than with a
+flat sum over allowed $(L',S')$.
+
+%--------------------------------------------------------------------------
+\subsection{One cluster observable has never been compared with anything}
+
+Every number in \S\ref{sec:decay} is internal: rates, ratios, alignment.  The quark-jet
+framework of Matevosyan, Kotzinian and Thomas (arXiv:1610.05624) computes fragmentation functions, which this
+construction cannot produce at all, since the observable here is the event and a cluster
+depends on both of its colour ends.  There is therefore \emph{currently no observable that
+both frameworks compute}, and no external check on any of this beyond the
+$\rho_{00}$ of $\rho^0$ and $K^{*}$.  Finding a second one is the single most useful thing
+that could be done to the note.
+
+\section{Derivation of Eq.\ \eqref{eq:closed}}
+\label{app:deriv}
+
+Completing the square in \eqref{eq:packet},
+\begin{equation}
+  \psi(\bm{r}) = e^{-b^2/4\sigma^2}\,e^{-r^2/4\sigma^2}\,e^{\bm{r}\cdot\kv},
+  \qquad \kv=\frac{\bperp}{2\sigma^2}+i\pstar .
+\end{equation}
+The plane-wave expansion, continued analytically to complex $\kv$ with
+$\ks=\sqrt{\kv\cdot\kv}$ and $\hat{\kv}=\kv/\ks$, reads
+\begin{equation}
+  e^{\bm{r}\cdot\kv} \;=\; 4\pi \sum_{\ell m} i_\ell(r\ks)\,
+  Y^{*}_{\ell m}(\hat{\kv})\,Y_{\ell m}(\hat{r}),
+\end{equation}
+so that $R_{\ell m}(r)=4\pi e^{-b^2/4\sigma^2}e^{-r^2/4\sigma^2}i_\ell(r\ks)Y^{*}_{\ell m}(\hat{\kv})$.
+Since $Y_{\ell m}^{*}(\hat{\kv})$ is a polynomial in the components of $\hat{\kv}$ with
+coefficients that conjugate onto those of $Y_{\ell m}$, analyticity gives
+$\overline{Y^{*}_{\ell m}(\hat{\kv})}=Y_{\ell m}(\hat{\kv}^{*})$, and the addition theorem
+continues to
+\begin{equation}
+  \sum_m Y^{*}_{\ell m}(\hat{\kv})\,Y_{\ell m}(\hat{\kv}^{*})
+  \;=\; \frac{2\ell+1}{4\pi}\,P_\ell\!\left(\hat{\kv}\cdot\hat{\kv}^{*}\right),
+  \qquad
+  \hat{\kv}\cdot\hat{\kv}^{*}=\frac{\kv\cdot\kv^{*}}{|\ks|^2}\equiv u .
+\end{equation}
+For $\bperp\perp\pstar$ the cross terms cancel and both
+$\kv\cdot\kv=b^2/4\sigma^4-p^2$ and $\kv\cdot\kv^{*}=b^2/4\sigma^4+p^2$ are
+real.  With $\int d^3r\,|\psi|^2=(2\pi\sigma^2)^{3/2}$, Eq.~\eqref{eq:closed} follows.
+
+\section{Derivation of Eq.\ \eqref{eq:L2exp}}
+\label{app:moment}
+
+The packet factorises into independent Gaussians per Cartesian direction, with
+$\langle r_j\rangle=b_j$, $\langle p_j\rangle=p_j$, $\mathrm{Var}(r_j)=\sigma^2$,
+$\mathrm{Var}(p_j)=\hbar^2/4\sigma^2$ and vanishing covariance.  Using
+$L_z^2=x^2p_y^2+y^2p_x^2-(xp_x)(p_yy)-(p_xx)(yp_y)$ and
+$\langle x p_x\rangle=b_xp_x+i\hbar/2$,
+\begin{equation}
+  \langle L_z^2\rangle =
+  (b_x^2+\sigma^2)\Bigl(p_y^2+\tfrac{\hbar^2}{4\sigma^2}\Bigr)
+ +(b_y^2+\sigma^2)\Bigl(p_x^2+\tfrac{\hbar^2}{4\sigma^2}\Bigr)
+ -2b_xp_xb_yp_y-\tfrac{\hbar^2}{2},
+\end{equation}
+and cyclically.  Setting $\bperp=b\,\hat{x}$, $\pstar=p\,\hat{z}$ gives
+$\langle L_x^2\rangle=\sigma^2p^2$, $\langle L_z^2\rangle=\hbar^2b^2/4\sigma^2$,
+$\langle L_y^2\rangle=b^2p^2+\sigma^2p^2+\hbar^2b^2/4\sigma^2$, whose sum is
+\eqref{eq:L2exp}.
+
+\section{Numerical validation}
+\label{app:val}
+
+The accompanying \texttt{cluster\_oam.py} implements both routes to $L^2$ and both routes
+to $\Prob(\ell)$ (closed form \eqref{eq:closed} and direct numerical projection
+\eqref{eq:Pl} by Gauss--Legendre quadrature on the sphere).  Results:
+
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+Test & result & reference & agreement \\
+\midrule
+$-W^2/M^2$ vs $|\bperp\times\pstar|^2$, random configs & --- & --- & $10^{-15}$ rel. \\
+invariance under $\dx\to\dx+\alpha p_1+\beta p_2$ & --- & --- & exact \\
+$\sum_\ell \Prob(\ell)$, closed form & $0.99999\!-\!1.00000$ & $1$ & $<10^{-5}$ \\
+$\Prob(\ell)$ closed form vs direct quadrature & --- & --- & $<10^{-5}$ abs. \\
+\eqref{eq:Pfast} vs quadrature form \eqref{eq:closed} & --- & --- & $10^{-14}$ \\
+$\sum_\ell\Prob(\ell)$ from \eqref{eq:Pfast}, incl.\ $w=0$ & $1.0000000000$ & $1$ & $10^{-10}$ \\
+$\langle\ell(\ell+1)\rangle$ vs $\lbar^2+2v$ & --- & --- & $10^{-10}$ \\
+$\Prob(\ell,m)$ closed form vs direct quadrature & --- & --- & $<10^{-5}$ abs. \\
+$\Prob(\ell,m)$ for $\ell+m$ odd & $0$ & $0$ & identically \\
+$\sum_m\frac{(\ell-m)!}{(\ell+m)!}[P^m_\ell(0)]^2e^{m\eta}$ vs $P_\ell(\cosh\eta)$ & --- & --- & $10^{-10}$ rel. \\
+$\langle m\rangle$ vs $\lbar$ (Eq.~\eqref{eq:mmoments}) & $1.43515$ & $1.43515$ & exact \\
+$\langle m^2\rangle$ vs Eq.~\eqref{eq:mmoments} & $3.5376$ & $3.5376$ & $<10^{-4}$ \\
+$\sum_J \Prob(J)$, all three cluster types & $1.00000$ & $1$ & $<10^{-5}$ \\
+$a_{\ell m}$ of \eqref{eq:alm} vs complex numerical projection & --- & --- & $10^{-13}$ \\
+Jacob--Wick \eqref{eq:JW}: $\sum|H|^2$ vs $\sum|G|^2$ & --- & --- & $2\times10^{-15}$ \\
+$\mathrm{Tr}\,\rho^J$ vs $\Prob(J|\ell,S)$ & --- & --- & $6\times10^{-17}$ \\
+unpolarised $\rho^J\Rightarrow W$ isotropic & --- & --- & $6\times10^{-17}$ \\
+stretched state $\Rightarrow W\propto\sin^{2J}\theta$ & --- & --- & $10^{-15}$ \\
+$\int W\,d\Omega$ vs $\frac{4\pi}{2J+1}\sum|H|^2\mathrm{Tr}\rho$ & --- & --- & $10^{-8}$ \\
+\midrule
+\multicolumn{4}{l}{cluster formation, \S\ref{sec:formation}:}\\
+azimuthal law \eqref{eq:azimuth} vs Dirac-spinor amplitudes & --- & --- & $O(k_\perp^2/E^2)$ \\
+helicity transfer \eqref{eq:heltransfer}, $z=0.7$ & $0.84477$ & $0.84483$ & $O(k_\perp^2/E^2)$ \\
+unpolarised gluon $\Rightarrow$ flat in $\phi$ & --- & --- & $2\times10^{-14}$ \\
+Stokes dictionary \eqref{eq:stokesdict}, pure lin.\ and circ.\ states & --- & --- & exact \\
+$\bar P_\phi = T_R z(1-z)$ from the $(p_1{-}p_2)^\mu$ vertex & --- & --- & symbolic \\
+$\int\bar P_\phi/\int\bar P_q$ vs $\beta_0$ scalar/fermion ratio & $1/4$ & $1/4$ & exact \\
+$b(z)$ of \eqref{eq:unified} vs known $P_{qg},P_{gg}$ & --- & --- & symbolic \\
+CS map \eqref{eq:CSforward}: on-shellness and $\sum p$ & --- & --- & $10^{-15}$ \\
+CS map \eqref{eq:CSforward}: $(\tilde z,y)$ round trip & --- & --- & $10^{-15}$ \\
+massive CS map \eqref{eq:CSmassive}: $\tilde p^2$ vs $m^2$ & --- & --- & exact \\
+\midrule
+\midrule
+\multicolumn{4}{l}{$\langle\ell(\ell+1)\rangle$ vs Eq.~\eqref{eq:L2exp}:}\\
+$b=0.30$~fm, $M=2$~GeV, $\sigma=0.20$~fm ($\lbar=1.44$) & $5.0155$ & $5.0155$ & $<10^{-4}$ \\
+$b=0.50$~fm, $M=3$~GeV, $\sigma=0.30$~fm ($\lbar=3.71$) & $25.018$ & $25.034$ & $6\times10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\caption{Validation of Eqs.~\eqref{eq:L2}, \eqref{eq:restframe}, \eqref{eq:closed} and
+\eqref{eq:L2exp}.  The residual in the last row is the $\ell_{\max}=14$ truncation, and
+scales as expected.}
+\label{tab:val}
+\end{table}
+
+\noindent
+Representative partial-wave distributions ($m_{1,2}=0.33$~GeV):
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lcccccccc}
+\toprule
+ & $\lbar$ & $\Prob(0)$ & $\Prob(1)$ & $\Prob(2)$ & $\Prob(3)$ & $\Prob(4)$ & $\Prob(5)$ & $\Prob(\ell\!\ge\!1)$\\
+\midrule
+$b=0.3$~fm, $M=2$~GeV, $\sigma=0.2$~fm & $1.44$ & $0.233$ & $0.341$ & $0.247$ & $0.119$ & $0.043$ & $0.013$ & $0.767$\\
+$b=0.5$~fm, $M=3$~GeV, $\sigma=0.3$~fm & $3.71$ & $0.029$ & $0.089$ & $0.144$ & $0.177$ & $0.176$ & $0.147$ & $0.971$\\
+$b=0.8$~fm, $M=4$~GeV, $\sigma=0.3$~fm & $8.00$ & $0.002$ & $0.008$ & $0.018$ & $0.035$ & $0.058$ & $0.084$ & $0.998$\\
+\bottomrule
+\end{tabular}
+\caption{Partial-wave content for representative cluster configurations.  Note the
+substantial $\ell\ge1$ fraction already at moderate $b$ --- and equally, the width, which
+is the quantitative content of Eq.~\eqref{eq:bound}.}
+\end{table}
+
+\noindent
+Total angular momentum from \eqref{eq:PJ}, for unpolarised partons.  Masses used:
+$m_q=0.33$~GeV, and $m_{[qq]}=0.75$ (0.80)~GeV for the scalar (axial-vector) diquark,
+with $\sigma=0.2$~fm throughout:
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccccccccc}
+\toprule
+cluster & $\lbar$ & $J=0,\tfrac12$ & $1,\tfrac32$ & $2,\tfrac52$ & $3,\tfrac72$ &
+$4,\tfrac92$ & $5,\tfrac{11}{2}$ & $6,\tfrac{13}{2}$ \\
+\midrule
+$q\bar q$, $M{=}2$~GeV, $b{=}0.3$~fm         & $1.44$ & $0.087$ & $0.382$ & $0.287$ & $0.154$ & $0.063$ & $0.020$ & $0.005$\\
+$q[qq]_0$, $M{=}2.5$~GeV, $b{=}0.4$~fm       & $2.25$ & $0.183$ & $0.264$ & $0.246$ & $0.165$ & $0.086$ & $0.037$ & $0.013$\\
+$q[qq]_1$, $M{=}2.5$~GeV, $b{=}0.4$~fm       & $2.22$ & $0.107$ & $0.269$ & $0.256$ & $0.185$ & $0.105$ & $0.049$ & $0.019$\\
+\bottomrule
+\end{tabular}
+\caption{$\Prob(J)$ for the three cluster types.  For the $q\bar q$ row the $J=1$ entry
+decomposes as $46\%$ $^3S_1$, $22\%$ $^3P_1$, $22\%$ $^1P_1$, remainder higher $\ell$ ---
+i.e.\ the vector channel is less than half $S$-wave already at $\lbar\simeq1.4$.}
+\label{tab:J}
+\end{table}
+
+\end{document}

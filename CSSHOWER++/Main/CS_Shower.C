@@ -488,6 +488,8 @@ Singlet *CS_Shower::TranslateAmplitude
     }
     Parton* parton(new Parton(&p, is ? pst::IS : pst::FS));
     parton->SetMass2(p_ms->Mass2(p.Flav()));
+    parton->SettProd(ampl->Mu2());
+    parton->SetXProd(Vec4D(0.,0.,0.,0.));
     pmap[cl] = parton;
     lmap[parton] = cl;
     parton->SetKin(p_shower->KinScheme());

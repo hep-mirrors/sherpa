@@ -46,9 +46,15 @@ void Jet_Evolution::FillPerturbativeInterfaces(Matrix_Element_Handler * me,
     m_pertinterfaces["SignalMEs"]->SetRemnantHandler(remnants);
   }
 
+  // hadron decays are showered with the shower of the hard process,
+  // or with the one of the hard subprocesses if there is none
+  Shower_Handler_Map::const_iterator decshower = showers.find(isr::hard_process);
+  if (decshower==showers.end()) decshower = showers.find(isr::hard_subprocess);
+  if (decshower!=showers.end())
+    m_pertinterfaces["HadronDecays"] = new Perturbative_Interface(decs, decshower->second);
+
   shower = showers.find(isr::hard_subprocess);
   if (shower!=showers.end()) {
-    m_pertinterfaces["HadronDecays"] = new Perturbative_Interface(decs, shower->second);
     MI_Handler_Map::const_iterator mihandler = mis->find(isr::hard_subprocess);
     if (mihandler!=mis->end()) {
       m_pertinterfaces["MPIs"] = new Perturbative_Interface(mihandler->second, shower->second);

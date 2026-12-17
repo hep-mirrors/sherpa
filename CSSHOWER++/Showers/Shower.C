@@ -150,6 +150,15 @@ int Shower::UpdateDaughters(Parton *const split,Parton *const newpB,
   newpB->SetStat(split->Stat());
   newpB->SetFromDec(split->FromDec());
   newpC->SetFromDec(split->FromDec());
+  Vec4D  mom  = newpB->Momentum()+newpC->Momentum();
+  double mom2 = mom.Abs2();
+  Vec4D  dist = (split->Momentum()/
+		 sqrt(split->Momentum().Abs2()+m_sudakov.FSPT2Min())*
+		 1./sqrt(split->tProd()));
+  newpB->SetXProd(split->XProd()+dist);
+  newpC->SetXProd(split->XProd()+dist);
+  newpB->SettProd(mom2);
+  newpC->SettProd(mom2);
   if (split->GetNext()) {
     split->GetNext()->SetPrev(newpB);
     newpB->SetNext(split->GetNext());
@@ -270,7 +279,8 @@ int Shower::MakeKinematics
     }
   }
   Parton *pi(new Parton((stype&1)?fla:flb,
-                        split->ForcedSplitting()?split->Momentum():split->LT()*split->Momentum(),
+                        split->ForcedSplitting()?
+			split->Momentum():split->LT()*split->Momentum(),
                         split->GetType()));
   if (stype&1) pi->SetBeam(split->Beam());
   if (stat==1) {

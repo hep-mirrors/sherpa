@@ -524,7 +524,10 @@ Cluster_Amplitude* Decay_Handler_Base::ClusterConfiguration(Blob *const bl)
     Particle *p(bl->OutParticle(i));
     if (p->GetFlow(1)==0 && p->GetFlow(2)==0) continue;
     ColorID col(p->GetFlow(1),p->GetFlow(2));
-    p_ampl->CreateLeg(p->Momentum(),p->Flav(),col,1<<(i+p_ampl->NIn()));
+    //! ids follow the legs, not the blob's particles: the shower's start-
+    //! scale map covers ids up to 1<<Legs().size() only
+    p_ampl->CreateLeg(p->Momentum(),p->Flav(),col,
+		      size_t(1)<<p_ampl->Legs().size());
   }
   while (m_cluster && p_ampl->Legs().size()>p_ampl->NIn()+2) {
     msg_Debugging()<<*p_ampl<<"\n";
@@ -581,6 +584,11 @@ Cluster_Amplitude* Decay_Handler_Base::ClusterConfiguration(Blob *const bl)
     }
   }
   double mu2=p_ampl->Leg(0)->Mom().Abs2();
+  if (bl->NInP()==1 && bl->Type()==btp::Hadron_Decay &&
+      bl->InParticle(0)->GetFlow(1)==0 && bl->InParticle(0)->GetFlow(2)==0) {
+    mu2 = bl->InParticle(0)->Momentum().Abs2();
+    p_ampl->SetMu2(mu2);
+  }
   p_ampl->SetMuF2(mu2);
   p_ampl->SetKT2(mu2);
   p_ampl->SetMuQ2(mu2);

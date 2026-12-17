@@ -50,6 +50,8 @@ namespace CSSHOWER {
     size_t          m_id;
     ATOOLS::Poincare_Sequence m_lt;
 
+    ATOOLS::Vec4D   m_xprod;
+    double          m_tprod;
     std::vector<std::pair<double,double> > m_weights;
     Sudakov_Reweighting_Infos m_sudakovrewinfos;
 
@@ -104,6 +106,11 @@ namespace CSSHOWER {
     inline Parton *                GetNext();
     inline Singlet*                GetSing();
 
+    inline ATOOLS::Vec4D const & XProd() const { return m_xprod; }
+    inline double        const & tProd() const { return m_tprod; }
+    inline void SetXProd(const ATOOLS::Vec4D & xprod) { m_xprod = xprod; }
+    inline void SettProd(const double & tprod)        { m_tprod = tprod; }
+
     inline void SetFlavour(const ATOOLS::Flavour &);
     inline void SetMomentum(const ATOOLS::Vec4D &);
     inline void SetStart(const double);
@@ -146,21 +153,27 @@ namespace CSSHOWER {
     m_beam(0), m_stat(0), m_kin(0), m_kscheme(0), m_col(0), m_nforced(0),
     m_kt_start(0.), m_kt_veto(0.), m_kt_test(0.),
     m_z_test(1.), m_y_test(1.), m_phi(2.0*M_PI), m_weight(1.0), m_xBj(1.),
-    p_left(NULL), p_right(NULL), p_spect(NULL), p_prev(NULL), p_next(NULL), p_sing(NULL), 
-    m_id(0),m_fromdec(false)
+    p_left(NULL), p_right(NULL), p_spect(NULL), p_prev(NULL), p_next(NULL),
+    p_sing(NULL), 
+    m_id(0),m_fromdec(false),
+    m_xprod(ATOOLS::Vec4D(0.,0.,0.,0.)), m_tprod(-1.)
   { 
     m_kt_soft[0]=m_kt_soft[1]=std::numeric_limits<double>::max();
     m_flow.SetCode(1,0);
     m_flow.SetCode(2,0);
   }
 
-  Parton::Parton(const ATOOLS::Flavour & flav,const ATOOLS::Vec4D & mom,pst::code pst) : 
+  Parton::Parton(const ATOOLS::Flavour & flav,
+		 const ATOOLS::Vec4D & mom,pst::code pst) : 
     m_flav(flav), m_mom(mom), m_pst(pst), m_forcedsplitting(false),
     m_beam(0), m_stat(0), m_kin(0), m_kscheme(0), m_col(0), m_nforced(0),
     m_kt_start(0.), m_kt_veto(0.), m_kt_test(0.),
     m_z_test(1.), m_y_test(1.), m_phi(2.0*M_PI), m_weight(1.0), m_xBj(1.),
-    p_left(NULL), p_right(NULL), p_spect(NULL), p_prev(NULL), p_next(NULL), p_sing(NULL), 
-    m_id(0), m_fromdec(false)
+    p_left(NULL), p_right(NULL), p_spect(NULL), p_prev(NULL), p_next(NULL),
+    p_sing(NULL), 
+    m_id(0), m_fromdec(false),
+    m_xprod(ATOOLS::Vec4D(0.,0.,0.,0.)), m_tprod(-1.)
+  
   {
     m_kt_soft[0]=m_kt_soft[1]=std::numeric_limits<double>::max();
     m_flow.SetCode(1,0);
@@ -173,8 +186,10 @@ namespace CSSHOWER {
     m_beam(0), m_stat(0), m_kin(0), m_kscheme(0), m_col(0), m_nforced(0),
     m_kt_start(0.), m_kt_veto(0.), m_kt_test(0.),
     m_z_test(1.), m_y_test(1.), m_phi(2.0*M_PI), m_weight(1.0), m_xBj(1.),
-    p_left(NULL), p_right(NULL), p_spect(NULL), p_prev(NULL), p_next(NULL), p_sing(NULL), 
-    m_id(0), m_fromdec(part->FromDec())
+    p_left(NULL), p_right(NULL), p_spect(NULL), p_prev(NULL), p_next(NULL),
+    p_sing(NULL), 
+    m_id(0), m_fromdec(part->FromDec()),
+    m_xprod(part->XProd()), m_tprod(-1)
   {
     m_kt_soft[0]=m_kt_soft[1]=std::numeric_limits<double>::max();
     if (m_pst==pst::FS) {

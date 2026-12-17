@@ -1,0 +1,191 @@
+g++ -O2 -std=c++17 -Wall -I mock -I ../.. -o lep_test lep_test.cpp obj/Tools/Angular_Momentum.o obj/Tools/Cluster.o obj/Tools/Cluster_Emission.o obj/Tools/Cluster_Spin.o obj/Tools/Constituents.o obj/Tools/Endpoint_Emission.o obj/Tools/Formation_Time.o obj/Tools/Gluon_Splitter.o obj/Tools/Gluon_Splitting_Function.o obj/Tools/Hadron_Emission.o obj/Tools/Mass_Shifter.o obj/Tools/Multiplet_Table.o obj/Tools/Proto_Particle.o obj/Tools/Singlet_Tools.o obj/Tools/Spin_Coupling.o obj/Tools/Spin_State.o obj/Tools/Spindle_Analysis.o obj/Tools/Split_Classifier.o obj/Tools/Split_Tools.o obj/Tools/Splitting_Kinematics.o obj/Formation/Gluon_Decayer.o obj/Formation/Gluon_Ring_Decay.o obj/Formation/Parton_Translator.o obj/Formation/Singlet_Classifier.o obj/Formation/Singlet_Former.o obj/Formation/Singlet_Mass_Shifter.o obj/Decays/Cluster_Decays.o obj/Decays/Cluster_Fission.o obj/Decays/Cluster_Rescuer.o obj/Decays/Cluster_To_Hadrons.o obj/mock/ATOOLS/Phys/kftable.o obj/mock/SPINDLE++/Tools/wavefuncs.o
+g++ -O2 -std=c++17 -Wall -I mock -I ../.. -o am_test harness.cpp obj/Tools/Angular_Momentum.o obj/Tools/Cluster.o obj/Tools/Cluster_Emission.o obj/Tools/Cluster_Spin.o obj/Tools/Constituents.o obj/Tools/Endpoint_Emission.o obj/Tools/Formation_Time.o obj/Tools/Gluon_Splitter.o obj/Tools/Gluon_Splitting_Function.o obj/Tools/Hadron_Emission.o obj/Tools/Mass_Shifter.o obj/Tools/Multiplet_Table.o obj/Tools/Proto_Particle.o obj/Tools/Singlet_Tools.o obj/Tools/Spin_Coupling.o obj/Tools/Spin_State.o obj/Tools/Spindle_Analysis.o obj/Tools/Split_Classifier.o obj/Tools/Split_Tools.o obj/Tools/Splitting_Kinematics.o obj/Formation/Gluon_Decayer.o obj/Formation/Gluon_Ring_Decay.o obj/Formation/Parton_Translator.o obj/Formation/Singlet_Classifier.o obj/Formation/Singlet_Former.o obj/Formation/Singlet_Mass_Shifter.o obj/Decays/Cluster_Decays.o obj/Decays/Cluster_Fission.o obj/Decays/Cluster_Rescuer.o obj/Decays/Cluster_To_Hadrons.o obj/mock/ATOOLS/Phys/kftable.o obj/mock/SPINDLE++/Tools/wavefuncs.o
+g++ -O2 -std=c++17 -Wall -I mock -I ../.. -o ring_test ring_test.cpp obj/Tools/Angular_Momentum.o obj/Tools/Cluster.o obj/Tools/Cluster_Emission.o obj/Tools/Cluster_Spin.o obj/Tools/Constituents.o obj/Tools/Endpoint_Emission.o obj/Tools/Formation_Time.o obj/Tools/Gluon_Splitter.o obj/Tools/Gluon_Splitting_Function.o obj/Tools/Hadron_Emission.o obj/Tools/Mass_Shifter.o obj/Tools/Multiplet_Table.o obj/Tools/Proto_Particle.o obj/Tools/Singlet_Tools.o obj/Tools/Spin_Coupling.o obj/Tools/Spin_State.o obj/Tools/Spindle_Analysis.o obj/Tools/Split_Classifier.o obj/Tools/Split_Tools.o obj/Tools/Splitting_Kinematics.o obj/Formation/Gluon_Decayer.o obj/Formation/Gluon_Ring_Decay.o obj/Formation/Parton_Translator.o obj/Formation/Singlet_Classifier.o obj/Formation/Singlet_Former.o obj/Formation/Singlet_Mass_Shifter.o obj/Decays/Cluster_Decays.o obj/Decays/Cluster_Fission.o obj/Decays/Cluster_Rescuer.o obj/Decays/Cluster_To_Hadrons.o obj/mock/ATOOLS/Phys/kftable.o obj/mock/SPINDLE++/Tools/wavefuncs.o
+g++ -O2 -std=c++17 -Wall -I mock -I ../.. -o weight_test weight_test.cpp obj/Tools/Angular_Momentum.o obj/Tools/Cluster.o obj/Tools/Cluster_Emission.o obj/Tools/Cluster_Spin.o obj/Tools/Constituents.o obj/Tools/Endpoint_Emission.o obj/Tools/Formation_Time.o obj/Tools/Gluon_Splitter.o obj/Tools/Gluon_Splitting_Function.o obj/Tools/Hadron_Emission.o obj/Tools/Mass_Shifter.o obj/Tools/Multiplet_Table.o obj/Tools/Proto_Particle.o obj/Tools/Singlet_Tools.o obj/Tools/Spin_Coupling.o obj/Tools/Spin_State.o obj/Tools/Spindle_Analysis.o obj/Tools/Split_Classifier.o obj/Tools/Split_Tools.o obj/Tools/Splitting_Kinematics.o obj/Formation/Gluon_Decayer.o obj/Formation/Gluon_Ring_Decay.o obj/Formation/Parton_Translator.o obj/Formation/Singlet_Classifier.o obj/Formation/Singlet_Former.o obj/Formation/Singlet_Mass_Shifter.o obj/Decays/Cluster_Decays.o obj/Decays/Cluster_Fission.o obj/Decays/Cluster_Rescuer.o obj/Decays/Cluster_To_Hadrons.o obj/mock/ATOOLS/Phys/kftable.o obj/mock/SPINDLE++/Tools/wavefuncs.o
+g++ -O2 -std=c++17 -Wall -I mock -I ../.. -o rescue_test rescue_test.cpp obj/Tools/Angular_Momentum.o obj/Tools/Cluster.o obj/Tools/Cluster_Emission.o obj/Tools/Cluster_Spin.o obj/Tools/Constituents.o obj/Tools/Endpoint_Emission.o obj/Tools/Formation_Time.o obj/Tools/Gluon_Splitter.o obj/Tools/Gluon_Splitting_Function.o obj/Tools/Hadron_Emission.o obj/Tools/Mass_Shifter.o obj/Tools/Multiplet_Table.o obj/Tools/Proto_Particle.o obj/Tools/Singlet_Tools.o obj/Tools/Spin_Coupling.o obj/Tools/Spin_State.o obj/Tools/Spindle_Analysis.o obj/Tools/Split_Classifier.o obj/Tools/Split_Tools.o obj/Tools/Splitting_Kinematics.o obj/Formation/Gluon_Decayer.o obj/Formation/Gluon_Ring_Decay.o obj/Formation/Parton_Translator.o obj/Formation/Singlet_Classifier.o obj/Formation/Singlet_Former.o obj/Formation/Singlet_Mass_Shifter.o obj/Decays/Cluster_Decays.o obj/Decays/Cluster_Fission.o obj/Decays/Cluster_Rescuer.o obj/Decays/Cluster_To_Hadrons.o obj/mock/ATOOLS/Phys/kftable.o obj/mock/SPINDLE++/Tools/wavefuncs.o
+g++ -O2 -std=c++17 -Wall -I mock -I ../.. -o helicity_test helicity_test.cpp obj/Tools/Angular_Momentum.o obj/Tools/Cluster.o obj/Tools/Cluster_Emission.o obj/Tools/Cluster_Spin.o obj/Tools/Constituents.o obj/Tools/Endpoint_Emission.o obj/Tools/Formation_Time.o obj/Tools/Gluon_Splitter.o obj/Tools/Gluon_Splitting_Function.o obj/Tools/Hadron_Emission.o obj/Tools/Mass_Shifter.o obj/Tools/Multiplet_Table.o obj/Tools/Proto_Particle.o obj/Tools/Singlet_Tools.o obj/Tools/Spin_Coupling.o obj/Tools/Spin_State.o obj/Tools/Spindle_Analysis.o obj/Tools/Split_Classifier.o obj/Tools/Split_Tools.o obj/Tools/Splitting_Kinematics.o obj/Formation/Gluon_Decayer.o obj/Formation/Gluon_Ring_Decay.o obj/Formation/Parton_Translator.o obj/Formation/Singlet_Classifier.o obj/Formation/Singlet_Former.o obj/Formation/Singlet_Mass_Shifter.o obj/Decays/Cluster_Decays.o obj/Decays/Cluster_Fission.o obj/Decays/Cluster_Rescuer.o obj/Decays/Cluster_To_Hadrons.o obj/mock/ATOOLS/Phys/kftable.o obj/mock/SPINDLE++/Tools/wavefuncs.o
+g++ -O2 -std=c++17 -Wall -I mock -I ../.. -o azimuth_test azimuth_test.cpp obj/Tools/Angular_Momentum.o obj/Tools/Cluster.o obj/Tools/Cluster_Emission.o obj/Tools/Cluster_Spin.o obj/Tools/Constituents.o obj/Tools/Endpoint_Emission.o obj/Tools/Formation_Time.o obj/Tools/Gluon_Splitter.o obj/Tools/Gluon_Splitting_Function.o obj/Tools/Hadron_Emission.o obj/Tools/Mass_Shifter.o obj/Tools/Multiplet_Table.o obj/Tools/Proto_Particle.o obj/Tools/Singlet_Tools.o obj/Tools/Spin_Coupling.o obj/Tools/Spin_State.o obj/Tools/Spindle_Analysis.o obj/Tools/Split_Classifier.o obj/Tools/Split_Tools.o obj/Tools/Splitting_Kinematics.o obj/Formation/Gluon_Decayer.o obj/Formation/Gluon_Ring_Decay.o obj/Formation/Parton_Translator.o obj/Formation/Singlet_Classifier.o obj/Formation/Singlet_Former.o obj/Formation/Singlet_Mass_Shifter.o obj/Decays/Cluster_Decays.o obj/Decays/Cluster_Fission.o obj/Decays/Cluster_Rescuer.o obj/Decays/Cluster_To_Hadrons.o obj/mock/ATOOLS/Phys/kftable.o obj/mock/SPINDLE++/Tools/wavefuncs.o
+g++ -O2 -std=c++17 -Wall -I mock -I ../.. -o massify_test massify_test.cpp obj/Tools/Angular_Momentum.o obj/Tools/Cluster.o obj/Tools/Cluster_Emission.o obj/Tools/Cluster_Spin.o obj/Tools/Constituents.o obj/Tools/Endpoint_Emission.o obj/Tools/Formation_Time.o obj/Tools/Gluon_Splitter.o obj/Tools/Gluon_Splitting_Function.o obj/Tools/Hadron_Emission.o obj/Tools/Mass_Shifter.o obj/Tools/Multiplet_Table.o obj/Tools/Proto_Particle.o obj/Tools/Singlet_Tools.o obj/Tools/Spin_Coupling.o obj/Tools/Spin_State.o obj/Tools/Spindle_Analysis.o obj/Tools/Split_Classifier.o obj/Tools/Split_Tools.o obj/Tools/Splitting_Kinematics.o obj/Formation/Gluon_Decayer.o obj/Formation/Gluon_Ring_Decay.o obj/Formation/Parton_Translator.o obj/Formation/Singlet_Classifier.o obj/Formation/Singlet_Former.o obj/Formation/Singlet_Mass_Shifter.o obj/Decays/Cluster_Decays.o obj/Decays/Cluster_Fission.o obj/Decays/Cluster_Rescuer.o obj/Decays/Cluster_To_Hadrons.o obj/mock/ATOOLS/Phys/kftable.o obj/mock/SPINDLE++/Tools/wavefuncs.o
+In file included from mock/ATOOLS/Math/Vector.H:7,
+                 from ../../SPINDLE++/Tools/Angular_Momentum.H:4,
+                 from harness.cpp:8:
+mock/ATOOLS/Math/Vec4.H: In member function 'bool ATOOLS::Vec4::operator==(const ATOOLS::Vec4&) const':
+mock/ATOOLS/Math/Vec4.H:49:7: warning: this 'for' clause does not guard... [-Wmisleading-indentation]
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |       ^~~
+mock/ATOOLS/Math/Vec4.H:49:73: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |                                                                         ^~~~~~
+In file included from mock/ATOOLS/Math/Vector.H:7,
+                 from ../../SPINDLE++/Tools/Pair_State.H:4,
+                 from ../../SPINDLE++/Tools/Spin_State.H:4,
+                 from ../../SPINDLE++/Tools/Proto_Particle.H:4,
+                 from ../../SPINDLE++/Tools/Cluster.H:4,
+                 from ../../SPINDLE++/Decays/Cluster_To_Hadrons.H:4,
+                 from azimuth_test.cpp:30:
+mock/ATOOLS/Math/Vec4.H: In member function 'bool ATOOLS::Vec4::operator==(const ATOOLS::Vec4&) const':
+mock/ATOOLS/Math/Vec4.H:49:7: warning: this 'for' clause does not guard... [-Wmisleading-indentation]
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |       ^~~
+mock/ATOOLS/Math/Vec4.H:49:73: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |                                                                         ^~~~~~
+In file included from mock/ATOOLS/Math/Vector.H:7,
+                 from ../../SPINDLE++/Tools/Pair_State.H:4,
+                 from ../../SPINDLE++/Tools/Spin_State.H:4,
+                 from ../../SPINDLE++/Tools/Proto_Particle.H:4,
+                 from ../../SPINDLE++/Tools/Cluster.H:4,
+                 from ../../SPINDLE++/Decays/Cluster_To_Hadrons.H:4,
+                 from helicity_test.cpp:18:
+mock/ATOOLS/Math/Vec4.H: In member function 'bool ATOOLS::Vec4::operator==(const ATOOLS::Vec4&) const':
+mock/ATOOLS/Math/Vec4.H:49:7: warning: this 'for' clause does not guard... [-Wmisleading-indentation]
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |       ^~~
+mock/ATOOLS/Math/Vec4.H:49:73: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |                                                                         ^~~~~~
+In file included from mock/ATOOLS/Math/Vector.H:7,
+                 from ../../SPINDLE++/Tools/Pair_State.H:4,
+                 from ../../SPINDLE++/Tools/Spin_State.H:4,
+                 from ../../SPINDLE++/Tools/Proto_Particle.H:4,
+                 from ../../SPINDLE++/Formation/Parton_Translator.H:5,
+                 from lep_test.cpp:6:
+mock/ATOOLS/Math/Vec4.H: In member function 'bool ATOOLS::Vec4::operator==(const ATOOLS::Vec4&) const':
+mock/ATOOLS/Math/Vec4.H:49:7: warning: this 'for' clause does not guard... [-Wmisleading-indentation]
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |       ^~~
+mock/ATOOLS/Math/Vec4.H:49:73: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |                                                                         ^~~~~~
+In file included from mock/ATOOLS/Math/Vector.H:7,
+                 from ../../SPINDLE++/Tools/Pair_State.H:4,
+                 from ../../SPINDLE++/Tools/Spin_State.H:4,
+                 from ../../SPINDLE++/Tools/Proto_Particle.H:4,
+                 from ../../SPINDLE++/Tools/Cluster.H:4,
+                 from ../../SPINDLE++/Decays/Cluster_To_Hadrons.H:4,
+                 from weight_test.cpp:11:
+mock/ATOOLS/Math/Vec4.H: In member function 'bool ATOOLS::Vec4::operator==(const ATOOLS::Vec4&) const':
+mock/ATOOLS/Math/Vec4.H:49:7: warning: this 'for' clause does not guard... [-Wmisleading-indentation]
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |       ^~~
+mock/ATOOLS/Math/Vec4.H:49:73: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |                                                                         ^~~~~~
+In file included from mock/ATOOLS/Math/Vector.H:7,
+                 from ../../SPINDLE++/Tools/Pair_State.H:4,
+                 from ../../SPINDLE++/Tools/Spin_State.H:4,
+                 from ../../SPINDLE++/Tools/Proto_Particle.H:4,
+                 from ../../SPINDLE++/Tools/Singlet_Tools.H:5,
+                 from ../../SPINDLE++/Formation/Gluon_Ring_Decay.H:4,
+                 from ring_test.cpp:2:
+mock/ATOOLS/Math/Vec4.H: In member function 'bool ATOOLS::Vec4::operator==(const ATOOLS::Vec4&) const':
+mock/ATOOLS/Math/Vec4.H:49:7: warning: this 'for' clause does not guard... [-Wmisleading-indentation]
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |       ^~~
+mock/ATOOLS/Math/Vec4.H:49:73: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |                                                                         ^~~~~~
+In file included from mock/ATOOLS/Math/Vector.H:7,
+                 from ../../SPINDLE++/Tools/Pair_State.H:4,
+                 from ../../SPINDLE++/Tools/Spin_State.H:4,
+                 from ../../SPINDLE++/Tools/Proto_Particle.H:4,
+                 from ../../SPINDLE++/Tools/Singlet_Tools.H:5,
+                 from ../../SPINDLE++/Formation/Singlet_Mass_Shifter.H:5,
+                 from rescue_test.cpp:11:
+mock/ATOOLS/Math/Vec4.H: In member function 'bool ATOOLS::Vec4::operator==(const ATOOLS::Vec4&) const':
+mock/ATOOLS/Math/Vec4.H:49:7: warning: this 'for' clause does not guard... [-Wmisleading-indentation]
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |       ^~~
+mock/ATOOLS/Math/Vec4.H:49:73: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |                                                                         ^~~~~~
+In file included from mock/ATOOLS/Math/Vector.H:7,
+                 from ../../SPINDLE++/Tools/Pair_State.H:4,
+                 from ../../SPINDLE++/Tools/Spin_State.H:4,
+                 from ../../SPINDLE++/Tools/Proto_Particle.H:4,
+                 from ../../SPINDLE++/Tools/Singlet_Tools.H:5,
+                 from ../../SPINDLE++/Formation/Singlet_Mass_Shifter.H:5,
+                 from massify_test.cpp:24:
+mock/ATOOLS/Math/Vec4.H: In member function 'bool ATOOLS::Vec4::operator==(const ATOOLS::Vec4&) const':
+mock/ATOOLS/Math/Vec4.H:49:7: warning: this 'for' clause does not guard... [-Wmisleading-indentation]
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |       ^~~
+mock/ATOOLS/Math/Vec4.H:49:73: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |                                                                         ^~~~~~
+massify_test.cpp: In lambda function:
+massify_test.cpp:133:5: warning: this 'for' clause does not guard... [-Wmisleading-indentation]
+  133 |     for (size_t i=0;i<p2.size();i++) e += sqrt(x*x*p2[i]+m2[i]); return e; };
+      |     ^~~
+massify_test.cpp:133:66: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'
+  133 |     for (size_t i=0;i<p2.size();i++) e += sqrt(x*x*p2[i]+m2[i]); return e; };
+      |                                                                  ^~~~~~
+g++ -O2 -std=c++17 -Wall -I mock -I ../.. -o spin_test spin_test.cpp obj/Tools/Angular_Momentum.o obj/Tools/Cluster.o obj/Tools/Cluster_Emission.o obj/Tools/Cluster_Spin.o obj/Tools/Constituents.o obj/Tools/Endpoint_Emission.o obj/Tools/Formation_Time.o obj/Tools/Gluon_Splitter.o obj/Tools/Gluon_Splitting_Function.o obj/Tools/Hadron_Emission.o obj/Tools/Mass_Shifter.o obj/Tools/Multiplet_Table.o obj/Tools/Proto_Particle.o obj/Tools/Singlet_Tools.o obj/Tools/Spin_Coupling.o obj/Tools/Spin_State.o obj/Tools/Spindle_Analysis.o obj/Tools/Split_Classifier.o obj/Tools/Split_Tools.o obj/Tools/Splitting_Kinematics.o obj/Formation/Gluon_Decayer.o obj/Formation/Gluon_Ring_Decay.o obj/Formation/Parton_Translator.o obj/Formation/Singlet_Classifier.o obj/Formation/Singlet_Former.o obj/Formation/Singlet_Mass_Shifter.o obj/Decays/Cluster_Decays.o obj/Decays/Cluster_Fission.o obj/Decays/Cluster_Rescuer.o obj/Decays/Cluster_To_Hadrons.o obj/mock/ATOOLS/Phys/kftable.o obj/mock/SPINDLE++/Tools/wavefuncs.o
+g++ -O2 -std=c++17 -Wall -I mock -I ../.. -o splitkin_test splitkin_test.cpp obj/Tools/Angular_Momentum.o obj/Tools/Cluster.o obj/Tools/Cluster_Emission.o obj/Tools/Cluster_Spin.o obj/Tools/Constituents.o obj/Tools/Endpoint_Emission.o obj/Tools/Formation_Time.o obj/Tools/Gluon_Splitter.o obj/Tools/Gluon_Splitting_Function.o obj/Tools/Hadron_Emission.o obj/Tools/Mass_Shifter.o obj/Tools/Multiplet_Table.o obj/Tools/Proto_Particle.o obj/Tools/Singlet_Tools.o obj/Tools/Spin_Coupling.o obj/Tools/Spin_State.o obj/Tools/Spindle_Analysis.o obj/Tools/Split_Classifier.o obj/Tools/Split_Tools.o obj/Tools/Splitting_Kinematics.o obj/Formation/Gluon_Decayer.o obj/Formation/Gluon_Ring_Decay.o obj/Formation/Parton_Translator.o obj/Formation/Singlet_Classifier.o obj/Formation/Singlet_Former.o obj/Formation/Singlet_Mass_Shifter.o obj/Decays/Cluster_Decays.o obj/Decays/Cluster_Fission.o obj/Decays/Cluster_Rescuer.o obj/Decays/Cluster_To_Hadrons.o obj/mock/ATOOLS/Phys/kftable.o obj/mock/SPINDLE++/Tools/wavefuncs.o
+g++ -O2 -std=c++17 -Wall -I mock -I ../.. -o gluondecay_test gluondecay_test.cpp obj/Tools/Angular_Momentum.o obj/Tools/Cluster.o obj/Tools/Cluster_Emission.o obj/Tools/Cluster_Spin.o obj/Tools/Constituents.o obj/Tools/Endpoint_Emission.o obj/Tools/Formation_Time.o obj/Tools/Gluon_Splitter.o obj/Tools/Gluon_Splitting_Function.o obj/Tools/Hadron_Emission.o obj/Tools/Mass_Shifter.o obj/Tools/Multiplet_Table.o obj/Tools/Proto_Particle.o obj/Tools/Singlet_Tools.o obj/Tools/Spin_Coupling.o obj/Tools/Spin_State.o obj/Tools/Spindle_Analysis.o obj/Tools/Split_Classifier.o obj/Tools/Split_Tools.o obj/Tools/Splitting_Kinematics.o obj/Formation/Gluon_Decayer.o obj/Formation/Gluon_Ring_Decay.o obj/Formation/Parton_Translator.o obj/Formation/Singlet_Classifier.o obj/Formation/Singlet_Former.o obj/Formation/Singlet_Mass_Shifter.o obj/Decays/Cluster_Decays.o obj/Decays/Cluster_Fission.o obj/Decays/Cluster_Rescuer.o obj/Decays/Cluster_To_Hadrons.o obj/mock/ATOOLS/Phys/kftable.o obj/mock/SPINDLE++/Tools/wavefuncs.o
+g++ -O2 -std=c++17 -Wall -I mock -I ../.. -o scalar_test scalar_test.cpp obj/Tools/Angular_Momentum.o obj/Tools/Cluster.o obj/Tools/Cluster_Emission.o obj/Tools/Cluster_Spin.o obj/Tools/Constituents.o obj/Tools/Endpoint_Emission.o obj/Tools/Formation_Time.o obj/Tools/Gluon_Splitter.o obj/Tools/Gluon_Splitting_Function.o obj/Tools/Hadron_Emission.o obj/Tools/Mass_Shifter.o obj/Tools/Multiplet_Table.o obj/Tools/Proto_Particle.o obj/Tools/Singlet_Tools.o obj/Tools/Spin_Coupling.o obj/Tools/Spin_State.o obj/Tools/Spindle_Analysis.o obj/Tools/Split_Classifier.o obj/Tools/Split_Tools.o obj/Tools/Splitting_Kinematics.o obj/Formation/Gluon_Decayer.o obj/Formation/Gluon_Ring_Decay.o obj/Formation/Parton_Translator.o obj/Formation/Singlet_Classifier.o obj/Formation/Singlet_Former.o obj/Formation/Singlet_Mass_Shifter.o obj/Decays/Cluster_Decays.o obj/Decays/Cluster_Fission.o obj/Decays/Cluster_Rescuer.o obj/Decays/Cluster_To_Hadrons.o obj/mock/ATOOLS/Phys/kftable.o obj/mock/SPINDLE++/Tools/wavefuncs.o
+In file included from mock/ATOOLS/Math/Vector.H:7,
+                 from ../../SPINDLE++/Tools/Pair_State.H:4,
+                 from ../../SPINDLE++/Tools/Spin_State.H:4,
+                 from ../../SPINDLE++/Tools/Proto_Particle.H:4,
+                 from ../../SPINDLE++/Tools/Pair_Spin.H:4,
+                 from spin_test.cpp:26:
+mock/ATOOLS/Math/Vec4.H: In member function 'bool ATOOLS::Vec4::operator==(const ATOOLS::Vec4&) const':
+mock/ATOOLS/Math/Vec4.H:49:7: warning: this 'for' clause does not guard... [-Wmisleading-indentation]
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |       ^~~
+mock/ATOOLS/Math/Vec4.H:49:73: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |                                                                         ^~~~~~
+In file included from mock/ATOOLS/Math/Vector.H:7,
+                 from mock/PHASIC++/Channels/CSS_Kinematics.H:16,
+                 from ../../SPINDLE++/Tools/Splitting_Kinematics.H:4,
+                 from splitkin_test.cpp:13:
+mock/ATOOLS/Math/Vec4.H: In member function 'bool ATOOLS::Vec4::operator==(const ATOOLS::Vec4&) const':
+mock/ATOOLS/Math/Vec4.H:49:7: warning: this 'for' clause does not guard... [-Wmisleading-indentation]
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |       ^~~
+mock/ATOOLS/Math/Vec4.H:49:73: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |                                                                         ^~~~~~
+g++ -O2 -std=c++17 -Wall -I mock -I ../.. -o source_test source_test.cpp obj/Tools/Angular_Momentum.o obj/Tools/Cluster.o obj/Tools/Cluster_Emission.o obj/Tools/Cluster_Spin.o obj/Tools/Constituents.o obj/Tools/Endpoint_Emission.o obj/Tools/Formation_Time.o obj/Tools/Gluon_Splitter.o obj/Tools/Gluon_Splitting_Function.o obj/Tools/Hadron_Emission.o obj/Tools/Mass_Shifter.o obj/Tools/Multiplet_Table.o obj/Tools/Proto_Particle.o obj/Tools/Singlet_Tools.o obj/Tools/Spin_Coupling.o obj/Tools/Spin_State.o obj/Tools/Spindle_Analysis.o obj/Tools/Split_Classifier.o obj/Tools/Split_Tools.o obj/Tools/Splitting_Kinematics.o obj/Formation/Gluon_Decayer.o obj/Formation/Gluon_Ring_Decay.o obj/Formation/Parton_Translator.o obj/Formation/Singlet_Classifier.o obj/Formation/Singlet_Former.o obj/Formation/Singlet_Mass_Shifter.o obj/Decays/Cluster_Decays.o obj/Decays/Cluster_Fission.o obj/Decays/Cluster_Rescuer.o obj/Decays/Cluster_To_Hadrons.o obj/mock/ATOOLS/Phys/kftable.o obj/mock/SPINDLE++/Tools/wavefuncs.o
+In file included from mock/ATOOLS/Math/Vector.H:7,
+                 from mock/ATOOLS/Phys/Blob.H:3,
+                 from gluondecay_test.cpp:10:
+mock/ATOOLS/Math/Vec4.H: In member function 'bool ATOOLS::Vec4::operator==(const ATOOLS::Vec4&) const':
+mock/ATOOLS/Math/Vec4.H:49:7: warning: this 'for' clause does not guard... [-Wmisleading-indentation]
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |       ^~~
+mock/ATOOLS/Math/Vec4.H:49:73: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |                                                                         ^~~~~~
+In file included from mock/ATOOLS/Math/Vector.H:7,
+                 from ../../SPINDLE++/Tools/Pair_State.H:4,
+                 from ../../SPINDLE++/Tools/Spin_State.H:4,
+                 from ../../SPINDLE++/Tools/Proto_Particle.H:4,
+                 from ../../SPINDLE++/Formation/Parton_Translator.H:5,
+                 from ../../SPINDLE++/Formation/Singlet_Former.H:4,
+                 from source_test.cpp:8:
+mock/ATOOLS/Math/Vec4.H: In member function 'bool ATOOLS::Vec4::operator==(const ATOOLS::Vec4&) const':
+mock/ATOOLS/Math/Vec4.H:49:7: warning: this 'for' clause does not guard... [-Wmisleading-indentation]
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |       ^~~
+mock/ATOOLS/Math/Vec4.H:49:73: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'for'
+   49 |       for(int i=0;i<4;i++) if(std::fabs(m[i]-o[i])>1e-12) return false; return true;}
+      |                                                                         ^~~~~~
+gluondecay_test.cpp: In function 'int main()':
+gluondecay_test.cpp:473:16: warning: unused variable 'sl' [-Wunused-variable]
+  473 |         double sl((L->Momentum()+G->Momentum()).Abs2());
+      |                ^~
+gluondecay_test.cpp:474:16: warning: unused variable 'sr' [-Wunused-variable]
+  474 |         double sr((G->Momentum()+R->Momentum()).Abs2());
+      |                ^~
+gluondecay_test.cpp:475:16: warning: unused variable 'ml2' [-Wunused-variable]
+  475 |         double ml2(sqr(L->CurrentMass())), mr2(sqr(R->CurrentMass()));
+      |                ^~~
+gluondecay_test.cpp:475:44: warning: unused variable 'mr2' [-Wunused-variable]
+  475 |         double ml2(sqr(L->CurrentMass())), mr2(sqr(R->CurrentMass()));
+      |                                            ^~~
+gluondecay_test.cpp:958:40: warning: unused variable 'ratio0' [-Wunused-variable]
+  958 |     double worstavg(0.), worstrat(0.), ratio0(-1.);
+      |                                        ^~~~~~

@@ -82,7 +82,8 @@ Particle::Particle():
   m_info('X'),
   m_fl(Flavour(kf_none)), m_momentum(Vec4D()), m_position(Vec4D()),
   p_startblob(NULL),p_endblob(NULL), p_originalpart(this),
-  m_dec_time(0.), m_finalmass(0.), m_ownpos(false), m_fromdec(false)
+  m_tprod(-1.), m_dec_time(0.), m_finalmass(0.),
+  m_ownpos(false), m_fromdec(false)
 {
   ++s_totalnumber;
 }
@@ -92,7 +93,8 @@ Particle::Particle(const Particle &in):
   m_info(in.m_info),
   m_fl(in.m_fl), m_momentum(in.m_momentum), m_position(in.m_position),
   p_startblob(NULL),p_endblob(NULL), p_originalpart(in.p_originalpart),
-  m_dec_time(in.m_dec_time), m_finalmass(in.m_finalmass), m_ownpos(in.m_ownpos), m_fromdec(in.m_fromdec)
+  m_tprod(in.m_tprod), m_dec_time(in.m_dec_time), m_finalmass(in.m_finalmass),
+  m_ownpos(in.m_ownpos), m_fromdec(in.m_fromdec)
 {
   ++s_totalnumber;
   m_flow.SetCode(1,in.GetFlow(1));
@@ -110,6 +112,7 @@ Particle& Particle::operator=(const Particle &in)
     m_fl        = in.m_fl;
     m_momentum  = in.m_momentum;
     m_position  = in.m_position;
+    m_tprod     = in.m_tprod;
     m_dec_time  = in.m_dec_time;
     m_finalmass = in.m_finalmass;
     m_ownpos    = in.m_ownpos;
@@ -128,7 +131,8 @@ Particle::Particle(int number, Flavour fl, Vec4D p, char a) :
   m_info(a),
   m_fl(fl), m_momentum(p), m_position(Vec4D()),
   p_startblob(NULL),p_endblob(NULL), p_originalpart(this),
-  m_dec_time(0.), m_finalmass(fl.Mass()), m_ownpos(false), m_fromdec(false)
+  m_tprod(-1.), m_dec_time(0.), m_finalmass(fl.Mass()),
+  m_ownpos(false), m_fromdec(false)
 {
   ++s_totalnumber;
 }
@@ -234,10 +238,14 @@ void Particle::SetPosition(const Vec4D & pos) {
   m_position = pos;
   m_ownpos = true;
 }
+
 Vec4D Particle::XProd() const {
   if (m_ownpos)    return m_position;
   if (p_startblob) return p_startblob->Position(); return Vec4D();
 }
+
+double Particle::tProd() const { return m_tprod; }
+void Particle::SettProd(const double tprod) { m_tprod = tprod; }
 
 Blob *       Particle::ProductionBlob() const { return p_startblob; }
 Vec4D Particle::XDec() const {

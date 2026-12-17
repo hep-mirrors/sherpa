@@ -1,0 +1,135 @@
+# tree 819d272858204b650dc574519162f785  NEV=100
+### fission_test
+   multiplet B_R0_L1_2J1 has no anchor; not built.
+   multiplet B_R0_L1_2J3 has no anchor; not built.
+   multiplet M_R0_L1_J1 has no anchor; not built.
+   multiplet M_R1_L0_J0 has no anchor; not built.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 10111 -> M_R0_L1_J0 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 102112 -> B_R1_L0_2J1 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 202112 -> B_R2_L0_2J1 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+  LightestPair > Lightest for u dbar                         ok
+   multiplet B_R0_L1_2J1 has no anchor; not built.
+   multiplet B_R0_L1_2J3 has no anchor; not built.
+   multiplet M_R0_L1_J1 has no anchor; not built.
+   multiplet M_R1_L0_J0 has no anchor; not built.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 10111 -> M_R0_L1_J0 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 102112 -> B_R1_L0_2J1 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 202112 -> B_R2_L0_2J1 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+  a_0(980) is classified 0++ (L = 1, S = 1)                  ok
+  pi0 stays 0-+ (L = 0, S = 0)                               ok
+  m_low + 1 GeV: u dbar 0.275 -> 1.275, c dbar 2.004 -> 3.004
+  delta: m_crit = m_low + delta, light and heavy             ok
+  heavy margin 1.5 GeV: u dbar -> 1.275, c dbar -> 3.504
+  delta_heavy: c dbar gets the heavy margin, u dbar keeps delta ok
+  peel_z 0, peel_kt 0: peeled 300 of 300: four-momentum off 0, charge off 0, remainder below its pair 0, <pT^2> 0.000
+  peeling keeps four-momentum and charge, the remainder above its pair ok
+  without peel_kt the hadron moves along the axis            ok
+  peel_z 1, peel_kt 0: peeled 300 of 300: four-momentum off 0, charge off 0, remainder below its pair 0, <pT^2> 0.000
+  peeling keeps four-momentum and charge, the remainder above its pair ok
+  without peel_kt the hadron moves along the axis            ok
+  peel_z 0, peel_kt 1: peeled 300 of 300: four-momentum off 0, charge off 0, remainder below its pair 0, <pT^2> 0.111
+  peeling keeps four-momentum and charge, the remainder above its pair ok
+  with peel_kt 1 <pT^2> is about width^2 (1 + <u^2>)         ok
+  peel_z 1, peel_kt 1: peeled 300 of 300: four-momentum off 0, charge off 0, remainder below its pair 0, <pT^2> 0.142
+  peeling keeps four-momentum and charge, the remainder above its pair ok
+  with peel_kt 1 <pT^2> is about width^2 (1 + <u^2>)         ok
+  peel_z 2, peel_kt 1: peeled 300 of 300: four-momentum off 0, charge off 0, remainder below its pair 0, <pT^2> 0.175
+  peeling keeps four-momentum and charge, the remainder above its pair ok
+  with peel_kt 1 <pT^2> is about width^2 (1 + <u^2>)         ok
+  peel_z 0, peel_kt 2: peeled 300 of 300: four-momentum off 0, charge off 0, remainder below its pair 0, <pT^2> 0.251
+  peeling keeps four-momentum and charge, the remainder above its pair ok
+  with peel_kt 2 <pT^2> is about <k^2> (1 + <u^2>), below 2 kmax^2 ok
+  peel_z 2, peel_kt 2: peeled 300 of 300: four-momentum off 0, charge off 0, remainder below its pair 0, <pT^2> 0.341
+  peeling keeps four-momentum and charge, the remainder above its pair ok
+  with peel_kt 2 <pT^2> is about <k^2> (1 + <u^2>), below 2 kmax^2 ok
+  peel_end 0, u (1 GeV) dbar (8 GeV): peeled 200 times, the slow u end 200 times
+  inside-out peels the end that hadronises first             ok
+  peel_end 1, u (1 GeV) dbar (8 GeV): peeled 200 times, the slow u end 106 times
+  peel_end random peels the slow end about half the time     ok
+  peel_end 2, u (1 GeV) dbar (8 GeV): peeled 200 times, the slow u end 177 times
+  peel_end weighted peels the slow end about 8/9 of the time ok
+  pseudoscalars 429, daughter at +s_e 429; vectors 1272, daughter at -s_e 0.678 (2/3)
+  peeling spins: pseudoscalar daughter at +s_e, vector -s_e at 2/3 ok
+  b ubar peels: light hadron's energy share 0.117 (splitting function), 0.094 (two steps), the ubar's 0.101
+  two-step peel: the light hadron takes less than in the window ok
+  fission anchor behaves as specified
+### lep_test 100 events, SET=
+   multiplet B_R0_L1_2J1 has no anchor; not built.
+   multiplet B_R0_L1_2J3 has no anchor; not built.
+   multiplet M_R0_L1_J1 has no anchor; not built.
+   multiplet M_R1_L0_J0 has no anchor; not built.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 10111 -> M_R0_L1_J0 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 102112 -> B_R1_L0_2J1 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 202112 -> B_R2_L0_2J1 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+   multiplet B_R0_L1_2J1 has no anchor; not built.
+   multiplet B_R0_L1_2J3 has no anchor; not built.
+   multiplet M_R0_L1_J1 has no anchor; not built.
+   multiplet M_R1_L0_J0 has no anchor; not built.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 10111 -> M_R0_L1_J0 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 102112 -> B_R1_L0_2J1 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 202112 -> B_R2_L0_2J1 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+SPINDLE Singlet_Mass_Shifter: the momentum the mass shells cost is donated per singlet, then in groups.
+SPINDLE Gluon_Ring_Decay: 21 flavour-neutral hadrons available.
+SPINDLE Gluon_Decayer: 12 break flavours.
+Angular_Momentum: l_max = 100, m-table = 20.3203 kB.
+SPINDLE Cluster_To_Hadrons: indexed 145 hadron flavours.
+  events 100, failed 0
+  species: 42.63 had/ev  23.14 charged  12.60 pi  4.74 K  14.000 baryons
+  V/P 0.552
+  B hadrons: 38, <x_E> = 0.2077 +- 0.0151
+  B hadrons above x_E 0.88: 0.000
+  momentum violations: 0   charge violations: 0
+### lep_test 100 events, SET=peel_z=1
+  SET peel_z = 1
+   multiplet B_R0_L1_2J1 has no anchor; not built.
+   multiplet B_R0_L1_2J3 has no anchor; not built.
+   multiplet M_R0_L1_J1 has no anchor; not built.
+   multiplet M_R1_L0_J0 has no anchor; not built.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 10111 -> M_R0_L1_J0 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 102112 -> B_R1_L0_2J1 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 202112 -> B_R2_L0_2J1 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+   multiplet B_R0_L1_2J1 has no anchor; not built.
+   multiplet B_R0_L1_2J3 has no anchor; not built.
+   multiplet M_R0_L1_J1 has no anchor; not built.
+   multiplet M_R1_L0_J0 has no anchor; not built.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 10111 -> M_R0_L1_J0 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 102112 -> B_R1_L0_2J1 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 202112 -> B_R2_L0_2J1 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+SPINDLE Singlet_Mass_Shifter: the momentum the mass shells cost is donated per singlet, then in groups.
+SPINDLE Gluon_Ring_Decay: 21 flavour-neutral hadrons available.
+SPINDLE Gluon_Decayer: 12 break flavours.
+Angular_Momentum: l_max = 100, m-table = 20.3203 kB.
+SPINDLE Cluster_To_Hadrons: indexed 145 hadron flavours.
+  events 100, failed 0
+  species: 39.91 had/ev  21.92 charged  14.70 pi  3.84 K  11.420 baryons
+  V/P 0.449
+  B hadrons: 38, <x_E> = 0.2138 +- 0.0178
+  B hadrons above x_E 0.88: 0.000
+  momentum violations: 0   charge violations: 0
+### lep_test 100 events, SET=peel_z=2
+  SET peel_z = 2
+   multiplet B_R0_L1_2J1 has no anchor; not built.
+   multiplet B_R0_L1_2J3 has no anchor; not built.
+   multiplet M_R0_L1_J1 has no anchor; not built.
+   multiplet M_R1_L0_J0 has no anchor; not built.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 10111 -> M_R0_L1_J0 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 102112 -> B_R1_L0_2J1 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 202112 -> B_R2_L0_2J1 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+   multiplet B_R0_L1_2J1 has no anchor; not built.
+   multiplet B_R0_L1_2J3 has no anchor; not built.
+   multiplet M_R0_L1_J1 has no anchor; not built.
+   multiplet M_R1_L0_J0 has no anchor; not built.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 10111 -> M_R0_L1_J0 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 102112 -> B_R1_L0_2J1 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+void SPINDLE::Multiplet_Table::CheckAnchors() const: anchor 202112 -> B_R2_L0_2J1 claims an empty multiplet; either the hadron is off in the run or it cannot be classified.
+SPINDLE Singlet_Mass_Shifter: the momentum the mass shells cost is donated per singlet, then in groups.
+SPINDLE Gluon_Ring_Decay: 21 flavour-neutral hadrons available.
+SPINDLE Gluon_Decayer: 12 break flavours.
+Angular_Momentum: l_max = 100, m-table = 20.3203 kB.
+SPINDLE Cluster_To_Hadrons: indexed 145 hadron flavours.
+  events 100, failed 0
+  species: 39.73 had/ev  22.06 charged  13.43 pi  4.22 K  11.680 baryons
+  V/P 0.494
+  B hadrons: 34, <x_E> = 0.2311 +- 0.0189
+  B hadrons above x_E 0.88: 0.000
+  momentum violations: 0   charge violations: 0

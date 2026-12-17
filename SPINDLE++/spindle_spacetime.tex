@@ -1,0 +1,219 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\newcommand{\file}[1]{\texttt{\small #1}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\where}[2]{\par\smallskip\noindent
+  {\small\textit{Code:} \file{#1} -- \code{#2}}\par\smallskip}
+\newcommand{\bperp}{b_\perp}
+
+\title{Space-time evolution in SPINDLE++\\[4pt]
+  \large what is modelled, where it lives in the code, and how hadron formation
+  would complete it}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+%======================================================================
+\section{Conventions}
+\label{sec:conventions}
+
+Every particle SPINDLE++ handles is a \code{Proto\_Particle}.  Its space-time
+information consists of three quantities:
+\begin{itemize}
+\item its position $x^\mu=(x^0,\vec x)$, a four-vector: the production time and
+  the production point.  It is the centre of a Gaussian wavepacket;
+\item the variance $\sigma^2$ of that wavepacket, per spatial component, called the
+  spread; nothing is drawn from it except where noted;
+\item the production scale $t$, a virtuality, $\le 0$ if unknown.
+\end{itemize}
+Internally all positions are in $\mathrm{GeV}^{-1}$ ($\hbar=c=1$); Sherpa uses mm.
+The conversion factor is $\hbar c = 1.97327\times10^{-13}$\,mm\,GeV, the constant
+\code{MM\_PER\_INVGEV} in \file{Formation/Parton\_Translator.H}, applied once on the way
+in and once on the way out.
+
+\where{SPINDLE++/Tools/Proto\_Particle.H}{Position, SmearVariance, TProd}
+
+%======================================================================
+\section{The placement rule}
+\label{sec:placement}
+
+One rule places every parton SPINDLE++ creates or receives.  A particle $q$ of
+momentum $p^\mu$ and mass $m$, produced at scale $t$ from a parent at $x_{\rm par}$
+with spread $\sigma^2_{\rm par}$, is placed at
+\begin{equation}
+  x^\mu_q \;=\; x^\mu_{\rm par} \;+\; \Delta x^\mu,\qquad
+  \Delta x^\mu \;=\; \frac{p^\mu}{Q^2},
+  \label{eq:displacement}
+\end{equation}
+and given the spread
+\begin{equation}
+  \sigma^2_q \;=\; \sigma^2_{\rm par} \;+\; \sigma^2(t,k_T^2,s).
+  \label{eq:spread}
+\end{equation}
+
+\subsection{The displacement: formation along the momentum}
+
+$\Delta x^\mu$ is a four-vector along $p^\mu$: the particle travels during its
+formation, and the time component $\Delta x^0=E/Q^2$ advances its clock by the same
+amount.  In its rest frame the displacement is purely in time,
+\begin{equation}
+  \tau_0 \;=\; \frac{m}{Q^2},
+\end{equation}
+so $\tau_0$ is its proper formation time; Eq.~(\ref{eq:displacement}) is that time,
+boosted.  The scale $Q^2$ is set by \code{FORMATION\_MODE}, with
+$\Lambda=$ \code{FORMATION\_SCALE}:
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+mode & $Q^2$ & proper time $\tau_0$ for $m\ge\Lambda$ \\
+\midrule
+0 \code{scale\_times\_mass} (default) & $\sqrt{t}\,\max(m,\Lambda)$; $\Lambda\max(m,\Lambda)$ if $t\le0$ & $1/\sqrt t$ \\
+1 \code{lambda\_times\_mass} & $\Lambda\,\max(m,\Lambda)$ & $1/\Lambda$ \\
+2 \code{lambda} & $\Lambda^2$ & $m/\Lambda^2$ \\
+3 \code{max\_scale} & $\max(t,m^2,\Lambda^2)$ & $m/\max(t,m^2,\Lambda^2)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The default is the uncertainty principle: a particle produced at virtuality $t$ forms
+within $1/\sqrt t$ of its own time.  A massless parton has no rest frame; there the
+$\max(m,\Lambda)$ keeps $Q^2$ finite, and $\Delta\vec x=\vec p/(\sqrt t\,\Lambda)$.
+
+\where{SPINDLE++/Tools/Formation\_Time.C}{operator(), Displacement}
+
+\subsection{The spread: the uncertainty of production}
+
+The width a production leaves is
+\begin{equation}
+  \sigma \;=\; \frac{c}{\sqrt{\mu^2}},\qquad c=\text{\code{POSITION\_SMEARING}}\
+  (\le 0\text{ switches it off}),
+\end{equation}
+with $\mu^2$ chosen by \code{POSITION\_SMEARING\_SCALE} and $\kappa=$
+\code{STRING\_TENSION}:
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+scale & $\mu^2$ \\
+\midrule
+0 \code{virtuality\_plus\_kappa} (default) & $\max(t,0)+\kappa$ \\
+1 \code{virtuality} & $t$ \\
+2 \code{none} & no spread \\
+3 \code{system\_mass} & $s$, the invariant mass squared of the system \\
+4 \code{kappa} & $\kappa$ \\
+5 \code{kt2\_plus\_kappa} & $\max(k_T^2,0)+\kappa$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Nothing is drawn.  The position stays the packet's centre, and the variances add along
+the chain, Eq.~(\ref{eq:spread}): the parent's Gaussian and the particle's own,
+convoluted.  A particle without spatial momentum gets no spread of its own.
+
+\where{SPINDLE++/Tools/Formation\_Time.C}{Width}
+
+%======================================================================
+\section{Partons: where every placement happens}
+\label{sec:partons}
+
+\subsection{Shower partons}
+
+A parton from Sherpa arrives with its production point and its production scale,
+\code{XProd} and \code{tProd}, both from the shower.  It is placed by
+Eq.~(\ref{eq:displacement}) from that point, with its production scale serving as both
+$t$ and $k_T^2$, and no system mass.  A non-finite point is reported and replaced by
+the origin.
+
+\where{SPINDLE++/Formation/Parton\_Translator.C}{operator(), AssignPosition}
+
+\subsection{Gluon splits}
+
+A gluon that splits into a pair, the last gluon of a singlet included, places both
+daughters by the same rule, from the gluon's position and spread, with $t$ the gluon's virtuality, $k_T^2$ that of the split,
+and $s$ the system's invariant mass squared.
+
+\where{SPINDLE++/Tools/Gluon\_Splitter.C}{Place}
+
+\subsection{A decay into a hadron and a cluster}
+
+The hadron of a decay $C\to h\,C'$ is placed at the position of the end it takes, and so is
+the popped flavour left in $C'$, which carries that end's spread; the other end keeps its
+position.
+
+\where{SPINDLE++/Decays/Cluster\_To\_Hadron\_Cluster.C}{Build}
+
+%======================================================================
+\section{Clusters: the relative wavepacket}
+\label{sec:clusters}
+
+A cluster sits at its vertex, the mean of its two constituents' positions, time
+included.  Its orbital angular momentum is drawn from the wavepacket of the relative
+coordinate of the two constituents (\file{cluster\_oam.tex}): the impact parameter
+$\bperp$ is $x_0-x_1$ with its time component and its component along the relative
+momentum $\vec p^{\,*}$ removed, from positions drawn from the constituents' packets,
+transverse to their momenta or, with \code{POSITION\_SMEARING\_MODE} 1, isotropically.  The
+packet has the minimum-uncertainty width $\sigma=\sqrt{\bperp/2p^*}$.
+
+\where{SPINDLE++/Tools/Cluster.H}{Vertex}
+\where{SPINDLE++/Tools/Cluster\_Spin.C}{SetClusterGeometry, Width, Drawn}
+
+%======================================================================
+\section{Hadrons: what is done now}
+\label{sec:hadrons-now}
+
+Hadrons are placed, but they are not formed: none of them gets a displacement of its
+own, a spread, or a production time later than the mean of its parents'.  The places
+where hadrons are made, and where they sit:
+\begin{center}
+\begin{tabular}{p{0.38\textwidth}p{0.52\textwidth}}
+\toprule
+where the hadron is made & its position \\
+\midrule
+cluster decay, two hadrons & both at the cluster's vertex \\
+a cluster's single hadron, or a hadron and a photon & at the vertex of the cluster that made it \\
+decay into a hadron and a cluster & the end the hadron takes \\
+singlet rescue (annihilation, radiation, transit) & the mean of the singlet's two ends \\
+\bottomrule
+\end{tabular}
+\end{center}
+The two hadrons of one cluster decay therefore start at the same point and the same
+time.  On output each hadron's position is converted to mm and handed to Sherpa as its
+production point; a non-finite one is replaced by the blob's position.
+
+\where{SPINDLE++/Tools/Cluster.C}{AtVertex}
+\where{SPINDLE++/Decays/Cluster\_Decays.C}{DecayPair, MakeSingle, LightestPair, Exit}
+\where{SPINDLE++/Decays/Cluster\_To\_Hadron\_Cluster.C}{Build}
+\where{SPINDLE++/Formation/Singlet\_Mass\_Shifter.C}{MakeHadrons}
+\where{SPINDLE++/Main/Spindle.C}{FillOutgoingParticles}
+
+%======================================================================
+\section{Where to find it: summary}
+\label{sec:map}
+
+\begin{longtable}{p{0.38\textwidth}p{0.55\textwidth}}
+\toprule
+what & where \\
+\midrule
+\endhead
+units, mm $\leftrightarrow$ GeV$^{-1}$ & \file{Formation/Parton\_Translator.H}, \code{MM\_PER\_INVGEV} \\
+position, spread, production scale & \file{Tools/Proto\_Particle.H} \\
+placement rule, displacement, spread & \file{Tools/Formation\_Time.C}: \code{operator()}, \code{Displacement}, \code{Width} \\
+shower partons in & \file{Formation/Parton\_Translator.C}: \code{operator()}, \code{AssignPosition} \\
+gluon-split daughters, the endpoint's included & \file{Tools/Gluon\_Splitter.C}: \code{Place} \\
+decay into a hadron and a cluster & \file{Decays/Cluster\_To\_Hadron\_Cluster.C}: \code{Build} \\
+cluster vertex & \file{Tools/Cluster.H}: \code{Vertex} \\
+relative wavepacket, $\bperp$, width & \file{Tools/Cluster\_Spin.C}: \code{SetClusterGeometry}, \code{Width}, \code{Drawn} \\
+hadrons from cluster decays & \file{Tools/Cluster.C}: \code{Cluster::AtVertex}; \file{Decays/Cluster\_Decays.C}: \code{DecayPair}, \code{MakeSingle}, \code{LightestPair}, \code{Exit} \\
+singlet-rescue hadrons & \file{Formation/Singlet\_Mass\_Shifter.C}: \code{MakeHadrons} \\
+hadrons out, in mm & \file{Main/Spindle.C}: \code{FillOutgoingParticles} \\
+settings & \code{FORMATION\_SCALE}, \code{FORMATION\_MODE}, \code{FORMATION\_TIME\_RANDOM}, \code{FORMATION\_TIME\_CUT}, \code{POSITION\_SMEARING}, \code{POSITION\_SMEARING\_SCALE}, \code{POSITION\_SMEARING\_MODE}, \code{STRING\_TENSION} \\
+\bottomrule
+\end{longtable}
+
+\end{document}

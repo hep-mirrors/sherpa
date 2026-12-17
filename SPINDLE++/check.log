@@ -1,0 +1,48 @@
+./check_mock.sh
+  mock does not exceed the real headers
+  --- standalone header compiles ---
+  ok  SPINDLE++/Tools/Hadronisation_Parameters.H
+  ok  SPINDLE++/Tools/Multiplet_Table.H
+  ok  SPINDLE++/Tools/Spin_Coupling.H
+  --- forbidden constructs ---
+grep: ../SPINDLE++: No such file or directory
+  ok  no functional casts of kf_code
+  --- no silent drops ---
+  ok  the decay pass reports clusters that emit nothing
+  --- Reset frees, not just clears ---
+  ok  Reset deletes cluster and hadron lists
+  --- angular momentum is bounded ---
+  ok  no unbounded m-table
+  ok  Prob(l) is accumulated in log space
+  ok  no silent factorial ceiling
+./check_settings.sh
+  every key read is registered                               ok
+  every key registered is read                               ok
+  the generated parameter table is up to date                ok
+  mock mirrors production's registered defaults            ok
+  every \where in the notes resolves                          ok
+  no settings key is built at runtime                        ok
+./hygiene.sh
+=== SPINDLE header hygiene ===
+  --- no self-referential path inside the module ---
+  ok  no SPINDLE++/SPINDLE++
+  macro check SKIPPED (pass an ATOOLS path)                  --
+  every std symbol has its own include                       ok
+  no private Minkowski helper (use a*b)                      ok
+  mock Abs2 uses the factorised form                         ok
+  mock Vec4 covers the production methods SPINDLE calls      ok
+  --- 10 source files the harness does NOT compile ---
+      Decays/Git_Info.C
+      Formation/Git_Info.C
+      Main/Git_Info.C
+      Main/Spindle.C
+      Tools/Double_Transitions.C
+      Tools/Git_Info.C
+      Tools/Hadronisation_Parameters.C
+      Tools/Multiplet_Constructor.C
+      Tools/Single_Transitions.C
+      Tools/Wave_Function.C
+
+  hygiene checks passed
+./method_length.sh
+  method length: 477 functions, 0 over 30 code or 40 total lines

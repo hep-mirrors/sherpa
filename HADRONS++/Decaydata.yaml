@@ -1648,6 +1648,24 @@ HADRON_DECAYS:
         Origin: FK
         IntResults: [0.01206, 0, 0.03448]
 
+    9000311:
+      321,-211:
+        BR: [0.667, 0.667]
+        Origin: isospin
+
+      311,111:
+        BR: [0.333, 0.333]
+        Origin: isospin
+
+    9000321:
+      311,211:
+        BR: [0.667, 0.667]
+        Origin: isospin
+
+      321,111:
+        BR: [0.333, 0.333]
+        Origin: isospin
+
     315:
       311,111:
         BR: [0.16634, 0.004]

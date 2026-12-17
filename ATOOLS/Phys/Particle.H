@@ -35,7 +35,7 @@ namespace ATOOLS {
     Flow              m_flow;
     Blob            * p_startblob, * p_endblob;
     Particle        * p_originalpart;
-    double            m_dec_time, m_finalmass;
+    double            m_dec_time, m_finalmass, m_tprod;
     bool              m_ownpos;
     bool              m_fromdec;
     static int        s_totalnumber;
@@ -49,6 +49,7 @@ namespace ATOOLS {
     friend std::ostream& operator<<(std::ostream &,const Particle &);
 
     void              Copy(Particle * );
+    double            tProd() const;
     double            ProperTime();
     double            LifeTime();
     Vec3D             Distance(double = -1.);
@@ -78,6 +79,7 @@ namespace ATOOLS {
     void   SetDecayBlob(Blob *);
     void   SetTime(const double);
     void   SetTime();
+    void   SettProd(const double);
     void   SetFlav(const Flavour &);
     void   SetFlow(int code_index,int code=0);
     void   SetNumber(const int number=0);

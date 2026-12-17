@@ -1,0 +1,1109 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{fancyvrb}
+
+\newcommand{\file}[1]{\texttt{\small #1}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\where}[2]{\par\smallskip\noindent
+  \textcolor{blue!45!black}{\small$\blacktriangleright$~\file{#1}\quad\code{#2}}\par\smallskip}
+\newcommand{\Prob}{\mathcal{P}}
+\providecommand{\Id}{\mathbf{1}}
+\newcommand{\kv}{\bm{k}}
+\newcommand{\bperp}{b_\perp}
+
+\title{SPINDLE++: the algorithms\\[2mm]
+  \large from the shower to hadrons, with every equation and its place in the code}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-12mm}
+
+\begin{abstract}
+\noindent
+What the code does, stage by stage, in the order an event passes through it, with each
+equation tied to the routine that evaluates it.  It describes the code as it stands; the
+physics behind the choices is in \code{cluster\_oam.tex}, the class reference in
+\code{spindle\_dev\_manual.tex}.
+\end{abstract}
+
+\tableofcontents
+
+%======================================================================
+\section{Overview}
+\label{sec:overview}
+
+\code{Spindle::Hadronize} takes the coloured partons of an event and returns hadrons:
+\begin{enumerate}
+\item \code{Singlet\_Former} groups the partons into colour singlets and decorates each
+      with a production point, a current mass and a spin (\S\ref{sec:shower});
+\item \code{Singlet\_Mass\_Shifter} puts every parton on its current-mass shell and
+      rescues the singlets that stay dead (\S\ref{sec:mass});
+\item \code{Gluon\_Decayer} turns each singlet into clusters, and only clusters, by
+      decaying its gluons one at a time (\S\ref{sec:formation}); each cluster gets its
+      quantum numbers when it is made (\S\ref{sec:quantum});
+\item \code{Cluster\_Decays} decays every cluster above its critical mass into a hadron and
+      a lighter cluster (\S\ref{sec:hc}), and turns the rest into two hadrons or one by
+      one weighted draw over their orbital states (\S\ref{sec:decay});
+\item the hadrons go into the event record with their spin density matrices
+      (\S\ref{sec:output}).
+\end{enumerate}
+Every stage conserves four-momentum exactly.  A blob that fails is tried again with fresh
+random numbers, up to four times, and then the event is replaced.  With \code{ANALYSIS} on,
+the cluster masses after formation, after the decays into a hadron and a cluster and
+before the two-body decays, $z$ and $k_T$ of the
+gluon splits, and the angle $\Delta\phi\in[0,\pi/2]$ between a
+polarised gluon's emission plane --- its linear-polarisation axis --- and the plane of its
+split, the orbital angular momentum $l$ of the same clusters the masses count, the
+momentum fractions of the $c$ and $b$ quarks the hard process's shower hands over (every one,
+the hardest and the second hardest), the singlet rescues and group shifts, and the outcome of
+every attempt at a blob are written to \file{Spindle\_Analysis/}, which is cleared first; each
+file opens with its entries, underflow and overflow.  Each blob is traced up its production
+blobs to the hadron whose decay made it, if any; a blob from a $b$- or $c$-hadron decay also
+fills the twins \code{<name>\_decb} or \code{<name>\_decc} of the cluster, decay and budget
+histograms, and every blob records its mass, its partons and, for each parton, its energy in
+the blob's rest frame, its production scale, its production point's distance from the blob's
+mean one, its formation displacement and its smearing width.  The split-plane angle is flat without spin
+correlations,
+and the polarised $g\to q\bar q$ kernel favours $\Delta\phi=\pi/2$.  With
+\code{linear\_gluon\_polarisation} off a split does not use the gluon's linear polarisation, but
+the gluon keeps it as the record of its emission plane, so the same histogram then shows what
+the kinematics alone correlate: the control.
+\where{SPINDLE++/Tools/Pair\_Spin.H}{UsedLinearPol}
+\where{SPINDLE++/Main/Spindle.C}{Hadronize, RunStages, FillOutgoingParticles}
+\where{SPINDLE++/Decays/Cluster\_Decays.C}{operator(), Light, Singles}
+\where{SPINDLE++/Tools/Cluster\_Emission.C}{DrawCluster, BuildCluster}
+\where{SPINDLE++/Formation/Gluon\_Decayer.C}{Step, StepAt, PlaceCluster}
+\where{SPINDLE++/Formation/Gluon\_Decayer.C}{operator(), TreatSinglet, DecayRing, MomentumIsConserved}
+\where{SPINDLE++/Tools/Spindle\_Analysis.C}{Fill, FillSplit, Write}
+
+Natural units throughout: $\hbar=c=1$, momenta in GeV, lengths in GeV$^{-1}$.  Angular
+momenta are handled doubled ($2J$, $2M$) wherever half-integers occur.
+
+%======================================================================
+\section{From the shower to singlets}
+\label{sec:shower}
+
+\subsection{Production points}
+
+Every parton handed over by the shower gets a production point
+\begin{equation}
+  x^\mu = x^\mu_{\rm prod} + \delta x^\mu_{\rm smear} + \Delta x^\mu_{\rm form}.
+  \label{eq:xprod}
+\end{equation}
+The formation displacement is along the parton's momentum,
+\begin{equation}
+  \Delta x^\mu_{\rm form} = \xi\,\frac{p^\mu}{Q^2},\qquad
+  Q^2=\begin{cases}
+    \sqrt{t}\,\max(m,\Lambda) & \code{formation\_mode}=0\ (\text{default})\\
+    \Lambda\,\max(m,\Lambda) & 1\\
+    \Lambda^2 & 2\\
+    \max(t,m^2,\Lambda^2) & 3
+  \end{cases}
+  \label{eq:formtime}
+\end{equation}
+with $t$ the scale the parton was produced at ($\sqrt t\to\Lambda$ without one) and
+$\Lambda=\code{formation\_scale}$, and $\xi=1$.  Two partons' displacements are combinations of their momenta, which
+leaves their relative orbital angular momentum unchanged: the formation time sets where
+a cluster sits, never its $l$.
+
+The smear is a Gaussian displacement, transverse to the momentum
+(\code{position\_smearing\_mode}~0) or isotropic (1), of width
+\begin{equation}
+  \sigma = \frac{c}{\sqrt{\mu^2}},\qquad
+  \mu^2=\begin{cases}
+    \max(t,0)+\kappa & \code{position\_smearing\_scale}=0\ (\text{default})\\
+    t & 1\\
+    \text{none} & 2\\
+    s & 3\\
+    \kappa & 4\\
+    k_T^2+\kappa & 5
+  \end{cases}
+  \label{eq:smear}
+\end{equation}
+per component, $c=\code{position\_smearing}$, $\kappa=\code{string\_tension}$, $s$ the system's
+mass squared; for a shower parton $t$ and $k_T^2$ are both its production scale.  Nothing
+is drawn: the position is the centre of a Gaussian wavepacket, and $\sigma^2$ its variance per
+component, the width of the wavepacket of \S\ref{sec:quantum}.  Gluon splits place their
+daughters by the same rule, with the same settings, starting from the parent's position; a
+daughter's variance is its parent's plus its own $\sigma^2$, the two Gaussians convoluted.
+Formation displacement and spread are
+one placement, done by one object for the whole module.  The width modes that take drawn
+positions draw them from the packets at the cluster, transverse to the momentum or, with
+\code{position\_smearing\_mode}~1, isotropically.
+\where{SPINDLE++/Formation/Parton\_Translator.C}{operator(), AssignPosition}
+\where{SPINDLE++/Tools/Formation\_Time.C}{operator(), Displacement, Width}
+\where{SPINDLE++/Tools/Cluster\_Spin.C}{SetClusterGeometry, Drawn}
+\where{SPINDLE++/Tools/Gluon\_Splitter.C}{Place}
+
+\subsection{Spins}
+\label{sec:showerspin}
+
+The shower hands over no polarisations.  A quark or diquark is given a random helicity
+along its momentum, an unravelling of its unpolarised state; a gluon, a massless two-state
+system whose polarisation is its Stokes vector, a random circular degree $\zeta_2=\pm1$ and
+no linear part.  A gluon's state is then replaced by the one an emission by its likelier
+emitter would leave
+(\code{gluon\_pol\_guess}, on): of its two colour neighbours $n$ in the singlet --- the ends
+of a gluon ring being neighbours --- the one with the smaller $p_g\cdot p_n$, with
+\begin{equation}
+  z=\frac{p_n\cdot P}{(p_n+p_g)\cdot P},\qquad P=\sum_{\rm singlet}p,
+\end{equation}
+the pair's relative $k_T$ and the plane of the two momenta.  With a quark or diquark
+neighbour's present helicity $f$ taken as its final one and its initial helicity summed over
+incoherently,
+\begin{equation}
+  a_\pm=\sum_{\rm in}W({\rm in},f,\pm2),\qquad
+  \zeta_2=\frac{a_+-a_-}{a_++a_-},\qquad
+  \ell=\frac{\sum_{\rm in}2\sqrt{W({\rm in},f,+2)\,W({\rm in},f,-2)}}{a_++a_-},
+  \label{eq:gluonguess}
+\end{equation}
+with $W$ the helicity channels of the emission $a\to a\,g$ (\code{Emission\_Polarisation}) and
+the linear axis in the plane.
+From a massless quark of helicity $h$ this is $\zeta_2=h(1-z^2)/(1+z^2)$,
+$\ell=2z/(1+z^2)$; an unpolarised neighbour gives the averaged $\ell$ and no circular part.
+A gluon neighbour of circular degree $\zeta_2'$ contributes both final helicities $f=\pm2$,
+weighted by $(1\pm\zeta_2')/2$, and its helicity before the emission runs over $\pm1$ only:
+a gluon has no longitudinal state, neither as the emitter's initial nor as its final one.  Every gluon is guessed from the
+states as they were before the guess, so the result does not depend on the order in the
+singlet.  With \code{gluon\_pol\_guess} off a gluon keeps its random $\zeta_2=\pm1$.
+\where{SPINDLE++/Formation/Parton\_Translator.C}{AssignInitialSpins, SpinsGiven}
+\where{SPINDLE++/Formation/Singlet\_Former.C}{GuessGluonPolarisations, LikelierEmitter, GuessPolarisation}
+\where{SPINDLE++/Tools/Emission\_Polarisation.H}{Estimate}
+
+\subsection{Mass shift and singlet rescue}
+\label{sec:mass}
+
+Within a singlet, all partons are put on their current-mass shells $m_i$
+(\code{MASS\_KIN\_<tag>}) by a common rescaling of their momenta in the singlet's rest
+frame, $\vec p_i\to\xi\vec p_i$, with
+\begin{equation}
+  f(\xi)=\sum_i\sqrt{m_i^2+\xi^2|\vec p_i|^2}=M .
+  \label{eq:massshift}
+\end{equation}
+$f$ is monotonic and convex with $f(0)=\sum_im_i$, so a root exists exactly when
+$M>\sum_im_i$, which is also the statement that the singlet is kinematically alive.  Two
+partons are solved in closed form, $|\vec p^*|=\lambda^{1/2}(M^2,m_1^2,m_2^2)/2M$; more by
+$x=M/\sum|\vec p_i|$ followed by a safeguarded Newton step on $[0,1]$.  The result is
+checked against $10^{-10}M$.
+
+With \code{massification\_donors} 0 (\code{grouped}, the default) each singlet is shifted on
+its own first.  A singlet that cannot be -- $M\le\sum_i m_i$, \emph{dead} -- is set aside,
+and the dead singlets are then shifted together as one system.  If that system cannot be
+put on shell either, it grows by the nearest healthy singlet, the one with the smallest
+$(P_{\rm group}+P_j)^2$, until it can, up to the full event; every singlet in the group takes
+the group's factor.  A set of on-shell partons has an invariant mass above the sum of their
+masses, so no singlet in the group remains dead, and only the singlets drawn in move.  With
+1 (\code{democratic}) the whole event is one system from the start; with 2
+(\code{per\_singlet}) a dead singlet goes straight to the rescue.
+
+A singlet that stays dead, when even the full event cannot put it on shell, is rescued.
+Every other singlet goes on to formation, however light; one too light for two hadrons ends
+as a light cluster, which the decays turn into one hadron (\S\ref{sec:decay}).  A flavour-neutral dead singlet ($q\bar q$ of the same
+flavour) annihilates into two neutral pions, or below $2m_{\pi^0}$ into two photons, by an exact two-body decay
+of its own momentum.  A flavoured one becomes the lightest hadron of its content.  At or
+above that hadron's mass it decays into the hadron and a photon carrying the surplus, again
+by an exact two-body decay of its own momentum.  Below it, its mass is balanced against
+donors: the rest of the event (\code{singlet\_rescue\_donor}~0) or the nearest singlet that
+can pay (1).  The two form a two-body system in their common rest frame; the singlet goes up
+to the hadron mass, and the donors keep their mass, their partons moved by the pure Lorentz
+transformation that takes their old momentum to the new one, so every invariant inside them
+is kept.  The mass shift and the rescue are one stage: it picks the rescue of each dead
+singlet and moves momentum between singlets through the mass shifter.
+
+A blob that a hadron decay made --- the partons of $B\to c\bar u\,X$, say --- may have nothing
+else in it.  The colourless products of that decay that are still active and undecayed, the
+\emph{recoil donors}, then pay where the blob cannot: in the rescue below the hadron mass when
+the blob holds no other singlet that can pay, and in the recoil of a single hadron
+(\S\ref{sec:draw}) when the event alone cannot be put back on its masses.  They are tried only
+after the blob's own particles.  Each donor moved enters the fragmentation blob: the original
+as an incoming particle, marked decayed, and a copy with its new momentum as an outgoing one,
+so that the decay's blob and the fragmentation blob both balance; an attempt that fails takes
+this back.
+\where{SPINDLE++/Formation/Recoil\_Donors.C}{Collect, DecayBlobs, Eligible, Commit, Uncommit}
+\where{SPINDLE++/Main/Spindle.C}{Hadronize}
+\where{SPINDLE++/Tools/Mass\_Shifter.C}{operator()}
+\where{SPINDLE++/Formation/Singlet\_Mass\_Shifter.C}{ShiftAll, ShiftEach, ShiftGroup, ShiftTogether, NearestTo}
+\where{SPINDLE++/Formation/Singlet\_Mass\_Shifter.C}{RescueAll, Method, Rescue, Annihilate, Radiate, Hadron, Transit, DonorsFor}
+\where{SPINDLE++/Tools/Mass\_Shifter.C}{Rebalance}
+
+%======================================================================
+\section{Cluster formation}
+\label{sec:formation}
+
+\subsection{The walk along a singlet}
+
+\code{Gluon\_Decayer} decays a singlet's gluons one at a time, the slowest first --- the one
+with the smallest energy in the singlet's rest frame, as in an inside-outside cascade --- among
+all the pieces the singlet has fallen into so far.  Formation makes clusters only.  A gluon
+next to an end is walked from that end: the end and one daughter of its split form a
+cluster, the other daughter becoming the new end.  One in the middle of a chain is split in place against the neighbour
+with the larger pair mass, without a cluster threshold since no cluster is made yet, and the
+piece is cut there: the front part ends on the daughter that pairs with the front end's colour,
+the back part starts with the other.  A gluon next to an end that its gate would absorb, and
+the last gluon of a piece that the endpoint refuses, are split in place too, the end and its
+daughter forming a cluster that, if light, becomes one hadron in the decays; a gluon is
+absorbed only where no split is possible.  Once no gluon is left, every piece is a cluster.
+\code{Split\_Tools}, owned by \code{Spindle}, holds the one gluon splitter and the cluster
+emission built on it; neither keeps state between calls.
+\where{SPINDLE++/Formation/Gluon\_Decayer.C}{TreatSinglet, Slowest, Step, SplitInPlace, LastOfPiece}
+\where{SPINDLE++/Tools/Cluster\_Emission.C}{DrawPair, MakePair}  Every construction
+uses that splitter and works in two steps: a draw -- flavour, $z$ and $k_T$ jointly, accepted
+only if what it makes clears its threshold -- and the build of the objects from the accepted
+draw.  For the end and its gluon there are two outcomes:
+\begin{enumerate}
+\item cluster: if some break flavour $f$ makes a two-hadron cluster possible with the end,
+      $\sqrt{s}-m_f\ge M_{2h}({\rm end},\bar f)$ -- a gate, the draw then picking the
+      flavour itself -- the gluon splits and the end and one daughter form a cluster
+      (\S\ref{sec:virtualsplit});
+\item absorb: if the gate is closed or the draw finds no accepted split, the gluon is
+      merged into the end by the inverse dipole map, the parton beyond paying the recoil.
+\end{enumerate}
+With three partons left the last gluon goes to the endpoint (\S\ref{sec:endpoint}), which
+makes both clusters together; if it cannot, the gluon is split in place, and only if that
+fails absorbed.  Two partons left form the last cluster.  Gluon rings are cut open at a
+gluon, the slowest in the ring's rest frame first: it is split against the neighbour with
+the larger pair mass, its quark becoming the front of an open string and its antiquark the
+back, and the string is walked as above.  A ring in which no gluon can be split rejects the
+blob.
+\where{SPINDLE++/Formation/Gluon\_Decayer.C}{operator(), StepAt, ClusterOpen, Absorb, LastGluon}
+\where{SPINDLE++/Formation/Gluon\_Decayer.C}{IsRing, DecayRing, OpenRing, CutRingAt}
+
+\subsection{Kinematics and the splitting measure}
+\label{sec:measure}
+
+All splittings use the Catani--Seymour final--final dipole map: emitter $i$, emitted $j$,
+spectator $k$, $Q=p_i+p_j+p_k$, with
+\begin{equation}
+  2p_i\cdot p_j=\frac{k_T^2}{z\bar z}+\frac{\bar z}{z}m_i^2+\frac{z}{\bar z}m_j^2,\qquad
+  y=\frac{2p_i\cdot p_j}{Q^2-m_i^2-m_j^2-m_k^2},
+  \label{eq:y}
+\end{equation}
+$\bar z=1-z$, the spectator recoiling.  Every splitting is sampled in $k_T^2$ at fixed $z$
+with the regulated propagator measure
+\begin{equation}
+  \frac{dt}{t+t_0}=\frac{dk_T^2}{k_T^2+t_0(z)},\qquad t_0(z)=m^2+z\bar z\,t_0,\qquad
+  m^2=\begin{cases} m_f^2 & g\to f\bar f,\ \ t=(k_T^2+m_f^2)/z\bar z\\
+                    \bar z^2m_e^2 & a\to a\,g,\ \ 2p_a\cdot p_g=(k_T^2+\bar z^2m_e^2)/z\bar z
+  \end{cases}
+  \label{eq:measure}
+\end{equation}
+$t_0=\code{gluon\_t0}$, which is the $dy/y$ of the dipole kernels, regulated.  The density
+of a splitting is the measure times its kernel; nothing else multiplies it.
+\where{SPINDLE++/Tools/Splitting\_Kinematics.C}{Y, KT2}
+\where{SPINDLE++/Tools/Gluon\_Splitter.C}{DrawKT2}
+
+\subsection{The kernels}
+\label{sec:kernels}
+
+With $\mu_x^2=m_x^2/Q^2$, ${\rm fac}=1-\mu_i^2-\mu_j^2-\mu_k^2$, $\lambda$ the K\"all\'en
+function, the spectator velocities
+\begin{equation}
+  v_{ijk}=\frac{\sqrt{(2\mu_k^2+{\rm fac}(1-y))^2-4\mu_k^2}}{{\rm fac}(1-y)},\qquad
+  v_{ij,i}=\frac{\sqrt{({\rm fac}\,y)^2-4\mu_i^2\mu_j^2}}{{\rm fac}\,y+2\mu_i^2},
+\end{equation}
+$z_\pm=\tfrac12(1\pm v_{ij,i}v_{ijk})$ for equal masses, and the Jacobian
+${\rm JFF}=(1-y)\,{\rm fac}^2/\sqrt{\lambda(1,\mu_{ij}^2,\mu_k^2)}$, the three pair kernels are
+\begin{align}
+  g\to q\bar q:&\quad V=\frac{1-2(z\bar z-z_+z_-)}{v_{ijk}\,({\rm fac}+2\mu_f^2/y)}\,{\rm JFF},
+  \label{eq:kqq}\\
+  g\to S\bar S:&\quad V=\frac{v_{ijk}\bigl(1-2(z\bar z-2z_+z_-)\bigr)}{{\rm fac}+2\mu_f^2/y}\,{\rm JFF},\\
+  g\to V\bar V:&\quad V=\frac{m_1+m_2}{1-\mu_k^2}\,{\rm JFF},\quad
+  m_1=2\Bigl(\frac{1}{1-z+zy}+c\Bigr)-\frac{\mu_k^2}{p_kp_j}\frac{p_ip_j}{p_ip_j+p_kp_j},
+\end{align}
+$m_2$ the same with $z\leftrightarrow\bar z$ and the vector pair's correction
+$c=(z\bar z/2-z_+z_-/6-1)/v_{ijk}$.  A quark pair from a gluon of linear
+polarisation $\ell$ along $\hat e$ carries the azimuthal factor
+\begin{equation}
+  P_{\rm pol}=1-2z\bar z\,\ell\cos2\Delta\phi\;\frac{k_T^2}{(z^2+\bar z^2)k_T^2+m_f^2},
+  \label{eq:qqaz}
+\end{equation}
+$\Delta\phi$ the azimuth of the quark's $k_T$ from $\hat e$; it multiplies the whole
+kernel, so its azimuthal average is exact.
+
+\where{SPINDLE++/Tools/Gluon\_Splitting\_Function.C}{Lorentz, ScalarPair, VectorPair, JFF}
+
+\subsection{The virtual-mass split}
+\label{sec:virtualsplit}
+
+A gluon's split is drawn before any kinematics.
+The flavour comes with its popping weight (\S\ref{sec:popping}), or fixed by the endpoint;
+$z$ from the kernel, $z^2+\bar z^2$ for quarks and $z\bar z$ for diquarks; and $k_T^2$ from the measure \eqref{eq:measure} of every split,
+\begin{equation}
+  \frac{dk_T^2}{k_T^2+m_f^2+z\bar z\,t_0}\quad\text{on}\quad
+  \Bigl[0,\ \min\bigl(k_{T,\max}^2,\ z\bar z\,(M_{\rm sys}-\textstyle\sum m_{\rm other})^2-m_f^2\bigr)\Bigr],
+  \label{eq:virtkt}
+\end{equation}
+$t_0=\code{gluon\_t0}$ and $k_{T,\max}^2=\code{gluon\_kt2max}$ ($4$\,GeV$^2$; none at $0$),
+the one ceiling of every split and emission, truncated at what the system can carry.
+These fix the gluon's virtual mass,
+\begin{equation}
+  m_*^2=\frac{k_T^2+m_f^2}{z\bar z},
+\end{equation}
+onto which its system is shifted as a whole by \eqref{eq:massshift}, every other parton keeping
+its mass: the singlet in formation, the three partons at the endpoint.  The
+c and b quarks stay out of that system and keep their momenta: the other partons and the gluon
+pay in their own rest frame, which would otherwise take the largest shares from the hardest
+partons of the singlet.  They join the system only if no trial succeeds without them, in the
+second half of the trials.  The
+gluon then decays in its rest frame, the daughter $b$ at
+\begin{equation}
+  \cos\theta=\Bigl(z-\tfrac12\Bigr)\frac{m_*}{q^*},\qquad q^*=\sqrt{m_*^2/4-m_f^2},
+\end{equation}
+along the gluon's direction of motion in the system frame, which gives it the light-cone
+fraction $z$ and the transverse momentum $k_T$ exactly; the azimuth is accepted with
+\eqref{eq:qqaz}.  The clusters made must clear their two-hadron thresholds --- in formation
+the spectator's, and with three partons left the last pair's too; at the endpoint both ---
+or every momentum is restored and another trial drawn.
+\where{SPINDLE++/Tools/Gluon\_Splitter.C}{VirtualSplit, SystemSplit, PayingSystem}
+\where{SPINDLE++/Tools/Gluon\_Splitter.C}{DrawZ, DrawKT2}
+
+\subsection{Popping weights}
+\label{sec:popping}
+
+Every selection of a flavour a gluon splits into carries its popping weight from the
+constituent table,
+\begin{equation}
+  w_{u,d}=1,\ w_s=\chi_S,\ w_{ud_0}=\chi_B,\ w_{su_0,sd_0}=\chi_B\chi_{SQ},\
+  w_{uu_1,ud_1,dd_1}=\chi_B\chi_1,\ w_{su_1,sd_1}=\chi_B\chi_{SQ}\chi_1,\ w_{ss_1}=\chi_B\chi_{SS}\chi_1,
+\end{equation}
+or \code{POP\_WEIGHT\_<tag>}, normalised to unit sum, zero for charm and beauty;
+$\chi_S=\code{STRANGE\_FRACTION}$ (0.7 by default), $\chi_B=\code{BARYON\_FRACTION}$ (0.4),
+$\chi_{SQ}=\code{P\_QS\_by\_P\_QQ\_norm}\,\chi_S$, $\chi_{SS}=\code{P\_SS\_by\_P\_QQ\_norm}\,\chi_S^2$,
+$\chi_1=\code{P\_QQ1\_by\_P\_QQ0}$.  It multiplies the formation split's target and bounds, the
+endpoint's split, and, through
+\code{Double\_Transitions}, every cluster decay channel.
+\where{SPINDLE++/Tools/Constituents.C}{Rows, TotWeight, BreakFlavours}
+
+A hadron's wave-function weight $W_h$ is its flavour amplitude squared for the content,
+times its multiplet's weight (\code{MULTI\_WEIGHT\_<anchor>}) and its own modifiers, which
+multiply: the heavy-baryon and heavy--strange enhancements, and
+\code{SINGLETBARYON\_MODIFIER} for the baryons of a spin-0 light diquark ($\Lambda$, $\Lambda_1$,
+$\Lambda_Q$), not the $\Sigma_Q$.  These modifiers enter here only; a hadron pair's weight is
+the product of its hadrons' and the popping weight, without them a second time.  The
+multiplet is read off the PDG code: a meson's $L$ and $S$ from its $n_L$ digit and $J$ by the
+PDG's table (\code{10qq1} $0^{++}$, \code{10qq3} $1^{+-}$, \code{20qq3} $1^{++}$,
+\code{30qq3} $1^{--}$, \dots), and the multiplet is named by them,
+\code{M\_R}$n_r$\code{\_L}$L$\code{\_S}$S$\code{\_J}$J$ --- $a_2$ is \code{M\_R0\_L1\_S1\_J2} --- a
+baryon's by its digits.  The anchors are 111, 113, 115, 117, 9000111, 10111, 10113, 20113,
+2112, 1114, 102112 and 202112; an anchor that is in the particle table but builds nothing is
+an error.  The one exception to reading the code is $f_0(980)$, 9010221,
+whose 1 in the ten thousands counts the second isoscalar of the light scalar nonet rather
+than an orbital excitation, so it joins $a_0(980)$, $K_0^*$ and $f_0(500)$ under
+\code{MULTI\_WEIGHT\_9000111}.  The isoscalars of a nonet mix at its angle $\theta$,
+\begin{equation}
+  |8'\rangle=\cos\theta\,|8\rangle-\sin\theta\,|1\rangle,\qquad
+  |1'\rangle=\sin\theta\,|8\rangle+\cos\theta\,|1\rangle ,
+\end{equation}
+$\theta=\code{Mixing\_0+}$ for the pseudoscalars ($\eta$ in $|8'\rangle$, $\eta'$ in $|1'\rangle$),
+\code{Mixing\_1-} and \code{Mixing\_2+} for the vectors and tensors ($\phi$, $f_2'$ in $|8'\rangle$),
+\code{Mixing\_0++} for every $0^{++}$ nonet.  The singlet part is weighted by
+\code{SINGLET\_WEIGHT} relative to the octet part, $\cos^2\theta+w_1\sin^2\theta$ for
+$|8'\rangle$; the default 2 enhances it.
+The light scalars take the vectors' slots, $f_0(980)$ in $|8'\rangle$ and $f_0(500)$ in
+$|1'\rangle$, at $\theta=\code{Mixing\_0++}$; its default, ideal mixing
+$\theta=\arctan(1/\sqrt2)$, makes $f_0(980)$ pure $s\bar s$ and $f_0(500)$ pure
+$(u\bar u+d\bar d)/\sqrt2$.  The $n\bar n$ share of $f_0(980)$ is
+$2\bigl(\cos\theta/\sqrt6-\sin\theta/\sqrt3\bigr)^2$: $\tfrac13$ at $\theta=0$.
+\where{SPINDLE++/Tools/Multiplet\_Table.C}{MultipletNameOf, MesonLS, IsSecondScalar, CheckAnchors}
+\where{SPINDLE++/Tools/Multiplet\_Constructor.C}{ConstructMesonWaveFunction, ScalarIsoscalar, MixingAngle}
+
+\subsection{The last gluon}
+\label{sec:endpoint}
+
+With three partons left, both neighbours of the gluon are spectators and both daughters
+are consumed.  The gluon is split as every other gluon is: the virtual-mass split of
+\S\ref{sec:virtualsplit} with $k_T$, the three partons being the system that pays, the flavour
+drawn by its popping weight.  One neighbour, chosen at random, is the spectator and forms a
+cluster with the daughter on its side; the other daughter forms a cluster with the other
+neighbour.  Both clusters must clear their two-hadron thresholds; if no trial succeeds the
+other neighbour is tried as spectator, and if that fails too the endpoint refuses.  With
+\code{ANALYSIS} on, the trio's mass and its momentum fraction $x=2|\vec P|/E_{\rm sys}$ are
+recorded for the hard process's blob.
+\where{SPINDLE++/Tools/Split\_Tools.C}{Init}
+\where{SPINDLE++/Formation/Gluon\_Decayer.C}{LastGluon, LastOfPiece}
+\where{SPINDLE++/Tools/Cluster\_Emission.C}{EndpointSplit}
+
+\subsection{The spins of a created pair}
+\label{sec:pairspin}
+
+A quark pair from a gluon is linked in its exact spin state (\code{pair\_entanglement}, on):
+\begin{equation}
+  |\psi\rangle=\sum_{s,t}a_{st}\,|s\rangle_q|t\rangle_{\bar q},\qquad
+  a_{st}\propto\bar u(p_q,s)\,\gamma\cdot\varepsilon\,v(p_{\bar q},t)
+  =-\bigl[u_\uparrow^\dagger(\bm\sigma\cdot\bm\varepsilon)v_\downarrow
+          +u_\downarrow^\dagger(\bm\sigma\cdot\bm\varepsilon)v_\uparrow\bigr],
+  \label{eq:pairamp}
+\end{equation}
+with massive Dirac spinors at the sampled momenta, $u=\sqrt{E+m}\,(\chi_s,\bm\sigma\cdot\bm p\,
+\chi_s/(E+m))$, $v=\sqrt{E+m}\,(\bm\sigma\cdot\bm p\,\eta_t/(E+m),\eta_t)$,
+$\eta_t=-i\sigma_2\chi_t^*$, $\chi_s$ canonical spin states along the pair's direction with the
+phases fixed by the gluon's linear axis.  $\bm\varepsilon$ is an eigenstate of the gluon's
+density matrix $\tfrac12\bigl(\begin{smallmatrix}1+\ell&-i\zeta_2\\ i\zeta_2&1-\ell\end{smallmatrix}\bigr)$,
+drawn with its eigenvalue.  The first parton of the pair to enter a cluster is projected on
+$\pm$ the cluster's $\hat e_3$, carried to the event frame ($\hat n$), with
+\begin{equation}
+  P(\pm)=\tfrac12\bigl(1\pm\bm b\cdot\hat n\bigr),\qquad
+  |\phi_{\rm partner}\rangle\propto(\langle\hat n,\pm|\otimes1)|\psi\rangle,
+  \label{eq:born}
+\end{equation}
+$\bm b$ its reduced Bloch vector, and the partner is left in the conditional pure state.  A
+link that ends otherwise --- a helicity set elsewhere, a parton deleted --- gives the partner
+its reduced state, spin along $\bm b$ with probability $(1+|\bm b|)/2$.
+
+Vector-diquark pairs take definite helicities from the polarised $g\to V\bar V$ channels
+(transverse $T=\pm2$, longitudinal $L$), with $\tilde k_T^2$ the mass-rescaled transverse
+momentum and the gluon's helicity $\lambda$:
+\begin{equation}
+  W_{(\lambda,\lambda)}=\frac{k_T^2}{z\bar z},\ W_{(\lambda,-\lambda)}=\frac{k_T^2z^3}{\bar z},\
+  W_{(-\lambda,\lambda)}=\frac{k_T^2\bar z^3}{z},\ W_{(L,\lambda)}=\frac{2m^2\bar z}{z},\
+  W_{(\lambda,L)}=\frac{2m^2z}{\bar z},\ W_{(L,L)}=k_T^2z\bar z ;
+  \label{eq:vvchannels}
+\end{equation}
+scalar diquarks carry none.  \code{pair\_spin\_model}~1 (or 2 below \code{pair\_3p0\_kt2})
+gives quark pairs the ${}^3P_0$ state instead, $\tfrac{1}{\sqrt2}(|\uparrow\downarrow\rangle+
+|\downarrow\uparrow\rangle)$ along their relative momentum in their rest frame, through the same
+link, each parton's slot rotated to its own canonical frame by the Wigner rotation of the
+boost out of the pair's frame, \eqref{eq:transport}.  Which of these a pair gets is decided in one place for every
+split that makes one.
+\where{SPINDLE++/Tools/Pair\_Spin.H}{Build, Amplitudes, Resolve, Applies3P0, Link3P0, ToCanonical, LinkPerturbative, Assign, Draw}
+\where{SPINDLE++/Tools/Pair\_State.H}{Project, Marginal, RotateSlot}
+
+\subsection{Spins through recoils}
+\label{sec:transport}
+
+A spin is a canonical axis $\hat n$, the rest-frame spin direction reached from the event
+frame by a pure boost.  Every recoil happens in the rest frame of some system $Q$ (a
+dipole, an endpoint's three partons, a singlet), and there it turns the parton's direction
+and rescales its momentum.  With $s(p,\hat n)=(\bm p\cdot\hat n/m,\ \hat n+(\bm p\cdot\hat n)
+\bm p/m(E+m))$ and $\Lambda_Q$ the boost into $Q$'s frame, the axis is carried from $p$ to $p'$
+(\code{spin\_recoil\_rotation}, on):
+\begin{equation}
+  \hat n_Q=\bm s_Q-\frac{s_Q^0\,\bm p_Q}{E_Q+m},\ s_Q=\Lambda_Qs(p,\hat n);\quad
+  \hat n'_Q=R(\hat p_Q\to\hat p'_Q)\,\hat n_Q;\quad
+  \hat n'=\bm s'-\frac{s'^0\,\bm p'}{E'+m},\ s'=\Lambda_Q^{-1}s(p'_Q,\hat n'_Q).
+  \label{eq:transport}
+\end{equation}
+A linked parton rotates its slot of the pair state by the same rotation.  A massless
+parton's helicity follows its momentum.
+\where{SPINDLE++/Tools/Spin\_Transport.H}{ToFrame, FromFrame, Move}
+
+%======================================================================
+\section{The clusters' quantum numbers}
+\label{sec:quantum}
+
+Every cluster, when made, gets an orbital $l$, its projection $m$, a spin $S,M_S$, a total
+$J$ and parities $P,C$, from where its two constituents were produced, how they move, and
+their spins.  All projections are on the cluster's own axis $\hat e_3$.
+
+\subsection{Orbital angular momentum}
+\label{sec:oam}
+
+In the rest frame of $P=p_0+p_1$, with $\bm p^*$ the momentum of parton 0 and
+$\bm b_\perp$ the separation $x_0-x_1$ with its time component and its part along $\bm p^*$
+removed,
+\begin{equation}
+  \bm L=\bm b_\perp\times\bm p^*,\quad \bar\ell=bp,\quad
+  \hat e_1=\bm b_\perp/b,\ \hat e_2=\bm p^*/p,\ \hat e_3=\hat e_1\times\hat e_2 .
+\end{equation}
+The relative coordinate is a Gaussian wavepacket of width $\sigma$, centred on $\bm b_\perp$
+and moving with $\bm p^*$, with $A=b^2/4\sigma^2$, $B=p^2\sigma^2$, $v=A+B$, $w=A-B$; $\sigma$
+is set per cluster to the minimum-uncertainty width $\sqrt{b/2p}$, so that $A=B$ and $v=\bar l$,
+with $b$ from positions drawn from the partons' packets.  Then
+\begin{equation}
+  \Prob(l)=(2l+1)\,e^{-v}\,\tilde P_l\,\tilde\imath_l,\qquad
+  (l+1)\tilde P_{l+1}=(2l+1)v\tilde P_l-lw^2\tilde P_{l-1},\ \tilde P_0=1,\ \tilde P_1=v,
+  \label{eq:probl}
+\end{equation}
+$\tilde\imath_l(y)=i_l(y)/y^l$ at $y=|w|$, the modified spherical Bessel function.  For
+$y\ge1$ all $\tilde\imath_l$ come at once from the downward ratio recurrence
+$r_{l-1}=1/((2l+1)/y+r_l)$, $r_l=i_{l+1}/i_l$, normalised by $i_0=\sinh y/y$:
+$\ln\tilde\imath_l=\ln i_0+\sum_{k<l}\ln r_k-l\ln y$; for $y<1$ from the series.  Everything is
+accumulated in logarithms, $l\le\code{l\_max}$.  The logarithm adds $-v$ to terms of the
+same size, so for $v>10^{12}$, $b\gtrsim10^6\sigma$, it keeps no reliable digits; such a
+packet is flagged and the cluster given $l=0$, as one with a non-finite geometry is.
+With \code{orbital\_cap}~1 the cluster's own size bounds $l$: classically
+$l=|\vec b\times\vec p^{\,*}|\le p^*R$ for constituents within $R=\code{orbital\_cap\_radius}$
+(fm) of each other, and $l$ is drawn from $\Prob(l)$ restricted to
+$l\le\lfloor p^*R\rfloor$ and renormalised there, which keeps the ratios below the cap; a
+narrow packet, whose spread $b^2/4\sigma^2$ in $v$ would otherwise give $l\gg\bar l$, cannot
+carry the cluster beyond it.  Off (0) by default.  The
+projection follows
+\begin{equation}
+  \Prob(m|l)=c(l,|m|)\,\frac{e^{m\eta}}{P_l(\cosh\eta)},\quad l+m\ \text{even},\quad
+  \eta=\ln\frac{b/2\sigma^2+p}{|b/2\sigma^2-p|},
+\end{equation}
+$c(l,n)=[(l-n)!/(l+n)!]\,[(l+n-1)!!/(l-n)!!]^2$, so that $\langle m\rangle=\bar\ell$.
+\where{SPINDLE++/Tools/Angular\_Momentum.C}{SetGeometry, ComputeWaves, SampleL, SampleM}
+\where{SPINDLE++/Tools/Cluster\_Spin.C}{LCap}
+
+\subsection{Spin and total angular momentum}
+
+A parton still linked to its pair partner is resolved first, \eqref{eq:born}.  Each
+constituent's spin, projection $\lambda_i$ on its axis $\hat n_i$, is seen from its rest frame
+reached from the cluster's: a massless parton's axis is its momentum, a massive one's the
+stored canonical axis Wigner-rotated into the cluster frame.  With $\hat n_i$ at
+$(\theta_i,\phi_i)$ in the triad, $c_i(m)=e^{-im\phi_i}d^{s_i}_{m\lambda_i}(\theta_i)$ and
+\begin{equation}
+  A(S,M_S)=\sum_{m_0}c_0(m_0)\,c_1(M_S-m_0)\,\langle s_0m_0;s_1M_S{-}m_0|SM_S\rangle,\qquad
+  \Prob(J)=|\langle l\,m;S\,M_S|J,m{+}M_S\rangle|^2 ,
+\end{equation}
+$(S,M_S)$ drawn with $|A|^2$; an unpolarised parton has $c(m)=1$ for one $m$ drawn uniformly.
+Parities: $q\bar q$ has $P=(-1)^{l+1}$ and, for the same flavour, $C=(-1)^{l+S}$; $q[qq]$ has
+$P=(-1)^l$ and $\bar q[\bar q\bar q]$ the opposite, $-(-1)^l$.
+
+$J$ is the cluster's from here on: the decays keep it (\S\ref{sec:hcdecay}, \S\ref{sec:draw}).
+The drawn $m$ is kept for the record, but the state is the packet's coherent superposition
+over $m$ at the drawn $l$, coupled with $(S,M_S)$,
+\begin{equation}
+  |J\rangle=\sum_Ma_M|J\,M\rangle,\qquad
+  a_M\propto\sqrt{\Prob(m|l)}\;\mathrm{sgn}\,d^l_{m0}(\tfrac\pi2)\;e^{-im\pi/2}\,
+  \langle l\,m;S\,M_S|J\,M\rangle,\quad m=M-M_S,
+  \label{eq:aM}
+\end{equation}
+normalised; the phases put the angular wave function's maximum in the orbit plane on
+$\pm\hat e_2$, the relative momentum.  A state of one $l$ has an inversion-symmetric
+$|\psi|^2$, so it lines a decay up with $\pm\hat e_2$ but does not send a hadron to the side
+of the constituent it contains.  The default minimum-uncertainty packet has
+$\Prob(m|l)=\delta_{ml}$, so with a definite $M_S$ the default cluster is an eigenstate of
+$J_3$ and decays with a flat azimuth.  A cluster without a packet is in the eigenstate
+$M=m+M_S$.
+\where{SPINDLE++/Tools/Cluster\_Spin.C}{operator(), ResolvePairs, AxisAngles, AssignSpin}
+\where{SPINDLE++/Tools/Cluster\_Spin.C}{StateAmplitudes, OrbitalAmplitude}
+\where{SPINDLE++/Tools/Spin\_Coupling.C}{Couple, QuantumNumbers}
+
+%======================================================================
+\section{Decays into a hadron and a cluster}
+\label{sec:hc}
+
+After formation every cluster decays.  A cluster above its critical mass decays into a
+hadron and a lighter cluster, $C\to h\,C'$, and $C'$ is offered the same decay again; what
+ends below the critical mass decays into two hadrons or becomes one (\S\ref{sec:decay}).
+
+\subsection{The critical mass}
+\label{sec:mcrit}
+
+For a cluster of content $(f_1,f_2)$
+\begin{equation}
+  m_{\rm crit}=m_{\rm low}+\Delta,
+  \label{eq:mcrit}
+\end{equation}
+$m_{\rm low}$ the lightest way the content can become two hadrons, $\Delta=\code{decay\_delta}$
+in GeV, and $\Delta=\code{decay\_delta\_heavy}$ for a cluster with c or b, whose last two-body
+decay must leave room for its excited states, B$^{**}$ above $B^{**}\pi$, while light clusters
+decay into $h\,C'$ early.  A cluster with $M>m_{\rm crit}$ decays into $h\,C'$; the decision is
+deterministic.  The passes repeat, to depth \code{decay\_maxdepth}, until no cluster is above
+its critical mass; a cluster for which no decay into $h\,C'$ fits is left to the two-body
+decays.
+\where{SPINDLE++/Decays/Cluster\_To\_Hadron\_Cluster.C}{CriticalMass, AboveCritical, operator(), Decay, Mark}
+
+\subsection{The decay}
+\label{sec:hcdecay}
+
+One end $q_e$ of $C$ takes a popped flavour $x$ into a hadron $h$; the other end and $\bar x$
+form $C'$.  In the cluster's rest frame, $q_e$ along $+$, $h$ takes the light-cone fraction
+$z$, at $k_T=0$ first,
+\begin{equation}
+  h^+=zM,\qquad h^-=\frac{m_h^2}{zM},\qquad M'^2=(1-z)\Bigl(M^2-\frac{m_h^2}{z}\Bigr),
+\end{equation}
+and requiring $M'$ to reach the lightest two-hadron mass $R$ of $C'$ confines $z$ to the
+window between the roots of $M^2z^2-(M^2+m_h^2-R^2)z+m_h^2=0$, open exactly when $M>m_h+R$.
+Each popped flavour and species is weighted by its popping weight, its wave-function weight
+and the integral of the $z$ density over its window.  With \code{decay\_z}~0 the density is
+$z^2+\bar z^2$ in the window.  With~1 the hadron is made in two steps: the end radiates a
+gluon with $dz_g/z_g$, cut at $z_g\ge2m_x/e^+$ so that it can make the pair, and the gluon
+splits with $z^2+\bar z^2$; the flavour left in $C'$ carries $\zeta=z\,z_g$ of the end's
+light-cone momentum $e^+$, distributed as
+\begin{equation}
+  g(\zeta)=\frac{F\bigl(\min(1,\zeta/z_{g,\min})\bigr)-F(\zeta)}{\zeta},\qquad
+  F(u)=u-u^2+\tfrac23u^3 ,
+\end{equation}
+and the hadron, the end with the popped antiflavour, has $z=s(1-\zeta)$, $s=e^+/M$ the end's
+share of the cluster's light-cone momentum in its rest frame.  With \code{decay\_z}~2 the
+regulator moves from the gluon to $\zeta$: the gluon is uncut and the flavour left in $C'$
+must keep $\zeta e^+\ge m_x$, the light-cone momentum of a constituent at rest in the
+cluster, so that
+\begin{equation}
+  g_2(\zeta)=\frac{F(1)-F(\zeta)}{\zeta}\,\Theta\bigl(\zeta-m_x/e^+\bigr),
+\end{equation}
+the form $g$ takes above its cut.  The $z_g$ cut leaves $g$ flat and finite down to $\zeta=0$,
+so a flavour of vanishing momentum is left in $C'$ and the hadron takes nearly all of the
+end's; the $\zeta$ cut removes that region.  For light hadrons $M'^2\simeq(1-z)M^2$, so
+$\langle\ln 1/\zeta\rangle$ is the mass squared one decay takes, in logarithms, and it fixes
+how many hadrons a cluster decays into this way,
+$n\simeq\ln(M^2/m_{\rm crit}^2)/\langle\ln1/\zeta\rangle$; for a light pair at $M=1.9$~GeV the
+$\zeta$ cut lowers it from about~$1.35$ to~$1.05$.  The soft gluon leaves the hadron with
+almost all of the end's momentum: from a heavy--light cluster the light hadron carries about
+the light quark's own, the heavy quark's staying in $C'$.
+
+The constituents of $C'$ sit back to back along the same axis in its rest frame, the other
+end moved with its spin; $C'$ takes its geometry, $(S,M_S)$ and parities from
+\code{Cluster\_Spin}, its $J$ included, as a cluster from formation does.  The spin of $q_e$ is projected on
+its direction $\hat n$ in the rest frame of $C$ --- carried to each particle's canonical frame
+before it is used there as an axis, a massless end's being its momentum --- resolved if it is
+entangled, drawn from its state otherwise, giving $s_e$; the popped pair is created in ${}^3P_0$ with its relative
+momentum along $\hat n$, so its spins along $\hat n$ are opposite, $s_x=-s_{\bar x}$; and for an
+$S$-wave meson $s_{\bar x}$ is drawn from
+$|\langle\frac12 s_e\,\frac12 s_{\bar x}|J,s_e+s_{\bar x}\rangle|^2$, which sums to $(2J+1)/4$
+for either $s_e$ and so leaves the choice of species unchanged.  A pseudoscalar forces
+$s_{\bar x}=-s_e$; a vector takes $s_{\bar x}=s_e$ with $2/3$ and leaves as the pure state
+$|1,s_e+s_{\bar x}\rangle$ along $\hat n$, its density matrix.  An $S$-wave meson is one with
+$L=0$ in the multiplet table and in its ground radial state; an excited meson or a baryon
+couples nothing, its popped partner left unpolarised.
+\where{SPINDLE++/Decays/Cluster\_To\_Hadron\_Cluster.C}{Window, Candidates, ZetaWindow, Measure, Pick, Two, G, DrawZ, EndShare, Build, Open, DecayOnce}
+\where{SPINDLE++/Decays/Cluster\_To\_Hadron\_Cluster.C}{Spins, EndProjection, SWave, SetVector}
+
+\paragraph{Angular momentum.}  $C'$ takes its $J'$ from its own $l'$ and $S'$, so that its packet
+can hold it; the relative orbital angular momentum of $h$ and $C'$, which the model does not
+follow, carries the difference to $J_C$.  A version that took $J'$ from $J_C$ with $h$ and
+$C'$ in a relative $S$-wave handed the large $J$ of heavy clusters down the chain to light
+clusters whose orbital cap cannot reach it: in Sherpa events 30\% of these decays needed a
+packet-free last resort, and a quarter of the light clusters then became the lightest hadron
+of their content.
+
+\paragraph{Transverse momentum.}  With \code{decay\_kt}~0 the hadron moves along $\hat n$.
+With~1 or~2 it takes a transverse momentum $\vec k$ against $\hat n$ in the cluster's rest frame,
+\begin{equation}
+  h^-=\frac{m_h^2+k^2}{zM},\qquad \vec h_\perp=\vec k ,
+\end{equation}
+and $C'$ takes $-\vec k$.  With the two-step $z$ it is made in the two steps: the end radiates
+the gluon with $\vec k_1$ and recoils by $-\vec k_1$, the gluon splits with relative $\vec k_2$,
+and the flavour $x$ that stays in $C'$ takes $u\vec k_1+\vec k_2$, $u=\zeta/z_g$ its share of
+the gluon.  The hadron, the end with $\bar x$, takes the opposite, $\vec k=-(u\vec k_1+\vec k_2)$,
+since the other end is untouched.  $u$ is drawn from $u^2+\bar u^2$ at the drawn $\zeta$ in the
+range that keeps $z_g$ in its window, $\zeta\le u\le\min(1,\zeta/z_{g,\min})$ with
+\code{decay\_z}~1 and $\zeta\le u\le1$ with~2.  $\vec k_1$ and $\vec k_2$ are drawn alike, at
+flat azimuths, with $w=\code{decay\_kt\_width}$: with \code{decay\_kt}~1 Gaussian,
+$\langle k_i^2\rangle=w^2$; with~2 from
+\begin{equation}
+  \frac{dk_i^2}{k_i^2+w^2},\qquad k_i\le k_{\max}=\code{decay\_kt\_max},
+\end{equation}
+the perturbative $1/k^2$ regulated at $w$, so
+$\langle k_i^2\rangle=k_{\max}^2/L-w^2$ with $L=\ln\bigl((k_{\max}^2+w^2)/w^2\bigr)$.  With
+\code{decay\_kt\_scaling}~1, $w$ and $k_{\max}$ are both multiplied by $\sqrt{M/M_0}$,
+$M_0=\code{decay\_kt\_m0}$, so $\langle k_i^2\rangle$ grows linearly with the cluster's mass: a
+heavy cluster spreads its hadrons further from its axis and a light one less.  Either way
+$\langle k^2\rangle=(1+\langle u^2\rangle)\langle k_i^2\rangle$; with \code{decay\_z}~0, a single
+step, $\vec k$ is one such vector.  The mass of $C'$ is $M'^2=(M-h^+)(M-h^-)-k^2$, and $\vec k$
+is drawn again while $M'$ would fall below $R$, and set to zero if that keeps failing.  The
+spins are projected on $\hat n$ as above.
+\where{SPINDLE++/Decays/Cluster\_To\_Hadron\_Cluster.C}{HadronKT, KT2Max, DrawSplitShare, StepKT, Build}
+
+\paragraph{Which end.}  With \code{decay\_end}~0 the end is chosen inside-out, as the slowest
+gluon is in formation, whatever its flavour: the end with the smaller $E/\max(m,\Lambda)$ in
+the event's rest frame goes into the hadron, $\Lambda=\code{formation\_scale}$ as in the
+formation time's $Q^2$, so a light end is not counted as infinitely fast and a slow light end
+goes before a fast b.  With \code{decay\_end}~1 the end is drawn at 50/50 at every decay, as in
+the Lund model's iteration from either end; with \code{decay\_end}~2 end~0 is taken with
+probability $\gamma_1/(\gamma_0+\gamma_1)$, $\gamma=E/\max(m,\Lambda)$, so a clearly asymmetric
+cluster still mostly decays inside-out and a back-to-back one from either end.  With
+\code{decay\_end}~3 a cluster with a c or b at either end is treated as with~2 and every
+other as with~1, so that a light leading quark forms its hadron first half the time, while a
+heavy quark keeps the order that sets the heavy hadron's momentum.  The
+$z$-distribution is not left--right symmetric, so the order matters: always taking the slow
+end leaves the fast end in $C'$ until it drops below $m_{\rm crit}$, and a light, strongly
+boosted last cluster then fills that side with one or two hadrons.
+\where{SPINDLE++/Decays/Cluster\_To\_Hadron\_Cluster.C}{HadronEnd, Gamma}
+
+%======================================================================
+\section{Two-body decays}
+\label{sec:decay}
+
+\subsection{The draw}
+\label{sec:draw}
+
+Below its critical mass every cluster has one weighted draw over its orbital state and what
+it becomes.  It keeps the spin $S$ and $M_S$ its constituents gave it and the $J$ it was made with; its orbital state is the wave packet of
+\S\ref{sec:quantum}, $P(l)P(m|l)$, up to the orbital cap, and $l$ and $S$ couple to that $J$
+at $M=m+M_S$.  Each $l$, with its parities, has its outcomes: the two-hadron channels at its
+$J^{PC}$ (\S\ref{sec:channels}) and the hadrons of the content with that $J^{PC}$
+(\S\ref{sec:onehadron}).  The packet decays into an outcome $o$ as the golden rule says,
+\begin{equation}
+  W(l,o)=P(l)\sum_mP(m|l)\,|\langle l\,m;S\,M_S|J\,M\rangle|^2\;\Gamma_{lJ}(o),
+  \label{eq:draw}
+\end{equation}
+$\Gamma_{lJ}(o)$ the weight of the outcome in that state, so $l$ is drawn together with the
+decay and never given up afterwards: a state that cannot decay does not occur, and $J$ is
+conserved.  The weights do not depend on $m$, which only orients the decay, so $l$ is drawn
+first, then the outcome; the decay starts from the superposition \eqref{eq:aM} at that $l$, and
+an $m$ is drawn for the record.  $P(l)$ is summed until all but $10^{-4}$ of it is in.  A
+cluster without a packet keeps the state formation gave it.
+
+A cluster whose $J$ no state reaches with an outcome --- a light cluster with a $J$ above
+its orbital cap, or a $J^{PC}$ no channel in reach and no hadron has --- has $J$ redrawn
+with $l$, \eqref{eq:draw} summed over every $J$ that $l$ and $S$ reach, before it may fall
+to the lightest hadron of its content; \code{J\_redraw} counts how often (about 5\% of the
+light clusters in the test harness's events).
+
+What the draw has open decides the rest, by mass.  The draw's outcomes are the channels and
+the resonances in reach.  A cluster with neither --- below every pair any of its states
+reaches --- becomes one hadron of the content with the $J^{PC}$ of a state, drawn with
+\eqref{eq:draw} over those hadrons alone; if no hadron has the $J^{PC}$ of any state, it
+becomes the lightest hadron of its content.  A content without any hadron --- a diquark and
+an antidiquark, or one the hadron table misses --- becomes its lightest hadron pair,
+isotropically, raised to it first if lighter.  There are two constructions.  Two hadrons are
+a two-body decay of the cluster's own momentum.  One hadron takes the cluster's momentum at
+its own mass, and the whole event --- the hadron, every hadron made so far and every cluster
+still waiting --- is put back on its masses by one common rescaling of the three-momenta in
+its rest frame, \eqref{eq:massshift}, every direction there kept.  The one-hadron outcomes
+are built after every two-body decay, so the whole event is there to recoil; a blob with
+nothing else in it --- and no recoil donors (\S\ref{sec:mass}) --- takes the hadron with a
+photon from the cluster's own momentum, or, if
+the cluster is lighter than that hadron, a lighter hadron of its $J^{PC}$ drawn by weight,
+or the lightest hadron of its content.  A cluster
+none of this turns into hadrons fails the attempt, and the blob is hadronised again
+(\S\ref{sec:overview}).
+\where{SPINDLE++/Decays/Decay\_Draw.C}{operator(), Couplings, Outcomes}
+\where{SPINDLE++/Decays/Cluster\_Decays.C}{Light, Draw}
+\where{SPINDLE++/Tools/Cluster\_Spin.C}{Orbitals}
+\where{SPINDLE++/Decays/Cluster\_Decays.C}{operator(), Light, Singles, Recoil, LightestPair, Exit}
+\where{SPINDLE++/Tools/Angular\_Momentum.C}{MWeights}
+
+\subsection{Channels}
+\label{sec:channels}
+
+A channel $C\to h_1h_2$ is a hadron pair of the cluster's content, $m_1+m_2<M$, that conserves
+$J$, $P$ and $C$.  Its allowed $(L',S')$ satisfy $(-1)^{L'}=P_CP_1P_2$, $S'\in s_1\otimes s_2$,
+$|L'-S'|\le J\le L'+S'$; an antibaryon's intrinsic parity is opposite to its baryon's.  For a
+particle--antiparticle pair $h\bar h$ from a cluster with a $C$-parity, $C_C=(-1)^{L'+S'}$
+selects among them, and for every self-conjugate pair $C_C=C_1C_2$.  Its weight is
+\begin{equation}
+  w=\frac{f_w}{n_s}\;\frac{q^*}{8\pi M^2}\;\sum_{\lambda_1\lambda_2}|H_{\lambda_1\lambda_2}|^2 ,
+  \qquad n_s=\begin{cases}(2j_1+1)(2j_2+1)&{}^3P_0\\1&\text{otherwise}\end{cases},
+  \label{eq:chweight}
+\end{equation}
+$f_w$ the \code{Double\_Transitions} weight of the pair --- popping weight, wave functions,
+multiplet and spin weights, hadron modifiers --- and $q^*$ the decay momentum.  The width of
+a state of definite $J$ carries no $1/(2J+1)$: that factor averages over the $2J+1$ states
+of an unpolarised one.  The ${}^3P_0$ recoupling counts the hadrons' spin states in
+$\sum|H|^2$ itself, so their spin weights are divided out of $f_w$ there.
+\where{SPINDLE++/Decays/Cluster\_To\_Hadrons.C}{Channels, MakeChannel, FinishChannel}
+\where{SPINDLE++/Tools/Double\_Transitions.C}{RawWeight, PairWeight}
+
+\subsection{Selection rules beyond $J^{PC}$}
+\label{sec:selection}
+
+Two identical hadrons, $h_1=h_2$, need $L'+S'$ even (Bose symmetry).  Isospin, $G$-parity and
+the generalised Bose symmetry act on the isospin content.  Isospins come from the quark
+content: a meson with two light (u, d) quarks has $I=1$, with one $I=\tfrac12$, with none
+$I=0$, and a flavour-diagonal code is $I=1$ for \code{11x} and $I=0$ otherwise; a baryon with
+no light quark has $I=0$, with one $\tfrac12$, with two $I=0$ when its digits run $q_2<q_3$
+($\Lambda$-type) and $I=1$ otherwise, with three $I=\tfrac32$ for $J=\tfrac32$ at $L=0$ and
+$\tfrac12$ otherwise.  A parton u or d has $I=\tfrac12$, a diquark of two light quarks $I=1$,
+except the spin-0 ud with $I=0$.  The cluster is a mixture of isospins,
+$c_I=|\langle I_aI_{3a};I_bI_{3b}|I\,I_3\rangle|^2$, treated incoherently, and a channel keeps
+at each $(L',S')$ the fraction
+\begin{equation}
+  f_{L'S'}=\frac{\sum_{I\ \rm allowed}c_I\,|\langle I_1I_{31};I_2I_{32}|I\,I_3\rangle|^2}
+               {\sum_Ic_I\,|\langle I_1I_{31};I_2I_{32}|I\,I_3\rangle|^2},
+  \label{eq:isofrac}
+\end{equation}
+its amplitude $A_{L'S'}$ multiplied by $\sqrt{f_{L'S'}}$; an $(L',S')$ with $f=0$ is dropped.
+An $I$ is allowed if
+\begin{itemize}
+\item for a cluster of a light quark and a light antiquark and two non-strange mesons,
+      $G_1G_2=(-1)^{l+S+I}$, with $G_h=C_n(-1)^{I_h}$ and $C_n=(-1)^{L+S}$ the $C$-parity of the
+      neutral member;
+\item for two members of one isospin multiplet --- the same multiplet, $I$ and non-light
+      content --- the generalised Bose symmetry
+      \[(-1)^{L'+s_1+s_2-S'+I_1+I_2-I}=+1.\]
+\end{itemize}
+Thus a $1^{--}$ $u\bar u$ cluster reaches $\pi^+\pi^-$ only through its $I=1$ half and never
+$\pi^0\pi^0$; an $a_0^+$-like cluster decays to $\pi^+\eta$, not $\pi^+\pi^0$.  A single hadron
+must have an isospin the cluster has, and for a light $q\bar q$ cluster $G_h=(-1)^{l+S+I_h}$,
+which tells $b_1^+$ from $a_1^+$ for a charged cluster without a $C$-parity.  The
+$\Delta(1620)$-type states, $I=\tfrac32$ at $J=\tfrac12$, are not distinguished from $N$.
+\where{SPINDLE++/Tools/Isospin.C}{Content, Hadron, Constituent, Components, GParity, GCluster, Family, ChannelFactors, Allowed, SingleAllowed}
+
+\subsection{Amplitudes}
+
+The helicity amplitudes are the Jacob--Wick sum
+\begin{equation}
+  H_{\lambda_1\lambda_2}=\sum_{L'S'}A_{L'S'}\sqrt{\tfrac{2L'+1}{2J+1}}\,
+  \langle L'0;S'\lambda|J\lambda\rangle\langle j_1\lambda_1;j_2,-\lambda_2|S'\lambda\rangle,
+  \qquad \lambda=\lambda_1-\lambda_2 .
+  \label{eq:jw}
+\end{equation}
+For a quark pair popped between $S$-wave hadrons the reduced amplitudes are those of ${}^3P_0$ pair creation
+from the cluster $|(l\,S)J\,M\rangle$, constituents of spin $s_1,s_2$ going into the hadrons of
+spin $j_1,j_2$:
+\begin{equation}
+\begin{gathered}
+  A_{L'S'}=f_{L'}(q^*)\;\mathcal O_{L'S'}\,\mathcal Q_{S'},\\
+  \mathcal O_{L'S'}=\sqrt{(2J+1)(2L'+1)(2S'+1)}
+    \begin{Bmatrix} l&S&J\\1&1&0\\L'&S'&J\end{Bmatrix},\quad
+  \mathcal Q_{S'}=\sqrt{3(2S+1)(2j_1+1)(2j_2+1)}
+    \begin{Bmatrix} s_1&s_2&S\\\tfrac12&\tfrac12&1\\j_1&j_2&S'\end{Bmatrix},
+\end{gathered}
+  \label{eq:a3p0}
+\end{equation}
+both recouplings unitary, a ${}^3S_1$ cluster giving $PP:(PV+VP):VV=1:4:7$.  The ${}^3P_0$
+channels of a cluster compete with its barrier channels --- an orbitally excited hadron,
+a baryon pair from a quark and an antiquark --- whose $\sqrt{F_{L'}}$ approaches 1, so the
+radial factor below is divided by the peak over $q$ of $\sqrt{f_{l-1}^2+f_{l+1}^2}$: both are
+on one scale, the ratio of the two partial waves and the ${}^3P_0$ channels' weights
+relative to each other unchanged.  The radial factor is the harmonic-oscillator overlap,
+all widths
+$\beta=\code{decay\_3p0\_beta}$: with $b=1/2\beta_B^2+1/2\beta_C^2$, $\alpha=1/2\beta_A^2+b$,
+$\kappa=b/2\alpha$, $G_0=(\pi/\alpha)^{3/2}$,
+\begin{equation}
+  I_{m,-m}(q\hat z)=e^{-\frac14bq^2(1-b/\alpha)}N_BN_CG_0\Bigl[\delta_{m0}(\kappa-1)
+     \mathcal Y_1^0(q\hat z)\mathcal Y_l^0(\kappa q\hat z)
+   +c_{l1}\langle1m\,l{-}1\,0|lm\rangle\mathcal Y_{l-1}^0(\kappa q\hat z)\frac{3(-1)^m}{8\pi\alpha}\Bigr]
+   =\sum_{L'=l\pm1}\langle lm\,1{-}m|L'0\rangle\sqrt{\tfrac{2L'+1}{4\pi}}f_{L'}(q),
+  \label{eq:radial}
+\end{equation}
+$c_{l1}=\sqrt{4\pi l(2l+1)/3}$, solved from $m=0,1$; for $x=q/\beta$ it gives $xe^{-x^2/12}$
+($l=0$), $(1-2x^2/9)e^{-x^2/12}$ and $x^2e^{-x^2/12}$ ($l=1$), $x(1-2x^2/15)e^{-x^2/12}$ ($l=2$).
+Elsewhere --- diquark pairs, hadrons with $L>0$ ---
+$A_{L'S'}=\sqrt{F_{L'}(q^*R)}$, the
+Blatt--Weisskopf barrier divided by its large-$q^*R$ plateau, with the cluster radius
+$R=R_0(M^*+M_0)/M_0$, $R_0=\code{decay\_radius}$, $M_0=\code{decay\_radius\_m0}$ and $M^*$ the
+cluster's mass above its constituents'.
+\where{SPINDLE++/Decays/Cluster\_To\_Hadrons.C}{LSAmplitude, ThreePZero, ThreePZeroRadial, RadialPeak, PopsQuarkPair, BuildHelicityAmplitudes, Radius}
+
+\subsection{Angular distribution and the hadrons' spins}
+
+The cluster, in the state \eqref{eq:aM} on its triad, decays with
+\begin{equation}
+  W(\theta,\phi;\lambda_1\lambda_2)\propto|H_{\lambda_1\lambda_2}|^2\,|f_\lambda(\theta,\phi)|^2,
+  \qquad f_\lambda=\sum_Ma_M\,e^{iM\phi}\,d^J_{M\lambda}(\theta),
+  \label{eq:ang}
+\end{equation}
+$(\theta,\phi)$ the direction of $h_1$ from $\hat e_3$, $\phi$ from $\hat e_1$ towards $\hat e_2$.
+The terms of different $M$ do not interfere once $\phi$ is integrated, and each integrates
+to $2/(2J+1)$ over $\cos\theta$, so the helicity pair is drawn first from $|H|^2$, exactly,
+then $(\theta,\phi)$ by hit-or-miss on the sphere against $(\sum_M|a_M|)^2$.  At the drawn
+direction the two hadrons are in the pure state
+$A_{\lambda_1\lambda_2}=H_{\lambda_1\lambda_2}f_{\lambda_1-\lambda_2}(\theta,\phi)$,
+and each hadron's density matrix is the partial trace,
+\begin{equation}
+  \rho^{(1)}_{\lambda\lambda'}\propto\sum_{\lambda_2}A_{\lambda\lambda_2}A^*_{\lambda'\lambda_2},\qquad
+  \rho^{(2)}_{\mu\mu'}\propto(-1)^{\mu-\mu'}\sum_{\lambda_1}A_{\lambda_1\mu}A^*_{\lambda_1\mu'},
+  \label{eq:rho2h}
+\end{equation}
+in its Jacob--Wick helicity frame, carried to the event frame's canonical axes and rotated
+there, $\rho\to D(R)\rho D(R)^\dagger$, $D_{m\lambda}=e^{-im\alpha}d^j_{m\lambda}(\beta)e^{-i\lambda\gamma}$
+(\code{hadron\_spin\_density}).
+\where{SPINDLE++/Decays/Cluster\_To\_Hadrons.C}{Decay, DrawHelicities, DrawAngles, Angular, DecayDirection}
+\where{SPINDLE++/Decays/Cluster\_To\_Hadrons.C}{Densities, HelicityDensities}
+\where{SPINDLE++/Tools/Spin\_Density.H}{FromFrame, DMatrix}
+
+\subsection{One hadron}
+\label{sec:onehadron}
+
+A cluster can become one hadron of its content and of the $J^{PC}$ of its state.  Its weight
+in \eqref{eq:draw} is the hadron's transition weight times its Breit--Wigner density in the
+cluster's mass,
+\begin{equation}
+  \Gamma(h)=w_h\,\frac{1}{\pi w}\,\frac{1}{1+d^2},\qquad
+  d=\frac{|M-m_h|}{w},\qquad w=\max(\Gamma_h,\Gamma_{\min}),\quad
+  \Gamma_{\min}=\code{resonance\_width\_min},
+  \label{eq:resdist}
+\end{equation}
+which has the dimension of a channel's weight.  The floor $\Gamma_{\min}$ keeps the narrow
+states --- $\omega$, $\eta$, $\eta'$, $\phi$ --- in reach, as a cluster's mass is no sharper
+than that; an $s\bar s$ cluster has a floor of its own, \code{resonance\_width\_min\_ss}, so
+that the $\phi$, whose own width is $4$\,MeV, can be given a narrower window than the broad
+light resonances.  The transition weights share a u\,$\bar{\rm u}$ cluster between $\rho^0$
+and $\omega$ by their wave functions.  In the draw with the channels a hadron competes as a
+resonance: only one heavier than the lightest two-hadron mass of the content --- a ground
+state, $\pi$, K, D, N, would make one hadron of a cluster that can decay into two --- with
+$d\le\code{resonance\_reach}$, its weight multiplied by \code{resonance\_weight}, which sets
+the resonances against the channels.  Below every pair, every hadron of the state's
+$J^{PC}$ competes, without the reach or the factor; a hadron must also pass the isospin and
+$G$-parity test of \S\ref{sec:selection}.  The hadron inherits the cluster's state
+\eqref{eq:aM}, $\rho=|J\rangle\langle J|$ on the packet's axes, as its density matrix
+(\code{hadron\_spin\_density});
+the lightest hadron of a content, which does not have the cluster's $J^{PC}$, gets none.
+\where{SPINDLE++/Decays/Cluster\_To\_Hadrons.C}{Hadrons, BreitWigner, SameJPC, PairThreshold, Lightest}
+\where{SPINDLE++/Decays/Cluster\_Decays.C}{MakeSingle, State}
+
+%======================================================================
+\section{Output}
+\label{sec:output}
+
+The hadrons go into the fragmentation blob, each with a production point: the vertex of
+the cluster that made it, the mean of its constituents' positions, or for a hadron emitted
+directly the mean of the two partons that formed it.  SPINDLE's positions are in GeV$^{-1}$
+and Sherpa's in mm, $1\,{\rm GeV}^{-1}=1.973269804\times10^{-13}$\,mm; the shower's production
+points are converted on the way in and the hadrons' on the way out, and a non-finite
+position is replaced by the blob's and counted.  Their spin density matrices, in the canonical
+basis quantised along the event $z$ axis with $x$ fixing the phases, go with them as one
+\code{Blob\_Data<std::vector<double> >} named \code{SPINDLE\_SpinDensities}: for each hadron that
+has one, its \code{Number()}, its $2J$ and the $(2J+1)^2$ entries as (Re, Im), row by row with
+$2m=2J,\dots,-2J$.  Every hadron of a two-body cluster decay has one, and so has a cluster's
+single hadron of its $J^{PC}$; the lightest hadron of a content, the hadron of the
+hadron-photon exit, the lightest pair of a content without a hadron, the hadrons of the decays
+into a hadron and a cluster other than $S$-wave mesons, and the singlet rescues' do not.
+\where{SPINDLE++/Main/Spindle.C}{FillOutgoingParticles}
+
+%======================================================================
+\section{Invariants and tests}
+\label{sec:tests}
+
+Four-momentum is conserved at every stage and checked at the end of formation; charge is
+audited in the harness.  The test programs check, among others: the formation and
+emission samplers against numerically integrated targets, per flavour and emitter kind
+(\code{gluondecay\_test}), with the hit-or-miss bounds never exceeded; the pair
+amplitudes against the kernels' channels in the collinear limit and their azimuthal factor,
+Born-rule resolution and broken links, spin transport, and density matrices
+(\code{spin\_test}); the ${}^3P_0$ factors' unitarity and $1:4:7$, the oscillator overlaps, and
+the decay density matrices and the decay draw at fixed $J$ (\code{weight\_test}); the
+partial-wave distributions (\code{am\_test}); the decay azimuth from the superposition
+(\code{azimuth\_test}); $J$ conservation in $C\to h\,C'$ and its spins
+(\code{hadron\_cluster\_test}); isospin, $G$-parity, Bose and $C$-parity selection, and the
+anchors (\code{selection\_test}); the recoil donors (\code{recoil\_test}).
+\code{identical.sh} guards the output against unintended change.
+
+%======================================================================
+\section{Open questions}
+\label{sec:open}
+
+\begin{itemize}
+\item Against LEP and SLD data, with $K^0_S$ and $\Lambda$ decayed as the measurements assume
+      (Sherpa's \code{HADRON\_DECAYS:Max\_Proper\_Lifetime} above their $c\tau$), a shower cut-off
+      $p_{\perp,\min}^2\simeq0.5$\,GeV$^2$, \code{decay\_delta}~$\simeq0.65$,
+      \code{BARYON\_FRACTION}~$0.4$ and \code{STRANGE\_FRACTION}~$0.7$ gave the charged
+      multiplicity, the $x_p$ spectrum and the transverse momenta within a few per cent, and
+      the bottom--light multiplicity difference to within about 15\%.  The last two are now
+      the defaults; these comparisons predate $J$ conservation, the superposition, the
+      selection rules of \S\ref{sec:selection} and the channel weight without $1/(2J+1)$,
+      and have to be repeated.  \code{decay\_delta}~$0.5$ brings the charged multiplicity and the $\pi^0$
+      rate onto the data and halves the $p_\perp$ discrepancies.  Three discrepancies remain:
+      too many very narrow events (the lowest bins of $1-T$, thrust minor and $B_{\min}$),
+      about twice as many hemispheres with at most three charged particles as in the data,
+      traced to single hadrons carrying a whole hemisphere; formation making clusters only
+      and the joint draw of the light clusters' states have yet to be compared with the
+      data; $\Lambda$ about 20\%
+      high; and $b$ hadrons too hard at large $x_B$, which is set by the $b$ quark's momentum
+      fraction as it leaves the shower, not by the hadronisation route.  The shower cut-off
+      moves the leading hadrons strongly: too soft at $0.25$\,GeV$^2$, far too hard at
+      $1$\,GeV$^2$.
+\item ${}^3P_0$ and barrier amplitudes compete within one cluster; the overlap's peak is set
+      equal to the barrier's plateau, which is a choice of scale, not a derivation.
+\item $J$ is conserved in a cluster's own decay, but not followed through $C\to h\,C'$, whose
+      relative orbital angular momentum is not modelled; and a cluster whose $J$ its decay
+      cannot reach has it redrawn.
+\item Isospin components of a cluster are treated incoherently.
+\item With a state of one $l$ a hadron no longer leaves preferentially on the side of its
+      constituent; that needs interference between $l$ of opposite parity.  In the test
+      harness's events the $b$ hadrons' $\langle x_E\rangle$ falls by about $0.005$ (statistical
+      uncertainty $0.003$) against the
+      former azimuth pinned to $\hat e_2$.
+\item The recoil donors' new momenta come from the common rescaling; their spin density
+      matrices, if any, are not rotated.
+\item ${}^3P_0$ covers $S$-wave hadrons only, with one width for cluster and hadrons.
+\item A singlet's last gluon may find no split into two clusters once the singlet has paid
+      for the earlier splits; it is then split in place without a threshold, and a cluster
+      below two hadrons' mass becomes one hadron.
+\item \code{resonance\_weight} sets the resonances against the two-hadron channels; the two
+      are on different footings, a density in the cluster's mass against a decay rate, and
+      the factor between them is a parameter, not a derivation.  In the test harness's
+      events the vector-to-pseudoscalar ratio moves from 0.36 without resonances to 0.51 at
+      the default $10^{-4}$ and 0.74 at $10^{-3}$.
+\item The event that recoils against one hadron is rescaled as a whole; the hadrons' spin
+      density matrices are not rotated with the small boosts this gives them.
+\item Sherpa's hadron decays do not yet read \code{SPINDLE\_SpinDensities}.
+\item The Sherpa interface assumes positions in mm and a production-point setter
+      \code{Particle::SetPosition}; both are written once, in \code{Spindle.C}
+      (\code{MM\_PER\_INVGEV}).
+\end{itemize}
+
+%======================================================================
+\section{Parameter inventory}
+\label{sec:params}
+
+Settings are read through \code{On}, \code{Opt} and \code{Par} for a switch, an option and a
+parameter respectively; an unregistered key is an error.
+
+\subsection{Options}
+
+\begin{longtable}{lll}
+\toprule
+setting & key & default\\
+\midrule
+\endhead
+% BEGIN GENERATED OPTION TABLE -- edit gen_param_table.py, not this
+\code{L\_MAX} & \code{l\_max} & $100$\\
+\code{ORBITAL\_CAP} & \code{orbital\_cap} & $0$ (\code{off}); $1$ \code{radius}\\
+\code{FORMATION\_MODE} & \code{formation\_mode} & $0$ (\code{scale\_times\_mass}); $1$ \code{lambda\_times\_mass}; $2$ \code{lambda}; $3$ \code{max\_scale}\\
+\code{POSITION\_SMEARING\_SCALE} & \code{position\_smearing\_scale} & $0$ (\code{virtuality\_plus\_kappa}); $1$ \code{virtuality}; $2$ \code{none}; $3$ \code{system\_mass}; $4$ \code{kappa}; $5$ \code{kt2\_plus\_kappa}\\
+\code{POSITION\_SMEARING\_MODE} & \code{position\_smearing\_mode} & $0$ (\code{transverse}); $1$ \code{isotropic}\\
+\code{MASSIFICATION\_DONORS} & \code{massification\_donors} & $0$ (\code{grouped}); $1$ \code{democratic}; $2$ \code{per\_singlet}\\
+\code{SINGLET\_RESCUE\_DONOR} & \code{singlet\_rescue\_donor} & $0$ (\code{whole\_remainder}); $1$ \code{nearest\_singlet}\\
+\code{GLUON\_TRIALS} & \code{gluon\_trials} & $200$\\
+\code{PAIR\_SPIN\_MODEL} & \code{pair\_spin\_model} & $0$ (\code{perturbative}); $1$ \code{three\_p\_zero}; $2$ \code{below\_scale}\\
+\code{DECAY\_TRIALS} & \code{decay\_trials} & $50$\\
+\code{DECAY\_MAXDEPTH} & \code{decay\_maxdepth} & $20$\\
+\code{DECAY\_Z} & \code{decay\_z} & $0$ (\code{splitting\_function}); $1$ \code{two\_step}; $2$ \code{two\_step\_zeta}\\
+\code{DECAY\_KT} & \code{decay\_kt} & $0$ (\code{none}); $1$ \code{gaussian}; $2$ \code{inverse\_square}\\
+\code{DECAY\_KT\_SCALING} & \code{decay\_kt\_scaling} & $0$ (\code{fixed}); $1$ \code{sqrt\_mass}\\
+\code{DECAY\_END} & \code{decay\_end} & $0$ (\code{inside\_out}); $1$ \code{random}; $2$ \code{weighted}; $3$ \code{mixed}\\
+% END GENERATED OPTION TABLE
+\bottomrule
+\end{longtable}
+
+\subsection{Parameters and switches}
+
+\begin{longtable}{lll}
+\toprule
+key & settings tag & default\\
+\midrule
+\endhead
+% BEGIN GENERATED PARAMETER TABLE -- edit gen_param_table.py, not this
+\code{analysis} & \code{ANALYSIS} & off\\
+\code{l\_max} & \code{L\_MAX} & $100$\\
+\code{orbital\_cap} & \code{ORBITAL\_CAP} & $0$ (\code{off})\\
+\code{orbital\_cap\_radius} & \code{ORBITAL\_CAP\_RADIUS} & $1.0$\\
+\code{formation\_scale} & \code{FORMATION\_SCALE} & $1.0$\\
+\code{position\_smearing} & \code{POSITION\_SMEARING} & $1.0$\\
+\code{randomise\_helicities} & \code{RANDOMISE\_HELICITIES} & on\\
+\code{formation\_mode} & \code{FORMATION\_MODE} & $0$ (\code{scale\_times\_mass})\\
+\code{position\_smearing\_scale} & \code{POSITION\_SMEARING\_SCALE} & $0$ (\code{virtuality\_plus\_kappa})\\
+\code{position\_smearing\_mode} & \code{POSITION\_SMEARING\_MODE} & $0$ (\code{transverse})\\
+\code{massification\_donors} & \code{MASSIFICATION\_DONORS} & $0$ (\code{grouped})\\
+\code{singlet\_rescue\_donor} & \code{SINGLET\_RESCUE\_DONOR} & $0$ (\code{whole\_remainder})\\
+\code{gluon\_t0} & \code{GLUON\_T0} & $1.0$\\
+\code{gluon\_kt2max} & \code{GLUON\_KT2MAX} & $4.0$\\
+\code{pair\_3p0\_kt2} & \code{PAIR\_3P0\_KT2} & $1.0$\\
+\code{string\_tension} & \code{STRING\_TENSION} & $0.18$\\
+\code{linear\_gluon\_polarisation} & \code{LINEAR\_GLUON\_POLARISATION} & on\\
+\code{spin\_recoil\_rotation} & \code{SPIN\_RECOIL\_ROTATION} & on\\
+\code{gluon\_pol\_guess} & \code{GLUON\_POL\_GUESS} & on\\
+\code{pair\_entanglement} & \code{PAIR\_ENTANGLEMENT} & on\\
+\code{gluon\_trials} & \code{GLUON\_TRIALS} & $200$\\
+\code{pair\_spin\_model} & \code{PAIR\_SPIN\_MODEL} & $0$ (\code{perturbative})\\
+\code{decay\_delta} & \code{DECAY\_DELTA} & $1.0$\\
+\code{decay\_delta\_heavy} & \code{DECAY\_DELTA\_HEAVY} & $1.0$\\
+\code{decay\_kt\_width} & \code{DECAY\_KT\_WIDTH} & $0.35$\\
+\code{decay\_kt\_max} & \code{DECAY\_KT\_MAX} & $1.0$\\
+\code{decay\_kt\_m0} & \code{DECAY\_KT\_M0} & $2.0$\\
+\code{decay\_trials} & \code{DECAY\_TRIALS} & $50$\\
+\code{decay\_maxdepth} & \code{DECAY\_MAXDEPTH} & $20$\\
+\code{decay\_z} & \code{DECAY\_Z} & $0$ (\code{splitting\_function})\\
+\code{decay\_kt} & \code{DECAY\_KT} & $0$ (\code{none})\\
+\code{decay\_kt\_scaling} & \code{DECAY\_KT\_SCALING} & $0$ (\code{fixed})\\
+\code{decay\_end} & \code{DECAY\_END} & $0$ (\code{inside\_out})\\
+\code{decay\_3p0\_beta} & \code{DECAY\_3P0\_BETA} & $0.4$\\
+\code{decay\_radius} & \code{DECAY\_RADIUS} & $1.0$\\
+\code{decay\_radius\_m0} & \code{DECAY\_RADIUS\_M0} & $1.0$\\
+\code{hadron\_spin\_density} & \code{HADRON\_SPIN\_DENSITY} & on\\
+\code{decay\_ls\_recoupling} & \code{DECAY\_LS\_RECOUPLING} & off\\
+\code{resonance\_weight} & \code{RESONANCE\_WEIGHT} & $1.e-4$\\
+\code{resonance\_width\_min} & \code{RESONANCE\_WIDTH\_MIN} & $0.1$\\
+\code{resonance\_width\_min\_ss} & \code{RESONANCE\_WIDTH\_MIN\_SS} & $0.1$\\
+\code{resonance\_reach} & \code{RESONANCE\_REACH} & $1.0$\\
+\code{eta\_modifier} & \code{ETA\_MODIFIER} & $1.0$\\
+\code{eta\_prime\_modifier} & \code{ETA\_PRIME\_MODIFIER} & $1.0$\\
+% END GENERATED PARAMETER TABLE
+\bottomrule
+\end{longtable}
+
+\end{document}

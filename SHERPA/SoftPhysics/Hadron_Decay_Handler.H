@@ -48,7 +48,8 @@ namespace SHERPA {
     FillDecayTree(ATOOLS::Blob * blob, METOOLS::Spin_Density* s0);
 
     /*!
-      \brief If a fragmentation blob is encountered, it is checked whether it stems from a
+      \brief
+      If a fragmentation blob is encountered, it is checked whether it stems from a
       partonic hadron decay. If it does, and it produced an exclusive decay channel
       of that decaying hadron, it is rejected and redone, as to not spoil that
       hadron's branching ratio.

@@ -1,0 +1,109 @@
+# tree 699143f0ab7235f1f5f633338b1a1b3d  NEV=100  2026-12-10T17:56:56Z
+### hadron_cluster_test
+   multiplet B_R0_L1_2J1 has no anchor; not built.
+   multiplet B_R0_L1_2J3 has no anchor; not built.
+   multiplet M_R1_L0_S0_J0 has no anchor; not built.
+  LightestPair > Lightest for u dbar                         ok
+   multiplet B_R0_L1_2J1 has no anchor; not built.
+   multiplet B_R0_L1_2J3 has no anchor; not built.
+   multiplet M_R1_L0_S0_J0 has no anchor; not built.
+  a_0(980) is classified 0++ (L = 1, S = 1)                  ok
+  pi0 stays 0-+ (L = 0, S = 0)                               ok
+  m_low + 1 GeV: u dbar 0.275 -> 1.275, c dbar 2.004 -> 3.004
+  delta: m_crit = m_low + delta, light and heavy             ok
+  heavy margin 1.5 GeV: u dbar -> 1.275, c dbar -> 3.504
+  delta_heavy: c dbar gets the heavy margin, u dbar keeps delta ok
+  decay_z 0, decay_kt 0: decayed 300 of 300: four-momentum off 0, charge off 0, C' below its pair 0, <pT^2> 0.000
+  C -> h C' keeps four-momentum and charge, C' above its pair ok
+  without decay_kt the hadron moves along the axis           ok
+  decay_z 1, decay_kt 0: decayed 300 of 300: four-momentum off 0, charge off 0, C' below its pair 0, <pT^2> 0.000
+  C -> h C' keeps four-momentum and charge, C' above its pair ok
+  without decay_kt the hadron moves along the axis           ok
+  decay_z 0, decay_kt 1: decayed 300 of 300: four-momentum off 0, charge off 0, C' below its pair 0, <pT^2> 0.121
+  C -> h C' keeps four-momentum and charge, C' above its pair ok
+  with decay_kt 1 <pT^2> is about width^2 (1 + <u^2>)        ok
+  decay_z 1, decay_kt 1: decayed 300 of 300: four-momentum off 0, charge off 0, C' below its pair 0, <pT^2> 0.149
+  C -> h C' keeps four-momentum and charge, C' above its pair ok
+  with decay_kt 1 <pT^2> is about width^2 (1 + <u^2>)        ok
+  decay_z 2, decay_kt 1: decayed 300 of 300: four-momentum off 0, charge off 0, C' below its pair 0, <pT^2> 0.172
+  C -> h C' keeps four-momentum and charge, C' above its pair ok
+  with decay_kt 1 <pT^2> is about width^2 (1 + <u^2>)        ok
+  decay_z 0, decay_kt 2: decayed 300 of 300: four-momentum off 0, charge off 0, C' below its pair 0, <pT^2> 0.253
+  C -> h C' keeps four-momentum and charge, C' above its pair ok
+  with decay_kt 2 <pT^2> is about <k^2> (1 + <u^2>), below 2 kmax^2 ok
+  decay_z 2, decay_kt 2: decayed 300 of 300: four-momentum off 0, charge off 0, C' below its pair 0, <pT^2> 0.345
+  C -> h C' keeps four-momentum and charge, C' above its pair ok
+  with decay_kt 2 <pT^2> is about <k^2> (1 + <u^2>), below 2 kmax^2 ok
+  decay_end 0, u (1 GeV) dbar (8 GeV): decayed 200 times, the slow u end 200 times
+  inside-out decays from the end that hadronises first       ok
+  decay_end 1, u (1 GeV) dbar (8 GeV): decayed 200 times, the slow u end 108 times
+  decay_end random takes the slow end about half the time    ok
+  decay_end 2, u (1 GeV) dbar (8 GeV): decayed 200 times, the slow u end 181 times
+  decay_end weighted takes the slow end about 8/9 of the time ok
+  decay_end 3, u end against dbar (8 GeV): decayed 300 times, the slow end 159 times
+  decay_end mixed takes either end of a light cluster at 50/50 ok
+  decay_end 3, c end against dbar (8 GeV): decayed 300 times, the slow end 243 times
+  decay_end mixed weighs the ends of a heavy cluster         ok
+  decay_kt_scaling, 3 GeV cluster: <pT^2> 0.114 fixed, 0.161 scaled, ratio 1.42
+  decay_kt_scaling multiplies <pT^2> by M/M_0                ok
+  pseudoscalars 670, daughter at +s_e 670; vectors 1932, daughter at -s_e 0.679 (2/3)
+  spins: pseudoscalar daughter at +s_e, vector -s_e at 2/3   ok
+  b ubar decays: light hadron's energy share 0.106 (splitting function), 0.089 (two steps), the ubar's 0.101
+  two-step z: the light hadron takes less than in the window ok
+Angular_Momentum: l_max = 100, m-table = 20.3203 kB.
+  C' spin: 1998 decays, 1998 with J' from its own l' and S'
+  C -> h C': C' takes J from its own l' and S'               ok
+  decays into a hadron and a cluster behave as specified
+### lep_test 100 events, SET=
+   multiplet B_R0_L1_2J1 has no anchor; not built.
+   multiplet B_R0_L1_2J3 has no anchor; not built.
+   multiplet M_R1_L0_S0_J0 has no anchor; not built.
+   multiplet B_R0_L1_2J1 has no anchor; not built.
+   multiplet B_R0_L1_2J3 has no anchor; not built.
+   multiplet M_R1_L0_S0_J0 has no anchor; not built.
+SPINDLE Singlet_Mass_Shifter: the momentum the mass shells cost is donated per singlet, then in groups.
+SPINDLE Gluon_Decayer: 12 break flavours.
+Angular_Momentum: l_max = 100, m-table = 20.3203 kB.
+SPINDLE Cluster_To_Hadrons: indexed 145 hadron flavours.
+  events 100, failed 0
+  species: 42.35 had/ev  22.75 charged  13.56 pi  4.68 K  11.120 baryons
+  V/P 0.560
+  B hadrons: 46, <x_E> = 0.1849 +- 0.0096
+  B hadrons above x_E 0.88: 0.000
+  momentum violations: 0   charge violations: 0
+### lep_test 100 events, SET=decay_z=1
+  SET decay_z = 1
+   multiplet B_R0_L1_2J1 has no anchor; not built.
+   multiplet B_R0_L1_2J3 has no anchor; not built.
+   multiplet M_R1_L0_S0_J0 has no anchor; not built.
+   multiplet B_R0_L1_2J1 has no anchor; not built.
+   multiplet B_R0_L1_2J3 has no anchor; not built.
+   multiplet M_R1_L0_S0_J0 has no anchor; not built.
+SPINDLE Singlet_Mass_Shifter: the momentum the mass shells cost is donated per singlet, then in groups.
+SPINDLE Gluon_Decayer: 12 break flavours.
+Angular_Momentum: l_max = 100, m-table = 20.3203 kB.
+SPINDLE Cluster_To_Hadrons: indexed 145 hadron flavours.
+  events 100, failed 0
+  species: 39.23 had/ev  21.79 charged  13.19 pi  4.32 K  9.680 baryons
+  V/P 0.529
+  B hadrons: 34, <x_E> = 0.1855 +- 0.0129
+  B hadrons above x_E 0.88: 0.000
+  momentum violations: 0   charge violations: 0
+### lep_test 100 events, SET=decay_z=2
+  SET decay_z = 2
+   multiplet B_R0_L1_2J1 has no anchor; not built.
+   multiplet B_R0_L1_2J3 has no anchor; not built.
+   multiplet M_R1_L0_S0_J0 has no anchor; not built.
+   multiplet B_R0_L1_2J1 has no anchor; not built.
+   multiplet B_R0_L1_2J3 has no anchor; not built.
+   multiplet M_R1_L0_S0_J0 has no anchor; not built.
+SPINDLE Singlet_Mass_Shifter: the momentum the mass shells cost is donated per singlet, then in groups.
+SPINDLE Gluon_Decayer: 12 break flavours.
+Angular_Momentum: l_max = 100, m-table = 20.3203 kB.
+SPINDLE Cluster_To_Hadrons: indexed 145 hadron flavours.
+  events 100, failed 0
+  species: 38.96 had/ev  20.99 charged  13.31 pi  4.16 K  9.620 baryons
+  V/P 0.541
+  B hadrons: 24, <x_E> = 0.2142 +- 0.0165
+  B hadrons above x_E 0.88: 0.000
+  momentum violations: 0   charge violations: 0

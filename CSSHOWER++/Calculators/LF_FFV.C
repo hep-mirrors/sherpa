@@ -640,7 +640,6 @@ double LF_VFF_FI::operator()
     double zp      = 0.5 * (1. + delta);
     double zm      = 0.5 * (1  - delta); 
     double massive = (1.-2.*(zp-z)*(z-zm));
-    if (massive < 0.) std::cout<<" massive V_FF FI < 0. "<<massive<<std::endl; 
     double value = 2.0 * p_cf->Coupling(scale,0) * massive + p_cf->Coupling(scale,1) * longpol;
     return value * JFI(y,eta,scale);
   }

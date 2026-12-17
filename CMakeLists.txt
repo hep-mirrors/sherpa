@@ -475,9 +475,17 @@ else()
   set(SHERPA_ENABLE_INSTALL_LHAPDF OFF)
 endif()
 
+option(SHERPA_ENABLE_SPINDLE
+       "Build SPINDLE++, the spin- and angular-momentum-aware cluster hadronisation module"
+       ON)
+message(STATUS "SHERPA: SHERPA_ENABLE_SPINDLE=${SHERPA_ENABLE_SPINDLE}")
+
 message(STATUS "SHERPA: LHAPDF_VERSION=${LHAPDF_VERSION} LHAPDF_LIBRARIES=${LHAPDF_LIBRARIES} LHAPDF_INCLUDE_DIRS=${LHAPDF_INCLUDE_DIRS}")
 
 add_subdirectory(AHADIC++)
+if (SHERPA_ENABLE_SPINDLE)
+  add_subdirectory(SPINDLE++)
+endif()
 add_subdirectory(AMEGIC++)
 add_subdirectory(AMISIC++)
 add_subdirectory(BEAM)
@@ -561,6 +569,9 @@ add_subdirectory(SHERPA)
 
 set( IDIRS  AHADIC++ AMEGIC++ AMISIC++ ATOOLS BEAM COMIX CSSHOWER++ DIM DIRE EXTAMP EXTRA_XS HADRONS++
 METOOLS MCATNLO MODEL PHASIC++ PHOTONS++  PDF RECONNECTIONS REMNANTS SHRiMPS SHERPA YFS)
+if (SHERPA_ENABLE_SPINDLE)
+  list(APPEND IDIRS SPINDLE++)
+endif()
 
 if (SHERPA_ENABLE_MANUAL)
   add_subdirectory(doc)
@@ -719,6 +730,10 @@ PDF
 BeamMain BeamSpectra
 ToolsPhys ToolsMath ToolsYaml ToolsOrg
 )
+if (SHERPA_ENABLE_SPINDLE)
+  target_link_libraries(SHERPAAll INTERFACE
+    SpindleMain SpindleTools SpindleFormation SpindleDecays)
+endif()
 install(TARGETS SHERPAAll EXPORT SHERPATargets)
 get_target_property(TEMP_SHERPALIBS SHERPAAll INTERFACE_LINK_LIBRARIES)
 set(SHERPA_LIB_FLAGS "")

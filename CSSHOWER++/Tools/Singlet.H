@@ -10,7 +10,8 @@ namespace ATOOLS { class Mass_Selector; }
 namespace PHASIC { class Jet_Finder; }
 
 namespace CSSHOWER {
-
+  static double m_InvGeV2mm  = 0.1973269804e-12;
+  
   class Singlet;
   class Sudakov;
   class Shower;
