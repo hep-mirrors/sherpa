@@ -533,14 +533,17 @@ Weights_Map MCatNLO_Process::LocalKFactor(Cluster_Amplitude& ampl)
   // evaluate BVI process
   msg_Debugging()<<ampl<<"\n";
   Process_Base *bviproc(FindProcess(&ampl,nlo_type::vsub,false));
-  Process_Base *bbproc(NULL);
-  if (m_bmode==bvi::Separate) bbproc = FindProcess(&ampl,nlo_type::born,false);
-  // in principle, Born and VI might have different allowed flavours, so one may exist without the other
-  if (bviproc==NULL && bbproc==NULL) return 0.0;
+  if (bviproc==NULL) return 0.0;
   bviproc->SetEventReader(NULL);
-  bbproc->SetEventReader(NULL);
-  if (bviproc) msg_Debugging()<<"Found '"<<bviproc->Name()<<"'\n";
-  if (bbproc)  msg_Debugging()<<"Found '"<<bbproc->Name()<<"'\n";
+  msg_Debugging()<<"Found '"<<bviproc->Name()<<"'\n";
+  // in B_MODE Separate bviproc holds VI alone and the Born is a process of its own
+  Process_Base *bbproc(NULL);
+  if (m_bmode==bvi::Separate) {
+    bbproc = FindProcess(&ampl,nlo_type::born,false);
+    if (bbproc==NULL) return 0.0;
+    bbproc->SetEventReader(NULL);
+    msg_Debugging()<<"Found '"<<bbproc->Name()<<"'\n";
+  }
   Process_Base *bproc(FindProcess(&ampl));
   Cluster_Amplitude *campl(ampl.Copy());
   p_bproc->Generator()->SetMassMode(0);
@@ -561,7 +564,7 @@ Weights_Map MCatNLO_Process::LocalKFactor(Cluster_Amplitude& ampl)
   }
   bviproc->BBarMC()->GenerateEmissionPoint(*campl);
   Weights_Map bvi = bviproc->Differential(*campl, Variations_Mode::all, bmode);
-  bvi += bbproc->Differential(*campl, Variations_Mode::all, bmode);
+  if (bbproc) bvi += bbproc->Differential(*campl, Variations_Mode::all, bmode);
   campl->Delete();
 
   // eventually calculate local K factor
