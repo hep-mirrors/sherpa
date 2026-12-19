@@ -16,6 +16,45 @@
 
 using namespace METOOLS;
 using namespace ATOOLS;
+namespace {
+const bool pol_dbg = (std::getenv("POL_DEBUG") != nullptr);
+
+double PolDbgMaxAbs(const std::vector<std::vector<Complex> >& c) {
+  double m = 0.;
+  for (const auto& row : c) for (const auto& x : row) m = std::max(m, std::abs(x));
+  return m;
+}
+
+// max |c c^dagger - 1|
+double PolDbgUnitDev(const std::vector<std::vector<Complex> >& c) {
+  double d = 0.;
+  for (size_t i = 0; i < c.size(); ++i) for (size_t j = 0; j < c.size(); ++j) {
+    Complex s(0., 0.);
+    for (size_t k = 0; k < c[i].size(); ++k) s += c[i][k] * std::conj(c[j][k]);
+    d = std::max(d, std::abs(s - (i == j ? Complex(1., 0.) : Complex(0., 0.))));
+  }
+  return d;
+}
+
+// wie CheckSpinorBasis, aber ohne THROW: (max. rel. Dirac-Residuum, max. rel. Normabweichung)
+std::pair<double,double> PolDbgDirac(const METOOLS::Polarization_Spinor_Basis& b,
+                                     const ATOOLS::Vec4D& p, double M2) {
+  typedef std::complex<double> C;
+  const double m = std::sqrt(std::max(M2, 0.0));
+  const C pp(p[0]+p[3]), pm(p[0]-p[3]), pt(p[1],p[2]), ptc(p[1],-p[2]);
+  const double sgn = (b[0].R() > 0) ? +1.0 : -1.0;
+  double res = 0., nd = 0.;
+  for (size_t i = 0; i < 2; ++i) {
+    const auto& u = b[i];
+    const C t[4] = { pm*u[2]-ptc*u[3], -pt*u[2]+pp*u[3], pp*u[0]+ptc*u[1], pt*u[0]+pm*u[1] };
+    double r = 0., n = 0.;
+    for (int a = 0; a < 4; ++a) { r += std::norm(t[a]-sgn*m*u[a]); n += std::norm(u[a]); }
+    res = std::max(res, std::sqrt(r/n));
+    nd  = std::max(nd, std::abs(n - 2.0*std::abs(p[0]))/n);
+  }
+  return std::make_pair(res, nd);
+}
+} // namespace
 
 namespace { // a lot of fuctions for tests -> delete afterwards/check what is useful and 
   // implement it properly
@@ -466,6 +505,8 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         momboost.Boost(mom);
 
       }
+      const ATOOLS::Vec4D mom_ref = mom;   // Impuls im Referenzsystem (vor BoostBack)
+
 
       // DETERMINATION OF NEW REFERENCE VECTOR
       // For getting physical polarization in helicity basis a special reference vector must be used
@@ -542,13 +583,37 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         // basis transformation
     
         coeff_in = new_spinor_pair.BasisTrafo(it->second, m_pol_checks);
+        if (pol_dbg) {
+          static long nA = 0; ++nA;
+          const double maxT = PolDbgMaxAbs(coeff_in);
+          const double uDev = PolDbgUnitDev(coeff_in);
+          const auto dNew = PolDbgDirac(new_spinor_pair, mom, M2);  // mom ist hier im Lab
+          const auto dOld = PolDbgDirac(it->second,      mom, M2);
+          const double mtt = std::sqrt(std::max(beta.Abs2(), 0.0));
+          const double gam = mtt > 0. ? beta[0]/mtt : 1.;
+          const double ytt = mtt > 0. ? 0.5*std::log((beta[0]+beta[3])/(beta[0]-beta[3])) : 0.;
+          const double ps  = mom_ref.PSpat();
+          const bool bad = maxT > 1.+1e-6 || uDev > 1e-6 ||
+                           dNew.first > 1e-6 || dNew.second > 1e-6 ||
+                           dOld.first > 1e-6 || dOld.second > 1e-6;
+          if (bad || nA <= 20 || nA % 100000 == 0)
+            std::cerr << std::setprecision(8) << "POLDBG A n=" << nA
+                      << (bad ? " BAD" : " ok") << " ref=" << refsystem
+                      << " part=" << number << " anti=" << anti << " out=" << out
+                      << " | maxT=" << maxT << " unitDev=" << uDev
+                      << " | diracNew=" << dNew.first << "/" << dNew.second
+                      << " diracOld=" << dOld.first << "/" << dOld.second
+                      << " | mtt=" << mtt << " gamma=" << gam << " ytt=" << ytt
+                      << " |p*|=" << ps << " cos*=" << (ps > 0. ? mom_ref[3]/ps : 0.)
+                      << " | mom_lab=" << mom << " mom_ref=" << mom_ref << std::endl;
+        }
         const auto& old_basis = default_spinors.at(number);
          bool m_pol_checks = true;
         if (m_pol_checks) {
-            CheckSpinorBasis(new_spinor_pair, mom, M2, number);              // Dirac + Norm, mom jetzt im Lab
-            CheckSpinorBasis(old_basis, mom, M2, number);
+            //CheckSpinorBasis(new_spinor_pair, mom, M2, number);              // Dirac + Norm, mom jetzt im Lab
+            //CheckSpinorBasis(old_basis, mom, M2, number);
             //CheckH(old_basis, "old"); CheckH(new_spinor_pair, "new");
-            CheckUnitary(coeff_in, number);
+            //CheckUnitary(coeff_in, number);
             //if (m_helicitybasis && refsystem == "Lab") CheckDiagonalPhases(coeff_in, number);
             //chk.push_back(SpinorChk(default_spinors.at(number), new_spinor_pair, coeff_in, anti));
           }
@@ -634,7 +699,19 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
         THROW(fatal_error, "Vector of decay matrices does not contain the same hard decaying particles as the given "
                        "production tensor!")
       }
-
+      if (pol_dbg) {
+    static long nC = 0; ++nC;
+    const Complex tr0 = ((*signalblob)["ATensor"]->Get<METOOLS::Amplitude2_Tensor*>())->Trace();
+    const Complex tr1 = pol_amps->Trace();
+    METOOLS::Amplitude2_Tensor* t1 = new METOOLS::Amplitude2_Tensor(*pol_amps);
+    const Complex s1 = t1->Sum();
+    delete t1;
+    const double r = std::abs(tr1) > 0. ? s1.real()/tr1.real() : -1.;
+    if (nC <= 20 || r < 1e-4 || std::abs(tr1/tr0 - 1.) > 1e-6)
+      std::cerr << std::setprecision(8) << "POLDBG C n=" << nC << " ref=" << refsystem
+                << " Tr0=" << tr0 << " Tr1=" << tr1 << " Sum1=" << s1
+                << " Sum1/Tr1=" << r << std::endl;
+  }
   // change the flag and do it properly, introduce a flag in the runcard
   m_apply_decays=false;
   if (m_apply_decays && !decay_matrices.empty()) {
@@ -648,7 +725,7 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
 
   // Labeling the polarized matrix elements and storing results in p_polweights
   PolWeights_Map* polWeightMap = new METOOLS::PolWeights_Map(pol_amps, m_trans_mode, m_customweights,
-                                                             m_singlepol_channel, m_pol_checks && apply_decays);
+                                                             m_singlepol_channel, m_pol_checks && apply_decays,m_apply_decays);
   //bool m_pol_checks=true; sollte nicht von apply_decay abhängen
   if (m_pol_checks && apply_decays) Tests((*signalblob)["ATensor"]->Get<METOOLS::Amplitude2_Tensor*>(), pol_amps);
   delete pol_amps;

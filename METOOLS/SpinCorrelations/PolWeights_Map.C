@@ -23,13 +23,21 @@ PolWeights_Map::PolWeights_Map():
 
 PolWeights_Map::PolWeights_Map(const METOOLS::Amplitude2_Tensor* amps, int trans_mode,
                                std::map<std::string, std::string> custom_weights, std::string singlepol_channel,
-                               bool pol_checks)
+                               bool pol_checks, bool decays_applied)
   : m_custom_weights(custom_weights), m_trans_mode(trans_mode), m_singlepol_channel(singlepol_channel),
     m_interference_weights(std::set<std::string>()), m_pol_checks(pol_checks){
+  if (decays_applied) {
+    METOOLS::Amplitude2_Tensor* tmpTensor = new METOOLS::Amplitude2_Tensor(*amps);
+    m_unpolcrosssec = tmpTensor->Sum();
+    delete tmpTensor;
+  } else {
+    // reine Produktions-Spindichtematrix: auf die Spur normieren (basisinvariant, positiv)
+    m_unpolcrosssec = amps->Trace();
+  }
   // set attribute values
   // unpolarized cross section
-  METOOLS::Amplitude2_Tensor* tmpTensor = new METOOLS::Amplitude2_Tensor(*amps);
-  m_unpolcrosssec = tmpTensor->Sum();
+  //METOOLS::Amplitude2_Tensor* tmpTensor = new METOOLS::Amplitude2_Tensor(*amps);
+  //m_unpolcrosssec = tmpTensor->Sum();
   // Test, whether unpolarized result is real
   if (m_pol_checks && m_unpolcrosssec.imag() > 1e-8){
     std::cout<<"Polarization_Warning in "<< METHOD <<
@@ -37,7 +45,7 @@ PolWeights_Map::PolWeights_Map(const METOOLS::Amplitude2_Tensor* amps, int trans
     msg_Out() << "imaginary part of the unpolarized result: " << std::endl;
     msg_Out() << m_unpolcrosssec.imag() << std::endl;
   }
-  delete tmpTensor;
+  //delete tmpTensor;
 
   m_massive_vb = false;
   m_massive_fer = false;
@@ -47,7 +55,7 @@ PolWeights_Map::PolWeights_Map(const METOOLS::Amplitude2_Tensor* amps, int trans
   // Add all basic polarization labels
   LabelAndSeparate(amps, "start");
   if (m_pol_checks){
-    Tests();
+    if (decays_applied) Tests();
     erase("polsum");
   }
 

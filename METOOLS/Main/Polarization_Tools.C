@@ -473,6 +473,17 @@ Polarization_Spinor_Basis::BasisTrafo(const Polarization_Spinor_Basis& old_basis
 
     // Inverese of Gram matrix
     const Complex det = G[0][0] * G[1][1] - G[0][1] * G[1][0];
+    static const bool pol_dbg = (std::getenv("POL_DEBUG") != nullptr);
+    static long nE = 0;
+    if (pol_dbg && nE < 50) {
+      // für zwei euklidisch orthogonale Spinoren gleicher Norm: rel_det == 1 und G00 == G11
+      const double rel = std::abs(det) / (std::abs(G[0][0]) * std::abs(G[1][1]));
+      if (std::abs(rel - 1.0) > 1e-6 || std::abs(G[0][0]/G[1][1] - 1.0) > 1e-6) {
+        ++nE;
+        std::cerr << "POLDBG E gram rel_det=" << rel << " G00=" << G[0][0]
+                  << " G11=" << G[1][1] << " G01=" << G[0][1] << std::endl;
+      }
+    }
 
     if (std::abs(det) < 1e-14) {
         THROW(fatal_error,

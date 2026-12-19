@@ -23,7 +23,7 @@ namespace METOOLS {
     PolWeights_Map();
     PolWeights_Map(const METOOLS::Amplitude2_Tensor* amps, int trans_mode,
                    std::map<std::string, std::string> custom_weights=std::map<std::string, std::string>(),
-                   std::string singlepol_channel="no channel", bool pol_checks=false);
+                   std::string singlepol_channel="no channel", bool pol_checks=false, bool decays_applied = true);
     ~PolWeights_Map();
 
     std::set<std::string> ListofKeys() const;
