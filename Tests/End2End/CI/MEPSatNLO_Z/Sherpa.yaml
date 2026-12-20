@@ -1,0 +1,24 @@
+EVENTS: 100
+EVENT_GENERATION_MODE: PartiallyUnweighted
+BEAMS: 2212
+BEAM_ENERGIES: 7000
+
+# accept large error and no full optimization
+# only intended to verify MEPS@NLO on technical level:
+# events of the LO multiplicity need the local K factor of the MC@NLO one
+ERROR: 0.9
+FINISH_OPTIMIZATION: false
+
+PROCESSES:
+- 93 93 -> 11 -11 93{1}:
+    Order: {QCD: 0, EW: 2}
+    CKKW: 20
+    2->2:
+      NLO_Mode: MC@NLO
+      NLO_Order: {QCD: 1, EW: 0}
+      ME_Generator: Amegic
+      RS_ME_Generator: Comix
+      Loop_Generator: Internal
+
+SELECTORS:
+- [Mass, 11, -11, 66, E_CMS]
