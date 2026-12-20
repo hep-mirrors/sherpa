@@ -16,7 +16,7 @@ using namespace std;
 ///////////////////////////////////////////////////////////////////////////////
 
 MI_Process_Group::MI_Process_Group(const std::string & name) :
-  m_name(name), m_lastxs(0.), m_pref(M_PI), m_cache(), m_mass(-1.)
+  m_name(name), m_lastxs(0.), m_pref(M_PI)
 {
   m_pt02       = sqr((*mipars)("pt_0"));
 }
@@ -52,10 +52,18 @@ FilterTriggerProcesses(const vector<vector<int>> & triggers,
       if (match) {add = true; break; }
     }
     if (add) {
-      msg_Out()<< "Found trigger process: "<<(*pit)->Name()<<"\n";
+      msg_Info()<< "Found trigger process: "<<(*pit)->Name()<<"\n";
       triggerprocs->push_back(*pit);
     }
   }
+}
+
+void MI_Process_Group::CalcPDFs(const double & x1,const double & x2) {
+  ///////////////////////////////////////////////////////////////////////////
+  // Calculate both sets of PDFs at the relevant x and Q^2
+  ///////////////////////////////////////////////////////////////////////////
+  p_pdf[0]->Calculate(x1,Max(m_Q2min[0],m_muF2));
+  p_pdf[1]->Calculate(x2,Max(m_Q2min[1],m_muF2));
 }
 
 
@@ -69,40 +77,44 @@ operator()(const double & pt2, const double & s, MI_Integrator & integrator,
   //             |ME|^2 * [pt^2/(pt^2+pt0^2)]^2
   // where the last term regularises the t/u-channel singluarities
   ///////////////////////////////////////////////////////////////////////////;
-  bool same = false;
-  double tot = 0.;
-  double xs = 0.;
-  double yvol = integrator.Yvol();
-  double Ehat, maxmass;
-  double pref;
-  bool first = true;
+  bool haveKinematics = false;
+  double lastmass = -1.;
+  double tot = 0.; double xs = 0.;
+  double Ehat, pref, mass, yvol;
+  /////////////////////////
+  // Reset all processes
+  /////////////////////////
+  for (MI_Process * proc : m_processes) proc->SetLast(0.);
+  if(!integrator.MakeKinematics(pt2, s, 0., integrationPoints)){
+    m_lastxs = 0.;
+    return m_lastxs;
+  }
+  yvol = integrator.Yvol();
+  CalcPDFs(integrator.X(0), integrator.X(1));
   if(massiveKinematics){
     for (list<MI_Process * >::iterator mit=m_processes.begin();
         mit!=m_processes.end();mit++) {
-        same = false;
-        xs =0.;
-        (*mit)->SetLast(0.);
         ///////////////////////////////////////////////////////////////////////////
-        // We reset all of the processes to 0, and then check if the massless kinematics
-        // are valid. If not, the whole cross section stays 0.
+        // Explicitly assume only massive outgoing particle. Approximate by the most massive
         ///////////////////////////////////////////////////////////////////////////
-        if(!integrator.MakeKinematics(pt2, s, 0., integrationPoints)) continue;
-        maxmass = 0.;
+        mass = 0.;
         for(int i = 2; i < 4; i++) {
-            if((*mit)->Flav(i).Mass() > 0.) maxmass = ATOOLS::Max(maxmass,(*mit)->Flav(i).Mass()); //For the moment we only consider only one massive outgoing particle, if there are two, we take the more massive one.
+            if((*mit)->Flav(i).Mass() > 0.) mass = ATOOLS::Max(mass,(*mit)->Flav(i).Mass());
           }
-        if(std::abs(maxmass - m_mass) < 1.e-5) same = true;
-        m_mass = maxmass;
-        if(first||!same){
-          if(!integrator.MakeKinematics(pt2, s, maxmass, integrationPoints)) continue;
-          p_pdf[0]->Calculate(integrator.X(0), Max(m_Q2min[0], m_muF2));
-          p_pdf[1]->Calculate(integrator.X(1), Max(m_Q2min[1], m_muF2));
+        ///////////////////////////////////////////////////////////////////////////
+        // For processes with the same mass reuse kinematics
+        ///////////////////////////////////////////////////////////////////////////
+        if(!haveKinematics||(std::abs(mass - lastmass) > 1.e-5)){
+          if(!integrator.MakeKinematics(pt2, s, mass, integrationPoints)) continue;
           m_shat = integrator.SHat(); m_that = integrator.THat(); m_uhat = integrator.UHat();
+          CalcPDFs(integrator.X(0), integrator.X(1));
           Ehat = sqrt(m_shat);
           PreCalculate();
           pref = ( m_pref/sqr(m_shat) * Coupling() *
           SoftCorrection(m_that*m_uhat/m_shat) );
           yvol = integrator.Yvol();
+          haveKinematics = true;
+          lastmass = mass;
         }
         if (!(*mit)->AllowedKinematics(Ehat)) continue;
         xs = ( ATOOLS::Max(0.,p_pdf[0]->GetXPDF((*mit)->Flav(0))) *
@@ -111,12 +123,12 @@ operator()(const double & pt2, const double & s, MI_Integrator & integrator,
         (*mit)->SetLast(xs);
         if(integrated) tot += xs*yvol;
         else tot += xs;
-        first = false;
       }     
   }
   else{
-    // Note: this assumes that we have already made the kinematics
-    integrator.MakeKinematics(pt2, s, maxmass, integrationPoints);
+    ///////////////////////////////////////////////////////////////////////////
+    // Only massless kinematics
+    ///////////////////////////////////////////////////////////////////////////
     m_shat = integrator.SHat(); m_that = integrator.THat(); m_uhat = integrator.UHat();
     PreCalculate();
     pref = ( m_pref/sqr(m_shat) * Coupling() * SoftCorrection(m_that*m_uhat/m_shat) );
@@ -129,7 +141,7 @@ operator()(const double & pt2, const double & s, MI_Integrator & integrator,
 		  ATOOLS::Max(0.,p_pdf[1]->GetXPDF((*mit)->Flav(1))) *
 		  pref * (**mit)() );
       (*mit)->SetLast(xs);
-      if(integrated) tot += xs*integrator.Yvol();
+      if(integrated) tot += xs*yvol;
       else tot += xs;
     }
   }

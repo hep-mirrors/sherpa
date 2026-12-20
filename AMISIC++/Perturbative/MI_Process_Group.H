@@ -13,22 +13,16 @@
 #include <array>
 
 namespace AMISIC {
-  struct Cache {
-    double mass;
-    double shat, that, uhat;
-    std::array<double,2> x;
-  };
   class MI_Process_Group {
   protected:
     std::string        m_name;
-    double             m_lastxs, m_pt02, m_shat{0.}, m_that{0.}, m_uhat{0.}, m_scale{0.}, m_pref, m_mass;
+    double             m_lastxs, m_pt02, m_shat{0.}, m_that{0.}, m_uhat{0.}, m_scale{0.}, m_pref;
 
     MODEL::One_Running_AlphaS * p_alphaS;
     MODEL::Running_AlphaQED * p_alpha;
     std::array<PDF::PDF_Base *, 2> p_pdf;
     double m_muF2;
     std::array<double,2> m_Q2min;
-    std::vector<Cache> m_cache;
 
 
     std::list<XS_Base * >    m_me2s;
@@ -45,14 +39,14 @@ namespace AMISIC {
 					std::list<MI_Process *> * triggerprocs);
     
     virtual double operator()(const double & pt2, const double & s,MI_Integrator & integrator,
-       const std::array<double,2> & integrationPoints, const bool massiveKinematics, const bool integrated = false);
+          const std::array<double,2> & integrationPoints, const bool massiveKinematics, const bool integrated = false);
     virtual MI_Process * SelectProcess();
 
     inline const std::string & Name() const{ return m_name; }
     inline const std::list<MI_Process*>& Processes() const{ return m_processes;}
     inline const double & LastXS()   const { return m_lastxs; }
     virtual void Output() const;
-
+    inline void CalcPDFs(const double & x1,const double & x2);
     inline void SetPDFs(PDF::PDF_Base * pdf0,PDF::PDF_Base * pdf1) {
       p_pdf[0] = pdf0; p_pdf[1] = pdf1;
     }

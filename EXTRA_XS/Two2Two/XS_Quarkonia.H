@@ -185,8 +185,8 @@ namespace EXTRAXS {
         QuarkoniumState Q;
     public:
         XS_gg_g1S0(const PHASIC::External_ME_Args& args);
-        double operator()(const ATOOLS::Vec4D_Vector& mom);
-        bool SetColours(const ATOOLS::Vec4D_Vector& mom);
+        double operator()(const ATOOLS::Vec4D_Vector& mom) override;;
+        bool SetColours(const ATOOLS::Vec4D_Vector& mom) override;;
         void FillCombinations(std::set<std::pair<size_t,size_t>> &combinations,
                               std::map<size_t,ATOOLS::Flavour_Vector> &flavours) override;
   };
@@ -244,8 +244,8 @@ namespace EXTRAXS {
         QuarkoniumState Q;
     public:
         XS_qg_q1S0_oct(const PHASIC::External_ME_Args& args);
-        double operator()(const ATOOLS::Vec4D_Vector& mom);
-        bool SetColours(const ATOOLS::Vec4D_Vector& mom);
+        double operator()(const ATOOLS::Vec4D_Vector& mom) override;;
+        bool SetColours(const ATOOLS::Vec4D_Vector& mom) override;;
         void FillCombinations(std::set<std::pair<size_t,size_t>> &combinations,
                               std::map<size_t,ATOOLS::Flavour_Vector> &flavours) override;
   };
@@ -355,8 +355,8 @@ namespace EXTRAXS {
         QuarkoniumState Q;
     public:
         XS_gg_g1S0_oct(const PHASIC::External_ME_Args& args);
-        double operator()(const ATOOLS::Vec4D_Vector& mom);
-        bool SetColours(const ATOOLS::Vec4D_Vector& mom);
+        double operator()(const ATOOLS::Vec4D_Vector& mom) override;;
+        bool SetColours(const ATOOLS::Vec4D_Vector& mom) override;
         void FillCombinations(std::set<std::pair<size_t,size_t>> &combinations,
                               std::map<size_t,ATOOLS::Flavour_Vector> &flavours) override;
   };

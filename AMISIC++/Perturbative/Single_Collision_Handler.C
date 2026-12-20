@@ -63,7 +63,7 @@ void Single_Collision_Handler::Reset() {
 }
 
 
-double Single_Collision_Handler::PrefabricateBlob(const int & mode, const double & maxpt2, const bool forced) {
+double Single_Collision_Handler::PrefabricateBlob(const int & mode, const double & maxpt2) {
   ///////////////////////////////////////////////////////////////////////////
   // Current use is in producing "biased" minbias, i.e. by enforcing a
   // particular final state at parton level.
@@ -74,23 +74,16 @@ double Single_Collision_Handler::PrefabricateBlob(const int & mode, const double
   if (mode!=0) {
     Blob * blob = nullptr;
     size_t trials(0);
-    if(m_pt2min>maxpt2) THROW(critical_error, "No possible pt2 for trigger blob.");
     while (!blob) {
       if (++trials>10000)THROW(critical_error,"Could not prefabricate a trigger blob.");
       do{
         done = false;
         success = p_integrator->TrialEvent(m_S,p_overlap);
-        pt2 = p_integrator->PT2();
-        if(!forced){
-          if(pt2>m_pt2min) done = true;
-        }
-        else if(pt2<maxpt2&&pt2>m_pt2min){
+        if(p_integrator->PT2()<maxpt2){
           done = true;}
         }while(!done&&!success);
       	wt  = p_processes->MakeTriggerBlob(blob);
     }
-    double x1 = p_integrator->X(0);
-    double x2 = p_integrator->X(1);
     m_prefabs[p_integrator->PT2()] = blob;
     Weights_Map wmap;
     wmap["TriggerWeight"] = wt;
@@ -331,9 +324,11 @@ int Single_Collision_Handler::SelectPT2() {
   while (true) {
     m_pt2 = p_overestimator->TrialPT2(m_pt2);
     if (m_pt2<=m_pt2min)  return -1;
-    if (m_pt2<=m_nextpt2 && m_nextpt2 < m_lastpt2) {m_pt2 = m_nextpt2; return 1; }
-    if(!p_integrator->MakeKinematics(m_pt2,m_S,0.,p_integrator->GenerateRandomNumbers()) && !p_processes->IsMassiveKinematics()) continue;
+    if (m_pt2<=m_nextpt2) {m_pt2 = m_nextpt2; return 1; }
+    if(!p_integrator->MakeKinematics(m_pt2,m_S,0.,p_integrator->GenerateIntegrationPoint())) continue;
+    ///////////////////////////////////////////////////////////////////////////
     // Approximate the DynamicRadius with the massless case.
+    ///////////////////////////////////////////////////////////////////////////
     p_overlap->FixDynamicRadius(p_integrator->X(0),p_integrator->X(1));
     double wt = ( p_processes->PDFnorm()*(*p_processes).Integrated()/
 		  (*p_overestimator)(m_pt2,1.) *

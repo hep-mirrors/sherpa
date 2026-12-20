@@ -9,7 +9,7 @@ using namespace ATOOLS;
 
 MI_Integrator::MI_Integrator(MI_Processes * procs) :
   p_procs(procs), m_pt2min(1.), m_xsmax(-1.), m_xstriggermax(-1.),
-  m_target_acc(0.01), m_ranPoints{-1.,-1.}, m_mass(-1.), m_kinematicsCache() { }
+  m_target_acc(0.01), m_integPoint{-1.,-1.} { }
 
 void MI_Integrator::Initialize(PDF::ISR_Handler * isr) {
   ////////////////////////////////////////////////////////////////////////////
@@ -38,21 +38,24 @@ bool MI_Integrator::TrialEvent(const double & s,Matter_Overlap * mo) {
   double pt2vol    = invpt2min-invpt2max;
   double bwt, wt;
   size_t trials    = 0;
-  GetKinematicsCache().clear();
   do {
     m_pt2 = 1./(invpt2min-ran->Get()*pt2vol);
-    if(MakeKinematics(m_pt2,s, 0., GenerateRandomNumbers())) //This is just a pre-test. The actual kinematics is generated for each process with different mass in the Integrated()
+    ////////////////////////////////////////////////////////////////////////////
+    // Do a pre-test and Generate integration points. The actual kinematics is generated 
+    // for each process with different mass inside Integrated()
+    ////////////////////////////////////////////////////////////////////////////
+    if(MakeKinematics(m_pt2,s, 0., GenerateIntegrationPoint()))
       wt  = (*p_procs).Integrated()*sqr(m_pt2)*pt2vol/m_xsmax;
     else wt = 0.;
-    if(wt>1) std::cout<<"weight: "<<wt<<'\n';
-    if (trials>10000) {std::cout<<"returning false"<<wt<<"\n"; return false;}
-    ++trials;
+    if((wt-1.)>0.01) msg_Error()<<"Weight in "<<METHOD<<" exceeds 1."<<'\n'
+    <<"Consider increasing the integration accuracy. Weight: "<<wt<<'\n';
+    if (++trials>1000) return false;
   } while (wt<ran->Get());
   return true;
 }
 
 double MI_Integrator::
-operator()(const double & s,Matter_Overlap * mo,const double & b, const double & mass) {
+operator()(const double & s,Matter_Overlap * mo,const double & b) {
   ////////////////////////////////////////////////////////////////////////////
   // MC-integrated total cross section sigma_hard in 1/GeV^2
   // 1/(16 pi) int dpt^2 int_{-ymax}^{+ymax} dy_1 dy_2  dsigma/dpt^2
@@ -61,8 +64,7 @@ operator()(const double & s,Matter_Overlap * mo,const double & b, const double &
   //                |M(shat,that,uhat)|^2 / shat^2
   ////////////////////////////////////////////////////////////////////////////
   if (4.*m_pt2min>=(1.-1.e-6)*s) return 0.;
-  double mass2 = sqr(mass);
-  double pt2max = sqr(s-mass2)/(4.*s);
+  double pt2max = sqr(s)/(4.*s);
   double invpt2min = 1./m_pt2min, invpt2max = 1./pt2max;
   double pt2vol    = invpt2min-invpt2max;
   double sum  = 0., sum2 = 0., xs, xstrigger;
@@ -85,8 +87,7 @@ operator()(const double & s,Matter_Overlap * mo,const double & b, const double &
     ////////////////////////////////////////////////////////////////////////
     // Fix the rest of the kinematics: rapidities, x's, Mandelstams.
     ////////////////////////////////////////////////////////////////////////
-    GetKinematicsCache().clear();
-    if (MakeKinematics(m_pt2,s, mass, GenerateRandomNumbers())) {
+    if (MakeKinematics(m_pt2,s, 0., GenerateIntegrationPoint())) {
       if (mo && mo->IsDynamic()) {
 	mo->FixDynamicRadius(m_x[0],m_x[1]);
 	mowt = (*mo)(b);
@@ -121,41 +122,24 @@ operator()(const double & s,Matter_Overlap * mo,const double & b, const double &
 
 
 bool MI_Integrator::
-MakeKinematics(const double & pt2,const double & s, const double & mass, std::array<double,2> rand) {
+MakeKinematics(const double & pt2,const double & s, const double & mass, std::array<double,2> integPoint) {
   ////////////////////////////////////////////////////////////////////////////
-  // Kinematics for 2 to 2, with maximum one massive outgoing particle
+  // Kinematics for 2 to 2, with maximum one of the outgoing particle being massive
   ////////////////////////////////////////////////////////////////////////////
-  for (const auto &cache : m_kinematicsCache) {
-    if (cache.pt2 == pt2 && cache.s == s && cache.mass == mass && cache.rand == rand) {
-      m_pt2 = cache.pt2;
-      m_s = cache.s;
-      m_mass = cache.mass;
-      m_ranPoints = cache.rand;
-      m_shat = cache.shat;
-      m_that = cache.that;
-      m_uhat = cache.uhat;
-      for(size_t i = 0; i < 2; i++){
-        m_x[i] = cache.x[i];
-        m_y[i] = cache.y[i];
-      }
-      m_yvol = cache.yvol;
-      return cache.allowed;
-    }
-  }
-  bool allowed = false;
   double mass2 = sqr(mass);
   m_pt2 = pt2;
   m_s = s;
-  double mt2 = m_pt2+mass2;
-  double xt = (sqrt(m_pt2)+sqrt(mt2))/sqrt(s);
-  if (xt>1.){m_kinematicsCache.push_back({m_pt2, m_s, mass, rand, allowed, -1, -1, -1, 0.,  {-1,-1},{-1,-1}}); return false;}
+  double mt2 = pt2+mass2;
+  double xt = (sqrt(pt2)+sqrt(mt2))/sqrt(s);
+  if (xt>1.) return false;
   //////////////////////////////////////////////////////////////////////////
-  // Generate two trial rapidities and keep the integration volume.
+  // Use pre-generated points to calculate rapidities. The integration points
+  // can be reused to allow for different masses in the processes.
   ////////////////////////////////////////////////////////////////////////////
   double ymax = log(1./xt*(1.+sqrt(1.-xt*xt)));
   for (size_t i=0;i<2;i++) {
-    if((rand[i]<0.)||(rand[i]>1.)) THROW(fatal_error,"Random numbers in MI_Integrator::MakeKinematics() not set!");
-    m_y[i] = ymax*(-1.+2.*rand[i]);
+    if((integPoint[i]<0.)||(integPoint[i]>1.)) THROW(fatal_error,"Integration point in MakeKinematics not set!");
+    m_y[i] = ymax*(-1.+2.*integPoint[i]);
   }
   m_yvol = sqr(2.*ymax);
   ////////////////////////////////////////////////////////////////////////////
@@ -171,24 +155,23 @@ MakeKinematics(const double & pt2,const double & s, const double & mass, std::ar
   ////////////////////////////////////////////////////////////////////////////
   if (m_x[0]<=m_xmin[0] || m_x[0]>=m_xmax[0] ||
       m_x[1]<=m_xmin[1] || m_x[1]>=m_xmax[1] ||
-      m_x[0]*m_x[1]<xt*xt) {
-        m_kinematicsCache.push_back({pt2, s, mass, rand, allowed, -1, -1, -1, 0., {-1,-1},{-1,-1}});
-        return false;}
+      m_x[0]*m_x[1]<xt*xt)  return false;
   ////////////////////////////////////////////////////////////////////////////
   // Mandelstams for the exact matrix element.
   ////////////////////////////////////////////////////////////////////////////
-  allowed = true;
   m_shat = m_x[0] * m_x[1] * s;
   m_cost = sqrt(1.-Min(1.,4*m_shat*m_pt2/sqr(m_shat-mass2)));
   m_that = -0.5 * (m_shat-mass2) * (1.-m_cost);
   m_uhat = -0.5 * (m_shat-mass2) * (1.+m_cost);
-  m_kinematicsCache.push_back({pt2, s, mass, rand, allowed, m_shat, m_that, m_uhat, m_yvol, {m_x[0],m_x[1]}, {m_y[0],m_y[1]}});
   return true;
 }
 
-std::array<double,2> MI_Integrator::GenerateRandomNumbers()
+std::array<double,2> MI_Integrator::GenerateIntegrationPoint()
 {
-    m_ranPoints[0] = ran->Get();
-    m_ranPoints[1] = ran->Get();
-    return m_ranPoints;
+  ////////////////////////////////////////////////////////////////////////////
+  // Generates the integration points used in MakeKinematics.
+  ////////////////////////////////////////////////////////////////////////////
+    m_integPoint[0] = ran->Get();
+    m_integPoint[1] = ran->Get();
+    return m_integPoint;
 }

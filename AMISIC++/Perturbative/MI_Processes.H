@@ -58,8 +58,9 @@ namespace AMISIC {
     // {alpha_S, alpha alpha_S, alpha}^2 |M_ij(shat,that,uhat)|^2
     /////////////////////////////////////////////////////////////////////////
     double operator()(const bool integrated = false);
-    double operator()(const double & pt2,const std::array<double,2> & integrationPoints);
+    double operator()(const double & pt2,const std::array<double,2> & integrationPoints) {return CalculateCrossSections(pt2, integrationPoints, false);}
     double Integrated() {return operator()(true);}
+    double CalculateCrossSections(const double pt2, const std::array<double,2>& integrationPoints, const bool integrated);
     // double operator()(const double & shat,const double & that,const double & uhat,
 		//       const double & x1,const double & x2);
     void   CalcScales(const double & shat,const double & that,

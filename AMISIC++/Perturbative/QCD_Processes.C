@@ -527,6 +527,16 @@ operator()(const ATOOLS::Flavour_Vector& flavs) const
 // from alpha_s to g^2 so we account for it here.
 // Otherwise, same logic as in EXTRA_XS
 /////////////////////////////////////////////////////////////////////////////
+
+DECLARE_XSBASE_GETTER(XS_gg_g3S1,"XS_gg_g3S1")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_gg_g3S1>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_J_psi_1S, kf_psi_2S, kf_Upsilon_1S, kf_Upsilon_2S, kf_Upsilon_3S})) return new XS_gg_g3S1(flavs);
+  return NULL;
+}
+
 XS_gg_g3S1::XS_gg_g3S1(const ATOOLS::Flavour_Vector& flavs): XS_Base(), Q(flavs)
 {
   m_name = string("gg->g3S1");
@@ -1020,28 +1030,3 @@ bool XS_gg_g3P2_oct::SetColours(const ATOOLS::Flavour_Vector & flavs)
 }
 
 /////////////////////////////////////////////////////////////
-DECLARE_XSBASE_GETTER(XS_gg_g3S1,"XS_gg_g3S1")
-XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_gg_g3S1>::
-operator()(const ATOOLS::Flavour_Vector& flavs) const
-{
-  const Flavour_Vector fl = flavs;
-  if ( fl[0].IsGluon() && fl[1].IsGluon() && fl[2].IsGluon()  &&
-  fl[3].IsMeson() ) {
-    kf_code kfc = fl[3].Kfcode();
-    if (kfc==kf_J_psi_1S || kfc == kf_psi_2S || kfc==kf_Upsilon_1S || kfc == kf_Upsilon_2S || kfc == kf_Upsilon_3S){
-      
-      if(!IsZero(GetLDME(kfc))) return new XS_gg_g3S1(flavs);
-      WarnZeroLDME(kfc);
-    }    
-  }
-  if ( fl[0].IsGluon() && fl[1].IsGluon() && fl[3].IsGluon()  &&
-  fl[2].IsMeson() ) {
-    kf_code kfc = fl[2].Kfcode();
-    if (kfc==kf_J_psi_1S || kfc == kf_psi_2S || kfc==kf_Upsilon_1S || kfc == kf_Upsilon_2S || kfc == kf_Upsilon_3S){
-      
-      if(!IsZero(GetLDME(kfc))) return new XS_gg_g3S1(flavs);
-      WarnZeroLDME(kfc);
-    }      
-  }
-return NULL;
-}

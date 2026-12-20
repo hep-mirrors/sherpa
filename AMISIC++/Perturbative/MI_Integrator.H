@@ -13,14 +13,6 @@ namespace AMISIC {
 }
 
 namespace AMISIC {
-  struct KinematicsCache {
-    double pt2, s, mass;
-    std::array<double,2> rand;
-    bool   allowed;
-    double shat, that, uhat;
-    double yvol;
-    std::array<double,2> x, y;
-  };
   class MI_Integrator {
   private:
     MI_Processes * p_procs;
@@ -29,15 +21,14 @@ namespace AMISIC {
     double         m_yvol, m_y[2], m_x[2];
     double         m_pt2, m_shat, m_that, m_uhat, m_cost, m_b, m_s, m_mass;
     double         m_xsec, m_uncert, m_xsmax, m_xstriggermax;
-    std::array<double,2> m_ranPoints; 
-    std::vector<KinematicsCache> m_kinematicsCache;
+    std::array<double,2> m_integPoint;
   public:
     explicit MI_Integrator(MI_Processes * procs);
     void   Initialize(PDF::ISR_Handler * isr);
-    double operator()(const double & s,Matter_Overlap * mo,const double & b,  const double & m_mass = 0.);
+    double operator()(const double & s,Matter_Overlap * mo,const double & b);
     bool   TrialEvent(const double & s,Matter_Overlap * mo);
-    bool   MakeKinematics(const double & pt2, const double & s, const double & mass = 0., std::array<double,2> rand = {-2,-2});
-    std::array<double,2>   GenerateRandomNumbers();
+    bool   MakeKinematics(const double & pt2, const double & s, const double & mass = 0., std::array<double,2> IntegPoint = {-99,-99});
+    std::array<double,2>   GenerateIntegrationPoint();
 
     inline void SetPT2min(const double & pt2min) { m_pt2min = pt2min; }
 
@@ -51,8 +42,7 @@ namespace AMISIC {
     inline const double & PT2()  const { return m_pt2;  }
     inline const double & X(unsigned short int i) const { return m_x[i]; }
     inline const double & Y(unsigned short int i) const { return m_y[i]; }
-    inline const std::array<double,2> & GetPoints() const{ return m_ranPoints; }
-    inline std::vector<KinematicsCache> & GetKinematicsCache() { return m_kinematicsCache; }
+    inline const std::array<double,2> & GetIntegrationPoint() const{ return m_integPoint; }
   };
 }
 #endif
