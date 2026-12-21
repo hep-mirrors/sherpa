@@ -27,17 +27,17 @@ PolWeights_Map::PolWeights_Map(const METOOLS::Amplitude2_Tensor* amps, int trans
   : m_custom_weights(custom_weights), m_trans_mode(trans_mode), m_singlepol_channel(singlepol_channel),
     m_interference_weights(std::set<std::string>()), m_pol_checks(pol_checks){
   if (decays_applied) {
+    // set attribute values
+    // unpolarized cross section
     METOOLS::Amplitude2_Tensor* tmpTensor = new METOOLS::Amplitude2_Tensor(*amps);
     m_unpolcrosssec = tmpTensor->Sum();
     delete tmpTensor;
   } else {
-    // reine Produktions-Spindichtematrix: auf die Spur normieren (basisinvariant, positiv)
+    // if just production spin matrix -> normalize with trace
+    // Sum() would lead to wrong result if decays are not applied 
     m_unpolcrosssec = amps->Trace();
   }
-  // set attribute values
-  // unpolarized cross section
-  //METOOLS::Amplitude2_Tensor* tmpTensor = new METOOLS::Amplitude2_Tensor(*amps);
-  //m_unpolcrosssec = tmpTensor->Sum();
+
   // Test, whether unpolarized result is real
   if (m_pol_checks && m_unpolcrosssec.imag() > 1e-8){
     std::cout<<"Polarization_Warning in "<< METHOD <<

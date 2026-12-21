@@ -448,6 +448,9 @@ Polarization_Spinor_Basis::BasisTrafo(const Polarization_Spinor_Basis& old_basis
         THROW(fatal_error,"BasisTrafo: spinor bases must contain exactly two spinors");
     }
     
+  //std::array<std::array<Complex,3>, 3> array_old_basis;
+  //std::array<std::array<Complex,3>, 3> array_old_basis_inv;
+  //std::array<std::array<Complex,3>, 3> array_new_basis;
     // maybe switch to arrays as in the vectorboson part? then it would be consistent
     // G_jk = <old_j|old_k> and rhs = <old_j|new_i>
     Complex G[2][2]   = {};
