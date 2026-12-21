@@ -937,7 +937,7 @@ XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qg_q1S0_oct>:
 operator()(const ATOOLS::Flavour_Vector& flavs) const
 {
   if (flavs.size()!=4) return NULL;
-  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_1S0_c})) return new XS_qg_q1S0_oct(flavs);
+  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_1S0_c, kf_1S0_b})) return new XS_qg_q1S0_oct(flavs);
   return NULL;
 }
 
@@ -971,7 +971,7 @@ operator()(const ATOOLS::Flavour_Vector& flavs) const
 {
   
   if (flavs.size()!=4) return NULL;
-  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_1S0_c})) return new XS_qqbar_g1S0_oct(flavs);
+  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_1S0_c, kf_1S0_b})) return new XS_qqbar_g1S0_oct(flavs);
   return NULL;
 }
 
@@ -1003,7 +1003,7 @@ operator()(const ATOOLS::Flavour_Vector& flavs) const
 {
   
   if (flavs.size()!=4) return NULL;
-  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_1S0_c})) return new XS_gg_g1S0_oct(flavs);
+  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_1S0_c, kf_1S0_b})) return new XS_gg_g1S0_oct(flavs);
   return NULL;
 }
 
@@ -1032,7 +1032,7 @@ XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qg_q3S1_oct>:
 operator()(const ATOOLS::Flavour_Vector& flavs) const
 {
   if (flavs.size()!=4) return NULL;
-  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_3S1_c})) return new XS_qg_q3S1_oct(flavs);
+  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_3S1_c, kf_3S1_b})) return new XS_qg_q3S1_oct(flavs);
   return NULL;
 }
 
@@ -1066,7 +1066,7 @@ operator()(const ATOOLS::Flavour_Vector& flavs) const
 {
   
   if (flavs.size()!=4) return NULL;
-  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_3S1_c})) return new XS_qqbar_g3S1_oct(flavs);
+  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_3S1_c, kf_3S1_b})) return new XS_qqbar_g3S1_oct(flavs);
   return NULL;
 }
 
@@ -1098,7 +1098,7 @@ operator()(const ATOOLS::Flavour_Vector& flavs) const
 {
   
   if (flavs.size()!=4) return NULL;
-  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_3S1_c})) return new XS_gg_g3S1_oct(flavs);
+  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_3S1_c, kf_3S1_b})) return new XS_gg_g3S1_oct(flavs);
   return NULL;
 }
 
@@ -1127,7 +1127,7 @@ XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qg_q3P0_oct>:
 operator()(const ATOOLS::Flavour_Vector& flavs) const
 {
   if (flavs.size()!=4) return NULL;
-  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_3P0_c})) return new XS_qg_q3P0_oct(flavs);
+  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_3P0_c, kf_3P0_b})) return new XS_qg_q3P0_oct(flavs);
   return NULL;
 }
 
@@ -1161,7 +1161,7 @@ operator()(const ATOOLS::Flavour_Vector& flavs) const
 {
   
   if (flavs.size()!=4) return NULL;
-  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_3P0_c})) return new XS_qqbar_g3P0_oct(flavs);
+  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_3P0_c, kf_3P0_b})) return new XS_qqbar_g3P0_oct(flavs);
   return NULL;
 }
 
@@ -1193,7 +1193,7 @@ operator()(const ATOOLS::Flavour_Vector& flavs) const
 {
   
   if (flavs.size()!=4) return NULL;
-  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_3P0_c})) return new XS_gg_g3P0_oct(flavs);
+  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_3P0_c, kf_3P0_b})) return new XS_gg_g3P0_oct(flavs);
   return NULL;
 }
 
@@ -1221,7 +1221,7 @@ XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qg_q3P1_oct>:
 operator()(const ATOOLS::Flavour_Vector& flavs) const
 {
   if (flavs.size()!=4) return NULL;
-  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_3P1_c})) return new XS_qg_q3P1_oct(flavs);
+  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_3P1_c, kf_3P1_b})) return new XS_qg_q3P1_oct(flavs);
   return NULL;
 }
 
@@ -1255,7 +1255,7 @@ operator()(const ATOOLS::Flavour_Vector& flavs) const
 {
   
   if (flavs.size()!=4) return NULL;
-  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_3P1_c})) return new XS_qqbar_g3P1_oct(flavs);
+  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_3P1_c, kf_3P1_b})) return new XS_qqbar_g3P1_oct(flavs);
   return NULL;
 }
 
@@ -1287,7 +1287,7 @@ operator()(const ATOOLS::Flavour_Vector& flavs) const
 {
   
   if (flavs.size()!=4) return NULL;
-  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_3P1_c})) return new XS_gg_g3P1_oct(flavs);
+  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_3P1_c, kf_3P1_b})) return new XS_gg_g3P1_oct(flavs);
   return NULL;
 }
 
@@ -1316,7 +1316,7 @@ XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qg_q3P2_oct>:
 operator()(const ATOOLS::Flavour_Vector& flavs) const
 {
   if (flavs.size()!=4) return NULL;
-  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_3P2_c})) return new XS_qg_q3P2_oct(flavs);
+  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_3P2_c, kf_3P2_b})) return new XS_qg_q3P2_oct(flavs);
   return NULL;
 }
 
@@ -1350,7 +1350,7 @@ operator()(const ATOOLS::Flavour_Vector& flavs) const
 {
   
   if (flavs.size()!=4) return NULL;
-  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_3P2_c})) return new XS_qqbar_g3P2_oct(flavs);
+  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_3P2_c, kf_3P2_b})) return new XS_qqbar_g3P2_oct(flavs);
   return NULL;
 }
 
@@ -1382,7 +1382,7 @@ operator()(const ATOOLS::Flavour_Vector& flavs) const
 {
   
   if (flavs.size()!=4) return NULL;
-  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_3P2_c})) return new XS_gg_g3P2_oct(flavs);
+  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_3P2_c, kf_3P2_b})) return new XS_gg_g3P2_oct(flavs);
   return NULL;
 }
 

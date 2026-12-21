@@ -1135,7 +1135,7 @@ operator()(const External_ME_Args &args) const
 
   const Flavour_Vector fl = args.Flavours();
   if (fl.size()==4 && args.m_orders[0]==3 && args.m_orders[1]==0) {
-    if(Quarkonium::IsCandidate::qg_qQuarkonium(fl, {kf_1S0_c}))
+    if(Quarkonium::IsCandidate::qg_qQuarkonium(fl, {kf_1S0_c, kf_1S0_b}))
     {
       return new XS_qg_q1S0_oct(args);
     }
@@ -1193,7 +1193,7 @@ operator()(const External_ME_Args &args) const
   if (dynamic_cast<UFO::UFO_Model*>(MODEL::s_model)) return NULL;
   const Flavour_Vector fl = args.Flavours();
   if (fl.size()==4 && args.m_orders[0]==3 && args.m_orders[1]==0) {
-    if(Quarkonium::IsCandidate::qqbar_gQuarkonium(fl, {kf_1S0_c}))
+    if(Quarkonium::IsCandidate::qqbar_gQuarkonium(fl, {kf_1S0_c, kf_1S0_b}))
     {
       return new XS_qqbar_g1S0_oct(args);
     }
@@ -1238,7 +1238,7 @@ operator()(const External_ME_Args &args) const
 
   const Flavour_Vector fl = args.Flavours();
   if (fl.size()==4 && args.m_orders[0]==3 && args.m_orders[1]==0) {
-    if(Quarkonium::IsCandidate::gg_gQuarkonium(fl, {kf_1S0_c}))
+    if(Quarkonium::IsCandidate::gg_gQuarkonium(fl, {kf_1S0_c, kf_1S0_b}))
     {
       return new XS_gg_g1S0_oct(args);
     }
@@ -1302,7 +1302,7 @@ operator()(const External_ME_Args &args) const
 
   const Flavour_Vector fl = args.Flavours();
   if (fl.size()==4 && args.m_orders[0]==3 && args.m_orders[1]==0) {
-    if(Quarkonium::IsCandidate::qg_qQuarkonium(fl, {kf_3S1_c}))
+    if(Quarkonium::IsCandidate::qg_qQuarkonium(fl, {kf_3S1_c, kf_3S1_b}))
     {
       return new XS_qg_q3S1_oct(args);
     }
@@ -1350,7 +1350,7 @@ operator()(const External_ME_Args &args) const
   
   const Flavour_Vector fl = args.Flavours();
   if (fl.size()==4 && args.m_orders[0]==3 && args.m_orders[1]==0) {
-    if(Quarkonium::IsCandidate::qqbar_gQuarkonium(fl, {kf_3S1_c}))
+    if(Quarkonium::IsCandidate::qqbar_gQuarkonium(fl, {kf_3S1_c, kf_3S1_b}))
     {
       return new XS_qqbar_g3S1_oct(args);
     }
@@ -1396,7 +1396,7 @@ operator()(const External_ME_Args &args) const
 
   const Flavour_Vector fl = args.Flavours();
   if (fl.size()==4 && args.m_orders[0]==3 && args.m_orders[1]==0) {
-    if(Quarkonium::IsCandidate::gg_gQuarkonium(fl, {kf_3S1_c}))
+    if(Quarkonium::IsCandidate::gg_gQuarkonium(fl, {kf_3S1_c, kf_3S1_b}))
     {
       return new XS_gg_g3S1_oct(args);
     }
@@ -1456,7 +1456,7 @@ operator()(const External_ME_Args &args) const
 
   const Flavour_Vector fl = args.Flavours();
   if (fl.size()==4 && args.m_orders[0]==3 && args.m_orders[1]==0) {
-    if(Quarkonium::IsCandidate::qg_qQuarkonium(fl, {kf_3P0_c}))
+    if(Quarkonium::IsCandidate::qg_qQuarkonium(fl, {kf_3P0_c, kf_3P0_b}))
     {
       return new XS_qg_q3P0_oct(args);
     }
@@ -1505,7 +1505,7 @@ operator()(const External_ME_Args &args) const
   
   const Flavour_Vector fl = args.Flavours();
   if (fl.size()==4 && args.m_orders[0]==3 && args.m_orders[1]==0) {
-    if(Quarkonium::IsCandidate::qqbar_gQuarkonium(fl, {kf_3P0_c}))
+    if(Quarkonium::IsCandidate::qqbar_gQuarkonium(fl, {kf_3P0_c, kf_3P0_b}))
     {
       return new XS_qqbar_g3P0_oct(args);
     }
@@ -1551,7 +1551,7 @@ operator()(const External_ME_Args &args) const
 
   const Flavour_Vector fl = args.Flavours();
   if (fl.size()==4 && args.m_orders[0]==3 && args.m_orders[1]==0) {
-    if(Quarkonium::IsCandidate::gg_gQuarkonium(fl, {kf_3P0_c}))
+    if(Quarkonium::IsCandidate::gg_gQuarkonium(fl, {kf_3P0_c, kf_3P0_b}))
     {
       return new XS_gg_g3P0_oct(args);
     }
@@ -1601,7 +1601,7 @@ operator()(const External_ME_Args &args) const
 
   const Flavour_Vector fl = args.Flavours();
   if (fl.size()==4 && args.m_orders[0]==3 && args.m_orders[1]==0) {
-    if(Quarkonium::IsCandidate::qg_qQuarkonium(fl, {kf_3P1_c}))
+    if(Quarkonium::IsCandidate::qg_qQuarkonium(fl, {kf_3P1_c, kf_3P1_b}))
     {
       return new XS_qg_q3P1_oct(args);
     }
@@ -1649,7 +1649,7 @@ operator()(const External_ME_Args &args) const
   
   const Flavour_Vector fl = args.Flavours();
    if (fl.size()==4 && args.m_orders[0]==3 && args.m_orders[1]==0) {
-    if(Quarkonium::IsCandidate::qqbar_gQuarkonium(fl, {kf_3P1_c}))
+    if(Quarkonium::IsCandidate::qqbar_gQuarkonium(fl, {kf_3P1_c, kf_3P1_b}))
     {
       return new XS_qqbar_g3P1_oct(args);
     }
@@ -1695,7 +1695,7 @@ operator()(const External_ME_Args &args) const
 
   const Flavour_Vector fl = args.Flavours();
    if (fl.size()==4 && args.m_orders[0]==3 && args.m_orders[1]==0) {
-    if(Quarkonium::IsCandidate::gg_gQuarkonium(fl, {kf_3P1_c}))
+    if(Quarkonium::IsCandidate::gg_gQuarkonium(fl, {kf_3P1_c, kf_3P1_b}))
     {
       return new XS_gg_g3P1_oct(args);
     }
@@ -1745,7 +1745,7 @@ operator()(const External_ME_Args &args) const
 
   const Flavour_Vector fl = args.Flavours();
   if (fl.size()==4 && args.m_orders[0]==3 && args.m_orders[1]==0) {
-    if(Quarkonium::IsCandidate::qg_qQuarkonium(fl, {kf_3P2_c}))
+    if(Quarkonium::IsCandidate::qg_qQuarkonium(fl, {kf_3P2_c, kf_3P2_b}))
     {
       return new XS_qg_q3P2_oct(args);
     }
@@ -1795,7 +1795,7 @@ operator()(const External_ME_Args &args) const
   
   const Flavour_Vector fl = args.Flavours();
   if (fl.size()==4 && args.m_orders[0]==3 && args.m_orders[1]==0) {
-    if(Quarkonium::IsCandidate::qqbar_gQuarkonium(fl, {kf_3P2_c}))
+    if(Quarkonium::IsCandidate::qqbar_gQuarkonium(fl, {kf_3P2_c, kf_3P2_b}))
     {
       return new XS_qqbar_g3P2_oct(args);
     }
@@ -1842,7 +1842,7 @@ operator()(const External_ME_Args &args) const
 
   const Flavour_Vector fl = args.Flavours();
   if (fl.size()==4 && args.m_orders[0]==3 && args.m_orders[1]==0) {
-    if(Quarkonium::IsCandidate::gg_gQuarkonium(fl, {kf_3P2_c}))
+    if(Quarkonium::IsCandidate::gg_gQuarkonium(fl, {kf_3P2_c, kf_3P2_b}))
     {
       return new XS_gg_g3P2_oct(args);
     }
