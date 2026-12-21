@@ -90,19 +90,6 @@ Polarization_Spinor::Polarization_Spinor(const METOOLS::CSpinor<double>& s,
   static_cast<METOOLS::CSpinor<double>&>(*this) = s; //explizite typumwandlug durch static_cast
 }
 
-/*Polarization_Spinor::Polarization_Spinor(
-    ATOOLS::Vec4D p,
-    double M2,
-    int h,
-    ATOOLS::Vec4D ref_mom,
-    bool anti,
-    bool out
-)
-  : m_hel(h), m_p(p), m_M2(M2), m_anti(anti), m_out(out)
-{
-    static_cast<METOOLS::CSpinor<double>&>(*this) = s; //explizite typumwandlug durch static_cast
-}*/
-
  Polarization_Spinor_Basis
 Polarization_Spinor_Basis::FromComix(const ATOOLS::Vec4D& p, double M2,
                                      int masssign, bool anti, bool out)
@@ -172,13 +159,7 @@ Polarization_Spinor_Basis Polarization_Spinor_Basis::FixedAxisBasis
   const double m = std::sqrt(std::max(M2,0.0));
   if (m < 1e-8) { THROW(fatal_error, "fixed spin axis needs a massive fermion") }
   const double length_spinaxis = std::sqrt(axis[0]*axis[0] + axis[1]*axis[1] + axis[2]*axis[2]);
-  /*std::cout << "FixedAxisBasis called with axis = ("
-          << axis[0] << ", "
-          << axis[1] << ", "
-          << axis[2] << ")"
-          << std::endl;
-
-std::cout << "length_spinaxis = " << length_spinaxis << std::endl;*/
+ 
   if (length_spinaxis == 0.) { THROW(fatal_error, "spin axis must not be zero") }
 
   //translate axis to Weylspinors, construct spinors in restframe
@@ -447,10 +428,7 @@ Polarization_Spinor_Basis::BasisTrafo(const Polarization_Spinor_Basis& old_basis
     if (size() != n || old_basis.size() != n) {
         THROW(fatal_error,"BasisTrafo: spinor bases must contain exactly two spinors");
     }
-    
-  //std::array<std::array<Complex,3>, 3> array_old_basis;
-  //std::array<std::array<Complex,3>, 3> array_old_basis_inv;
-  //std::array<std::array<Complex,3>, 3> array_new_basis;
+  
     // maybe switch to arrays as in the vectorboson part? then it would be consistent
     // G_jk = <old_j|old_k> and rhs = <old_j|new_i>
     Complex G[2][2]   = {};
@@ -509,22 +487,6 @@ Polarization_Spinor_Basis::BasisTrafo(const Polarization_Spinor_Basis& old_basis
         }
     }
     
-    // Reconstruction test (braucht Array-Reihenfolge, daher VOR dem Umsortieren)
-    if (pol_checks) {
-      for (size_t i = 0; i < n; ++i) {
-        double error2 = 0.0, norm2 = 0.0;
-        for (size_t mu = 0; mu < nc; ++mu) {
-          Complex reconstructed(0.0, 0.0);
-          for (size_t j = 0; j < n; ++j)
-          reconstructed += coeff[i][j] * old_basis[j][mu];
-          error2 += std::norm((*this)[i][mu] - reconstructed);
-          norm2  += std::norm((*this)[i][mu]);
-        }
-      const double rel_error = norm2 > 0.0 ? std::sqrt(error2 / norm2) : 0.0;
-      std::cout << "BasisTrafo: spinor " << i
-                << ", relative reconstruction error = " << rel_error << '\n';
-      }
-    }
     //return coeff;
     // Umsortieren nach Helizitätsindex (früher BasisTrafoTensor)
     std::vector<std::vector<Complex>> T(n, std::vector<Complex>(n, Complex(0.0, 0.0)));
