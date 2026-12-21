@@ -238,96 +238,6 @@ MI_Process * MI_GG_Processes::SelectProcess() {
   if(mit == m_processes.end()) mit = m_processes.begin();
   return (*mit);
 }
-///////////////////////////////////////////////////////////////////////////////
-// QUARKONIA
-///////////////////////////////////////////////////////////////////////////////
-
-MI_Quarkonium_Processes::MI_Quarkonium_Processes():
-  MI_Process_Group("MPI_quarkonium_Processes") {
-  vector<Flavour> flavs;
-  //gg->gQUARKONIUM
-  Flavour gluon(kf_gluon);
-  for (size_t i=0;i<4;i++) flavs.push_back(gluon);
-  flavs[2] = Flavour(443); flavs[3] = Flavour(kf_gluon);
-  XS_Base * gg2g3S1 = new XS_gg_g3S1(flavs);
-  m_me2s.push_back(gg2g3S1);
-  m_processes.push_back(new MI_Process(flavs));
-  m_processes.back()->SetME2(gg2g3S1);
-
-  //1S0 octet
-  flavs[0] = flavs[1] = Flavour(kf_gluon);
-  flavs[2] = Flavour(9900441); flavs[3] = Flavour(kf_gluon);
-  XS_Base * gg2g1S0_oct = new XS_gg_g1S0_oct(flavs);
-  m_me2s.push_back(gg2g1S0_oct);
-  m_processes.push_back(new MI_Process(flavs));
-  m_processes.back()->SetME2(gg2g1S0_oct);
-  flavs[1] = Flavour(kf_gluon);
-  for (size_t i=1;i<6;i++) {
-    flavs[0] = Flavour(i); flavs[3] = flavs[0];
-    XS_Base * qg2q1S0_oct = new XS_qg_q1S0_oct(flavs);
-    m_me2s.push_back(qg2q1S0_oct);
-    m_processes.push_back(new MI_Process(flavs));
-    m_processes.back()->SetME2(qg2q1S0_oct);
-  }
-  flavs[3] = Flavour(kf_gluon);
-  for (size_t i=1;i<6;i++) {
-    flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
-    XS_Base * qqbar2g1S0_oct = new XS_qqbar_g1S0_oct(flavs);
-    m_me2s.push_back(qqbar2g1S0_oct);
-    m_processes.push_back(new MI_Process(flavs));
-    m_processes.back()->SetME2(qqbar2g1S0_oct);
-  }
-
-  //3S1 octet
-  flavs[0] = flavs[1] = Flavour(kf_gluon);
-  flavs[2] = Flavour(9900443); flavs[3] = Flavour(kf_gluon);
-  XS_Base * gg2g3S1_oct = new XS_gg_g3S1_oct(flavs);
-  m_me2s.push_back(gg2g3S1_oct);
-  m_processes.push_back(new MI_Process(flavs));
-  m_processes.back()->SetME2(gg2g3S1_oct);
-  flavs[1] = Flavour(kf_gluon);
-  for (size_t i=1;i<6;i++) {
-    flavs[0] = Flavour(i); flavs[3] = flavs[0];
-    XS_Base * qg2q3S1_oct = new XS_qg_q3S1_oct(flavs);
-    m_me2s.push_back(qg2q3S1_oct);
-    m_processes.push_back(new MI_Process(flavs));
-    m_processes.back()->SetME2(qg2q3S1_oct);
-  }
-  flavs[3] = Flavour(kf_gluon);
-  for (size_t i=1;i<6;i++) {
-    flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
-    XS_Base * qqbar2g3S1_oct = new XS_qqbar_g3S1_oct(flavs);
-    m_me2s.push_back(qqbar2g3S1_oct);
-    m_processes.push_back(new MI_Process(flavs));
-    m_processes.back()->SetME2(qqbar2g3S1_oct);
-  }
-  
-
-}
-
-double MI_Quarkonium_Processes::Coupling() const {
-  return pow((*p_alphaS)(Max(m_pt02,m_scale)),3);
-}
-
-MI_Process * MI_Quarkonium_Processes::SelectProcess() {
-  MI_Parameters params;
-  double tot = 0., Ehat = sqrt(m_shat);
-  for (list<MI_Process *>::iterator mipit=m_processes.begin();
-       mipit!=m_processes.end();mipit++) {
-    if (!(*mipit)->AllowedKinematics(Ehat)) continue;
-    tot += (Max(0., p_pdf[0]->GetXPDF((*mipit)->Flav(0))) *
-	    Max(0., p_pdf[1]->GetXPDF((*mipit)->Flav(1))) * (**mipit)()*params.EFac((*mipit)->Name()));
-  }
-  tot *= ran->Get();
-  for (list<MI_Process *>::iterator mipit=m_processes.begin();
-       mipit!=m_processes.end();mipit++) {
-    if (!(*mipit)->AllowedKinematics(Ehat)) continue;
-    tot -= (Max(0., p_pdf[0]->GetXPDF((*mipit)->Flav(0))) *
-	    Max(0., p_pdf[1]->GetXPDF((*mipit)->Flav(1))) * (**mipit)()*params.EFac((*mipit)->Name()));
-    if (tot<=0.) return (*mipit);
-  }
-  return m_processes.back();
-}
 
 ///////////////////////////////////////////////////////////////////////////////
 // qqbar and qbarq initiated processes
@@ -636,6 +546,190 @@ MI_Process * MI_QQ_GGamma_Processes::SelectProcess() {
     pdf -= ( p_pdf[0]->GetXPDF(mipit->Flav(0)) * p_pdf[1]->GetXPDF(mipit->Flav(1)) *
 	     sqr(mipit->Flav(0).Charge()) );
     if (pdf<=0.) return mipit;
+  }
+  return m_processes.back();
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// QUARKONIA
+///////////////////////////////////////////////////////////////////////////////
+
+MI_Quarkonium_Processes::MI_Quarkonium_Processes():
+  MI_Process_Group("MPI_quarkonium_Processes") {
+  vector<Flavour> flavs(4, Flavour(kf_gluon));
+  auto add_process = [&](XS_Base *me2) {
+    m_me2s.push_back(me2);
+    m_processes.push_back(new MI_Process(flavs));
+    m_processes.back()->SetME2(me2);
+  };
+  //Singlets
+  std::list<Flavour> onia1S0 = {kf_eta_c_1S, kf_eta_b};
+  for(auto f : onia1S0){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g1S0(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q1S0(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g1S0(flavs));
+  }}
+  Flavour gluon(kf_gluon);
+  for (size_t i=0;i<2;i++) flavs[i] = Flavour(kf_gluon);
+  std::list<Flavour> onia3S1 = {kf_J_psi_1S, kf_psi_2S, kf_Upsilon_1S, kf_Upsilon_2S, kf_Upsilon_3S};
+  for(auto f : onia3S1){
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g3S1(flavs));
+  }
+  std::list<Flavour> onia3P0 = {kf_chi_c0_1P, kf_chi_b0_1P, kf_chi_b0_2P};
+  for(auto f : onia3P0){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g3P0(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q3P0(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g3P0(flavs));
+  }}
+  std::list<Flavour> onia3P1 = {kf_chi_c1_1P, kf_chi_b1_1P, kf_chi_b1_2P};
+  for(auto f : onia3P1){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g3P1(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q3P1(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g3P1(flavs));
+  }}
+  std::list<Flavour> onia3P2 = {kf_chi_c2_1P, kf_chi_b2_1P, kf_chi_b2_2P};
+  for(auto f : onia3P2){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g3P2(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q3P2(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g3P2(flavs));
+  }}
+
+  //Octets
+  std::list<Flavour> oct1S0 = {kf_1S0_c, kf_1S0_b};
+  for(auto f : oct1S0){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g1S0_oct(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q1S0_oct(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g1S0_oct(flavs));
+  }}
+  std::list<Flavour> oct3S1 = {kf_3S1_c, kf_3S1_b};
+  for(auto f : oct3S1){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g3S1_oct(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q3S1_oct(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g3S1_oct(flavs));
+  }}
+  std::list<Flavour> oct3P0 = {kf_3P0_c, kf_3P0_b};
+  for(auto f : oct3P0){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g3P0_oct(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q3P0_oct(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g3P0_oct(flavs));
+  }}
+  std::list<Flavour> oct3P1 = {kf_3P1_c, kf_3P1_b};
+  for(auto f : oct3P1){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g3P1_oct(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q3P1_oct(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g3P1_oct(flavs));
+  }}
+  std::list<Flavour> oct3P2 = {kf_3P2_c, kf_3P2_b};
+  for(auto f : oct3P2){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g3P2_oct(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q3P2_oct(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g3P2_oct(flavs));
+  }}
+  msg_Debugging()<<"Finished adding quarkonium processes.\n";
+}
+
+double MI_Quarkonium_Processes::Coupling() const {
+  return pow((*p_alphaS)(Max(m_pt02,m_scale)),3);
+}
+
+MI_Process * MI_Quarkonium_Processes::SelectProcess() {
+  MI_Parameters params;
+  double tot = 0., Ehat = sqrt(m_shat);
+  for (list<MI_Process *>::iterator mipit=m_processes.begin();
+       mipit!=m_processes.end();mipit++) {
+    if (!(*mipit)->AllowedKinematics(Ehat)) continue;
+    tot += (Max(0., p_pdf[0]->GetXPDF((*mipit)->Flav(0))) *
+	    Max(0., p_pdf[1]->GetXPDF((*mipit)->Flav(1))) * (**mipit)()*params.EFac((*mipit)->Name()));
+  }
+  tot *= ran->Get();
+  for (list<MI_Process *>::iterator mipit=m_processes.begin();
+       mipit!=m_processes.end();mipit++) {
+    if (!(*mipit)->AllowedKinematics(Ehat)) continue;
+    tot -= (Max(0., p_pdf[0]->GetXPDF((*mipit)->Flav(0))) *
+	    Max(0., p_pdf[1]->GetXPDF((*mipit)->Flav(1))) * (**mipit)()*params.EFac((*mipit)->Name()));
+    if (tot<=0.) return (*mipit);
   }
   return m_processes.back();
 }

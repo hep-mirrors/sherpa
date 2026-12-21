@@ -21,23 +21,11 @@ using namespace ATOOLS;
 //   It gives the Long Distance Matrix Elements (LDME) and important
 //   for the octet decays
 ////////////////////////////////////////////////////////////////////
-
-void WarnZeroLDME(kf_code kfc)
-{
-  msg_Error()
-    << "Warning: LDME for kf_code "
-    << kfc
-    << " is zero. Skipping channel...\n";
+void WarnZeroLDME(kf_code kfc){
+  msg_Debugging()
+    <<"Quarkonium LDME for "<< kfc<< " is zero. Skipping channel...\n";
 }
 
-void msgLDME(kf_code kfc, double LDME)
-{
-  msg_Info()
-    <<"LDME for kf_code "
-    << kfc
-    << " has been set to "
-    << LDME<<"\n";
-}
 void LoadLDMEMap(){
   static bool loaded = false;
   if(loaded) return;
@@ -85,6 +73,15 @@ void LoadLDMEMap(){
     for(auto decay : state->decays) {
           std::string key = state->name + "_" + std::to_string(decay);
           ldme_oct_map[state->kfc][decay] = onia[key].Get<double>();
+          if (onia[key].IsSetExplicitly()) msgLDME(key, ldme_oct_map[state->kfc][decay]);
+          msg_Debugging() << " ldme_oct_map[" <<state->kfc<<"]["<< decay <<"] = "<< ldme_oct_map[state->kfc][decay]<< '\n';
+    }
+  }
+  for(auto state=d_alldecays_b.begin(); state!=d_alldecays_b.end();state++){
+    for(auto decay : state->decays) {
+          std::string key = state->name + "_" + std::to_string(decay);
+          ldme_oct_map[state->kfc][decay] = onia[key].Get<double>();
+          if (onia[key].IsSetExplicitly()) msgLDME(key, ldme_oct_map[state->kfc][decay]);
           msg_Debugging() << " ldme_oct_map[" <<state->kfc<<"]["<< decay <<"] = "<< ldme_oct_map[state->kfc][decay]<< '\n';
     }
   }
@@ -128,21 +125,28 @@ void LoadLDME()
   onia["1S0_100553"].SetDefault(48.806E-03);
   onia["1S0_200553"].SetDefault(48.806E-03);
   onia["3S1_551"].SetDefault(0.);
+  onia["3S1_100551"].SetDefault(0.);
   onia["3S1_553"].SetDefault(6.414E-03);
   onia["3S1_100553"].SetDefault(4.943E-03);
   onia["3S1_200553"].SetDefault(4.943E-03);
   onia["3S1_10551"].SetDefault(13.591E-03);
+  onia["3S1_110551"].SetDefault(13.591E-03);
   double ldme_3S1_b_8_chi_b0_1P = onia["3S1_10551"].Get<double>();
   onia["3S1_20553"].SetDefault(3.*ldme_3S1_b_8_chi_b0_1P);
+  onia["3S1_120553"].SetDefault(3.*ldme_3S1_b_8_chi_b0_1P);
   onia["3S1_555"].SetDefault(5.*ldme_3S1_b_8_chi_b0_1P);
+  onia["3S1_100555"].SetDefault(5.*ldme_3S1_b_8_chi_b0_1P);
   onia["3P0_553"].SetDefault(0.0);
   double ldme_3P0_553 = onia["3P0_553"].Get<double>();
   onia["3P0_100553"].SetDefault(0.0);
+  onia["3P0_200553"].SetDefault(0.0);
   double ldme_3P0_100553 = onia["3P0_100553"].Get<double>();
   onia["3P1_553"].SetDefault(3.*ldme_3P0_553);
   onia["3P1_100553"].SetDefault(3.*ldme_3P0_100553);
+  onia["3P1_200553"].SetDefault(0.0);
   onia["3P2_553"].SetDefault(5.*ldme_3P0_553);
-  onia["3P2_1004553"].SetDefault(5.*ldme_3P0_100553);
+  onia["3P2_100553"].SetDefault(5.*ldme_3P0_100553);
+  onia["3P2_200553"].SetDefault(0.0);
   //---------------------------------------------------
   /////////////////////////////
   // SINGLETS  
@@ -227,7 +231,7 @@ const std::map<kf_code, double>& GetLDMEmap(kf_code kfc)
   static const std::map<kf_code, double> empty;
   auto it = ldme_oct_map.find(kfc);
   if (it == ldme_oct_map.end()){
-    msg_Out()<<"No LDME map for "<<std::to_string(kfc); 
+    msg_Out()<<"No LDME map for "<<std::to_string(kfc)<<'\n'; 
     return empty;
   }
   return it->second;

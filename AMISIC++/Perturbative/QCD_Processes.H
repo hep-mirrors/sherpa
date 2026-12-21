@@ -63,6 +63,38 @@ namespace AMISIC {
   };
 
 
+  class XS_qg_q1S0 : public XS_Base {
+  private:
+  size_t m_a, m_q, m_g;
+    double m_alphaS, m_pref;
+    QuarkoniumState Q;
+  public:
+    XS_qg_q1S0(const ATOOLS::Flavour_Vector & flavs);
+    void Calc(const double & s,const double & t,const double & u);
+    bool SetColours(const ATOOLS::Flavour_Vector& flavs);
+  };
+
+  class XS_qqbar_g1S0 : public XS_Base {
+  private:
+    size_t m_a;
+    double m_alphaS, m_pref;
+    QuarkoniumState Q;
+  public:
+    XS_qqbar_g1S0(const ATOOLS::Flavour_Vector & flavs);
+    void Calc(const double & s,const double & t,const double & u);
+    bool SetColours(const ATOOLS::Flavour_Vector& flavs);
+  };
+
+  class XS_gg_g1S0 : public XS_Base {
+  private:
+    double m_alphaS, m_pref;
+    QuarkoniumState Q;
+  public:
+    XS_gg_g1S0(const ATOOLS::Flavour_Vector & flavs);
+    void Calc(const double & s,const double & t,const double & u);
+    bool SetColours(const ATOOLS::Flavour_Vector& flavs);
+  };
+
   class XS_gg_g3S1 : public XS_Base {
   private:
     double m_alphaS, m_pref;
@@ -72,6 +104,103 @@ namespace AMISIC {
     void Calc(const double & s,const double & t,const double & u);
     bool SetColours(const ATOOLS::Flavour_Vector& flavs);
   };
+
+  class XS_qg_q3P0 : public XS_Base {
+  private:
+  size_t m_a, m_q, m_g;
+    double m_alphaS, m_pref;
+    QuarkoniumState Q;
+  public:
+    XS_qg_q3P0(const ATOOLS::Flavour_Vector & flavs);
+    void Calc(const double & s,const double & t,const double & u);
+    bool SetColours(const ATOOLS::Flavour_Vector& flavs);
+  };
+
+  class XS_qqbar_g3P0 : public XS_Base {
+  private:
+    size_t m_a;
+    double m_alphaS, m_pref;
+    QuarkoniumState Q;
+  public:
+    XS_qqbar_g3P0(const ATOOLS::Flavour_Vector & flavs);
+    void Calc(const double & s,const double & t,const double & u);
+    bool SetColours(const ATOOLS::Flavour_Vector& flavs);
+  };
+
+  class XS_gg_g3P0 : public XS_Base {
+  private:
+    double m_alphaS, m_pref;
+    QuarkoniumState Q;
+  public:
+    XS_gg_g3P0(const ATOOLS::Flavour_Vector & flavs);
+    void Calc(const double & s,const double & t,const double & u);
+    bool SetColours(const ATOOLS::Flavour_Vector& flavs);
+  };
+
+  class XS_qg_q3P1 : public XS_Base {
+  private:
+  size_t m_a, m_q, m_g;
+    double m_alphaS, m_pref;
+    QuarkoniumState Q;
+  public:
+    XS_qg_q3P1(const ATOOLS::Flavour_Vector & flavs);
+    void Calc(const double & s,const double & t,const double & u);
+    bool SetColours(const ATOOLS::Flavour_Vector& flavs);
+  };
+
+  class XS_qqbar_g3P1 : public XS_Base {
+  private:
+    size_t m_a;
+    double m_alphaS, m_pref;
+    QuarkoniumState Q;
+  public:
+    XS_qqbar_g3P1(const ATOOLS::Flavour_Vector & flavs);
+    void Calc(const double & s,const double & t,const double & u);
+    bool SetColours(const ATOOLS::Flavour_Vector& flavs);
+  };
+
+  class XS_gg_g3P1 : public XS_Base {
+  private:
+    double m_alphaS, m_pref;
+    QuarkoniumState Q;
+  public:
+    XS_gg_g3P1(const ATOOLS::Flavour_Vector & flavs);
+    void Calc(const double & s,const double & t,const double & u);
+    bool SetColours(const ATOOLS::Flavour_Vector& flavs);
+  };
+
+  class XS_qg_q3P2 : public XS_Base {
+  private:
+  size_t m_a, m_q, m_g;
+    double m_alphaS, m_pref;
+    QuarkoniumState Q;
+  public:
+    XS_qg_q3P2(const ATOOLS::Flavour_Vector & flavs);
+    void Calc(const double & s,const double & t,const double & u);
+    bool SetColours(const ATOOLS::Flavour_Vector& flavs);
+  };
+
+  class XS_qqbar_g3P2 : public XS_Base {
+  private:
+    size_t m_a;
+    double m_alphaS, m_pref;
+    QuarkoniumState Q;
+  public:
+    XS_qqbar_g3P2(const ATOOLS::Flavour_Vector & flavs);
+    void Calc(const double & s,const double & t,const double & u);
+    bool SetColours(const ATOOLS::Flavour_Vector& flavs);
+  };
+
+  class XS_gg_g3P2 : public XS_Base {
+  private:
+    double m_alphaS, m_pref;
+    QuarkoniumState Q;
+  public:
+    XS_gg_g3P2(const ATOOLS::Flavour_Vector & flavs);
+    void Calc(const double & s,const double & t,const double & u);
+    bool SetColours(const ATOOLS::Flavour_Vector& flavs);
+  };
+
 
   //
 
