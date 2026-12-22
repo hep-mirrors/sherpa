@@ -157,7 +157,9 @@ calculation, along with their default values:
   Attempting to use both options simultaneously will abort the run.
   :option:`THRESHOLDS` takes a list of thresholds and will, when used
   as on-the-fly variation, generate `EWSud.EWNLL_Thr<val>` and
-  `EWSud.ExpEWNLL_Thr<val>` as additional event weights.
+  `EWSud.ExpEWNLL_Thr<val>` as event weights.
+  If more than one threshold is given, these replace the weights
+  `EWSud.EWNLL` and `EWSud.ExpEWNLL`, which are then not written.
   If the EWSud corrections are used as a KFactor, only
   the lowest threshold will be used for the correction that is directly
   applied to the nominal event weight.
