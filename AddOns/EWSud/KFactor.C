@@ -96,8 +96,10 @@ void Sudakov_KFactor::ResetWeightsMap(Weights_Map& w)
       w["EWSud"]["ExpEWNLL_Thr"+ToString(thr)] = 1.0;
     }
   }
-  for (const auto t : ActiveLogTypes()) {
-    w["EWSud"][ToString<EWSudakov_Log_Type>(t)] = 1.0;
+  if (m_write_contribs) {
+    for (const auto t : ActiveLogTypes()) {
+      w["EWSud"][ToString<EWSudakov_Log_Type>(t)] = 1.0;
+    }
   }
 }
 
