@@ -145,7 +145,8 @@ Clustered_Calculator::CorrectionsMap(Vec4D_Vector mom)
   DEBUG_FUNC(mom);
 
   if (m_disabled) {
-    return calculators.begin()->second->CorrectionsMap(mom);
+    p_lastcalc = calculators.begin()->second;
+    return p_lastcalc->CorrectionsMap(mom);
   }
 
   Flavour_Vector flavs = proc->Flavours();
