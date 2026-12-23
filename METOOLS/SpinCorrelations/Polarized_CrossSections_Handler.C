@@ -495,7 +495,7 @@ PolWeights_Map* Polarized_CrossSections_Handler::Calculation(ATOOLS::Blob* signa
     delete pointer_to_Decay_Matrix;
     }
   }
-
+ //hier 
   // Labeling the polarized matrix elements and storing results in p_polweights
   PolWeights_Map* polWeightMap = new METOOLS::PolWeights_Map(pol_amps, m_trans_mode, m_customweights,
                                                              m_singlepol_channel, m_pol_checks && apply_decays,m_apply_decays);

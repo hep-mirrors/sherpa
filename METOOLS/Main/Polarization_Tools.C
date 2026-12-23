@@ -1,8 +1,11 @@
 #include <complex>
+#include <cstddef>
 #include <iomanip>
 #include <array>
 #include <vector>
+#include "ATOOLS/Math/MyComplex.H"
 #include "ATOOLS/Math/Vector.H"
+#include "ATOOLS/Org/Info_Key.H"
 #include "METOOLS/Currents/C_Spinor.H"
 #include "METOOLS/Main/Polarization_Tools.H"
 #include "ATOOLS/Org/Message.H"
@@ -34,7 +37,7 @@ C RigidPhase(const C u[4], const ATOOLS::Vec4D& p){
     while (c < 3 && std::abs(u[c]) < 1e-9*umax) ++c;   // Betraege sind drehinvariant: gleiche Komponente
     const double sigma = (c % 2 == 0) ? -1.0 : +1.0;
     const double phi   = std::atan2(p[2], p[1]); // calculate the right phi value
-    // make my spinor independent of phi
+    // make spinor independent of phi
     return std::polar(1.0, 0.5*sigma*phi - std::arg(u[c]));
   }
 }
@@ -416,87 +419,100 @@ void Polarization_Vector::Test(Vec4D p)
 std::vector<std::vector<Complex>>
 Polarization_Spinor_Basis::BasisTrafo(const Polarization_Spinor_Basis& old_basis, bool pol_checks) const
 {
-    const size_t n  = 2;
+    const size_t m_nhel  = 2;
     const size_t nc = 4;
-    const bool anti = (*this)[0].IsAnti();
+    //const bool anti = (*this)[0].IsAnti();
 
-    for (size_t i = 0; i < n; ++i)
-    if ((*this)[i].B() != old_basis[i].B() || (*this)[i].R() != old_basis[i].R()){
-      THROW(fatal_error, "BasisTrafo: bases differ in B() or R()")
-    }
-   
-    if (size() != n || old_basis.size() != n) {
-        THROW(fatal_error,"BasisTrafo: spinor bases must contain exactly two spinors");
-    }
-  
-    // maybe switch to arrays as in the vectorboson part? then it would be consistent
-    // G_jk = <old_j|old_k> and rhs = <old_j|new_i>
-    Complex G[2][2]   = {};
-    Complex rhs[2][2] = {};
-    Complex Ginv[2][2] = {};
-    // Gram matrix
-    for (size_t j = 0; j < n; ++j) {
-        for (size_t k = 0; k < n; ++k) {
-            for (size_t mu = 0; mu < nc; ++mu) {
-                G[j][k] += conj(old_basis[j][mu]) * old_basis[k][mu];
-            }
-        }
+    if (size() != m_nhel || old_basis.size() != m_nhel) {
+      THROW(fatal_error,"BasisTrafo: spinor bases must contain exactly two spinors");
     }
 
-    // Right-hand side  
-    for (size_t i = 0; i < n; ++i) {
-        for (size_t j = 0; j < n; ++j) {
-            for (size_t mu = 0; mu < nc; ++mu) {
-                rhs[j][i] += conj(old_basis[j][mu]) * (*this)[i][mu];
-            }
-        }
-    }
-
-    // Inverese of Gram matrix
-    const Complex det = G[0][0] * G[1][1] - G[0][1] * G[1][0];
-    static const bool pol_dbg = (std::getenv("POL_DEBUG") != nullptr);
-    static long nE = 0;
-    if (pol_dbg && nE < 50) {
-      // für zwei euklidisch orthogonale Spinoren gleicher Norm: rel_det == 1 und G00 == G11
-      const double rel = std::abs(det) / (std::abs(G[0][0]) * std::abs(G[1][1]));
-      if (std::abs(rel - 1.0) > 1e-6 || std::abs(G[0][0]/G[1][1] - 1.0) > 1e-6) {
-        ++nE;
-        std::cerr << "POLDBG E gram rel_det=" << rel << " G00=" << G[0][0]
-                  << " G11=" << G[1][1] << " G01=" << G[0][1] << std::endl;
+    for (size_t i = 0; i < m_nhel; ++i){
+      if ((*this)[i].B() != old_basis[i].B() || (*this)[i].R() != old_basis[i].R()){
+        THROW(fatal_error, "BasisTrafo: bases differ in B() or R()")
       }
     }
 
+    std::array<std::array<Complex,4>, 2> array_old_basis, array_new_basis;
+    for (size_t i(0); i<m_nhel; i++){
+      for (size_t mu(0); mu<nc; mu++){
+        array_old_basis[i][mu] = old_basis[i][mu];
+        array_new_basis[i][mu] = (*this)[i][mu];
+      }
+    }
+     // Gram matrix G_jk = <old_j|old_k>, overlap_ji = <old_j|new_i>
+    std::array<std::array<Complex,2>, 2> array_gram{}, array_gram_inv{}, array_overlap{};
+    for (size_t j(0); j<m_nhel; j++){
+      for (size_t k(0); k<m_nhel; k++){
+        for (size_t mu(0); mu<nc; mu++){
+          array_gram[j][k]    += conj(array_old_basis[j][mu]) * array_old_basis[k][mu];
+          array_overlap[j][k] += conj(array_old_basis[j][mu]) * array_new_basis[k][mu];
+        }
+      }
+    }
+    // Inverese of Gram matrix
+    const Complex det = array_gram[0][0] * array_gram[1][1] - array_gram[0][1] * array_gram[1][0];
+
     if (std::abs(det) < 1e-14) {
-        THROW(fatal_error,
-              "BasisTrafo: old basis is linearly dependent");
+        THROW(fatal_error,"BasisTrafo: old basis is linearly dependent");
     }
 
-    Ginv[0][0] =  G[1][1] / det;
-    Ginv[0][1] = -G[0][1] / det;
-    Ginv[1][0] = -G[1][0] / det;
-    Ginv[1][1] =  G[0][0] / det;
+    array_gram_inv[0][0] =  array_gram[1][1] / det;
+    array_gram_inv[0][1] = -array_gram[0][1] / det;
+    array_gram_inv[1][0] = -array_gram[1][0] / det;
+    array_gram_inv[1][1] =  array_gram[0][0] / det;
 
     // Calculate transformation coefficients (2x2 matrix)
-    std::vector<std::vector<Complex>> coeff(n, std::vector<Complex>(n, Complex(0.0, 0.0)));
     // coeff[i][j]: new_i = sum_j coeff[i][j] old_j  
-    for (size_t i = 0; i < n; ++i) {
-        for (size_t j = 0; j < n; ++j) {
-            for (size_t k = 0; k < n; ++k) {
-                coeff[i][j] += Ginv[j][k] * rhs[k][i];
+    std::array<std::array<Complex,2>, 2> coeff{};
+    for (size_t i = 0; i < m_nhel; ++i) {
+        for (size_t j = 0; j < m_nhel; ++j) {
+            for (size_t k = 0; k < m_nhel; k++) {
+                coeff[i][j] += array_gram_inv[j][k] * array_overlap[k][i];
             }
         }
     }
     
-    //return coeff;
+    if (pol_checks){
+      for (size_t i(0);i<m_nhel; i++){
+        double norm(0.);
+        for (size_t mu(0);mu<nc;mu++) norm += std::norm(array_new_basis[i][mu]);
+        norm = std::sqrt(norm);
+        for (size_t mu(0); mu>nc; mu++){
+          Complex tmp(0, 0);
+          for (size_t j(0); j<m_nhel; j++) tmp += coeff[i][j] * array_old_basis[j][mu];
+          if (std::abs(tmp - array_new_basis[i][mu]) > 1e-8 * norm){
+            msg_Out() << "Polarization_Warning in " << METHOD
+            << ": reconstruction of spinor " << i << ", component " << mu<< " failed: " 
+            << std::setprecision(20) << tmp << " instead of " << array_new_basis[i][mu] << std::endl;
+          }
+        }
+      }
+    }
     // Umsortieren nach Helizitätsindex (früher BasisTrafoTensor)
-    std::vector<std::vector<Complex>> T(n, std::vector<Complex>(n, Complex(0.0, 0.0)));
-    for (size_t i = 0; i < n; ++i) {
+    std::vector<std::vector<Complex>> T(m_nhel, std::vector<Complex>(m_nhel, Complex(0.0, 0.0)));
+    for (size_t i = 0; i < m_nhel; ++i) {
       const size_t Hi = (*this)[i].H();
       if (Hi > 1) THROW(fatal_error, "BasisTrafo: H index of new basis not set");
-      for (size_t j = 0; j < n; ++j) {
+      for (size_t j = 0; j < m_nhel; ++j) {
         const size_t Hj = old_basis[j].H();
         if (Hj > 1) THROW(fatal_error, "BasisTrafo: H index of old basis not set");
         T[Hi][Hj] = coeff[i][j];
+      }
+    }
+
+    // check unitarity
+    if (pol_checks){
+      for (size_t i(0); i<m_nhel; i++){
+        for (size_t j(0); j<m_nhel; j++){
+          Complex tmp(0,0);
+          for (size_t k(0); k<m_nhel; k++) tmp += T[i][k] * conj(T[j][k]);
+          if (std::abs(tmp - Complex(i==j ? 1. : 0. , 0.)) > 1e-8){
+            msg_Out() << "Polarization_Warning in" << METHOD 
+            << ": unitarity failed for entry (" << i << "," << j << "): "
+            << std::setprecision(20) << tmp << std::endl;
+          }
+        }
       }
     }
   return T;
