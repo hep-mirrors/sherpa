@@ -3,6 +3,7 @@
 #include "ATOOLS/Math/Poincare.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/Run_Parameter.H"
+#include "ATOOLS/Phys/LDME.H"
 
 #include <algorithm>
 
@@ -84,7 +85,8 @@ bool Singlet_Checker::operator()() {
   while (lsit!=p_singlets->end()) {
     p_singlet = (*lsit);
     // check if singlet is too light
-    // (mass smaller than summed constituent masses - may hint at problem) 
+    // (mass smaller than summed constituent masses - may hint at problem)
+    //msg_Out()<<METHOD<<": "<<p_singlet->size()<<", "<<sqrt(p_singlet->Mass2())<<"\n";
     if (!CheckSinglet()) {
       // there are only two partons in it - this will have to be fixed
       // we put all of those into a separate list to be deatl with in
@@ -142,6 +144,7 @@ bool Singlet_Checker::CheckSinglet() {
 						       (*plit2)->Flavour()),
 			 p_softclusters->MinDoubleMass((*plit1)->Flavour(),
 						       (*plit2)->Flavour()));
+    //if (mass<minmass) msg_Out()<<METHOD<<" ooopsiiiie 1.\n";
     return (mass > minmass);
   }
   while (plit2!=p_singlet->end()) {
@@ -149,7 +152,12 @@ bool Singlet_Checker::CheckSinglet() {
     // parameter (minmass2) --- same below for "gluon ring"
     p_part1 = (*plit1);
     p_part2 = (*plit2);
-    if (!CheckMass(p_part1,p_part2)) return false;
+    if (!CheckMass(p_part1,p_part2)) {
+      // msg_Out()<<METHOD<<": check mass(2) for "
+      //       <<p_part1->Flavour()<<" ("<<p_part1->Momentum()[0]<<") "
+      //       <<p_part2->Flavour()<<" ("<<p_part2->Momentum()[0]<<")\n";
+      return false;
+    }
     plit2++;
     plit1++;
   }
@@ -158,7 +166,12 @@ bool Singlet_Checker::CheckSinglet() {
       p_singlet->back()->Flavour().IsGluon()) {
     p_part1 = (*plit1);
     p_part2 = p_singlet->front();
-    if (!CheckMass(p_part1,p_part2)) return false;
+    if (!CheckMass(p_part1,p_part2)) {
+      // msg_Out()<<METHOD<<": check mass(2) for "
+      //       <<p_part1->Flavour()<<" ("<<p_part1->Momentum()[0]<<") "
+      //       <<p_part2->Flavour()<<" ("<<p_part2->Momentum()[0]<<")\n";
+      return false;
+    }
   }
   return true;
 }
@@ -170,6 +183,38 @@ bool Singlet_Checker::FusePartonsInLowMassSinglet() {
     // ring and necessitates reordering the singlet to have a quark as first
     // particle.
     p_singlet->Reorder();
+    return true;
+  }
+  if (p_part1->Flavour().IsOctetMeson()) {
+    msg_Out()<<"OCTET MESON LEFT IN SINGLET CHECKER\n";
+    msg_Tracking()<<METHOD<<" arrives here:\n"<<(*p_singlet)<<"\n"
+	     <<"and particles are \n"
+	     <<(*p_part1)<<"\n"<<(*p_part2)<<"\n";
+    kf_code kfc = GetQuarkoniumDecayChannel(p_part1->Flavour().Kfcode());
+    // msg_Out() <<"-----CHOSEN kfc: "<< kfc<<'\n';
+    // kf_code kfc = p_part1->Flavour().Kfcode()%1000000;
+    Proto_Particle * part =
+      new Proto_Particle(Flavour(kfc),p_part1->Momentum());
+    p_hadrons->push_back(part);
+    msg_Tracking()<<"move to hadrons:\n"<<(*part)<<"\n";
+    p_singlet->Erase(p_part1);
+    msg_Tracking()<<METHOD<<" arrives here:\n"<<(*p_singlet)<<"\n";
+    return true;
+  }
+  else if (p_part2->Flavour().IsOctetMeson()) {
+    msg_Out()<<"OCTET MESON LEFT IN SINGLET CHECKER\n";
+    msg_Tracking()<<METHOD<<" arrives here:\n"<<(*p_singlet)<<"\n"
+	     <<"and particles are \n"
+	     <<(*p_part1)<<"\n"<<(*p_part2)<<"\n";
+    kf_code kfc = GetQuarkoniumDecayChannel(p_part2->Flavour().Kfcode());
+    // msg_Out() <<"-----CHOSEN kfc: "<< kfc<<'\n';
+    // kf_code kfc = p_part2->Flavour().Kfcode()%1000000;
+    Proto_Particle * part =
+      new Proto_Particle(Flavour(kfc),p_part2->Momentum());
+    p_hadrons->push_back(part);
+    msg_Tracking()<<"move to hadrons:\n"<<(*part)<<"\n";
+    p_singlet->Erase(p_part2);
+    msg_Tracking()<<METHOD<<" arrives here:\n"<<(*p_singlet)<<"\n";
     return true;
   }
   return p_singlet->Combine(p_part1,p_part2);
@@ -315,13 +360,13 @@ bool Singlet_Checker::TransitProblematicSinglets() {
   size_t   n      = m_transitions.size(), i=0;
   Vec4D *  moms   = new Vec4D[n],  totmom  = Vec4D(0.,0.,0.,0.);
   double * masses = new double[n], totmass = 0;
-  for (const auto& t : m_transitions) {
+  for (const auto t : m_transitions) {
     totmom += moms[i] = t.first->Momentum();
     totmass += masses[i] = t.second.Mass();
     ++i;
   }
   if (totmom.Abs2()<sqr(totmass)) {
-    for (const auto& t : m_transitions) {
+    for (const auto t : m_transitions) {
       msg_Debugging()<<"Singlet with "<<t.first->Momentum()<<" --> "
         <<t.second<<" ("<<t.second.Mass()<<")\n";
       delete t.first;
@@ -334,7 +379,7 @@ bool Singlet_Checker::TransitProblematicSinglets() {
   bool success = hadpars->AdjustMomenta(n,moms,masses);
   if (success) {
     i = 0;
-    for (const auto& t : m_transitions) {
+    for (const auto t : m_transitions) {
       bool isbeam = (t.first->front()->IsBeam() ||
 		     t.first->back()->IsBeam());
       Proto_Particle * part = new Proto_Particle(t.second,moms[i],

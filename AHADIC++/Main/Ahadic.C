@@ -20,6 +20,7 @@ Ahadic::Ahadic(string shower) :
   m_beamparticles(Beam_Particles_Shifter(&m_singlet_list, &m_softclusters)),
   m_sformer(Singlet_Former(&m_singlet_list)),
   m_singletchecker(Singlet_Checker(&m_singlet_list, &m_softclusters,&m_flavourselector,&m_ktselector,&m_reweighting)),
+  m_octetmesondecayer(OctetMeson_Decayer(&m_singlet_list, &m_hadron_list)),
   m_gluondecayer(Gluon_Decayer(&m_cluster_list, &m_softclusters,&m_flavourselector,&m_ktselector,&m_reweighting)),
   m_clusterdecayer(Cluster_Decayer(&m_cluster_list, &m_softclusters, &m_flavourselector,&m_ktselector,&m_reweighting))
 {
@@ -43,6 +44,7 @@ Ahadic::Ahadic(string shower) :
   m_beamparticles.Init();
   m_softclusters.Init();
   m_singletchecker.Init();
+  m_octetmesondecayer.Init();
   m_gluondecayer.Init();
   m_clusterdecayer.Init();
   m_ktselector.Init();
@@ -110,8 +112,8 @@ Return_Value::code Ahadic::Hadronize(Blob_List * blobs)
 
 Return_Value::code Ahadic::Hadronize(Blob * blob, int retry) {
   Reset();
-  if (!ExtractSinglets(blob) || !ShiftBeamParticles() || !CheckSinglets() ||
-      !DecayGluons() ||!DecayClusters()) {
+  if (!ExtractSinglets(blob) || !ShiftBeamParticles() || !DecayOctetMesons() || 
+      !CheckSinglets() || !DecayGluons() ||!DecayClusters()) {
     //msg_Error()<<"ERROR in "<<METHOD<<": Will retry event!\n"
     //	       <<(*blob);
     Reset(blob);
@@ -158,8 +160,14 @@ bool Ahadic::ShiftBeamParticles()
   return true;
 }
 
+bool Ahadic::DecayOctetMesons() {
+  //msg_Out()<<"   * "<<METHOD<<"\n";
+  return m_octetmesondecayer();
+}
+  
 bool Ahadic::CheckSinglets()
 {
+  //msg_Out()<<"   * "<<METHOD<<"\n";
   if (!m_singletchecker()) {
     //msg_Error()<<METHOD<<" singlets did not check out.\n";
     return false;
@@ -168,13 +176,14 @@ bool Ahadic::CheckSinglets()
 }
 
 bool Ahadic::DecayGluons() {
+  //msg_Out()<<"   * "<<METHOD<<"\n";
   m_gluondecayer.ResetN();
   while (!m_singlet_list.empty()) {
+    //msg_Out()<<(*m_singlet_list.front())<<"\n";
     if (m_gluondecayer(m_singlet_list.front())) {
       m_singlet_list.pop_front();
     }
     else {
-      //msg_Error()<<METHOD<<" could not decay all gluons.\n";
       return false;
     }
   }
@@ -183,9 +192,8 @@ bool Ahadic::DecayGluons() {
 }
 
 bool Ahadic::DecayClusters() {
-  bool success = m_clusterdecayer();
-  //if (!success) msg_Error()<<METHOD<<" could not decay all clusters.\n";
-  return success;
+  //msg_Out()<<"   * "<<METHOD<<"\n";
+  return m_clusterdecayer();
 }
 
 void Ahadic::FillOutgoingParticles(Blob * blob) {
