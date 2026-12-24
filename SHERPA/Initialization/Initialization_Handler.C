@@ -160,6 +160,7 @@ void Initialization_Handler::RegisterDefaults()
       });
   s["SHOWER"].DeclareMatrixSettingsWithEmptyDefault({
       "ENHANCE",
+      "ENHANCE_FUNCTION",
       });
   s["EVENT_OUTPUT"].UseNoneReplacements();
   s["VARIATIONS"].UseNoneReplacements();
@@ -243,8 +244,11 @@ void Initialization_Handler::RegisterDefaults()
   pss["QED_IS_PT2MIN"].SetDefault(1e-4);
   pss["PT2MIN_GSPLIT_FACTOR"].SetDefault(1.0);
   pss["FS_AS_FAC"].SetDefault(1.0);
+  pss["FIXED_ALPHAS"].SetDefault(-1.0);
+  pss["DISABLE_PDF_RESCALING"].SetDefault(false);
   pss["IS_AS_FAC"].SetDefault(0.5);
   pss["PDF_FAC"].SetDefault(1.0);
+  pss["FIXED_PDF_SCALE2"].SetDefault(-1.0);
   pss["SCALE_FACTOR"].SetDefault(1.);
   pss["MASS_THRESHOLD"].SetDefault(0.0);
   pss["FORCED_IS_QUARK_SPLITTING"].SetDefault(true);
@@ -295,6 +299,7 @@ void Initialization_Handler::RegisterDefaults()
   pss["MI_IS_AS_FAC"].SetDefault(0.66);
   pss["MI_FS_AS_FAC"].SetDefault(0.66);
   pss["MI_KIN_SCHEME"].SetDefault(0);
+  pss["ENABLE_QUARKONIA"].SetDefault(-1);
 
   s["COMIX_DEFAULT_GAUGE"].SetDefault(1);
 
@@ -1347,6 +1352,9 @@ bool Initialization_Handler::CalculateTheHardProcesses()
 void Initialization_Handler::SetGlobalVariables()
 {
   Settings& s = Settings::GetMainSettings();
+  const int mode = s["SHOWER"]["ENABLE_QUARKONIA"].Get<int>();
+  Flavour::SetQuarkoniaShower(s["SHOWER_GENERATOR"].Get<std::string>() == "CSS" &&
+                              mode >= 0 && mode <= 5);
   double sf(s["SCALE_FACTOR"].Get<double>());
   double fsf(sf*s["FACTORIZATION_SCALE_FACTOR"].Get<double>());
   double rsf(sf*s["RENORMALIZATION_SCALE_FACTOR"].Get<double>());

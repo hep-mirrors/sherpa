@@ -75,16 +75,16 @@ Sherpa Shower options
 .. index:: IS_AS_FAC
 .. index:: FS_AS_FAC
 .. index:: MAXEM
+.. index:: CKKW_VETO_EXTRA_PARTONS
 
 Sherpa's default shower module is based on :cite:`Schumann2007mg`.  A
 new ordering parameter for initial state splitters was introduced in
 :cite:`Hoeche2009rj` and a novel recoil strategy for initial state
-splittings was proposed in :cite:`Hoeche2009xc`.  While the ordering
-variable is fixed, the recoil strategy for dipoles with initial-state
+splittings was proposed in :cite:`Hoeche2009xc`.  The recoil strategy for dipoles with initial-state
 emitter and final-state spectator can be changed for systematics
-studies. Setting :option:`SHOWER:KIN_SCHEME: 0` corresponds to using the
+studies. Setting :option:`SHOWER:KIN_SCHEME: 0` (default) corresponds to using the
 recoil scheme proposed in :cite:`Hoeche2009xc`, while
-:option:`SHOWER:KIN_SCHEME: 1` (default) enables the original recoil
+:option:`SHOWER:KIN_SCHEME: 1` enables the original recoil
 strategy.  The lower cutoff of the shower evolution can be set via
 :option:`SHOWER:FS_PT2MIN` and :option:`SHOWER:IS_PT2MIN` for final and
 initial state shower, respectively.  Note that this value is specified
@@ -98,6 +98,16 @@ evolution at the Nth emission. Note that in this case not all of the
 Sudakov weights might be computed correctly. On the other hand, the
 use of CS Shower in the METS scale setter is not affected,
 cf. :ref:`SCALES`.
+
+For LO CKKW production with CSS, ``SHOWER: {CKKW_VETO_EXTRA_PARTONS: true}``
+rejects an event when the shower generates an additional outgoing QCD parton,
+including in the highest matrix-element multiplicity and below the merging
+cut. It also rejects shower splittings that emit a quarkonium or change a
+quarkonium flavour, and discrete gluon-to-octet transitions. Enabled
+quarkonium shower kernels contribute to the no-emission probability.
+The shower runs to its usual cutoffs on events with no vetoed branchings.
+The merging cut continues to separate the matrix-element multiplicities.
+The default is ``false``.
 
 The parton shower coupling scales, PDF scales and PDF themselves
 can be varied on-the-fly, along with the on-the-fly variations
@@ -181,22 +191,21 @@ The scale at which the strong coupling for shower splittings
 is evaluated can be chosen with
 :option:`SHOWER:SCALE_SCHEME`:
 
-The default is to evaluate the strong coupling at the transverse momentum
-in the parton splitting. Gluon splittings into quarks in the final state
-are evaluated at the virtuality of the gluon, as are branchings into
-a soft t-channel gluon in the initial state. Options are additive.
-
-:option:`0`
-  default
+The default is ``14`` (2 + 4 + 8). Each flag selects the shower evolution
+scale for the indicated splitting in place of its virtuality-based scale.
+The initial-state descriptions follow backward evolution.
 
 :option:`1`
-  evaluate final-state gluon splitting into quarks at the transverse momentum
+  Final-state gluon splitting into a quark-antiquark pair.
 
 :option:`2`
-  evaluate initial-state quark to gluon splittings at the transverse momentum
+  Initial-state quark evolving back to a gluon.
 
-:option:`20`
-  evaluate initial-state gluon splitting into soft t-channel gluons at the transverse momentum
+:option:`4`
+  Initial-state gluon evolving back to a quark.
+
+:option:`8`
+  Initial-state gluon evolving back to a gluon.
 
 Additionally,
 the CS shower allows to disable splittings at scales below the
@@ -257,3 +266,165 @@ is process-dependent. This behaviour is controlled by
 :option:`Default`
   equivalent to :option:`QCD` or :option:`EW`, as appropriate, 
   for a single NLO correction and :option:`Separate` if there is more than one
+
+CS shower debugging
+===================
+
+For CS shower debugging, :option:`SHOWER:FIXED_ALPHAS` (default ``-1`` for
+running coupling) can be set to a nonnegative constant. The CS shower
+then uses this alpha_s value,
+with its usual colour factors, in all QCD splitting kernels and their
+veto bounds.
+This mode bypasses coupling scale shifts and renormalisation counterterms;
+alternative shower couplings used for reweighting also retain this
+constant. Discrete octet transitions still evaluate the running coupling
+directly. Matrix-element couplings and PDFs are unaffected.
+
+For CS shower debugging, :option:`SHOWER:DISABLE_PDF_RESCALING` (default
+``false``) removes the PDF ratios from positive-scale evaluations of the
+shower splittings and from gluon-to-octet transitions with an initial-state
+spectator. Beam momentum limits and hard-process PDFs are unchanged.
+Some ordinary shower proposals still query PDFs.
+
+For fixed PDF-scale tests, set ``SHOWER: FIXED_PDF_SCALE2`` to a finite
+positive scale squared in GeV squared. The default ``-1`` retains the
+normal evolution-scale prescription. This shared setting controls PDF
+evaluation in all CSS splitting kernels, octet transitions and PDF-aware
+proposals. The shower factorization-scale multiplier still applies.
+For ordinary splittings, shower factorization-scale variations also
+multiply the fixed scale.
+Couplings, evolution variables, cutoffs and hard-process PDFs are unchanged.
+
+.. _Quarkonium options in CSS:
+
+Quarkonium options in CSS
+============================
+
+
+``SHOWER: ENABLE_QUARKONIA`` controls the registration branches below.
+Its default is ``-1``, which keeps this feature disabled.
+Production denotes the quarkonium-emission kernels; transitions denote
+one-gluon-to-octet threshold conversions; octet radiation denotes gluon
+emission from an existing octet.
+
+.. warning::
+
+   Quarkonium production is experimental. In modes ``0``, ``2``, ``3`` and
+   ``5``, the final-final (FF) gluon fragmentation kernels and the FF and
+   final-initial (FI) quark fragmentation kernels use Jacobians derived
+   for final-state evolution scheme 0. The default ``3030`` selects scheme
+   30 for both initial and final states. This can affect rates and
+   distributions. In fixed-coupling tests without PDF rescaling, some FI
+   quark fragmentation kernels exceeded their veto bounds with scheme 30.
+
+   For a comparison, ``SHOWER: EVOLUTION_SCHEME: 3000`` selects scheme 0
+   for all final-state splittings, including ordinary QCD, and retains
+   scheme 30 for initial-state splittings. Check sensitivity to
+   ``SHOWER: FS_PT2MIN`` and validate the fragmentation rate and momentum
+   distribution before using these kernels for quantitative predictions.
+
+.. list-table:: Quarkonium registration modes
+   :header-rows: 1
+   :widths: 12 88
+
+   * - Value
+     - Registrations requested by the mode
+   * - ``0``
+     - Production, transitions and octet radiation
+   * - ``1``
+     - Transitions
+   * - ``2``
+     - Production
+   * - ``3``
+     - Production and transitions
+   * - ``4``
+     - Transitions and octet radiation
+   * - ``5``
+     - Production and octet radiation
+   * - Other values
+     - Disabled
+
+
+For octet-transition validation, the following opt-in settings are available:
+
+* ``SHOWER: OCTET_TRANSITION_TOPOLOGY`` selects ``ALL`` (default), ``FF``
+  or ``FI`` spectator connections for gluon-to-octet transitions. It does
+  not restrict quarkonium production splittings.
+* ``SHOWER: OCTET_TRANSITION_DECOUPLE_MASS_SCALE`` (default ``false``)
+  offers a transition below its mass threshold when the original connection
+  starts below that threshold. The offer is placed immediately below the
+  original starting boundary and is not repeated after scale resets.
+  Physical recoil, PDF support and shower stopping boundaries still apply.
+* ``SHOWER: OCTET_TRANSITION_DIAGNOSTICS`` (default ``false``) prints
+  transition-window and eligibility diagnostics without additional random
+  draws or PDF evaluations.
+
+* ``SHOWER: OCTET_TRANSITION_V2_CORRECTION`` (default ``false``) multiplies
+  the transition exponent by ``1 - (11/6) * v8_2``. The separate setting
+  ``QUARKONIA: v8_2`` defaults to ``0.21``.
+* ``QUARKONIA: Enhance`` (default ``1``) multiplies the transition exponent
+  for biased sampling. Use a finite positive value. The shower compensates
+  the weights for both conversion and survival.
+
+For a gluon-to-octet transition with an initial-state spectator, the
+default PDF scale squared is the octet mass squared plus the converting
+gluon's transverse momentum squared. As for ordinary splittings,
+``SHOWER: FIXED_PDF_SCALE2`` replaces this scale and ``SHOWER: PDF_FAC``
+multiplies the resulting squared scale. Discrete transitions do not
+contribute to on-the-fly shower scale variation weights.
+
+Use ``SHOWER: QUARKONIA_PRODUCTION_TOPOLOGY`` to restrict quarkonium
+production splittings by emitter and spectator type. The values
+``FF``, ``FI``, ``IF`` and ``II`` select individual topologies.
+``FINAL`` selects final-state emitters (FF and FI), and ``INITIAL``
+selects initial-state emitters (IF and II). The default ``ALL``
+registers all available production topologies.
+
+For VV1S0 and VV3P0/1/2 II splittings with massless incoming legs, PDF rescaling uses
+the mapped incoming fraction ``(1-M^2/Q^2)*eta/z``. The x-weighted PDF
+ratio is divided by ``1-M^2/Q^2`` to preserve the sampled-z measure.
+The same correction enters the veto bound and PDF variations. Other
+kernels and massive incoming legs retain their existing prescription.
+
+
+CS shower enhancement
+=====================
+
+Use ``SHOWER: ENHANCE`` for a constant enhancement or
+``SHOWER: ENHANCE_FUNCTION`` for a factor that depends on the trial
+kinematics. Both settings default to empty lists. The latter accepts ``VAR{expression}`` with an optional
+``|minimum|maximum`` range. For example::
+
+   SHOWER:
+     ENHANCE_FUNCTION:
+       - ['S{G}{G}{chi(c0)(1P)}', 'VAR{1+99*pow(z,8)}|1|100']
+
+The expression can use the following trial variables:
+
+* ``z`` and ``y`` are the splitting fraction and dipole variable.
+* ``x`` is the incoming spectator's momentum fraction for FI and the
+  incoming emitter's fraction for IF and II. It is zero for FF.
+* ``t`` is the squared evolution scale in GeV squared.
+* ``Q2`` is the dipole invariant mass squared for FF and II, or the
+  negative of the squared momentum transfer for FI and IF, in GeV squared.
+
+The constants ``M_PI`` and ``M_E`` are available. Hard-event momenta
+``p[i]`` are unavailable.
+
+The upper range limit sets the proposal bound for the splitting and
+overrides any matching ``ENHANCE`` entry, including zero. Without range
+limits, supply the bound through ``ENHANCE``.
+
+The shower clamps the function to its specified range before applying
+``QCD_ENHANCE`` or ``QED_ENHANCE``. The applicable global factor multiplies
+both the local value b and the proposal bound B. Both global factors
+default to one. For example, with
+``QCD_ENHANCE: 2`` the function above gives b between 2 and 200 and
+B = 200. Both the original and combined bounds must be finite and at
+least one. The combined local value must be finite and satisfy 0 < b <= B.
+
+Trial acceptance uses b/B times the usual kernel-to-overestimate ratio.
+Accepted trials carry 1/b and rejected trials carry the corresponding
+physical-to-biased survival correction. Both corrections enter the shower
+weights, including spectator competition. A sharply localized enhancement
+may generate many rejected trials.
