@@ -1,6 +1,7 @@
 #include "CSSHOWER++/Showers/SF_Lorentz.H"
 
 #include "ATOOLS/Math/MathTools.H"
+#include "ATOOLS/Org/Scoped_Settings.H"
 #include "CSSHOWER++/Showers/Splitting_Function_Base.H"
 #include "MODEL/Main/Single_Vertex.H"
 
@@ -10,7 +11,10 @@ using namespace ATOOLS;
 double SF_Lorentz::s_kappa=2.0/3.0;
 
 SF_Lorentz::SF_Lorentz(const SF_Key &key):
-  p_ms(NULL), p_cf(key.p_cf), m_col(0), m_pdfmin{ key.m_pdfmin }
+  p_ms(NULL), p_cf(key.p_cf), m_col(0),
+  m_disablepdfrescaling(
+      Settings::GetMainSettings()["SHOWER"]["DISABLE_PDF_RESCALING"].Get<bool>()),
+  m_pdfmin{ key.m_pdfmin }
 {
   m_flavs[0]=key.p_v->in[0].Bar();
   if (key.m_mode==0) {
@@ -48,7 +52,7 @@ double SF_Lorentz::JFF(const double &y,const double &mui2,
 double SF_Lorentz::JFI(const double &y,const double &eta,
 		       const double &scale)
 {
-  if (scale < 0.0) {
+  if (scale < 0. || m_disablepdfrescaling) {
     m_lastJ = 1.0;
   } else {
     // shower cutoff does not take into account spectator flavour
@@ -69,7 +73,7 @@ double SF_Lorentz::JFI(const double &y,const double &eta,
 double SF_Lorentz::JIF(const double &z,const double &y,const double &eta,
 		       const double &scale)
 {
-  if (scale < 0.0) {
+  if (scale < 0. || m_disablepdfrescaling) {
     m_lastJ = 1.0 / z;
   } else {
     const double scalea(scale), scaleb(scale);
@@ -83,19 +87,46 @@ double SF_Lorentz::JIF(const double &z,const double &y,const double &eta,
   return m_lastJ;
 }
 
-double SF_Lorentz::JII(const double &z,const double &y,const double &eta,
-		       const double &scale)
+double SF_Lorentz::JII(const double &z, const double &y, const double &eta,
+                       const double &scale, const double Q2)
 {
-  if (scale < 0.0) {
+  return JIIWithRecoil(z, eta, scale, 1.);
+}
+
+double SF_Lorentz::MassiveIIRecoilFactor(const double Q2) const
+{
+  if (!(Q2 > 0.) || p_ms->Mass2(m_flavs[0]) != 0. ||
+      p_ms->Mass2(m_flavs[1]) != 0. || p_ms->Mass2(m_flspec) != 0.)
+    return 1.;
+  // ConstructIIDipole gives s_ab = (Q2 - m_j^2) / z for massless beams.
+  return 1. - p_ms->Mass2(m_flavs[2]) / Q2;
+}
+
+double SF_Lorentz::JIIMassive(const double z, const double y,
+                             const double eta, const double scale,
+                             const double Q2)
+{
+  if (scale < 0. || m_disablepdfrescaling)
+    return SF_Lorentz::JII(z, y, eta, scale, Q2);
+  const double recoil = MassiveIIRecoilFactor(Q2);
+  if (!(recoil > 0.)) return m_lastJ = 0.;
+  // Divide out the recoil in x*f(x) to retain the dz/z measure.
+  return JIIWithRecoil(z, eta, scale, recoil);
+}
+
+double SF_Lorentz::JIIWithRecoil(const double z, const double eta,
+                                const double scale, const double recoil)
+{
+  if (scale < 0. || m_disablepdfrescaling) {
     m_lastJ = 1.0 / z;
   } else {
     const double scalea(scale), scaleb(scale);
-    const double fresh = p_sf->GetXPDF(scalea,eta/z,m_flavs[0],m_beam);
-    const double old = p_sf->GetXPDF(scaleb,eta,m_flavs[1],m_beam);
+    const double fresh = p_sf->GetXPDF(scalea, recoil * eta / z, m_flavs[0], m_beam);
+    const double old = p_sf->GetXPDF(scaleb, eta, m_flavs[1], m_beam);
     if (fresh < 0.0 || old < 0.0 || !PDFValueAllowedAsDenominator(old, eta))
       m_lastJ = 0.0;
     else
-      m_lastJ = fresh / old;
+      m_lastJ = fresh / old / recoil;
   }
   return m_lastJ;
 }

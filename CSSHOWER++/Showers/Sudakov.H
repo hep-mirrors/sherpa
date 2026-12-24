@@ -21,17 +21,30 @@ namespace CSSHOWER {
     double m_zmin,m_zmax, m_weight;
     int m_qcdmode,m_ewmode;
     bool m_allowFI, m_allowII, m_oneQEDspec;
+    double v8_2, tr_efac;
+    int m_enableQuarkonia;
     ATOOLS::Flavour m_cfl, m_flspec;
     Parton * p_split, * p_spect;
     SF_EEE_Map m_fffmap, m_ffimap, m_iffmap, m_ifimap, m_fifmap, m_fiimap;
     SF_EEE_Map m_sffmap, m_sfimap, m_sifmap, m_siimap;
+    ST_Map     m_stmap;
     std::vector<Splitting_Function_Base *> m_addsplittings;
     Shower *p_shower;
     std::vector<SFC_Getter*> m_cgets;
     bool m_keeprewinfo, m_forced_splittings;
+    bool m_disablepdfrescaling{false};
+    bool m_transition_diagnostics{false};
+    bool m_decouple_octet_scale{false};
+    int m_octet_topology{0};
+    size_t m_transition_diagnostic_call{0};
     double m_reweightscalecutoff, m_gluon_xscaling_in_forced_splittings;
     std::pair<double, double> m_pdfmin;
     static bool s_init;
+    
+    void AddDiQuarkSplittingFunctions(MODEL::Model_Base *md,const int kfmode);
+    void AddQuarkoniaSplittingFunctions(MODEL::Model_Base *md,const int kfmode);
+    void AddOctetMesonSplittingFunctions(MODEL::Model_Base *md,const int kfmode);
+    void AddGluonThresholds(MODEL::Model_Base *md);
     double ProduceT(double t);
     bool Veto(double,double,double,double,double);
     bool Splitting(double,double,double,double,double);
@@ -39,7 +52,7 @@ namespace CSSHOWER {
     bool DefineFIBoundaries(double,double,int);
     bool DefineIFBoundaries(double,double,int);
     bool DefineIIBoundaries(double,double,int);
-    void AddDiQuarkSplittingFunctions(MODEL::Model_Base *md,const int kfmode);
+    void TraceTransitionWindow(Parton *,Parton *,double,double,bool);
     void Add(Splitting_Function_Base * split);
     void AddToMaps(Splitting_Function_Base * split,const int mode=1);
   public:
@@ -63,7 +76,7 @@ namespace CSSHOWER {
     bool   Generate(Parton *,double);
     int    Generate(Parton *,Parton *,double,double,double&,double&,double&,double&);
     double OverIntegrated(const double,const double,const double,
-			  const double=1.,const int=-1);
+			  const double=1.,const int=-1,const double=0.);
 
     inline void GetSplittingParameters(double &,double &,double &,double &);
 
@@ -93,12 +106,14 @@ namespace CSSHOWER {
 
     inline void SetShower(Shower *const shower) { p_shower=shower; }
     inline double Weight() const { return m_weight; }
+    inline void SetQuarkoniaMode(const int mode) { m_enableQuarkonia = mode;}
   };
 
   void Sudakov::GetSplittingParameters
   (double & kt2,double & z,double & y,double & phi) {
     kt2 = m_st; z = m_sz; y = m_sy; phi = m_sphi;
   }
+
 }
 
 #endif

@@ -1,9 +1,10 @@
 #include "CSSHOWER++/Showers/Shower.H"
+#include "CSSHOWER++/Showers/Shower_Enhancement.H"
 #include "CSSHOWER++/Tools/Parton.H"
+#include "MODEL/Main/Model_Base.H"
 #include "PHASIC++/Selectors/Jet_Finder.H"
 #include "REMNANTS/Main/Remnant_Base.H"
 #include "ATOOLS/Org/Run_Parameter.H"
-#include "MODEL/Main/Model_Base.H"
 #include "ATOOLS/Org/Exception.H"
 #include "ATOOLS/Org/MyStrStream.H"
 #include "ATOOLS/Phys/Cluster_Leg.H"
@@ -50,6 +51,7 @@ Shower::Shower(PDF::ISR_Handler* isr, const int qcd, const int qed, int type)
   m_recdec            = pss["RECO_DECAYS"].Get<int>();
   m_maxpart           = pss["MAXPART"].Get<int>();
   m_scvmode           = pss["SCALE_VARIATION_SCHEME"].Get<int>();
+  m_sudakov.SetQuarkoniaMode(pss["ENABLE_QUARKONIA"].Get<int>());
   if (type) {
     kfmode=pss["MI_KFACTOR_SCHEME"].Get<int>();
     k0sqf[0]=pss["MI_FS_PT2MIN"].Get<double>();
@@ -66,6 +68,25 @@ Shower::Shower(PDF::ISR_Handler* isr, const int qcd, const int qed, int type)
     if (helpsvv[i].size()==2) {
       m_efac[helpsvv[i][0]]=ToType<double>(helpsvv[i][1]);
     }
+  for (const auto& entry : pss["ENHANCE_FUNCTION"].GetMatrix<std::string>()) {
+    if (entry.size() != 2 || entry[0].empty())
+      THROW(fatal_error, "SHOWER: ENHANCE_FUNCTION requires [splitting "
+                         "selector, expression] entries");
+    if (m_efunction.count(entry[0]))
+      THROW(fatal_error,
+            "Duplicate SHOWER: ENHANCE_FUNCTION selector: " + entry[0]);
+    const auto function = std::make_shared<Shower_Enhancement>(entry[1]);
+    if (!function->HasBound() && !HasEFac(entry[0]))
+      THROW(fatal_error, "SHOWER: ENHANCE_FUNCTION requires an upper range "
+                         "limit or an explicit ENHANCE bound for " +
+                             entry[0]);
+    m_efunction[entry[0]] = function;
+    const double bound = EFac(entry[0]);
+    if (IsBad(bound) || bound < 1.)
+      THROW(fatal_error, "SHOWER: ENHANCE_FUNCTION requires "
+                         " a finite proposal bound >= 1 for " +
+                             entry[0]);
+  }
   m_sudakov.SetShower(this);
   m_sudakov.SetMassThreshold(mth);
   m_sudakov.SetScaleScheme(scs);
@@ -98,18 +119,35 @@ Shower::~Shower()
 
 double Shower::EFac(const std::string &sfk) const
 {
+  const auto function = EFacFunction(sfk);
+  if (function && function->HasBound()) return function->Bound();
   for (std::map<std::string,double,ATOOLS::String_Sort>::const_reverse_iterator
 	 eit=m_efac.rbegin();eit!=m_efac.rend();++eit)
     if (sfk.find(eit->first)!=std::string::npos) return eit->second;
   return 1.0;
 }
 
-bool Shower::EvolveShower(Singlet * actual,const size_t &maxem,size_t &nem)
+bool Shower::HasEFac(const std::string &sfk) const
+{
+  for (auto eit=m_efac.rbegin(); eit!=m_efac.rend(); ++eit)
+    if (sfk.find(eit->first)!=std::string::npos) return true;
+  return false;
+}
+
+std::shared_ptr<Shower_Enhancement> Shower::EFacFunction(const std::string &sfk) const
+{
+  for (auto eit=m_efunction.rbegin(); eit!=m_efunction.rend(); ++eit)
+    if (sfk.find(eit->first)!=std::string::npos) return eit->second;
+  return nullptr;
+}
+
+bool Shower::EvolveShower(Singlet * actual,const size_t &maxem,size_t &nem,
+                         bool veto_extra_partons)
 {
   m_weightsmap.Clear();
   m_weightsmap["Sudakov"] = Weights {Variations_Type::qcd};
   m_weightsmap["QCUT"] = Weights {Variations_Type::qcut};
-  return EvolveSinglet(actual,maxem,nem);
+  return EvolveSinglet(actual,maxem,nem,veto_extra_partons);
 }
 
 double Shower::GetXBj(Parton *const p) const
@@ -373,7 +411,53 @@ int Shower::MakeKinematics
   return 1;
 }
 
-bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
+void Shower::MakeTransition(Parton* split, const ATOOLS::Flavour& fla,
+                            const ATOOLS::Flavour& flb)
+{
+  DEBUG_FUNC("");
+  Parton* spect(split->GetSpect());
+  Vec4D pemitt(split->Momentum()), // momentum of transitioning gluon
+      pspect(spect->Momentum());   // momentum of the spectator
+  const double massBefore2 = split->Mass2();
+  const double massAfter2 = sqr(flb.Mass(1));
+  const double massSpect2 = spect->Mass2();
+  if (fla.Kfcode() != kf_gluon || massBefore2 != 0.0) {
+    THROW(fatal_error, "Transition candidate should be only on-shell gluons.")
+  }
+  if (split->GetType() != pst::FS)
+    THROW(fatal_error, "Initial-state octet transitions are not supported.")
+  if (spect->GetType() == pst::FS) {
+    // FF recoil preserves the total dipole momentum.
+    const Vec4D q = (pemitt + pspect);
+    const double Q2 = q.Abs2();
+    const double lam =
+        sqr(Q2 - massAfter2 - massSpect2) - 4 * massAfter2 * massSpect2;
+    pspect = (pspect - 0.5 * (1. + massSpect2 / Q2) * q) *
+                 sqrt(lam / sqr(Q2 - massSpect2)) +
+             0.5 * (Q2 + massSpect2 - massAfter2) / Q2 * q;
+    pemitt = q - pspect;
+  } else {
+    // FI recoil preserves the momentum transfer.
+    const Vec4D q = (pspect - pemitt);
+    const Vec4D qLong(q[0], 0.0, 0.0, q[3]);
+    const double Q2 = q.Abs2();
+    const double lam =
+        sqr(Q2 - massAfter2 - massSpect2) - 4 * massAfter2 * massSpect2;
+    pspect =
+        (pspect - 0.5 * (massSpect2 + Q2) / qLong.Abs2() * qLong) *
+            sqrt((lam - 4 * massSpect2 * pemitt.PPerp2()) /
+                 (sqr(Q2 - massSpect2) - 4 * massSpect2 * pemitt.PPerp2())) +
+        0.5 * (Q2 + massSpect2 - massAfter2) / (qLong.Abs2()) * qLong;
+    pemitt = pspect - q;
+  }
+  split->SetMomentum(pemitt);
+  split->SetMass2(massAfter2);
+  split->SetFlavour(flb);
+  spect->SetMomentum(pspect);
+}
+
+bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem,
+                           bool veto_extra_partons)
 {
   p_actual=act;
 
@@ -419,13 +503,14 @@ bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
   }
   m_sudakov.SetKeepReweightingInfo(m_reweight);
   while (true) {
-    for (Singlet::const_iterator it=p_actual->begin();it!=p_actual->end();++it)
-      if ((*it)->GetType()==pst::IS) SetXBj(*it);
+    for (Singlet::const_iterator it = p_actual->begin(); it != p_actual->end();
+         ++it)
+      if ((*it)->GetType() == pst::IS)
+        SetXBj(*it);
     kt2win = 0.;
-    Parton *split=SelectSplitting(kt2win);
-    //no shower anymore
-    if (split==NULL) {
-      msg_Debugging()<<"No emission\n";
+    Parton *split = SelectSplitting(kt2win);
+    if (split == NULL) {
+      msg_Debugging() << "No emission\n";
       ResetScales(p_actual->KtNext());
       for (Singlet::const_iterator it=p_actual->begin(); it!=p_actual->end();++it) {
         const double singlet_weight {(*it)->Weight()};
@@ -447,23 +532,37 @@ bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
       }
       return true;
     }
-    else {
-      msg_Debugging()<<"Emission "<<m_flavA<<" -> "<<m_flavB<<" "<<m_flavC
-		     <<" at kt = "<<sqrt(split->KtTest())
-		     <<"( "<<sqrt(split->GetSing()->KtNext())<<" .. "
-		     <<sqrt(split->KtStart())<<" ), z = "<<split->ZTest()<<", y = "
-		     <<split->YTest()<<" for\n"<<*split
-		     <<*split->GetSpect()<<"\n";
-      m_last[0]=m_last[1]=m_last[2]=m_last[3]=NULL;
-      if (kt2win<split->GetSing()->KtNext()) {
-	msg_Debugging()<<"... Defer split ...\n\n";
-	ResetScales(split->GetSing()->KtNext());
-	if (p_actual->NLO()&32) {
-	  p_actual->Reduce();
-	  p_actual->SetNLO(0);
-	  ResetScales(p_actual->KtNext());
-	}
-	return true;
+
+    const bool transition = split->Transition() && m_flavC == Flavour(kf_none);
+    msg_Debugging() << (transition ? "Transition " : "Emission ")
+                    << m_flavA << " -> " << m_flavB << " "
+                    << m_flavC << " at kt = " << sqrt(split->KtTest()) << "( "
+                    << sqrt(split->GetSing()->KtNext()) << " .. "
+                    << sqrt(split->KtStart()) << " ), z = " << split->ZTest()
+                    << ", y = " << split->YTest() << " for\n"
+                    << *split << *split->GetSpect() << "\n";
+    if (transition) {
+      if (veto_extra_partons) return false;
+      const double tr_weight{split->Weight()};
+      m_weightsmap["Sudakov"] *= tr_weight;
+      msg_Debugging() << "sw = " << tr_weight
+                      << ", w = " << m_weightsmap["Sudakov"].Nominal() << "\n";
+      CollectSurvivalWeights(kt2win, split);
+      MakeTransition(split, m_flavA, m_flavB);
+      ResetScales(kt2win);
+      ++nem;
+      if (p_actual->NME()+nem>m_maxpart || nem >= maxem) return true;
+    } else {
+      m_last[0] = m_last[1] = m_last[2] = m_last[3] = NULL;
+      if (kt2win < split->GetSing()->KtNext()) {
+        msg_Debugging() << "... Defer split ...\n\n";
+        ResetScales(split->GetSing()->KtNext());
+        if (p_actual->NLO() & 32) {
+          p_actual->Reduce();
+          p_actual->SetNLO(0);
+          ResetScales(p_actual->KtNext());
+        }
+        return true;
       }
       ResetScales(kt2win);
       if (p_actual->NSkip()) {
@@ -471,7 +570,7 @@ bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
 	p_actual->SetNSkip(p_actual->NSkip()-1);
 	continue;
       }
-      if (p_actual->JF() && p_actual->NMax() &&
+      if (!veto_extra_partons && p_actual->JF() && p_actual->NMax() &&
 	  (p_actual->GetSplit()==NULL ||
 	   (p_actual->GetSplit()->Stat()&part_status::code::decayed))) {
 	msg_Debugging()<<"Highest Multi -> Disable jet veto\n";
@@ -482,11 +581,25 @@ bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
 	  sing->SetJF(NULL);
 	}
       }
+      const auto qcd_parton = [](const Flavour &flav) {
+        return int(flav.IsQuark() || flav.IsGluon());
+      };
+      const bool adds_parton = veto_extra_partons &&
+        qcd_parton(m_flavC) +
+        (split->GetType() == pst::FS ? qcd_parton(m_flavB) - qcd_parton(m_flavA) : 0) > 0;
+      const auto quarkonium = [](const Flavour &flav) {
+        return flav.IsQuarkonia() || flav.IsOctetMeson();
+      };
+      const bool changes_quarkonium = veto_extra_partons &&
+        (quarkonium(m_flavC) ||
+         (m_flavA != m_flavB && (quarkonium(m_flavA) || quarkonium(m_flavB))));
       double jcv(0.0);
       int kstat(MakeKinematics(split,m_flavA,m_flavB,m_flavC,jcv,
 			       p_actual->NME()+nem>=m_maxpart));
       msg_Debugging()<<"stat = "<<kstat<<"\n";
       if (kstat<0) continue;
+      if (kstat>0 && changes_quarkonium) return false;
+      if (kstat>0 && adds_parton) return false;
       if (p_actual->NLO()&64) {
 	msg_Debugging()<<"UNLOPS veto\n";
 	p_actual->Reduce();
@@ -537,7 +650,7 @@ bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
               return 0.0;
             }
           });
-      if (p_actual->NLO()&2) {
+      if (p_actual->NLO() & 2) {
         const int nqcdvars = s_variations->Size(Variations_Type::qcd);
         if (skips[0])
           nskips += nqcdvars;
@@ -571,27 +684,8 @@ bool Shower::EvolveSinglet(Singlet * act,const size_t &maxem,size_t &nem)
 	sing=sing->GetLeft()->GetSing();
 	sing->SetJF(NULL);
       }
-      if (m_last[0]) {
-        for (Singlet::const_iterator it=p_actual->begin();
-             it!=p_actual->end();++it) {
-          if ((*it)->Weight()!=1.0) {
-            const double singlet_weight {(*it)->Weight(m_last[0]->KtStart())};
-            msg_Debugging()
-                << "Add wt for " << (**it) << ": " << singlet_weight << "\n";
-            m_weightsmap["Sudakov"] *= singlet_weight;
-            (*it)->Weights().clear();
-          }
-          if (m_reweight) {
-            ATOOLS::Reweight(
-                m_weightsmap["Sudakov"],
-                [this, it](double varweight,
-                           QCD_Variation_Params& varparams) -> double {
-                  return varweight * Reweight(&varparams, **it);
-                });
-            (*it)->SudakovReweightingInfos().clear();
-          }
-        }
-      }
+      if (m_last[0])
+        CollectSurvivalWeights(m_last[0]->KtStart(), NULL);
       ++nem;
       if (p_actual->NME()+nem>m_maxpart || nem >= maxem) {
 	return true;
@@ -610,38 +704,63 @@ Parton *Shower::SelectSplitting(double & kt2win) {
   return winner;
 }
 
-bool Shower::TrialEmission(double & kt2win,Parton * split)
+bool Shower::TrialEmission(double& kt2win, Parton* split)
 {
-  if (split->KtStart()==0.0 ||
-      split->KtStart()<split->GetSing()->KtNext()) return false;
-  double kt2(0.),z(0.),y(0.),phi(0.);
-  while (true) {
-    if (m_sudakov.Generate(split,kt2win)) {
-      m_sudakov.GetSplittingParameters(kt2,z,y,phi);
-      split->SetWeight(m_sudakov.Weight());
-      if (kt2>kt2win) {
-	kt2win  = kt2;
-	m_flavA = m_sudakov.GetFlavourA();
-	m_flavB = m_sudakov.GetFlavourB();
-	m_flavC = m_sudakov.GetFlavourC();
-	m_lastcpl = m_sudakov.Selected()->Coupling()->Last();
-	split->SetCol(m_sudakov.GetCol());
-	split->SetTest(kt2,z,y,phi);
-	return true;
-      }
-    }
-    else {
-      split->SetWeight(m_sudakov.Weight());
-    }
+  if (split->KtStart() == 0.0 || split->KtStart() < split->GetSing()->KtNext())
     return false;
+  double kt2(0.), z(0.), y(0.), phi(0.);
+  const bool success = m_sudakov.Generate(split, kt2win);
+  split->SetWeight(m_sudakov.Weight());
+
+  if (!success) return false;
+
+  m_sudakov.GetSplittingParameters(kt2, z, y, phi);
+  const bool transition =
+      split->Transition() && m_sudakov.GetFlavourC() == Flavour(kf_none);
+
+  if (!transition && kt2 <= kt2win) return false;
+
+  kt2win = kt2;
+  m_flavA = m_sudakov.GetFlavourA();
+  m_flavB = m_sudakov.GetFlavourB();
+  m_flavC = m_sudakov.GetFlavourC();
+
+  if (!transition) m_lastcpl = m_sudakov.Selected()->Coupling()->Last();
+
+  split->SetTest(kt2, z, y, phi);
+  split->SetCol(m_sudakov.GetCol());
+  return true;
+}
+
+void Shower::CollectSurvivalWeights(const double scale, Parton *const winner)
+{
+  for (Singlet::const_iterator it = p_actual->begin(); it != p_actual->end(); ++it) {
+    // The winner's acceptance and survival corrections are already in Weight().
+    // Ordinary winners have been replaced by their daughters at this point;
+    // a transition winner remains in the singlet and must be excluded explicitly.
+    if (*it == winner) {
+      (*it)->Weights().clear();
+    } else if ((*it)->Weight() != 1.) {
+      const double survival_weight = (*it)->Weight(scale);
+      msg_Debugging() << "Add wt for " << (**it) << ": " << survival_weight << "\n";
+      m_weightsmap["Sudakov"] *= survival_weight;
+      (*it)->Weights().clear();
+    }
+    if (m_reweight) {
+      ATOOLS::Reweight(
+          m_weightsmap["Sudakov"],
+          [this, it, scale](double varweight, QCD_Variation_Params& varparams)
+              -> double { return varweight * Reweight(&varparams, **it, scale); });
+      (*it)->SudakovReweightingInfos().clear();
+    }
   }
-  return false;
 }
 
 double Shower::Reweight(QCD_Variation_Params* varparams,
-                        Parton& splitter)
+                        Parton& splitter, const double scale)
 {
-  const double kt2win {(m_last[0] == NULL) ? 0.0 : m_last[0]->KtStart()};
+  const double kt2win {scale >= 0. ? scale :
+                      ((m_last[0] == NULL) ? 0.0 : m_last[0]->KtStart())};
   Sudakov_Reweighting_Infos& infos = splitter.SudakovReweightingInfos();
   double overallrewfactor {1.0};
 
@@ -680,10 +799,12 @@ double Shower::Reweight(QCD_Variation_Params* varparams,
       double muF2fac {1.0};
       if (varparams->m_showermuF2enabled)
 	muF2fac = varparams->m_muF2fac;
+      const double pdfscalevariation = info.sf->PDFScaleVariation();
+      info.sf->SetPDFScaleVariation(muF2fac);
       switch (type) {
       case cstp::II:
         newJ = info.sf->Lorentz()->JII(
-            info.z, info.y, info.x, muF2fac * info.scale);
+            info.z, info.y, info.x, muF2fac * info.scale, info.Q2);
         break;
       case cstp::IF:
         newJ = info.sf->Lorentz()->JIF(
@@ -698,6 +819,7 @@ double Shower::Reweight(QCD_Variation_Params* varparams,
         THROW(fatal_error, "Unexpected splitting configuration");
       }
       // clean up
+      info.sf->SetPDFScaleVariation(pdfscalevariation);
       info.sf->SetPDF(swappedpdf);
       info.sf->Lorentz()->SetLastJ(lastJ);
       info.sf->Lorentz()->SetFlSpec(swappedflspec);
@@ -738,7 +860,8 @@ double Shower::Reweight(QCD_Variation_Params* varparams,
       info.sf->Coupling()->SetAlternativeUnderlyingCoupling(nullptr);
       info.sf->Coupling()->SetLast(lastcpl);
       // validate and apply
-      const double alphasrewfactor {newcpl / info.lastcpl};
+      const double alphasrewfactor {
+          info.sf->CouplingReweightingFactor(newcpl / info.lastcpl)};
       if (alphasrewfactor < 0.5 || alphasrewfactor > 2.0) {
         varparams->IncrementOrInitialiseWarningCounter(
             "large AlphaS reweighting factor");

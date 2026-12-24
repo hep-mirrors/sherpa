@@ -1,0 +1,466 @@
+#include "ATOOLS/Math/Random.H"
+#include "ATOOLS/Phys/LDME.H"
+#include "CSSHOWER++/Calculators/Quarkonia_Kinematics.H"
+#include "CSSHOWER++/Showers/Splitting_Function_Base.H"
+#include "MODEL/Main/Single_Vertex.H"
+
+#include <algorithm>
+
+namespace CSSHOWER {
+
+  class LF_FF1S0_Quarkonia_FF: public SF_Lorentz {
+  public:
+
+    inline LF_FF1S0_Quarkonia_FF(const SF_Key& key): SF_Lorentz(key) {}
+
+    double operator()(const double, const double, const double, const double,
+                      const double);
+    double OverIntegrated(const double, const double, const double,
+                          const double);
+    double OverEstimated(const double, const double);
+    double Z();
+  };
+
+  class LF_FF1S0_Quarkonia_FI: public SF_Lorentz {
+
+  protected:
+
+    double m_Jmax;
+
+  public:
+
+    inline LF_FF1S0_Quarkonia_FI(const SF_Key& key): SF_Lorentz(key) {}
+
+    double operator()(const double, const double, const double, const double,
+                      const double);
+    double OverIntegrated(const double, const double, const double,
+                          const double);
+    double OverEstimated(const double, const double);
+    double Z();
+  };
+
+  class LF_FF1S0_Quarkonia_IF: public SF_Lorentz {
+
+  protected:
+
+    double m_Jmax;
+
+  public:
+
+    inline LF_FF1S0_Quarkonia_IF(const SF_Key& key): SF_Lorentz(key) {}
+
+    double operator()(const double, const double, const double, const double,
+                      const double);
+    double OverIntegrated(const double, const double, const double,
+                          const double);
+    double OverEstimated(const double, const double);
+    double Z();
+  };
+
+  class LF_FF1S0_Quarkonia_II: public SF_Lorentz {
+
+  protected:
+
+    double m_Jmax;
+
+  public:
+
+    inline LF_FF1S0_Quarkonia_II(const SF_Key& key): SF_Lorentz(key) {}
+
+    double operator()(const double, const double, const double, const double,
+                      const double);
+    double OverIntegrated(const double, const double, const double,
+                          const double);
+    double OverEstimated(const double, const double);
+    double Z();
+  };
+
+} // namespace CSSHOWER
+
+using namespace CSSHOWER;
+using namespace ATOOLS;
+
+namespace {
+
+  // A quark has one colour connection. Include the fixed LDME and colour
+  // factors only in OverIntegrated so they cancel in the veto ratio.
+  double FF1S0Prefactor(const Flavour& parent, const Flavour& quark,
+                        const Flavour& onium)
+  {
+    const double mi = quark.Mass(true), mij = parent.Mass(true);
+    const double ri = mi / (mi + mij), rij = mij / (mi + mij);
+    const double colour = onium.StrongCharge() == 0 ? 1. : 1. / 48;
+    const double ldme = GetLDME(onium.Kfcode());
+    return 16. * M_PI / 27 * ldme / cube(mi) * ri * cube(rij) * colour;
+  }
+
+  double FF1S0Reduced(const double z, const double mc2, const double den)
+  {
+    return 16. * mc2 / den *
+           (z * sqr(1. + 0.5 * (1. - z)) / sqr(1. + z) +
+            4. * mc2 * (1. - z) / ((1. + z) * den) - 4. * sqr(mc2 / den));
+  }
+
+} // namespace
+
+double LF_FF1S0_Quarkonia_FF::operator()(const double z, const double y,
+                                         const double eta, const double scale,
+                                         const double Q2)
+{
+  if (!QuarkoniaFFAllowed(z, y, Q2, p_ms->Mass2(m_flavs[1]),
+                          p_ms->Mass2(m_flavs[2]), p_ms->Mass2(m_flspec)))
+    return 0.;
+  const double mi = p_ms->Mass(m_flavs[1]);
+  const double mj = p_ms->Mass(m_flavs[2]);
+  const double mk = p_ms->Mass(m_flspec);
+  const double mij = p_ms->Mass(m_flavs[0]);
+  const double mi2 = sqr(mi), mij2 = sqr(mij);
+  const double mui2 = mi2 / Q2, muj2 = sqr(mj) / Q2, muk2 = sqr(mk) / Q2,
+               muij2 = mij2 / Q2;
+  const double sij = y * (Q2 - mi2 - sqr(mj) - sqr(mk)) + mi2 + sqr(mj);
+  const double den = sij - mij2;
+  double value = 0.;
+  if (m_flavs[0] == m_flavs[1]) {
+    value = FF1S0Reduced(z, sqr(m_flavs[1].Mass(true)), den);
+  } else {
+    const double M = m_flavs[1].Mass(true) + m_flavs[0].Mass(true);
+    const double ri = m_flavs[1].Mass(true) / M;
+    const double rij = m_flavs[0].Mass(true) / M;
+    value +=
+        sqr(cube(M)) / cube(den) * (-4 * ri * rij * sqr(1 - rij * (1 - z)));
+    value += sqr(sqr(M)) / sqr(den) * (-(1 - rij * (1 - z))) *
+             (2 * (1 - 2 * ri) - (3 - 4 * ri + 4 * sqr(ri)) * (1 - z) +
+              rij * (1 - 2 * ri) * sqr(1 - z));
+    value += sqr(M) / (den)*z * sqr(1 + ri * (1 - z));
+    value /= sqr(1 - rij * (1 - z));
+  }
+  value *= 1. / ((1 - mui2 - muj2 - muk2) + 1. / y * (mui2 + muj2 - muij2));
+  value *= 1. / (1 + sqr(1 - z) * mi2 / scale + sqr(z) * sqr(mj) / scale);
+  return sqr(p_cf->Coupling(scale, 0)) * value *
+         JFF(y, mui2, muj2, muk2, muij2);
+}
+
+double LF_FF1S0_Quarkonia_FF::OverIntegrated(const double zmin,
+                                             const double zmax,
+                                             const double scale,
+                                             const double xbj)
+{
+  m_zmin = zmin;
+  m_zmax = zmax;
+  const double prefactor = FF1S0Prefactor(m_flavs[0], m_flavs[1], m_flavs[2]);
+  return prefactor * OverEstimated(0.5, 0.) * (m_zmax - m_zmin);
+}
+
+double LF_FF1S0_Quarkonia_FF::OverEstimated(const double z, const double y)
+{
+  const double mi = m_flavs[1].Mass(true);
+  const double mij = m_flavs[0].Mass(true);
+  const double rij = mij / (mi + mij);
+  return sqr(p_cf->MaxCoupling(0)) / sqr(sqr(1. - rij)) * 0.1;
+}
+
+double LF_FF1S0_Quarkonia_FF::Z()
+{
+  return m_zmin + (m_zmax - m_zmin) * ATOOLS::ran->Get();
+}
+
+double LF_FF1S0_Quarkonia_FI::operator()(const double z, const double y,
+                                         const double eta, const double scale,
+                                         const double Q2)
+{
+  if (!(z > 0. && z < 1. && y > 0. && y < 1. && scale > 0.)) return 0.;
+  const double mi = p_ms->Mass(m_flavs[1]);
+  const double mj = p_ms->Mass(m_flavs[2]);
+  const double mij = p_ms->Mass(m_flavs[0]);
+  const double mi2 = sqr(mi), mij2 = sqr(mij);
+  const double ma2 = p_ms->Mass2(m_flspec);
+  const double sij = (mij2 + y * (Q2 + ma2)) / (1. - y);
+  const double den = sij - mij2;
+  if (IsBad(sij) || !(den > 0.) || sij < mi2 / z + sqr(mj) / (1. - z))
+    return 0.;
+  double value = 0.;
+  if (m_flavs[0] == m_flavs[1]) {
+    value = FF1S0Reduced(z, sqr(m_flavs[1].Mass(true)), den);
+  } else {
+    const double M = m_flavs[1].Mass(true) + m_flavs[0].Mass(true);
+    const double ri = m_flavs[1].Mass(true) / M;
+    const double rij = m_flavs[0].Mass(true) / M;
+    value +=
+        sqr(cube(M)) / cube(den) * (-4 * ri * rij * sqr(1 - rij * (1 - z)));
+    value += sqr(sqr(M)) / sqr(den) * (-(1 - rij * (1 - z))) *
+             (2 * (1 - 2 * ri) - (3 - 4 * ri + 4 * sqr(ri)) * (1 - z) +
+              rij * (1 - 2 * ri) * sqr(1 - z));
+    value += sqr(M) / (den)*z * sqr(1 + ri * (1 - z));
+    value /= sqr(1 - rij * (1 - z));
+  }
+  // Scheme-0 ds/dt = 1/[z(1-z)]. JFI supplies the PDF rescaling once.
+  value *= scale / (z * (1. - z) * den);
+  return sqr(p_cf->Coupling(scale, 0)) * value * JFI(y, eta, scale);
+}
+
+double LF_FF1S0_Quarkonia_FI::OverIntegrated(const double zmin,
+                                             const double zmax,
+                                             const double scale,
+                                             const double xbj)
+{
+  m_zmin = std::max(zmin, 0.);
+  m_zmax = std::min(zmax, 1.);
+  m_Jmax = m_disablepdfrescaling ? 1. : 5.;
+  if (m_zmax <= m_zmin) return 0.;
+  const double prefactor = FF1S0Prefactor(m_flavs[0], m_flavs[1], m_flavs[2]);
+  return prefactor * OverEstimated(0.5, 0.) * (m_zmax - m_zmin);
+}
+
+double LF_FF1S0_Quarkonia_FI::OverEstimated(const double z, const double y)
+{
+  const double mi = m_flavs[1].Mass(true);
+  const double mij = m_flavs[0].Mass(true);
+  const double rij = mij / (mi + mij);
+  return sqr(p_cf->MaxCoupling(0)) / sqr(sqr(1. - rij)) * 0.1 * m_Jmax;
+}
+
+double LF_FF1S0_Quarkonia_FI::Z()
+{
+  return m_zmin + (m_zmax - m_zmin) * ATOOLS::ran->Get();
+}
+
+double LF_FF1S0_Quarkonia_IF::operator()(const double z, const double y,
+                                         const double eta, const double scale,
+                                         const double Q2)
+{
+  if (m_flavs[0] == m_flavs[1]) {
+    if (!(z > 0. && z < 1. && y > 0. && y < 1. && scale > 0. && Q2 > 0.))
+      return 0.;
+    const double mc2 = sqr(m_flavs[1].Mass(true));
+    const double ma2 = p_ms->Mass2(m_flavs[0]);
+    const double mj2 = p_ms->Mass2(m_flavs[2]);
+    const double ms2 = p_ms->Mass2(m_flspec);
+    const double V = (Q2 + ma2 + mj2 + ms2) * y / z - ma2 - mj2;
+    if (IsBad(V) || !(V > 0.) || V < z * mj2 / (1. - z) - z * ma2) return 0.;
+    // Cross the FF kernel at s = -V and z_FF = 1/z.
+    const double den = -V - mc2, zt = 1. / z;
+    const double crossed = -z * FF1S0Reduced(zt, mc2, den);
+    return sqr(p_cf->Coupling(scale, 0)) * crossed * scale /
+           ((1. - z) * (V + mc2)) * JIF(z, y, eta, scale);
+  }
+
+  double ma = m_flavs[0].Mass(true);
+  double mj = m_flavs[2].Mass(true);
+  double mk = m_flspec.Mass(true);
+  double mi = m_flavs[1].Mass(true);
+  double muj2 = sqr(mj) / Q2, mui2 = sqr(mi) / Q2, muk2 = sqr(mk) / Q2,
+         mua2 = sqr(ma) / Q2;
+  const double zt = (1 - y) / (z - y);
+  const double saj = (sqr(ma) + sqr(mj)) * (1 - y / z) + (Q2 - sqr(mk)) * y / z;
+  const double M = mi + ma;
+  const double ri = mi / M;
+  const double rij = ma / M;
+  const double den = saj - sqr(ri * M);
+  double value = 0;
+  value += sqr(cube(M)) / cube(den) * (-4 * ri * rij * sqr(1 - rij * (1 - zt)));
+  value += sqr(sqr(M)) / sqr(den) * (-(1 - rij * (1 - zt))) *
+           (2 * (1 - 2 * ri) - (3 - 4 * ri + 4 * sqr(ri)) * (1 - zt) +
+            rij * (1 - 2 * ri) * sqr(1 - zt));
+  value += sqr(M) / (den)*zt * sqr(1 + ri * zt);
+  value *= ri * cube(rij) / sqr(1 - rij * (1 - zt));
+  double prefactor = GetLDME(m_flavs[2].Kfcode());
+  prefactor *= 4.0 / 27 / cube(rij * M) *
+               (m_flavs[2].StrongCharge() == 0 ? 1. : 1.0 / 48);
+  return prefactor * sqr(p_cf->Coupling(scale, 0)) * value *
+         JIF(z, y, eta, scale);
+}
+
+double LF_FF1S0_Quarkonia_IF::OverIntegrated(const double zmin,
+                                             const double zmax,
+                                             const double scale,
+                                             const double xbj)
+{
+  if (m_flavs[0] == m_flavs[1]) {
+    m_zmin = Max(0., zmin);
+    m_zmax = Min(1., zmax);
+    m_Jmax = m_disablepdfrescaling ? 1. : 5.;
+    if (!(m_zmin > 0. && m_zmax > m_zmin)) return 0.;
+    const double prefactor = FF1S0Prefactor(m_flavs[0], m_flavs[1], m_flavs[2]);
+    return prefactor * OverEstimated(0.5, 0.) / 4. * (m_zmax - m_zmin) /
+           (m_zmin * m_zmax);
+  }
+
+  m_zmin = zmin;
+  m_zmax = zmax;
+  m_Jmax = m_flavs[0].Kfcode() < 3 ? 5. : 1.;
+  double mi = m_flavs[1].Mass(true);
+  double mij = m_flavs[0].Mass(true);
+  const double ri = mi / (mi + mij);
+  const double rij = mij / (mi + mij);
+  double prefactor = GetLDME(m_flavs[2].Kfcode()) * 2;
+  prefactor *= m_flavs[2].StrongCharge() == 0 ? 4.0 / 27 / cube(mi)
+                                              : 4.0 / 27 / cube(mi) * 1.0 / 48;
+  return prefactor * sqr(p_cf->MaxCoupling(0)) * ri * cube(rij) /
+         sqr(sqr(1 - rij)) * 0.1 * (zmax - zmin) * m_Jmax;
+}
+
+double LF_FF1S0_Quarkonia_IF::OverEstimated(const double z, const double y)
+{
+  if (m_flavs[0] == m_flavs[1]) {
+    // Common bound for the current evolution schemes, M_H >= 2*m_c,
+    // and an incoming kinematic mass no larger than the constituent mass.
+    return 4. * sqr(p_cf->MaxCoupling(0)) * m_Jmax / sqr(z);
+  }
+
+  double mai = m_flavs[1].Mass(true);
+  double ma = m_flavs[0].Mass(true);
+  const double ri = mai / (mai + ma);
+  const double rij = ma / (mai + ma);
+  double prefactor = GetLDME(m_flavs[2].Kfcode()) * 2;
+  prefactor *= m_flavs[2].StrongCharge() == 0 ? 4.0 / 27 / cube(mai)
+                                              : 4.0 / 27 / cube(mai) * 1.0 / 48;
+  return prefactor * sqr(p_cf->MaxCoupling(0)) * ri * cube(rij) /
+         sqr(sqr(1 - rij)) * 0.1 * m_Jmax;
+}
+
+double LF_FF1S0_Quarkonia_IF::Z()
+{
+  if (m_flavs[0] == m_flavs[1]) {
+    const double r = ATOOLS::ran->Get();
+    return 1. / ((1. - r) / m_zmin + r / m_zmax);
+  }
+
+  return m_zmin + (m_zmax - m_zmin) * ATOOLS::ran->Get();
+}
+
+double LF_FF1S0_Quarkonia_II::operator()(const double z, const double y,
+                                         const double eta, const double scale,
+                                         const double Q2)
+{
+  if (m_flavs[0] == m_flavs[1]) {
+    if (!(z > 0. && z < 1. && y > 0. && y < 1. - z && scale > 0. && Q2 > 0.))
+      return 0.;
+    const double mc2 = sqr(m_flavs[1].Mass(true));
+    const double ma2 = p_ms->Mass2(m_flavs[0]);
+    const double mj2 = p_ms->Mass2(m_flavs[2]);
+    const double ms2 = p_ms->Mass2(m_flspec);
+    const double V = (Q2 - ma2 - mj2 - ms2) * y / z - ma2 - mj2;
+    if (IsBad(V) || !(V > 0.) || V < z * mj2 / (1. - z) - z * ma2) return 0.;
+    // Cross the FF kernel at s = -V and z_FF = 1/z.
+    const double den = -V - mc2, zt = 1. / z;
+    const double crossed = -z * FF1S0Reduced(zt, mc2, den);
+    return sqr(p_cf->Coupling(scale, 0)) * crossed * scale /
+           ((1. - z) * (V + mc2)) * JII(z, y, eta, scale);
+  }
+
+  double ma = p_ms->Mass(m_flavs[0]);
+  double mj = p_ms->Mass(m_flavs[2]);
+  double mb = p_ms->Mass(m_flspec);
+  double mai = p_ms->Mass(m_flavs[1]);
+  double mua2 = sqr(ma) / Q2, mub2 = sqr(mb) / Q2, muai2 = sqr(mai) / Q2;
+  const double zt = 1. / (z + y);
+  const double sab = (Q2 - sqr(mj) - (1 - z) * (sqr(ma) + sqr(mb))) / z;
+  const double saj = sqr(ma) + sqr(mj) - y * (sab - sqr(ma) - sqr(mb));
+  const double M = m_flavs[1].Mass(true) + m_flavs[0].Mass(true);
+  const double ri = m_flavs[1].Mass(true) / M;
+  const double rij = m_flavs[0].Mass(true) / M;
+  const double den = saj - sqr(rij * M);
+  double value = 0;
+  value += sqr(cube(M)) / cube(den) * (-4 * ri * rij * sqr(1 - rij * (1 - zt)));
+  value += sqr(sqr(M)) / sqr(den) * (-(1 - rij * (1 - zt))) *
+           (2 * (1 - 2 * ri) - (3 - 4 * ri + 4 * sqr(ri)) * (1 - zt) +
+            rij * (1 - 2 * ri) * sqr(1 - zt));
+  value += sqr(M) / (den)*zt * sqr(1 + ri * zt);
+  value *= ri * cube(rij) / sqr(1 - rij * (1 - zt));
+  double prefactor = GetLDME(m_flavs[2].Kfcode());
+  prefactor *= (4.0 / 27) / cube(rij * M) *
+               (m_flavs[2].StrongCharge() == 0 ? 1. : 1.0 / 48);
+  return prefactor * sqr(p_cf->Coupling(scale, 0)) * value *
+         JII(z, y, eta, scale);
+}
+
+double LF_FF1S0_Quarkonia_II::OverIntegrated(const double zmin,
+                                             const double zmax,
+                                             const double scale,
+                                             const double xbj)
+{
+  if (m_flavs[0] == m_flavs[1]) {
+    m_zmin = Max(0., zmin);
+    m_zmax = Min(1., zmax);
+    m_Jmax = m_disablepdfrescaling ? 1. : 5.;
+    if (!(m_zmin > 0. && m_zmax > m_zmin)) return 0.;
+    const double prefactor = FF1S0Prefactor(m_flavs[0], m_flavs[1], m_flavs[2]);
+    return prefactor * OverEstimated(0.5, 0.) / 4. * (m_zmax - m_zmin) /
+           (m_zmin * m_zmax);
+  }
+
+  const double mai = m_flavs[1].Mass(true);
+  const double ma = m_flavs[0].Mass(true);
+  const double ri = mai / (ma + mai);
+  const double rij = ma / (ma + mai);
+  m_zmin = zmin;
+  m_zmax = zmax;
+  m_Jmax = m_flavs[0].Kfcode() < 3 ? 5. : 1.;
+  double prefactor = GetLDME(m_flavs[2].Kfcode());
+  prefactor *= m_flavs[2].StrongCharge() == 0 ? 4.0 / 27 / cube(ma)
+                                              : 4.0 / 27 / cube(ma) * 1.0 / 48;
+  return prefactor * sqr(p_cf->MaxCoupling(0)) * ri * cube(rij) /
+         sqr(sqr(1 - rij)) * 0.4 * m_Jmax * (m_zmax - m_zmin);
+}
+
+double LF_FF1S0_Quarkonia_II::OverEstimated(const double z, const double y)
+{
+  if (m_flavs[0] == m_flavs[1]) {
+    // Common bound for the current evolution schemes, M_H >= 2*m_c,
+    // and an incoming kinematic mass no larger than the constituent mass.
+    return 4. * sqr(p_cf->MaxCoupling(0)) * m_Jmax / sqr(z);
+  }
+
+  const double mai = m_flavs[1].Mass(true);
+  const double ma = m_flavs[0].Mass(true);
+  const double ri = mai / (ma + mai);
+  const double rij = ma / (ma + mai);
+  double prefactor = GetLDME(m_flavs[2].Kfcode());
+  prefactor *= m_flavs[2].StrongCharge() == 0 ? 4.0 / 27 / cube(ma)
+                                              : 4.0 / 27 / cube(ma) * 1.0 / 48;
+  return prefactor * sqr(p_cf->MaxCoupling(0)) * ri * cube(rij) /
+         sqr(sqr(1 - rij)) * 0.4 * m_Jmax;
+}
+
+double LF_FF1S0_Quarkonia_II::Z()
+{
+  if (m_flavs[0] == m_flavs[1]) {
+    const double r = ATOOLS::ran->Get();
+    return 1. / ((1. - r) / m_zmin + r / m_zmax);
+  }
+
+  return m_zmin + (m_zmax - m_zmin) * ATOOLS::ran->Get();
+}
+
+DECLARE_GETTER(LF_FF1S0_Quarkonia_FF, "FF1S0_Quarkonia", SF_Lorentz, SF_Key);
+
+SF_Lorentz*
+ATOOLS::Getter<SF_Lorentz, SF_Key, LF_FF1S0_Quarkonia_FF>::operator()(
+    const Parameter_Type& args) const
+{
+  if (args.m_col < 0) return nullptr;
+  if ((args.m_mode == 0 && args.p_v->in[0].IntSpin() == 1 &&
+       args.p_v->in[1].IntSpin() == 1 && args.p_v->in[2].IntSpin() == 0) ||
+      (args.m_mode == 1 && args.p_v->in[0].IntSpin() == 1 &&
+       args.p_v->in[1].IntSpin() == 0 && args.p_v->in[2].IntSpin() == 1)) {
+    switch (args.m_type) {
+    case cstp::FF:
+      return new LF_FF1S0_Quarkonia_FF(args);
+    case cstp::FI:
+      return new LF_FF1S0_Quarkonia_FI(args);
+    case cstp::IF:
+      return new LF_FF1S0_Quarkonia_IF(args);
+    case cstp::II:
+      return new LF_FF1S0_Quarkonia_II(args);
+    case cstp::none:
+      break;
+    }
+  }
+  return nullptr;
+}
+
+void ATOOLS::Getter<SF_Lorentz, SF_Key, LF_FF1S0_Quarkonia_FF>::PrintInfo(
+    std::ostream& str, const size_t width) const
+{
+  str << "FF1S0 lorentz functions";
+}

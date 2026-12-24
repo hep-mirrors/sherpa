@@ -15,6 +15,8 @@ namespace ATOOLS {
 
 namespace CSSHOWER {
 
+  class Shower_Enhancement;
+
   class Shower {
   private:
     Kinematics_FF      m_kinFF;
@@ -35,6 +37,8 @@ namespace CSSHOWER {
     std::map<std::string,double,ATOOLS::String_Sort> m_efac;
     double m_qcdefac, m_qedefac;
 
+    std::map<std::string,std::shared_ptr<Shower_Enhancement>,ATOOLS::String_Sort> m_efunction;
+
     ATOOLS::Weights_Map m_weightsmap;
 
     bool m_reweight;
@@ -51,7 +55,7 @@ namespace CSSHOWER {
     double GetXBj(Parton *const p) const;
     int    SetXBj(Parton *const p) const;
     Parton *SelectSplitting(double &);
-    bool   EvolveSinglet(Singlet *,const size_t &,size_t &);
+    bool   EvolveSinglet(Singlet *,const size_t &,size_t &,bool);
     bool   PerformSplitting();
     bool   TrialEmission(double &,Parton *);
     int    RemnantTest(Parton *const p,const ATOOLS::Poincare_Sequence *lt);
@@ -60,6 +64,9 @@ namespace CSSHOWER {
     int MakeKinematics(Parton *const split,const ATOOLS::Flavour &fla,
 		       const ATOOLS::Flavour &flb,const ATOOLS::Flavour &flc,
 		       double &jcv,int mode);
+    void CollectSurvivalWeights(const double scale, Parton *const winner);
+    void MakeTransition(Parton *const split, const ATOOLS::Flavour &fla,
+		       const ATOOLS::Flavour &flb);
 
     ATOOLS::Cluster_Amplitude *  SingletToAmplitude(const Singlet * sing, ATOOLS::Cluster_Amplitude * ampl);
     void   PartonToAmplitude(const Parton *  parton, ATOOLS::Cluster_Amplitude *);
@@ -67,14 +74,17 @@ namespace CSSHOWER {
   public:
     Shower(PDF::ISR_Handler *,const int qcd,const int qed, int type);
     ~Shower();
-    bool   EvolveShower(Singlet *,const size_t &,size_t &);
+    bool   EvolveShower(Singlet *,const size_t &,size_t &,bool veto_extra_partons=false);
     int    ReconstructDaughters(Singlet *const split,double &jcv,
 				Parton *const pi,Parton *const pj);
-    double Reweight(ATOOLS::QCD_Variation_Params*, Parton& splitter);
+    double Reweight(ATOOLS::QCD_Variation_Params*, Parton& splitter,
+                    const double scale = -1.);
     void SetMS(const ATOOLS::Mass_Selector *const ms);
     double EFac(const std::string &sfk) const;
     inline double QCDEFac() const { return m_qcdefac; }
     inline double QEDEFac() const { return m_qedefac; }
+    bool HasEFac(const std::string &sfk) const;
+    std::shared_ptr<Shower_Enhancement> EFacFunction(const std::string &sfk) const;
     inline Sudakov *GetSudakov() { return &m_sudakov; }
     inline const Sudakov *GetSudakov() const { return &m_sudakov; }
     inline double OverintCut() const { return m_overint_cut; }

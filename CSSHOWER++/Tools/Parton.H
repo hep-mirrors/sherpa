@@ -28,6 +28,7 @@ namespace CSSHOWER {
     double lastcpl;
     Splitting_Function_Base* sf;
     double x, y, z;
+    double Q2 = 0.;
     ATOOLS::Flavour flspec;
     int beam;
   };
@@ -40,10 +41,12 @@ namespace CSSHOWER {
     ATOOLS::Flow    m_flow;
     pst::code       m_pst;
     bool            m_forcedsplitting;
+    bool            m_transition = false;
     int             m_beam,m_stat,m_kin,m_kscheme,m_col,m_nforced;
     double          m_kt_start, m_kt_veto, m_kt_test;
     double          m_z_test, m_y_test, m_phi, m_weight, m_xBj, m_t;
     double          m_kt_soft[2];
+    double          m_transition_start[2]{-1., -1.};
     bool            m_fromdec;
     Parton        * p_left, * p_right;
     Parton        * p_spect, * p_prev, * p_next;
@@ -91,6 +94,11 @@ namespace CSSHOWER {
     inline size_t                  Id()           const;
     inline double                  KtStart()      const;
     inline double                  KtSoft(int i)  const;
+    double TransitionStart(int i) const { return m_transition_start[i]; }
+    void SetTransitionStart(int i, double scale)
+    {
+      if (m_transition_start[i] < 0.) m_transition_start[i] = scale;
+    }
     inline double                  KtVeto()       const;
     inline double                  KtTest()       const;
     inline double                  ZTest()        const;
@@ -102,6 +110,7 @@ namespace CSSHOWER {
     inline bool                    ForcedSplitting() const;
     inline bool                    ConnectedQEDSpec() const { return m_connectedQEDspec; }
     inline size_t                  ForcedTrials() const { return m_nforced; }
+    inline bool                    Transition() const;
     inline Parton *                GetLeft();
     inline Parton *                GetRight();
     inline Parton *                GetSpect();
@@ -124,6 +133,7 @@ namespace CSSHOWER {
     inline void SetMass2(const double t) { m_t=t; }
     inline void SetPhi(const double);
     inline void SetForcedSplitting(const bool);
+    inline void SetTransition(const bool);
     inline void IncForcedTrials() { m_nforced++; }
     void SetLeftOf(Parton *);
     void SetRightOf(Parton *);
@@ -153,8 +163,8 @@ namespace CSSHOWER {
     m_beam(0), m_stat(0), m_kin(0), m_kscheme(0), m_col(0), m_nforced(0),
     m_kt_start(0.), m_kt_veto(0.), m_kt_test(0.),
     m_z_test(1.), m_y_test(1.), m_phi(2.0*M_PI), m_weight(1.0), m_xBj(1.),
-    p_left(NULL), p_right(NULL), p_spect(NULL), p_prev(NULL), p_next(NULL), p_sing(NULL), 
-    m_id(0),m_fromdec(false),m_numspecs(0), m_connectedQEDspec(false)
+    m_fromdec(false), p_left(NULL), p_right(NULL), p_spect(NULL), p_prev(NULL),
+    p_next(NULL), p_sing(NULL), m_id(0), m_numspecs(0), m_connectedQEDspec(false)
   { 
     m_kt_soft[0]=m_kt_soft[1]=std::numeric_limits<double>::max();
     m_flow.SetCode(1,0);
@@ -166,8 +176,8 @@ namespace CSSHOWER {
     m_beam(0), m_stat(0), m_kin(0), m_kscheme(0), m_col(0), m_nforced(0),
     m_kt_start(0.), m_kt_veto(0.), m_kt_test(0.),
     m_z_test(1.), m_y_test(1.), m_phi(2.0*M_PI), m_weight(1.0), m_xBj(1.),
-    p_left(NULL), p_right(NULL), p_spect(NULL), p_prev(NULL), p_next(NULL), p_sing(NULL), 
-    m_id(0), m_fromdec(false),m_numspecs(0), m_connectedQEDspec(false)
+    m_fromdec(false), p_left(NULL), p_right(NULL), p_spect(NULL), p_prev(NULL),
+    p_next(NULL), p_sing(NULL), m_id(0), m_numspecs(0), m_connectedQEDspec(false)
   {
     m_kt_soft[0]=m_kt_soft[1]=std::numeric_limits<double>::max();
     m_flow.SetCode(1,0);
@@ -180,8 +190,8 @@ namespace CSSHOWER {
     m_beam(0), m_stat(0), m_kin(0), m_kscheme(0), m_col(0), m_nforced(0),
     m_kt_start(0.), m_kt_veto(0.), m_kt_test(0.),
     m_z_test(1.), m_y_test(1.), m_phi(2.0*M_PI), m_weight(1.0), m_xBj(1.),
-    p_left(NULL), p_right(NULL), p_spect(NULL), p_prev(NULL), p_next(NULL), p_sing(NULL), 
-    m_id(0), m_fromdec(part->FromDec()),m_numspecs(0), m_connectedQEDspec(false)
+    m_fromdec(part->FromDec()), p_left(NULL), p_right(NULL), p_spect(NULL), p_prev(NULL),
+    p_next(NULL), p_sing(NULL), m_id(0), m_numspecs(0), m_connectedQEDspec(false)
   {
     m_kt_soft[0]=m_kt_soft[1]=std::numeric_limits<double>::max();
     if (m_pst==pst::FS) {
@@ -210,6 +220,7 @@ namespace CSSHOWER {
   double                  Parton::Xbj()         const { return m_xBj; }
   double                  Parton::Phi()         const { return m_phi; }
   bool                    Parton::ForcedSplitting() const { return m_forcedsplitting; }
+  bool                    Parton::Transition()  const { return m_transition; }
   int                     Parton::Beam()        const { return m_beam; }
   int                     Parton::Stat()        const { return m_stat; }
   size_t                  Parton::Id()          const { return m_id; }
@@ -239,6 +250,7 @@ namespace CSSHOWER {
   void Parton::SetXbj(const double x)                 { m_xBj      = x; }
   void Parton::SetPhi(const double phi)               { m_phi      = phi; }
   void Parton::SetForcedSplitting(const bool fs)      { m_forcedsplitting = fs; }
+  void Parton::SetTransition(const bool trans)        { m_transition      = trans; }
   void Parton::SetLeft(Parton * part)                 { p_left    = part; }  
   void Parton::SetRight(Parton * part)                { p_right   = part; }  
   void Parton::SetSpect(Parton * part)                { p_spect    = part; }  

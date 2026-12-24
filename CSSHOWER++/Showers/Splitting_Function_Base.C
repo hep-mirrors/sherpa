@@ -7,7 +7,9 @@
 #include "ATOOLS/Phys/Cluster_Amplitude.H"
 #include "ATOOLS/Math/Random.H"
 #include "ATOOLS/Org/Shell_Tools.H"
+#include "ATOOLS/Org/Scoped_Settings.H"
 #include "CSSHOWER++/Showers/Shower.H"
+#include "CSSHOWER++/Showers/Shower_Enhancement.H"
 
 #include <algorithm>
 
@@ -15,9 +17,23 @@ using namespace CSSHOWER;
 using namespace MODEL;
 using namespace ATOOLS;
 
+double Splitting_Function_Base::FixedPDFScale2()
+{
+  for (const char *legacy : {"VV1S0_FI_PDF_SCALE2", "VV1S0_IF_PDF_SCALE2",
+                             "VV1S0_II_PDF_SCALE2"})
+    if (Settings::GetMainSettings()["SHOWER"][legacy].IsSetExplicitly())
+      THROW(fatal_error, std::string("Replace SHOWER: ")+legacy+
+            " with the shared SHOWER: FIXED_PDF_SCALE2 setting");
+  const double scale = Settings::GetMainSettings()["SHOWER"]
+    ["FIXED_PDF_SCALE2"].Get<double>();
+  if (IsBad(scale) || (scale != -1. && scale <= 0.))
+    THROW(fatal_error, "SHOWER: FIXED_PDF_SCALE2 must be -1 or finite and positive");
+  return scale;
+}
+
 Splitting_Function_Base::Splitting_Function_Base():
-  p_lf(NULL), p_cf(NULL), m_type(cstp::none), m_mth(0.0),
-  m_on(1), m_qcd(-1), m_facscalefactor(1.0), m_efac(1.0)
+  p_lf(NULL), p_cf(NULL), m_type(cstp::none), m_efac(1.0), m_mth(0.0),
+  m_on(1), m_qcd(-1)
 {
 }
 
@@ -25,11 +41,15 @@ void Splitting_Function_Base::SetEFac(Shower *const shower)
 {
   std::string id="S{"+ToString(p_lf->FlA())+"}{"
     +ToString(p_lf->FlB())+"}{"+ToString(p_lf->FlC())+"}";
-  m_efac=shower->EFac(id);
-  if (PureQCD()) m_efac*=shower->QCDEFac();
-  if (p_lf->FlA().Kfcode()==kf_photon || 
-      p_lf->FlB().Kfcode()==kf_photon || 
-      p_lf->FlC().Kfcode()==kf_photon) m_efac*=shower->QEDEFac();
+  m_globalefac = PureQCD() ? shower->QCDEFac() : 1.;
+  if (p_lf->FlA().Kfcode() == kf_photon ||
+      p_lf->FlB().Kfcode() == kf_photon ||
+      p_lf->FlC().Kfcode() == kf_photon)
+    m_globalefac *= shower->QEDEFac();
+  m_efac = m_globalefac * shower->EFac(id);
+  m_efunction=shower->EFacFunction(id);
+  if (m_efunction && (IsBad(m_efac) || m_efac < 1.))
+    THROW(fatal_error, "SHOWER: ENHANCE_FUNCTION requires a finite proposal bound >= 1 for "+id);
   if (m_efac!=1.0) msg_Info()<<"Enhance "<<id<<" with "<<m_efac<<"\n";
   if (m_efac==0.0) m_on=0;
 }
@@ -59,51 +79,76 @@ void Splitting_Function_Base::SetSign(Parton *const spec)
   }
 }
 
-SF_Lorentz* Splitting_Function_Base::InitLorentzCalc(const MODEL::Single_Vertex& vertex,
-						     const SF_Key& sf_key)
+SF_Lorentz*
+Splitting_Function_Base::InitLorentzCalc(const MODEL::Single_Vertex& vertex,
+                                         const SF_Key& sf_key)
 {
   std::vector<int> spins;
-  for(const auto& fl : vertex.in) 
+  for (const auto& fl : vertex.in)
     spins.push_back(fl.IntSpin());
-  std::sort(spins.begin(),spins.end());
-
-  SF_Lorentz* lf(NULL);
-  if( (spins[0]==0 || vertex.in[0].IsDiQuark()) &&
-      (spins[1]==0 || vertex.in[1].IsDiQuark()) &&
-      spins[2]==2) {
-    lf = SFL_Getter::GetObject("SSV",sf_key);
-  }
-  else if(spins[0]==0 && spins[1]==2 && spins[2]==2)
-    lf = SFL_Getter::GetObject("HVV",sf_key);
-  else if(spins[0]==1 && spins[1]==1 && spins[2]==2) {
-    lf = SFL_Getter::GetObject("FFV1",sf_key);
-  }
-  else if( spins[0]==2 && !vertex.in[0].IsDiQuark() &&
-	   spins[1]==2 && !vertex.in[1].IsDiQuark() &&
-	   spins[2]==2 && !vertex.in[2].IsDiQuark() ) {
-    lf = SFL_Getter::GetObject("VVV",sf_key);
+  std::sort(spins.begin(), spins.end());
+  const auto hasDaughter = [&](kf_code kf) {
+    return vertex.in[1].Kfcode() == kf || vertex.in[2].Kfcode() == kf;
+  };
+  SF_Lorentz* lf(nullptr);
+  if ((spins[0] == 0 || vertex.in[0].IsDiQuark()) &&
+      (spins[1] == 0 || vertex.in[1].IsDiQuark()) && spins[2] == 2) {
+    lf = SFL_Getter::GetObject("SSV", sf_key);
+  } else if (spins[0] == 2 && spins[1] == 2 && spins[2] == 2 &&
+             (hasDaughter(kf_chi_c1_1P))) {
+    lf = SFL_Getter::GetObject("VV3P1_Quarkonia", sf_key);
+  } else if (spins[0] == 2 && !vertex.in[0].IsDiQuark() && spins[1] == 2 &&
+             !vertex.in[1].IsDiQuark() && spins[2] == 2 &&
+             !vertex.in[2].IsDiQuark()) {
+    lf = SFL_Getter::GetObject("VVV", sf_key);
+  } else if (spins[0] == 2 && spins[1] == 2 && spins[2] == 4) {
+    if (hasDaughter(kf_chi_c2_1P))
+      lf = SFL_Getter::GetObject("VV3P2_Quarkonia", sf_key);
+  } else if (spins[0] == 0 && spins[1] == 2 && spins[2] == 2) {
+    if (hasDaughter(kf_eta_c_1S) || hasDaughter(kf_1S0_c)) {
+      lf = SFL_Getter::GetObject("VV1S0_Quarkonia", sf_key);
+    } else if (hasDaughter(kf_chi_c0_1P))
+      lf = SFL_Getter::GetObject("VV3P0_Quarkonia", sf_key);
+    else
+      lf = SFL_Getter::GetObject("HVV", sf_key);
+  } else if (spins[0] == 1 && spins[1] == 1 && spins[2] == 2) {
+    if (hasDaughter(kf_J_psi_1S) || hasDaughter(kf_3S1_c)) {
+      lf = SFL_Getter::GetObject("FF3S1_Quarkonia", sf_key);
+    } else if (hasDaughter(kf_chi_c1_1P) || hasDaughter(kf_h_c1)) {
+      lf = SFL_Getter::GetObject("FF2Sp1P1_Quarkonia", sf_key);
+    } else
+      lf = SFL_Getter::GetObject("FFV1", sf_key);
+  } else if (spins[0] == 0 && spins[1] == 1 && spins[2] == 1) {
+    if (hasDaughter(kf_eta_c_1S) || hasDaughter(kf_1S0_c)) {
+      lf = SFL_Getter::GetObject("FF1S0_Quarkonia", sf_key);
+    } else if (hasDaughter(kf_chi_c0_1P)) {
+      lf = SFL_Getter::GetObject("FF3P0_Quarkonia", sf_key);
+    }
+  } else if (spins[0] == 1 && spins[1] == 1 && spins[2] == 4) {
+    if (hasDaughter(kf_chi_c2_1P)) {
+      lf = SFL_Getter::GetObject("FF3P2_Quarkonia", sf_key);
+    }
   }
   return lf;
 }
 
-Splitting_Function_Base::Splitting_Function_Base(const SF_Key &key):
-  p_lf(NULL), p_cf(NULL), m_type(key.m_type),
-  m_symf(1.0), m_polfac(1.0), m_lpdf(1.0), m_efac(1.0), m_mth(0.0),
-  m_on(1), m_qcd(-1), m_facscalefactor(1.0)
+Splitting_Function_Base::Splitting_Function_Base(const SF_Key &key,
+                                                 CouplingPower power):
+  p_lf(NULL), p_cf(NULL), m_type(key.m_type), m_couplingpower(power),
+  m_efac(1.0), m_mth(0.0),
+  m_on(1), m_qcd(-1)
 {
   SF_Key ckey(key);
   ckey.p_cf = p_cf = SFC_Getter::GetObject(ckey.ID(0),ckey);
   if (p_cf==NULL) {
     ckey.p_cf = p_cf = SFC_Getter::GetObject(ckey.ID(1),ckey);
     if (p_cf==NULL) {
-      if (ckey.p_v->in[0].IsDiQuark() &&
-	  ckey.p_v->in[1].IsDiQuark() &&
-	  ckey.p_v->in[2].IsGluon()) {
-	ckey.p_cf = p_cf = new CF_QCD(ckey);
-      }
-      else {
-	m_on=-1;
-	return;
+      if (ckey.p_v->in[0].IsDiQuark() && ckey.p_v->in[1].IsDiQuark() &&
+          ckey.p_v->in[2].IsGluon()) {
+        ckey.p_cf = p_cf = new CF_QCD(ckey);
+      } else {
+        m_on = -1;
+        return;
       }
     }
   }
@@ -179,7 +224,7 @@ double Splitting_Function_Base::MEPSWeight
   case cstp::IF:
     return (8.0*M_PI)/((Q2+mk2)*y)/p_lf->JIF(z,y,eta,scale);
   case cstp::II:
-    return (8.0*M_PI)/(Q2*y)/p_lf->JII(z,y,eta,scale);
+    return (8.0*M_PI)/(Q2*y)/p_lf->JII(z,y,eta,scale,Q2);
   case cstp::none: break;
   }
   return 0.0;
@@ -203,7 +248,8 @@ double Splitting_Function_Base::operator()
 }
 
 double Splitting_Function_Base::OverIntegrated
-(const double zmin,const double zmax,const double scale,const double xbj)
+(const double zmin,const double zmax,const double scale,const double xbj,
+ const double Q2)
 {
   if (m_mth && (m_type==cstp::FF || m_type==cstp::FI)) {
     if (p_lf->FlA().Mass(true)<m_mth &&
@@ -213,7 +259,7 @@ double Splitting_Function_Base::OverIntegrated
 	sqr(p_lf->FlB().Mass(true)+
 	    p_lf->FlC().Mass(true))>scale) return 0.0;
   }
-  double lastint = p_lf->OverIntegrated(zmin,zmax,scale,xbj)/m_symf/m_polfac;
+  double lastint = p_lf->OverIntegrated(zmin,zmax,scale,xbj,Q2)/m_symf/m_polfac;
   if (!(IsBad(lastint)||lastint<0.0)) {
     if (m_efac!=1.0) lastint*=m_efac;
     m_lastint+=lastint;
@@ -226,14 +272,21 @@ double Splitting_Function_Base::OverIntegrated
   return lastint;
 }
 
-double Splitting_Function_Base::EFac()
+double Splitting_Function_Base::EFac() const
 {
-  if (m_efac!=1.0) return m_efac; 
-  return 1.0;
+  return m_efac;
 }
 
-double Splitting_Function_Base::Overestimated(const double z,const double y)
+double Splitting_Function_Base::EFac(double z, double y, double x, double t, double Q2)
 {
+  if (!m_efunction) return m_efac;
+  const double local = m_globalefac * m_efunction->Evaluate(z, y, x, t, Q2);
+  if (IsBad(local) || local <= 0. || local > m_efac)
+    THROW(fatal_error, "SHOWER: ENHANCE_FUNCTION must satisfy 0 < local factor <= proposal bound; got "+ToString(local)+" with bound "+ToString(m_efac));
+  return local;
+}
+
+double Splitting_Function_Base::Overestimated(const double z,const double y) {
   return p_lf->OverEstimated(z,y)/m_symf/m_polfac;
 }
 
@@ -311,7 +364,7 @@ double Splitting_Function_Base::GetXPDF
   }
   if (mode==1) return m_lpdf==-1.0?0.0:p_pdf[beam]->GetXPDF(a);
   if (IsNan(scale) || IsNan(x)) return 0.0;
-  double Q2(scale*m_facscalefactor);
+  double Q2(PDFScale2(scale));
   if (Q2<p_lf->MS()->Mass2(a) || x<p_pdf[beam]->XMin() ||
       x>p_pdf[beam]->XMax()*p_pdf[beam]->RescaleFactor() ||
       Q2<p_pdf[beam]->Q2Min() || Q2>p_pdf[beam]->Q2Max())
@@ -321,8 +374,11 @@ double Splitting_Function_Base::GetXPDF
 }
 
 bool Splitting_Function_Base::CheckPDF
-(const double &x,const ATOOLS::Flavour &a,const int beam)
+(const double &x,const ATOOLS::Flavour &a,const int beam) const
 {
+  if (p_pdf == nullptr) {
+    THROW(fatal_error, "PDF pointer is null for both beams");
+  }
   if (p_pdf[beam]==NULL) return true;
   return x<=p_pdf[beam]->XMax()*p_pdf[beam]->RescaleFactor();
 }
@@ -375,6 +431,26 @@ std::string SF_Key::ID(const int mode) const
       +ToString(p_v->in[2])+"}{"+ToString(p_v->in[1])+"}";
   return "{"+ToString(p_v->in[0].Bar())+"}{"
     +ToString(p_v->in[1])+"}{"+ToString(p_v->in[2])+"}";
+}
+
+double One2One_Transition_Base::GetXPDF(const double& scale, const double& x,
+                                        const ATOOLS::Flavour& a,
+                                        const int beam, const int mode) const
+{
+  // Transitions have no Lorentz calculator to supply a mass selector.
+  if (p_pdf[beam] == NULL) return 1.0;
+  if (!p_pdf[beam]->Contains(a)) {
+    if (a.Strong() || a.Mass() < 10.0) return 0.0;
+    return 1.0;
+  }
+  if (mode == 1) return m_lpdf == -1.0 ? 0.0 : p_pdf[beam]->GetXPDF(a);
+  const double Q2 = PDFScale2(scale);
+  if (Q2 < p_pdf[beam]->Q2Min() || Q2 > p_pdf[beam]->Q2Max() ||
+      x < p_pdf[beam]->XMin() ||
+      x > p_pdf[beam]->XMax() * p_pdf[beam]->RescaleFactor())
+    return m_lpdf = -1.0;
+  p_pdf[beam]->Calculate(x, Q2);
+  return m_lpdf = p_pdf[beam]->GetXPDF(a);
 }
 
 namespace CSSHOWER {
