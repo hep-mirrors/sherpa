@@ -34,6 +34,9 @@ namespace METOOLS {
     std::vector<CInfo> m_c;
 
     static size_t s_cimin, s_cimax;
+    // whether to compute both factors of a dipole term for all colours, i.e.
+    // also for those for which one of the factors vanishes
+    static bool s_allcc;
 
   public:
 
@@ -53,6 +56,8 @@ namespace METOOLS {
 
     inline static void SetCIMin(const size_t &cimin) { s_cimin=cimin; }
     inline static void SetCIMax(const size_t &cimax) { s_cimax=cimax; }
+
+    inline static void SetAllCC(const bool allcc) { s_allcc=allcc; }
 
     inline static size_t CIMin() { return s_cimin; }
     inline static size_t CIMax() { return s_cimax; }

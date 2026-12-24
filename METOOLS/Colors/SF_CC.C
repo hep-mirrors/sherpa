@@ -106,7 +106,7 @@ namespace METOOLS {
       }
       m_ci.clear();
       m_cjk.clear();
-      if (!p_cc->Evaluate(j)) return false;
+      if (!p_cc->Evaluate(j) && !s_allcc) return false;
       switch (m_ti) {
       case 8:
 	m_ci.push_back(CInfo((*j[0])(0),(*j[0])(1),1,0));
@@ -202,7 +202,7 @@ namespace METOOLS {
       }
       default: THROW(fatal_error,"Invalid call");
       }
-      return m_cjk.size();
+      return m_cjk.size() || s_allcc;
     }
 
   };// end of class SF_Calculator

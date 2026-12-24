@@ -22,6 +22,7 @@
 #include "ATOOLS/Org/Exception.H"
 #include "ATOOLS/Org/Message.H"
 #include "ATOOLS/Org/Scoped_Settings.H"
+#include <algorithm>
 
 using namespace COMIX;
 using namespace PHASIC;
@@ -523,6 +524,12 @@ double COMIX::Single_Process::Partonic(const Vec4D_Vector &p,
       m_dxs=sp->p_bg->Differential();
       m_w=p_int->ColorIntegrator()->GlobalWeight();
     }
+    else if (rsub) {
+      // the weights are computed from the subevents, so that the sum over
+      // colours must be done for each of them
+      m_w=1.0;
+      m_dxs=sp->DifferentialColorSum();
+    }
     else {
       m_w=1.0;
       m_dxs=0.0;
@@ -535,9 +542,8 @@ double COMIX::Single_Process::Partonic(const Vec4D_Vector &p,
       m_w*=p_int->HelicityIntegrator()->Weight();
     // In the colour sum, the amplitude is evaluated once per colour
     // permutation, such that Born() only holds the result for the last one,
-    // while m_dxs holds the colour-summed result. Real-emission events keep
-    // Born(), which also reflects their trigger: their weights and variations
-    // are computed from the subevents instead (cf. PHASIC::Single_Process).
+    // while m_dxs holds the colour-summed result. For real-emission events,
+    // both are summed over colours (cf. Amplitude::DifferentialColorSum).
     const double born
       (skipme || (m_pinfo.m_cls!=cls::sample &&
 		  !(m_pinfo.m_fi.NLOType()&nlo_type::rsub))?
@@ -633,6 +639,51 @@ const Hard_Matrix *COMIX::Single_Process::ComputeHardMatrix
   }
   SetFixedScale(std::vector<double>());
   return p_hc;
+}
+
+void COMIX::Single_Process::ConstructColorFlows()
+{
+  // The dipole terms are not restricted to the colour structures in m_cols,
+  // so that all ways to connect the colour lines are needed.
+  std::vector<size_t> ti, tj;
+  for (size_t i(0);i<m_nin+m_nout;++i) {
+    Flavour fl(m_flavs[i]);
+    if (i<m_nin) fl=fl.Bar();
+    const int cc(fl.StrongCharge());
+    if (cc>0 || cc==8) ti.push_back(i);
+    if (cc<0 || cc==8) tj.push_back(i);
+  }
+  std::vector<size_t> perm(ti.size());
+  for (size_t i(0);i<perm.size();++i) perm[i]=i;
+  std::vector<std::vector<size_t> > perms;
+  do {
+    m_flowi.push_back(std::vector<int>(m_nin+m_nout,0));
+    m_flowj.push_back(std::vector<int>(m_nin+m_nout,0));
+    for (size_t i(0);i<perm.size();++i) {
+      m_flowi.back()[ti[i]]=i+1;
+      m_flowj.back()[tj[perm[i]]]=i+1;
+    }
+    perms.push_back(perm);
+  } while (std::next_permutation(perm.begin(),perm.end()));
+  // each closed colour line gives a factor N_c
+  m_flowfacs.assign(perms.size(),std::vector<double>(perms.size(),1.0));
+  for (size_t a(0);a<perms.size();++a)
+    for (size_t b(0);b<perms.size();++b) {
+      std::vector<size_t> inv(perm.size());
+      for (size_t i(0);i<perm.size();++i) inv[perms[b][i]]=i;
+      std::vector<bool> done(perm.size(),false);
+      for (size_t i(0);i<perm.size();++i) {
+	if (done[i]) continue;
+	m_flowfacs[a][b]*=3.0;
+	for (size_t k(i);!done[k];k=inv[perms[a][k]]) done[k]=true;
+      }
+    }
+}
+
+double COMIX::Single_Process::DifferentialColorSum()
+{
+  if (m_flowi.empty()) ConstructColorFlows();
+  return p_bg->DifferentialColorSum(m_flowi,m_flowj,m_flowfacs);
 }
 
 void COMIX::Single_Process::ComputeHardMatrix(const int mode)

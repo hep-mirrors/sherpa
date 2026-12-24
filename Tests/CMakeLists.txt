@@ -117,6 +117,25 @@ if (SHERPA_ENABLE_INTEGRATION_TESTS)
              )
   set_tests_properties( Main${test}part8 PROPERTIES DEPENDS "Main${test}part6;Main${test}part7")
 
+  # Integrate the RS part of d db -> e- e+ g with Comix, sampling the colours
+  # (part1) and summing over them (part2), which must agree (part3)
+  set(test test-RS_Color_Sum)
+  set(card ${PROJECT_SOURCE_DIR}/Tests/End2End/CI/RS_Color_Sum/Sherpa.yaml)
+  file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/sample)
+  file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/sum)
+  add_test( NAME Main${test}part1 COMMAND Sherpa ${card} "COLOR_SCHEME: 2" "LOG_FILE: run.log"
+                                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/sample
+             )
+  add_test( NAME Main${test}part2 COMMAND Sherpa ${card} "COLOR_SCHEME: 1" "LOG_FILE: run.log"
+                                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}/sum
+             )
+  SET_TESTS_PROPERTIES( Main${test}part1 Main${test}part2 PROPERTIES ENVIRONMENT "${STANDARDENVIRONMENT}")
+  add_test( NAME Main${test}part3 COMMAND sh ${PROJECT_SOURCE_DIR}/Tests/End2End/CI/KP_Photoproduction/compare.sh
+                                sample/run.log sum/run.log
+                                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/${test}
+             )
+  set_tests_properties( Main${test}part3 PROPERTIES DEPENDS "Main${test}part1;Main${test}part2")
+
   # MC@NLO for direct photoproduction with the RS from AMEGIC (part1-3) and from
   # Comix (part4-6, the BVI from AMEGIC in both); the gamma -> q qbar QED dipoles
   # of the H-events must give the same result (part7)

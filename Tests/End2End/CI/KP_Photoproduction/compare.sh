@@ -3,8 +3,9 @@
 # Every integrated cross section must be finite and agree between the two runs
 # within five combined standard deviations. Used by the KP_Photoproduction
 # (with and without process mapping), RS_Photoproduction (AMEGIC and Comix;
-# METS with and without QED shower kernels) and MCatNLO_Photoproduction (RS
-# from AMEGIC and from Comix) tests.
+# METS with and without QED shower kernels), RS_Color_Sum (Comix with colour
+# sampling and colour sum) and MCatNLO_Photoproduction (RS from AMEGIC and from
+# Comix) tests.
 set -eu
 
 # process, cross section and error of the last integration of each process

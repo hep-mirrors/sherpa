@@ -45,6 +45,10 @@ namespace COMIX {
     ATOOLS::cs_itype::type m_user_imode;
     ATOOLS::NLO_subevtlist m_subs;
 
+    // colour flows and colour factors for the colour sum of dipole terms
+    std::vector<std::vector<int> >    m_flowi, m_flowj;
+    std::vector<std::vector<double> > m_flowfacs;
+
     void InitPSGenerator(const size_t &ismode);
 
     void MapSubEvts(const int mode);
@@ -62,6 +66,8 @@ namespace COMIX {
                                 ATOOLS::cs_itype::type imode);
 
     void ComputeHardMatrix(const int mode);
+    void ConstructColorFlows();
+    double DifferentialColorSum();
 
   public:
 

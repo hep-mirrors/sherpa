@@ -126,7 +126,7 @@ namespace METOOLS {
       }
       m_ci.clear();
       m_cjk.clear();
-      if (!p_cc->Evaluate(j)) return false;
+      if (!p_cc->Evaluate(j) && !s_allcc) return false;
       switch (m_ti) {
       case -3:
       case 3:
@@ -135,17 +135,17 @@ namespace METOOLS {
 	m_mi=(*j[1])(1)==(*j[2])(0);
 	switch (m_tk) {
 	case -3:
-	  if (!m_mj && !m_s) return false;
+	  if (!m_mj && !m_s && !s_allcc) return false;
 	  if (m_mj) m_cjk.push_back(CInfo(0,(*j[1])(1),1,0));
 	  if (m_s) m_cjk.push_back(CInfo(0,(*j[2])(1),1,0,-3.0));
 	  break;
 	case 3:
-	  if (!m_mi && !m_s) return false;
+	  if (!m_mi && !m_s && !s_allcc) return false;
 	  if (m_mi) m_cjk.push_back(CInfo((*j[1])(0),0,0,0));
 	  if (m_s) m_cjk.push_back(CInfo((*j[2])(0),0,0,0,-3.0));
 	  break;
 	case 8:
-	  if (!(m_mi||m_mj)||(m_mi&&m_mj&&m_s)) return false;
+	  if ((!(m_mi||m_mj)||(m_mi&&m_mj&&m_s)) && !s_allcc) return false;
 	  if (m_mj) m_cjk.push_back(CInfo((*j[2])(0),(*j[1])(1),1,0));
 	  if (m_mi) m_cjk.push_back(CInfo((*j[1])(0),(*j[2])(1),0,0));
 	  break;
@@ -160,17 +160,17 @@ namespace METOOLS {
 	  m_mi=(*j[0])(0)==(*j[2])(1);
 	  switch (m_tk) {
 	  case 3:
-	    if (!m_mj && !m_s) return false;
+	    if (!m_mj && !m_s && !s_allcc) return false;
 	    if (m_mj) m_cjk.push_back(CInfo((*j[0])(0),0,0,0));
 	    if (m_s) m_cjk.push_back(CInfo((*j[2])(0),0,0,0,-3.0));
 	    break;
 	  case -3:
-	    if (!m_mi && !m_s) return false;
+	    if (!m_mi && !m_s && !s_allcc) return false;
 	    if (m_mi) m_cjk.push_back(CInfo(0,(*j[0])(1),1,0));
 	    if (m_s) m_cjk.push_back(CInfo(0,(*j[2])(1),1,0,-3.0));
 	    break;
 	  case 8:
-	    if (!(m_mi||m_mj)||(m_mi&&m_mj&&m_s)) return false;
+	    if ((!(m_mi||m_mj)||(m_mi&&m_mj&&m_s)) && !s_allcc) return false;
 	    if (m_mj) m_cjk.push_back(CInfo((*j[0])(0),(*j[2])(1),0,0));
 	    if (m_mi) m_cjk.push_back(CInfo((*j[2])(0),(*j[0])(1),1,0));
 	    break;

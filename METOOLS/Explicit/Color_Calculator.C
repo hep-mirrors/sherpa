@@ -12,6 +12,7 @@ using namespace METOOLS;
 
 size_t Color_Calculator::s_cimin(1);
 size_t Color_Calculator::s_cimax(3);
+bool Color_Calculator::s_allcc(false);
 
 Color_Calculator::~Color_Calculator() {}
 
@@ -23,6 +24,11 @@ bool Color_Calculator::Evaluate(const CObject_Vector &j)
 
 void Color_Calculator::AddJ(CObject *const j)
 {
+  // possible if s_allcc is set, see Dipole_Color
+  if (m_c.empty()) {
+    j->Delete();
+    return;
+  }
   CObject *cc(j), *dd(NULL);
   for (std::vector<CInfo>::const_iterator
 	 c(m_c.begin());c!=m_c.end();++c) {

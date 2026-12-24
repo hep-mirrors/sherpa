@@ -1370,6 +1370,84 @@ bool Amplitude::Evaluate(const Int_Vector &chirs)
   return true;
 }
 
+double Amplitude::DifferentialColorSum
+(const Int_Matrix &ci,const Int_Matrix &cj,
+ const std::vector<std::vector<double> > &colfacs)
+{
+  // Evaluate the real-emission term and the two factors of each dipole term
+  // (m_ress and m_cress) for all colour flows, and contract them with the
+  // matrix of colour factors. A factor must be computed also for flows for
+  // which the other one vanishes, since different flows interfere.
+  // The colour correlators in m_cress can contain a closed colour loop, which
+  // must be summed over N_c=3 colours, while singlet gluons must be able to
+  // couple to all colour lines of the flow. If there are more than three
+  // lines, the result is therefore extrapolated linearly in the number of
+  // colours in the loop.
+  const size_t np(ci.size());
+  size_t nl(0);
+  for (size_t i(0);i<m_n;++i) nl=Max(nl,(size_t)ci.front()[i]);
+  const size_t nc(Max(nl,(size_t)3));
+  std::vector<std::vector<Spin_Structure<DComplex> > > ress(np), cress(np);
+  Color_Calculator::SetAllCC(true);
+  for (size_t p(0);p<np;++p) {
+    SetColors(ci[p],cj[p],-1);
+    Color_Calculator::SetCIMin(1);
+    Color_Calculator::SetCIMax(nc);
+    EvaluateAll();
+    ress[p]=m_ress;
+    cress[p]=m_cress;
+    if (nc>3) {
+      Color_Calculator::SetCIMax(nc+1);
+      EvaluateAll();
+      const double w(3.0-(double)nc);
+      for (size_t i(0);i<cress[p].size();++i)
+	for (size_t k(0);k<cress[p][i].size();++k)
+	  cress[p][i][k]+=w*(m_cress[i][k]-cress[p][i][k]);
+    }
+  }
+  Color_Calculator::SetAllCC(false);
+  auto contract=[&](const std::vector<std::vector<Spin_Structure<DComplex> > > &a,
+		    const std::vector<std::vector<Spin_Structure<DComplex> > > &b,
+		    const size_t i,const size_t j) {
+    double sum(0.0);
+    for (size_t p(0);p<np;++p)
+      for (size_t q(0);q<np;++q) {
+	if (colfacs[p][q]==0.0) continue;
+	double pq(0.0);
+	for (size_t k(0);k<a[p][i].size();++k)
+	  pq+=(a[p][i][k]*std::conj(b[q][j][k])).real();
+	sum+=colfacs[p][q]*pq;
+      }
+    return sum/m_sf;
+  };
+  double born(0.0);
+  for (size_t k(0);k<m_on.size();++k)
+    born+=contract(ress,ress,m_on[k].first,m_on[k].second);
+  if (!m_trig) born=0.0;
+  m_born=m_res=born;
+  NLO_subevt *real(m_subs.back());
+  real->m_me=real->m_mewgt=born;
+  for (size_t k(0);k<m_son.size();++k) {
+    const size_t i(m_son[k].first), j(m_son[k].second);
+    double ccsum(contract(ress,cress,i,j));
+    if (m_smth) {
+      const Dipole_Kinematics *kin
+	(m_cur.back()[i]->Sub()->Sub()->In().front()->Kin());
+      if (kin->F()!=1.0) {
+	double x(dabs(kin->F()));
+	if (m_trig) {
+	  real->m_me+=(1.0-x)*ccsum;
+	  real->m_mewgt+=(1.0-x)*ccsum;
+	}
+	if (kin->F()<0.0) x=0.0;
+	ccsum*=x;
+      }
+    }
+    m_subs[m_sid[i]]->m_me=m_subs[m_sid[i]]->m_mewgt=ccsum;
+  }
+  return m_res;
+}
+
 bool Amplitude::EvaluateAll(const bool& mode)
 {
   if (p_loop) p_dinfo->SetDRMode(p_loop->DRMode());

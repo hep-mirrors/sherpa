@@ -215,6 +215,12 @@ namespace COMIX {
     bool Evaluate(const Int_Vector &chirs);
     bool EvaluateAll(const bool &mode=false);
 
+    // Real-emission matrix element and dipole terms, summed over colours.
+    // ci[p], cj[p] is the p-th colour flow, with the colour lines numbered
+    // from 1, and colfacs the matrix of colour factors of all flows.
+    double DifferentialColorSum
+    (const Int_Matrix &ci,const Int_Matrix &cj,
+     const std::vector<std::vector<double> > &colfacs);
     double Differential(NLO_subevt *const sub=NULL);
     double Differential(const Int_Vector &ci,const Int_Vector &cj,
 			const int set=0);

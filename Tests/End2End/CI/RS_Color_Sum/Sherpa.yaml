@@ -1,0 +1,33 @@
+# Real-subtracted (RS) part of d db -> e- e+ g with Comix, once with colour
+# sampling and once summed over colours (COLOR_SCHEME on the command line). The
+# two cross sections must agree, see KP_Photoproduction/compare.sh. With the two
+# gluons of the real emission, several colour flows interfere.
+EVENTS: 0
+PRETTY_PRINT: Off
+INTEGRATION_ERROR: 0.05
+PSI: {NOPT: 4}
+
+FRAGMENTATION: None
+MI_HANDLER: None
+SHOWER_GENERATOR: None
+BEAM_REMNANTS: false
+ME_QED: {ENABLED: false}
+
+BEAMS: 2212
+BEAM_ENERGIES: 6500
+PDF_LIBRARY: NNPDFSherpa
+PDF_SET: NNPDF31_nnlo_as_0118_mc
+ALPHAS: {USE_PDF: 2}
+ME_GENERATORS: Comix
+SCALES: VAR{sqr(91.1876)}{sqr(91.1876)}
+
+PROCESSES:
+  - 1 -1 -> 11 -11 21:
+      Order: {QCD: 1, EW: 2}
+      NLO_Order: {QCD: 1, EW: 0}
+      NLO_Mode: Fixed_Order
+      NLO_Part: RS
+
+SELECTORS:
+  - [Mass, 11, -11, 66, 116]
+  - NJetFinder: {N: 1, PTMin: 30.0, R: 0.4, Exp: -1}
