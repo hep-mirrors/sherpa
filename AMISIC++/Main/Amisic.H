@@ -64,7 +64,7 @@ namespace AMISIC {
     axis         * p_sbins{nullptr};
     double         m_b, m_S, m_Y, m_pt2, m_weight;
 
-    bool         m_isMinBias, m_isFirst{true}, m_producedSoft;
+    bool         m_isMinBias, m_isFirst{true}, m_producedSoft, m_triggerswitch;
     size_t       m_maxNscatters, m_Nscatters;
     MI_Reweighting m_reweighting;
 

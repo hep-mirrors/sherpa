@@ -1,6 +1,8 @@
 #include "AMISIC++/Perturbative/QCD_Processes.H"
 #include "ATOOLS/Math/Random.H"
 #include "ATOOLS/Org/Exception.H"
+#include "ATOOLS/Phys/LDME.H"
+#include "EXTRA_XS/Two2Two/XS_Quarkonia.H"
 
 using namespace AMISIC;
 using namespace ATOOLS;
@@ -516,3 +518,890 @@ operator()(const ATOOLS::Flavour_Vector& flavs) const
   return NULL;
 }
 
+/////////////////////////////////////////////////////////////////////////////
+//      QUARKONIA
+//
+// singlet m_pref 4.*sqr(4.*M_PI)/sqr(4.*M_PI)*R_0^2
+// octet m_pref = pow(4.*M_PI,3)/sqr(4.*M_PI)*LDME. The division by 16 pi is because 
+// of a conversion factor later (assumed only for 2nd order processes) 
+// from alpha_s to g^2 so we account for it here.
+// Otherwise, same logic as in EXTRA_XS
+/////////////////////////////////////////////////////////////////////////////
+
+// Singlets
+
+DECLARE_XSBASE_GETTER(XS_qg_q1S0,"XS_qg_q1S0")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qg_q1S0>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_eta_c_1S, kf_eta_b})) return new XS_qg_q1S0(flavs);
+  return NULL;
+}
+
+XS_qg_q1S0::XS_qg_q1S0(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsGluon()) m_g = i;
+    if (i<2 && flavs[i].IsQuark()) m_q = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_a      = flavs[m_q].IsAnti() ? 1 : 0; 
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qg_q1S0::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qg_q1S0(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qg_q1S0::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qg_qSinglet(m_q, m_a, m_g, Q.index, m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_qqbar_g1S0,"XS_qqbar_g1S0")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qqbar_g1S0>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_eta_c_1S, kf_eta_b})) return new XS_qqbar_g1S0(flavs);
+  return NULL;
+}
+
+XS_qqbar_g1S0::XS_qqbar_g1S0(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsAnti())  m_a = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qqbar_g1S0::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qqbar_g1S0(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qqbar_g1S0::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qqbar_gSinglet(Q.index,m_a,m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_gg_g1S0,"XS_gg_g1S0")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_gg_g1S0>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_eta_c_1S, kf_eta_b})) return new XS_gg_g1S0(flavs);
+  return NULL;
+}
+
+XS_gg_g1S0::XS_gg_g1S0(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs){
+  m_name = string("gg->g1S0");
+  const ATOOLS::Flavour_Vector& fl = flavs;
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_gg_g1S0::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::gg_g1S0(s,t,u,Q.mass2);
+  m_lastxs =  all*m_pref;
+}
+
+bool XS_gg_g1S0::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::gg_gSinglet(Q.index,m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_gg_g3S1,"XS_gg_g3S1")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_gg_g3S1>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_J_psi_1S, kf_psi_2S, kf_Upsilon_1S, kf_Upsilon_2S, kf_Upsilon_3S})) return new XS_gg_g3S1(flavs);
+  return NULL;
+}
+
+XS_gg_g3S1::XS_gg_g3S1(const ATOOLS::Flavour_Vector& flavs): XS_Base(), Q(flavs)
+{
+  m_name = string("gg->g3S1");
+}
+
+void XS_gg_g3S1::Calc(const double & s,const double & t,const double & u) 
+{
+  //there is a 1/(16*M_PI) difference to EXTRA_XS because of the coupling treatment
+  m_lastxs = Q.R02*4*Quarkonium::Calc::gg_g3S1(s,t,u,Q.mass2);
+}
+
+bool XS_gg_g3S1::SetColours(const ATOOLS::Flavour_Vector& flavs) 
+{
+  Quarkonium::ColourFlowSetter::gg_gSinglet(Q.index,m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_qg_q3P0,"XS_qg_q3P0")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qg_q3P0>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_chi_c0_1P, kf_chi_b0_1P, kf_chi_b0_2P})) return new XS_qg_q3P0(flavs);
+  return NULL;
+}
+
+XS_qg_q3P0::XS_qg_q3P0(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsGluon()) m_g = i;
+    if (i<2 && flavs[i].IsQuark()) m_q = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_a      = flavs[m_q].IsAnti() ? 1 : 0; 
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qg_q3P0::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qg_q3P0(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qg_q3P0::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qg_qSinglet(m_q, m_a, m_g, Q.index, m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_qqbar_g3P0,"XS_qqbar_g3P0")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qqbar_g3P0>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_chi_c0_1P, kf_chi_b0_1P, kf_chi_b0_2P})) return new XS_qqbar_g3P0(flavs);
+  return NULL;
+}
+
+XS_qqbar_g3P0::XS_qqbar_g3P0(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsAnti())  m_a = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qqbar_g3P0::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qqbar_g3P0(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qqbar_g3P0::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qqbar_gSinglet(Q.index,m_a,m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_gg_g3P0,"XS_gg_g3P0")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_gg_g3P0>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_chi_c0_1P, kf_chi_b0_1P, kf_chi_b0_2P})) return new XS_gg_g3P0(flavs);
+  return NULL;
+}
+
+XS_gg_g3P0::XS_gg_g3P0(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs){
+  m_name = string("gg->g3P0");
+  const ATOOLS::Flavour_Vector& fl = flavs;
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_gg_g3P0::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::gg_g3P0(s,t,u,Q.mass2);
+  m_lastxs =  all*m_pref;
+}
+
+bool XS_gg_g3P0::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::gg_gSinglet(Q.index,m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_qg_q3P1,"XS_qg_q3P1")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qg_q3P1>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_chi_c1_1P, kf_chi_b1_1P, kf_chi_b1_2P})) return new XS_qg_q3P1(flavs);
+  return NULL;
+}
+
+XS_qg_q3P1::XS_qg_q3P1(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsGluon()) m_g = i;
+    if (i<2 && flavs[i].IsQuark()) m_q = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_a      = flavs[m_q].IsAnti() ? 1 : 0; 
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qg_q3P1::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qg_q3P1(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qg_q3P1::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qg_qSinglet(m_q, m_a, m_g, Q.index, m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_qqbar_g3P1,"XS_qqbar_g3P1")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qqbar_g3P1>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_chi_c1_1P, kf_chi_b1_1P, kf_chi_b1_2P})) return new XS_qqbar_g3P1(flavs);
+  return NULL;
+}
+
+XS_qqbar_g3P1::XS_qqbar_g3P1(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsAnti())  m_a = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qqbar_g3P1::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qqbar_g3P1(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qqbar_g3P1::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qqbar_gSinglet(Q.index,m_a,m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_gg_g3P1,"XS_gg_g3P1")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_gg_g3P1>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_chi_c1_1P, kf_chi_b1_1P, kf_chi_b1_2P})) return new XS_gg_g3P1(flavs);
+  return NULL;
+}
+
+XS_gg_g3P1::XS_gg_g3P1(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs){
+  m_name = string("gg->g3P1");
+  const ATOOLS::Flavour_Vector& fl = flavs;
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_gg_g3P1::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::gg_g3P1(s,t,u,Q.mass2);
+  m_lastxs =  all*m_pref;
+}
+
+bool XS_gg_g3P1::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::gg_gSinglet(Q.index,m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_qg_q3P2,"XS_qg_q3P2")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qg_q3P2>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_chi_c2_1P, kf_chi_b2_1P, kf_chi_b2_2P})) return new XS_qg_q3P2(flavs);
+  return NULL;
+}
+
+XS_qg_q3P2::XS_qg_q3P2(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsGluon()) m_g = i;
+    if (i<2 && flavs[i].IsQuark()) m_q = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_a      = flavs[m_q].IsAnti() ? 1 : 0; 
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qg_q3P2::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qg_q3P2(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qg_q3P2::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qg_qSinglet(m_q, m_a, m_g, Q.index, m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_qqbar_g3P2,"XS_qqbar_g3P2")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qqbar_g3P2>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_chi_c2_1P, kf_chi_b2_1P, kf_chi_b2_2P})) return new XS_qqbar_g3P2(flavs);
+  return NULL;
+}
+
+XS_qqbar_g3P2::XS_qqbar_g3P2(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsAnti())  m_a = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qqbar_g3P2::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qqbar_g3P2(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qqbar_g3P2::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qqbar_gSinglet(Q.index,m_a,m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_gg_g3P2,"XS_gg_g3P2")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_gg_g3P2>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_chi_c2_1P, kf_chi_b2_1P, kf_chi_b2_2P})) return new XS_gg_g3P2(flavs);
+  return NULL;
+}
+
+XS_gg_g3P2::XS_gg_g3P2(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs){
+  m_name = string("gg->g3P2");
+  const ATOOLS::Flavour_Vector& fl = flavs;
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_gg_g3P2::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::gg_g3P2(s,t,u,Q.mass2);
+  m_lastxs =  all*m_pref;
+}
+
+bool XS_gg_g3P2::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::gg_gSinglet(Q.index,m_colours);
+  return true;
+}
+
+
+// OCTETS
+
+// 1S0
+DECLARE_XSBASE_GETTER(XS_qg_q1S0_oct,"XS_qg_q1S0_oct")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qg_q1S0_oct>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_1S0_c})) return new XS_qg_q1S0_oct(flavs);
+  return NULL;
+}
+
+XS_qg_q1S0_oct::XS_qg_q1S0_oct(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsGluon()) m_g = i;
+    if (i<2 && flavs[i].IsQuark()) m_q = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_a      = flavs[m_q].IsAnti() ? 1 : 0; 
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qg_q1S0_oct::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qg_q1S0_oct(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qg_q1S0_oct::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qg_qOctet(m_a,m_g,Q.index, m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_qqbar_g1S0_oct,"XS_qqbar_g1S0_oct")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qqbar_g1S0_oct>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_1S0_c})) return new XS_qqbar_g1S0_oct(flavs);
+  return NULL;
+}
+
+XS_qqbar_g1S0_oct::XS_qqbar_g1S0_oct(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsAnti())  m_a = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qqbar_g1S0_oct::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qqbar_g1S0_oct(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qqbar_g1S0_oct::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qqbar_gOctet(Q.index,m_a,m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_gg_g1S0_oct,"XS_gg_g1S0_oct")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_gg_g1S0_oct>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_1S0_c})) return new XS_gg_g1S0_oct(flavs);
+  return NULL;
+}
+
+XS_gg_g1S0_oct::XS_gg_g1S0_oct(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs){
+  m_name = string("gg->g1S0_oct");
+  const ATOOLS::Flavour_Vector& fl = flavs;
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_gg_g1S0_oct::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::gg_g1S0_oct(s,t,u,Q.mass2);
+  m_lastxs =  all*m_pref;
+}
+
+bool XS_gg_g1S0_oct::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::gg_gOctet(Q.index,m_colours);
+  return true;
+}
+
+///// 3S1
+
+DECLARE_XSBASE_GETTER(XS_qg_q3S1_oct,"XS_qg_q3S1_oct")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qg_q3S1_oct>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_3S1_c})) return new XS_qg_q3S1_oct(flavs);
+  return NULL;
+}
+
+XS_qg_q3S1_oct::XS_qg_q3S1_oct(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsGluon()) m_g = i;
+    if (i<2 && flavs[i].IsQuark()) m_q = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_a      = flavs[m_q].IsAnti() ? 1 : 0; 
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qg_q3S1_oct::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qg_q3S1_oct(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qg_q3S1_oct::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qg_qOctet(m_a,m_g,Q.index, m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_qqbar_g3S1_oct,"XS_qqbar_g3S1_oct")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qqbar_g3S1_oct>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_3S1_c})) return new XS_qqbar_g3S1_oct(flavs);
+  return NULL;
+}
+
+XS_qqbar_g3S1_oct::XS_qqbar_g3S1_oct(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsAnti())  m_a = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qqbar_g3S1_oct::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qqbar_g3S1_oct(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qqbar_g3S1_oct::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qqbar_gOctet(Q.index,m_a,m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_gg_g3S1_oct,"XS_gg_g3S1_oct")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_gg_g3S1_oct>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_3S1_c})) return new XS_gg_g3S1_oct(flavs);
+  return NULL;
+}
+
+XS_gg_g3S1_oct::XS_gg_g3S1_oct(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs){
+  m_name = string("gg->g3S1_oct");
+  const ATOOLS::Flavour_Vector& fl = flavs;
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_gg_g3S1_oct::Calc(const double & s,const double & t,const double & u) 
+{
+//   std::cout<<" s + t + u = "<<s+t+u<<'\n';
+  double all = Quarkonium::Calc::gg_g3S1_oct(s,t,u,Q.mass2);
+  m_lastxs =  all*m_pref;
+}
+
+bool XS_gg_g3S1_oct::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::gg_gOctet(Q.index,m_colours);
+  return true;
+}
+// 3P0
+
+DECLARE_XSBASE_GETTER(XS_qg_q3P0_oct,"XS_qg_q3P0_oct")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qg_q3P0_oct>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_3P0_c})) return new XS_qg_q3P0_oct(flavs);
+  return NULL;
+}
+
+XS_qg_q3P0_oct::XS_qg_q3P0_oct(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsGluon()) m_g = i;
+    if (i<2 && flavs[i].IsQuark()) m_q = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_a      = flavs[m_q].IsAnti() ? 1 : 0; 
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qg_q3P0_oct::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qg_q3P0_oct(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qg_q3P0_oct::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qg_qOctet(m_a,m_g,Q.index, m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_qqbar_g3P0_oct,"XS_qqbar_g3P0_oct")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qqbar_g3P0_oct>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_3P0_c})) return new XS_qqbar_g3P0_oct(flavs);
+  return NULL;
+}
+
+XS_qqbar_g3P0_oct::XS_qqbar_g3P0_oct(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsAnti())  m_a = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qqbar_g3P0_oct::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qqbar_g3P0_oct(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qqbar_g3P0_oct::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qqbar_gOctet(Q.index,m_a,m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_gg_g3P0_oct,"XS_gg_g3P0_oct")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_gg_g3P0_oct>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_3P0_c})) return new XS_gg_g3P0_oct(flavs);
+  return NULL;
+}
+
+XS_gg_g3P0_oct::XS_gg_g3P0_oct(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs){
+  m_name = string("gg->g3P0_oct");
+  const ATOOLS::Flavour_Vector& fl = flavs;
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_gg_g3P0_oct::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::gg_g3P0_oct(s,t,u,Q.mass2);
+  m_lastxs =  all*m_pref;
+}
+
+bool XS_gg_g3P0_oct::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::gg_gOctet(Q.index,m_colours);
+  return true;
+}
+// 3P1
+
+DECLARE_XSBASE_GETTER(XS_qg_q3P1_oct,"XS_qg_q3P1_oct")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qg_q3P1_oct>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_3P1_c})) return new XS_qg_q3P1_oct(flavs);
+  return NULL;
+}
+
+XS_qg_q3P1_oct::XS_qg_q3P1_oct(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsGluon()) m_g = i;
+    if (i<2 && flavs[i].IsQuark()) m_q = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_a      = flavs[m_q].IsAnti() ? 1 : 0; 
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qg_q3P1_oct::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qg_q3P1_oct(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qg_q3P1_oct::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qg_qOctet(m_a,m_g,Q.index, m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_qqbar_g3P1_oct,"XS_qqbar_g3P1_oct")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qqbar_g3P1_oct>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_3P1_c})) return new XS_qqbar_g3P1_oct(flavs);
+  return NULL;
+}
+
+XS_qqbar_g3P1_oct::XS_qqbar_g3P1_oct(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsAnti())  m_a = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qqbar_g3P1_oct::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qqbar_g3P1_oct(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qqbar_g3P1_oct::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qqbar_gOctet(Q.index,m_a,m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_gg_g3P1_oct,"XS_gg_g3P1_oct")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_gg_g3P1_oct>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_3P1_c})) return new XS_gg_g3P1_oct(flavs);
+  return NULL;
+}
+
+XS_gg_g3P1_oct::XS_gg_g3P1_oct(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs){
+  m_name = string("gg->g3P1_oct");
+  const ATOOLS::Flavour_Vector& fl = flavs;
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_gg_g3P1_oct::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::gg_g3P1_oct(s,t,u,Q.mass2);
+  m_lastxs =  all*m_pref;
+}
+
+bool XS_gg_g3P1_oct::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::gg_gOctet(Q.index,m_colours);
+  return true;
+}
+
+// 3P2
+
+DECLARE_XSBASE_GETTER(XS_qg_q3P2_oct,"XS_qg_q3P2_oct")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qg_q3P2_oct>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qg_qQuarkonium(flavs, {kf_3P2_c})) return new XS_qg_q3P2_oct(flavs);
+  return NULL;
+}
+
+XS_qg_q3P2_oct::XS_qg_q3P2_oct(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsGluon()) m_g = i;
+    if (i<2 && flavs[i].IsQuark()) m_q = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_a      = flavs[m_q].IsAnti() ? 1 : 0; 
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qg_q3P2_oct::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qg_q3P2_oct(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qg_q3P2_oct::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qg_qOctet(m_a,m_g,Q.index, m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_qqbar_g3P2_oct,"XS_qqbar_g3P2_oct")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_qqbar_g3P2_oct>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::qqbar_gQuarkonium(flavs, {kf_3P2_c})) return new XS_qqbar_g3P2_oct(flavs);
+  return NULL;
+}
+
+XS_qqbar_g3P2_oct::XS_qqbar_g3P2_oct(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs)
+{
+  for (short int i=0;i<4;i++) {
+    if (i<2 && flavs[i].IsAnti())  m_a = i;
+    m_colours[i][0] = m_colours[i][1] = 0;
+  }
+  m_alphaS = MODEL::s_model->ScalarConstant("alpha_S");
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_qqbar_g3P2_oct::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::qqbar_g3P2_oct(s,t,u,Q.mass2);
+  m_lastxs = m_pref*all;
+}
+
+bool XS_qqbar_g3P2_oct::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::qqbar_gOctet(Q.index,m_a,m_colours);
+  return true;
+}
+
+DECLARE_XSBASE_GETTER(XS_gg_g3P2_oct,"XS_gg_g3P2_oct")
+XS_Base * ATOOLS::Getter<AMISIC::XS_Base,ATOOLS::Flavour_Vector,XS_gg_g3P2_oct>::
+operator()(const ATOOLS::Flavour_Vector& flavs) const
+{
+  
+  if (flavs.size()!=4) return NULL;
+  if(Quarkonium::IsCandidate::gg_gQuarkonium(flavs, {kf_3P2_c})) return new XS_gg_g3P2_oct(flavs);
+  return NULL;
+}
+
+XS_gg_g3P2_oct::XS_gg_g3P2_oct(const ATOOLS::Flavour_Vector & flavs): XS_Base(), Q(flavs){
+  m_name = string("gg->g3P2_oct");
+  const ATOOLS::Flavour_Vector& fl = flavs;
+  m_pref = 4.*M_PI*Q.ldme;
+}
+
+void XS_gg_g3P2_oct::Calc(const double & s,const double & t,const double & u) 
+{
+  double all = Quarkonium::Calc::gg_g3P2_oct(s,t,u,Q.mass2);
+  m_lastxs =  all*m_pref;
+}
+
+bool XS_gg_g3P2_oct::SetColours(const ATOOLS::Flavour_Vector & flavs) 
+{
+  Quarkonium::ColourFlowSetter::gg_gOctet(Q.index,m_colours);
+  return true;
+}
+
+/////////////////////////////////////////////////////////////

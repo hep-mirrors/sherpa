@@ -3,6 +3,7 @@
 
 #include "AMISIC++/Perturbative/MI_Process.H"
 #include "AMISIC++/Tools/MI_Parameters.H"
+#include "AMISIC++/Perturbative/MI_Integrator.H"
 #include "MODEL/Main/Model_Base.H"
 #include "MODEL/Main/Running_AlphaQED.H"
 #include "MODEL/Main/Running_AlphaS.H"
@@ -20,6 +21,9 @@ namespace AMISIC {
     MODEL::One_Running_AlphaS * p_alphaS;
     MODEL::Running_AlphaQED * p_alpha;
     std::array<PDF::PDF_Base *, 2> p_pdf;
+    double m_muF2;
+    std::array<double,2> m_Q2min;
+
 
     std::list<XS_Base * >    m_me2s;
     std::list<MI_Process * > m_processes;
@@ -31,17 +35,18 @@ namespace AMISIC {
     MI_Process_Group(const std::string & name);
     virtual ~MI_Process_Group();
 
-    virtual void FilterTriggerProcesses(const std::vector<int> & triggers,
+    virtual void FilterTriggerProcesses(const std::vector<std::vector<int>> & triggers,
 					std::list<MI_Process *> * triggerprocs);
     
-    virtual double operator()(const double & shat,const double & that,
-			      const double & uhat);
+    virtual double operator()(const double & pt2, const double & s,MI_Integrator & integrator,
+          const std::array<double,2> & integrationPoints, const bool massiveKinematics, const bool integrated = false);
     virtual MI_Process * SelectProcess();
 
     inline const std::string & Name() const{ return m_name; }
+    inline const std::list<MI_Process*>& Processes() const{ return m_processes;}
     inline const double & LastXS()   const { return m_lastxs; }
     virtual void Output() const;
-
+    inline void CalcPDFs(const double & x1,const double & x2);
     inline void SetPDFs(PDF::PDF_Base * pdf0,PDF::PDF_Base * pdf1) {
       p_pdf[0] = pdf0; p_pdf[1] = pdf1;
     }
@@ -49,7 +54,9 @@ namespace AMISIC {
     inline void SetAlpha(MODEL::Running_AlphaQED  * alp)    { p_alpha  = alp; }
     inline void SetScale(const double & scale)              { m_scale  = scale; }
     inline void SetPT02(const double & pt02)                { m_pt02   = pt02; }
+    void SetPDFScale(const double & muF2,const std::array<double,2> & Q2min){m_muF2 = muF2;m_Q2min = Q2min;}
   };
+  class MI_Integrator;
 
   class MI_GG_Processes: public MI_Process_Group {
   private:
@@ -99,6 +106,14 @@ namespace AMISIC {
     double Coupling() const;
   public:
     MI_QQ_GGamma_Processes();
+    MI_Process * SelectProcess();
+  };
+
+  class MI_Quarkonium_Processes: public MI_Process_Group {
+  private:
+    double Coupling() const;
+  public:
+    MI_Quarkonium_Processes();
     MI_Process * SelectProcess();
   };
 }

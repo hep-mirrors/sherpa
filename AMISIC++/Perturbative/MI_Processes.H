@@ -20,15 +20,17 @@ namespace AMISIC {
     MODEL::Running_AlphaQED      * p_alpha;
     Hadronic_XSec_Calculator     * p_xsecs;
     std::list<MI_Process_Group * > m_groups;
-    std::vector<int>               m_triggers;
+    std::vector<std::vector<int>>  m_triggers;
     std::list<MI_Process *>        m_triggerprocs;
 
     scale_scheme          m_muR_scheme, m_muF_scheme;
     double                m_muR_fac, m_muF_fac, m_muR2, m_muF2, m_pdfnorm;
     double                m_pt02, m_ptmin, m_ptmin2, m_Emin;
     std::array<double, 2> m_xmin, m_xmax, m_Q2min, m_resx;
-    double                m_ecms, m_S, m_lastxs, m_triggerxs;
+    
+    double                m_ecms, m_S, m_lastxs, m_triggerxs,  m_pt2;
     double                m_xshard;
+    bool                  m_massiveKinematics;
 
     bool         InitializeAllProcesses();
     void         FilterTriggerProcesses();
@@ -37,7 +39,7 @@ namespace AMISIC {
     void         CalcPDFs(const double & x1,const double & x2);
     MI_Process * SelectProcess();
     MI_Process * SelectTrigger();
-    void         FillScatterBlob(ATOOLS::Blob * blob,MI_Process * proc);
+    void         FillScatterBlob(ATOOLS::Blob * blob,MI_Process * proc, const bool isTrigger = false);
   public:
     explicit MI_Processes();
     ~MI_Processes();
@@ -55,18 +57,23 @@ namespace AMISIC {
     // [x_1 f_i(x_1, mu^2) x_2 f(x_2, mu^2)]  [pi / shat^2] *
     // {alpha_S, alpha alpha_S, alpha}^2 |M_ij(shat,that,uhat)|^2
     /////////////////////////////////////////////////////////////////////////
-    double operator()();
-    double operator()(const double & shat,const double & that,
-		      const double & uhat,
-		      const double & x1,const double & x2);
+    double operator()(const bool integrated = false);
+    double operator()(const double & pt2,const std::array<double,2> & integrationPoints) {return CalculateCrossSections(pt2, integrationPoints, false);}
+    double Integrated() {return operator()(true);}
+    double CalculateCrossSections(const double pt2, const std::array<double,2>& integrationPoints, const bool integrated);
+    // double operator()(const double & shat,const double & that,const double & uhat,
+		//       const double & x1,const double & x2);
     void   CalcScales(const double & shat,const double & that,
 		      const double & uhat);
+    void   CalcScales(const double & pt2);
     int    FillHardScatterBlob(ATOOLS::Blob *& blob,const double & pt2veto=-1.);
     double MakeTriggerBlob(ATOOLS::Blob *& blob);
+    double MaxMass(const Blob * blob);
     /////////////////////////////////////////////////////////////////////////
     // Ratio of parton-level and non-diffractive cross section.
     /////////////////////////////////////////////////////////////////////////
     inline double XSratio(const double & s) { return p_xsecs->XSratio(s); }
+    inline const bool IsMassiveKinematics() const {return m_massiveKinematics; }
 
     inline const double  & Ecms()     const { return m_ecms; }
     inline const double  & S()        const { return m_S; }

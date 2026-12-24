@@ -178,6 +178,7 @@ void Amisic::InitParametersAndType(PDF::ISR_Handler *const isr,
     }
   }
   m_maxNscatters = size_t((*mipars)["nMaxScatters"]);
+  m_triggerswitch = bool((*mipars)["TriggerSwitching"]);
 }
 
 bool Amisic::InitMPIs(const double & ptmax,const double & x1,const double & x2,
@@ -187,7 +188,10 @@ bool Amisic::InitMPIs(const double & ptmax,const double & x1,const double & x2,
   // hard event, for the downward evolution and determining a
   // kinematics-dependent impact parameter in SetB().
   ///////////////////////////////////////////////////////////////////////////
+  
   if (!m_isFirst) return false;
+  Reset();
+  m_singlecollision.Reset();
   m_producedSoft = false;
   m_isFirst      = false;
   m_Nscatters    = 0;
@@ -209,9 +213,6 @@ bool Amisic::InitMinBiasEvent(Blob_List * blobs) {
   m_isMinBias    = true;
   m_Nscatters    = 0;
   if (m_variable_s) UpdateForNewS();
-  if (!p_soft && m_singlecollision.NeedsTrig()) {
-    m_weight *= m_singlecollision.PrefabricateBlob(1);
-  }
   return true;
 }
 
@@ -251,6 +252,11 @@ bool Amisic::FirstMinBias(Blob * blob) {
     m_b            = m_singlecollision.B();
     m_producedSoft = m_singlecollision.Done();
     blob->UnsetStatus(blob_status::needs_minBias);
+    if (!p_soft && m_singlecollision.NeedsTrig()) {
+      double signalpt2 = sqr((*blob)["MI_Scale"]->Get<double>());
+      if(m_triggerswitch) m_weight = m_singlecollision.PrefabricateBlob(1);
+      else m_weight = m_singlecollision.PrefabricateBlob(1); 
+     }
     return true;
   }
   return false;
@@ -259,7 +265,14 @@ bool Amisic::FirstMinBias(Blob * blob) {
 bool Amisic::FirstMPI(Blob * blob) {
   Reset();
   UpdateForNewS();
-  if (!m_singlecollision.FirstMPI(blob)) return false;
+  Blob * signal = blob;
+  m_singlecollision.Reset();
+  if (!p_soft && m_singlecollision.NeedsTrig()) {
+    double signalpt2 = sqr((*blob)["MI_Scale"]->Get<double>());
+    if(m_triggerswitch) m_weight = m_singlecollision.PrefabricateBlob(1);
+    else m_weight = m_singlecollision.PrefabricateBlob(1, signalpt2); 
+  }
+  if (!m_singlecollision.FirstMPI(signal)) return false;
   m_b = m_singlecollision.B();
   return true;
 }
@@ -393,7 +406,7 @@ void Amisic::CleanUpMinBias() {
 void Amisic::Reset() {
   m_weight    = 1.;
   m_Nscatters = 0;
-  m_singlecollision.Reset();
+  // m_singlecollision.Reset();
   m_updated.clear();
 }
 

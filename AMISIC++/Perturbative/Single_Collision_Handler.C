@@ -63,28 +63,35 @@ void Single_Collision_Handler::Reset() {
 }
 
 
-double Single_Collision_Handler::PrefabricateBlob(const int & mode) {
+double Single_Collision_Handler::PrefabricateBlob(const int & mode, const double & maxpt2) {
   ///////////////////////////////////////////////////////////////////////////
   // Current use is in producing "biased" minbias, i.e. by enforcing a
   // particular final state at parton level.
   // The method will return the relative weight for its production.
   ///////////////////////////////////////////////////////////////////////////
   double wt = 1., pt2;
+  bool success, done;
   if (mode!=0) {
     Blob * blob = nullptr;
     size_t trials(0);
     while (!blob) {
-      if (++trials>1000000)
-	THROW(critical_error,"Could not prefabricate a trigger blob.");
-      if (p_integrator->TrialEvent(m_S,p_overlap)) {
-	wt  = p_processes->MakeTriggerBlob(blob);
-      }
+      if (++trials>10000)THROW(critical_error,"Could not prefabricate a trigger blob.");
+      do{
+        done = false;
+        success = p_integrator->TrialEvent(m_S,p_overlap);
+        if(p_integrator->PT2()<maxpt2){
+          done = true;}
+        }while(!done&&!success);
+      	wt  = p_processes->MakeTriggerBlob(blob);
     }
     m_prefabs[p_integrator->PT2()] = blob;
+    Weights_Map wmap;
+    wmap["TriggerWeight"] = wt;
+    blob->AddData("MEWeight",new Blob_Data<double>(wt));
+    blob->AddData("WeightsMap",new Blob_Data<Weights_Map>(wmap));
   }
   return wt;
 }
-
 
 bool Single_Collision_Handler::FirstMPI(Blob * signal) {
   ///////////////////////////////////////////////////////////////////////////
@@ -164,7 +171,14 @@ bool Single_Collision_Handler::FirstMinBiasScatter(Blob * blob) {
   // Switching Sudakov evolution back on: m_done = false
   ///////////////////////////////////////////////////////////////////////////////
   blob->AddData("Trials",new Blob_Data<size_t>(1));
-  blob->AddData("Weight_Norm",new Blob_Data<double>(p_xsecs->XSnd()));
+  ///////////////////////////////////////////////////////////////////////////////
+  // !! Weight_Norm never retrieved, temporary fix is using the WeightsMap
+  ///////////////////////////////////////////////////////////////////////////////
+  Weights_Map wmapMinBias;
+  wmapMinBias["MinBiasNorm"] = p_xsecs->XStot()*1.e9;
+  blob->AddData("WeightsMap",new Blob_Data<Weights_Map>(wmapMinBias));
+  blob->AddData("Weight_Norm",new Blob_Data<double>(1.));
+  // blob->AddData("Weight_Norm",new Blob_Data<double>(p_xsecs->XSnd()));
   m_done = false;
   return true;
 }
@@ -181,8 +195,15 @@ bool Single_Collision_Handler::FirstRescatter(Blob * blob) {
   ///////////////////////////////////////////////////////////////////////////////
   if (p_reweighting) p_reweighting->SetOverlapRatios(m_S, m_b);
   if (NextScatter(blob)) {
+    ///////////////////////////////////////////////////////////////////////////////
+    // !! Weight_Norm never retrieved, temporary fix is using the WeightsMap
+    ///////////////////////////////////////////////////////////////////////////////
+    Weights_Map wmapMinBias;
+    wmapMinBias["MinBiasNorm"] = p_xsecs->XStot()*1.e9;
+    blob->AddData("WeightsMap",new Blob_Data<Weights_Map>(wmapMinBias));
+    blob->AddData("Weight_Norm",new Blob_Data<double>(1.)); 
     blob->AddData("Trials",new Blob_Data<size_t>(1));
-    blob->AddData("Weight_Norm",new Blob_Data<double>(p_xsecs->XSnd()));
+    // blob->AddData("Weight_Norm",new Blob_Data<double>(p_xsecs->XSnd()));
     blob->AddStatus(blob_status::needs_beamRescatter);
     return true;
   }
@@ -217,6 +238,15 @@ bool Single_Collision_Handler::NextScatter(Blob * blob) {
       CopyPrefabricatedBlob(blob);
       m_prefabs.erase(--m_prefabs.end());
       m_lastpt2 = m_pt2;
+      if(true){
+      double z1 = 0., z2 = 0.;
+      if ((*blob)["PDFInfo"]!=NULL) {
+        z1 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x1;
+        z2 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x2;
+      }
+      m_deltapos = Vec4D(0.,0.,0.,0.);
+      p_overlap->SelectPositionForScatter(m_b,z1,m_pt2,z2,m_pt2,m_deltapos);
+    }
       return true;
     case 0:
       ////////////////////////////////////////////////////////////////////////
@@ -227,20 +257,20 @@ bool Single_Collision_Handler::NextScatter(Blob * blob) {
       fill = p_processes->FillHardScatterBlob(blob,m_lastpt2);
       if (fill==1) {
         m_lastpt2 = m_pt2;
-	double x1 = 0., x2 = 0.;
-	if ((*blob)["PDFInfo"]!=NULL) {
-	  x1 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x1;
-	  x2 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x2;
-	}
-	m_deltapos = Vec4D(0.,0.,0.,0.);
-	p_overlap->SelectPositionForScatter(m_b,x1,m_pt2,x2,m_pt2,m_deltapos);
-	blob->SetType(btp::Hard_Collision);
-	blob->SetStatus(blob_status::needs_showers);
-	blob->SetId();
-	return true;
+        double x1 = 0., x2 = 0.;
+        if ((*blob)["PDFInfo"]!=NULL) {
+          x1 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x1;
+          x2 = (*blob)["PDFInfo"]->Get<PDF_Info>().m_x2;
+        }
+        m_deltapos = Vec4D(0.,0.,0.,0.);
+        p_overlap->SelectPositionForScatter(m_b,x1,m_pt2,x2,m_pt2,m_deltapos);
+        blob->SetType(btp::Hard_Collision);
+        blob->SetStatus(blob_status::needs_showers);
+        blob->SetId();
+        return true;
       }
       else {
-	if (fill==-1) THROW(fatal_error,"mismatched sequence of pt^2");
+	      if (fill==-1) THROW(fatal_error,"mismatched sequence of pt^2");
       }
       break;
     case -1:
@@ -267,9 +297,11 @@ void Single_Collision_Handler::DefinePossibleNext() {
   ///////////////////////////////////////////////////////////////////////////
   m_nextpt2  = -1.;
   m_nextblob = nullptr;
+  // std::cout<<"m_prefabs.size(): "<<m_prefabs.size()<<'\n';
   if (!m_prefabs.empty()) {
     m_nextpt2  = (--m_prefabs.end())->first;
     m_nextblob = (--m_prefabs.end())->second;
+    // std::cout<<"nextpt2 in defpossiblenext: "<<m_nextpt2<<'\n';
   }
 }
 
@@ -288,21 +320,26 @@ int Single_Collision_Handler::SelectPT2() {
   //   overestimated differential cross section dsigma/dpt2,
   //   if accepted 0 is returned.
   ///////////////////////////////////////////////////////////////////////////
+  int trials = 0;
   while (true) {
     m_pt2 = p_overestimator->TrialPT2(m_pt2);
     if (m_pt2<=m_pt2min)  return -1;
-    if (m_pt2<=m_nextpt2) { m_pt2 = m_nextpt2; return 1; }
-    if (!p_integrator->MakeKinematics(m_pt2,m_S)) continue;
+    if (m_pt2<=m_nextpt2) {m_pt2 = m_nextpt2; return 1; }
+    if(!p_integrator->MakeKinematics(m_pt2,m_S,0.,p_integrator->GenerateIntegrationPoint())) continue;
+    ///////////////////////////////////////////////////////////////////////////
+    // Approximate the DynamicRadius with the massless case.
+    ///////////////////////////////////////////////////////////////////////////
     p_overlap->FixDynamicRadius(p_integrator->X(0),p_integrator->X(1));
     if (p_reweighting && p_overlap->IsDynamic())
       p_reweighting->SetOverlapRatios(m_S, m_b);
-    double wt = ( p_processes->PDFnorm()*(*p_processes)()/
-		  (*p_overestimator)(m_pt2,p_integrator->Yvol()) *
+    double wt = ( p_processes->PDFnorm()*(*p_processes).Integrated()/
+		  (*p_overestimator)(m_pt2,1.) *
 		  (*p_overlap)(m_b) * s_GeV2fm2);
     if (m_ana) AnalyseWeight(wt);
     bool accepted = (wt >= ran->Get());
     if (p_reweighting) p_reweighting->AcceptRejectReweighting(accepted, wt);
     if (accepted) break;
+    if(trials++>100000){THROW(fatal_error, "Stuck in SelectPT2()");}
   }
   return 0;
 }
@@ -310,12 +347,12 @@ int Single_Collision_Handler::SelectPT2() {
 void Single_Collision_Handler::CopyPrefabricatedBlob(Blob * blob) {
   if (m_prefabs.empty() || m_nextblob==nullptr) return;
   Particle_Vector * parts = m_nextblob->InParticles();
-  while (!parts->empty()) {
-    Particle * part = parts->back();
+  for (auto it = parts->begin(); it != parts->end(); ++it) {
+    Particle * part = *it;
     part->SetDecayBlob(nullptr);
     blob->AddToInParticles(part);
-    parts->pop_back();
   }
+  parts->clear();
   parts = m_nextblob->OutParticles();
   while (!parts->empty()) {
     Particle * part = parts->back();
@@ -325,7 +362,6 @@ void Single_Collision_Handler::CopyPrefabricatedBlob(Blob * blob) {
   }
   for (String_BlobDataBase_Map::const_iterator sdit=m_nextblob->GetData().begin();
        sdit!=m_nextblob->GetData().end();sdit++) {
-    if (sdit->first!="WeightsMap")
       blob->AddData(sdit->first,sdit->second->ClonePtr());
   }
   blob->SetId();
@@ -333,6 +369,7 @@ void Single_Collision_Handler::CopyPrefabricatedBlob(Blob * blob) {
   blob->SetType(btp::Hard_Collision);
   blob->SetStatus(blob_status::needs_showers);
   delete m_nextblob;
+  m_nextblob = nullptr;
 }
 
 void Single_Collision_Handler::UpdateSandY(double s, double y) {

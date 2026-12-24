@@ -101,6 +101,17 @@ MI_Parameters::MI_Parameters() :
     if (!kv.second.empty()) m_parameters[kv.first] = kv.second[0];
   }
 
+  std::vector<std::vector<std::string>> helpsvv{
+    s["ENHANCE"].SetDefault({{"", "1.0"}}).GetMatrix<std::string>()
+  };
+
+  m_efac.clear();
+
+  for (size_t i = 0; i < helpsvv.size(); ++i) {
+      if (helpsvv[i].size() == 2) {
+          m_efac[helpsvv[i][0]] = ToType<double>(helpsvv[i][1]);
+      }
+  }
   m_flags[string("nPT_bins")]
     = s["nPT_bins"].SetDefault(200).Get<size_t>();
   m_flags[string("nMC_points")]
@@ -112,6 +123,12 @@ MI_Parameters::MI_Parameters() :
   m_flags[string("nMaxScatters")]
     = s["N_MaxScatters"].SetDefault(10000).Get<size_t>();
 
+  m_flags[string("QuarkoniaOn")] 
+    = s["QuarkoniaOn"].SetDefault(false).Get<bool>();
+  m_flags[string("TriggerSwitching")] 
+    = s["TriggerSwitching"].SetDefault(false).Get<bool>();
+    
+
 
   size_t twopions = s["TwoPionInterference"].SetDefault(0).Get<size_t>();
   switch (twopions) {
@@ -122,9 +139,12 @@ MI_Parameters::MI_Parameters() :
   case 0:
   default: m_twopions = two_pions::none;           break;
   }
-  m_triggerflavs = s["TRIGGER"].SetDefault(vector<int>()).GetVector<int>();
-  if (m_triggerflavs.size()>2)
-    THROW(critical_error,"Too many trigger flavours specified.");
+  m_triggerflavs =
+    s["TRIGGER"].SetDefault(std::vector<std::vector<int>>()).GetMatrix<int>();
+  for (const auto & trigger : m_triggerflavs) {
+    if (trigger.size()>2)
+      THROW(invalid_input,"Each AMISIC TRIGGER group accepts at most two flavours.");
+  }
 }
 
 double MI_Parameters::CalculatePT02(const double & s) const {
@@ -155,6 +175,14 @@ double MI_Parameters::operator()(const string& keyword) const
   map<string,double>::const_iterator piter = m_parameters.find(keyword);
   if (piter!=m_parameters.end()) return piter->second;
   THROW(fatal_error,"Keyword not found in MI_Parameters.");
+}
+
+double MI_Parameters::EFac(const std::string &sfk) const
+{
+  for (std::map<std::string,double,ATOOLS::String_Sort>::const_reverse_iterator
+	 eit=m_efac.rbegin();eit!=m_efac.rend();++eit)
+    if (sfk.find(eit->first)!=std::string::npos) return eit->second;
+  return 1.0;
 }
 
 int MI_Parameters::operator[](const string& keyword) const

@@ -14,7 +14,7 @@ using namespace PHASIC;
 MI_Processes::MI_Processes() :
   ME_Generator_Base("Amisic"),
   m_integrator(MI_Integrator(this)),
-  p_xsecs(NULL) {}
+  p_xsecs(NULL), m_massiveKinematics(false) {}
 
 MI_Processes::~MI_Processes() {
   while (!m_groups.empty()) {
@@ -99,6 +99,7 @@ bool MI_Processes::InitializeAllProcesses() {
   m_groups.push_back(new MI_QQB_Processes());
   m_groups.push_back(new MI_QQ_Processes());
   m_groups.push_back(new MI_QG_Processes());
+
   ///////////////////////////////////////////////////////////////////////////
   // The following processes should depend on switches.  At the moment we
   // just add them without further ado.
@@ -110,9 +111,14 @@ bool MI_Processes::InitializeAllProcesses() {
   //m_groups.push_back(new MI_QG_QGamma_Processes());
   //m_groups.push_back(new MI_QQ_GGamma_Processes());
   ///////////////////////////////////////////////////////////////////////////
-  // We are missing the production of (heavy quarkonia) mesons MQQ in
-  // - singlet production qqbar -> MQQ, gg -> MQQ, gq -> MQQ+q etc.
-  // - octet production gg -> MQQ^(8)+g, qqbar->MQQ^(8)+g etc.
+  // Quarkonium proccesses. Off by default.
+  ///////////////////////////////////////////////////////////////////////////
+  MI_Parameters flags;
+  if(flags["QuarkoniaOn"]==1) {
+    msg_Out()<<"Added quarkonium in AMISIC++.\n";
+    m_groups.push_back(new MI_Quarkonium_Processes());
+    m_massiveKinematics = true;
+  }
   // We could also add production of gauge bosons:
   // - qqbar->Z, qqbar'->W
   // - gq->Zq, gq->Wq', etc.
@@ -129,33 +135,15 @@ void MI_Processes::FilterTriggerProcesses() {
     (*git)->FilterTriggerProcesses(m_triggers,&m_triggerprocs);
 }
 
-
-double MI_Processes::operator()() {
-  ///////////////////////////////////////////////////////////////////////////
-  // Assuming the mandelstam parameters etc. have already been determined
-  // in the integrator, we can just call extract them.
-  ///////////////////////////////////////////////////////////////////////////
-  double shat = m_integrator.SHat();
-  double that = m_integrator.THat();
-  double uhat = m_integrator.UHat();
-  double x1   = m_integrator.X(0);
-  double x2   = m_integrator.X(1);
-  return (*this)(shat,that,uhat,x1,x2);
-}
-
 double MI_Processes::
-operator()(const double & shat,const double & that,const double & uhat,
-	   const double & x1,const double & x2) {
+CalculateCrossSections(const double pt2, const std::array<double,2>& integrationPoints, const bool integrated) {
   ///////////////////////////////////////////////////////////////////////////
   // Return the total parton-level scattering cross section, summed over all
   // contributing processes.
   // Note: This implicitly assumes that the PDFs have already been set.
   ///////////////////////////////////////////////////////////////////////////
-  m_lastxs   = 0.;
-  if (x1<=m_xmin[0]/m_resx[0] || x1>=m_xmax[0] ||
-      x2<=m_xmin[1]/m_resx[1] || x2>=m_xmax[1]) return 0.;
-  CalcScales(shat,that,uhat);
-  CalcPDFs(x1,x2);
+    m_lastxs = 0.;
+    CalcScales(pt2);
   /////////////////////////////////////////////////////////////////////////
   // This is the sum over the matrix elements, grouped by parton content:
   // [x_1 f_i(x_1, mu^2) x_2 f(x_2, mu^2)]  [pi / shat^2] *
@@ -164,11 +152,17 @@ operator()(const double & shat,const double & that,const double & uhat,
   // and the |M_{ij}|^2 are given by the operators of the underlying
   // XS_Base realised e.g. in QCD_Processes.C, and include colour factors.
   /////////////////////////////////////////////////////////////////////////
-  for (auto mig : m_groups) {
-    mig->SetScale(m_muR2);
-    m_lastxs += (*mig)(shat,that,uhat);
-  }
-  return m_lastxs;
+    for (auto mig : m_groups) {
+      mig->SetScale(m_muR2);
+      mig->SetPDFScale(m_muF2, m_Q2min);
+      m_lastxs += (*mig)(m_pt2, m_S, m_integrator, integrationPoints, IsMassiveKinematics(), integrated);
+    }
+    return m_lastxs;
+}
+
+double MI_Processes::operator()(const bool integrated) {
+  m_pt2 = m_integrator.PT2();
+  return CalculateCrossSections(m_pt2, m_integrator.GetIntegrationPoint(), integrated);
 }
 
 int MI_Processes::FillHardScatterBlob(Blob *&  blob,const double & pt2veto) {
@@ -179,6 +173,10 @@ int MI_Processes::FillHardScatterBlob(Blob *&  blob,const double & pt2veto) {
   ///////////////////////////////////////////////////////////////////////////
   MI_Process * proc = SelectProcess();
   if (proc==nullptr) msg_Error()<<"Warning in "<<METHOD<<": no proc selected.\n";
+  double maxmass = 0.;
+  for(int i = 2; i < proc->m_masses.size(); i++)
+    {if(proc->Flav(i).Mass()>maxmass) maxmass = proc->Flav(i).Mass();}
+  if(!m_integrator.MakeKinematics(m_pt2, m_S, maxmass, m_integrator.GetIntegrationPoint())) return 0;
   if (proc==nullptr ||
       !proc->MakeKinematics(&m_integrator,p_remnants) ||
       !proc->SetColours()) return 0;
@@ -187,19 +185,27 @@ int MI_Processes::FillHardScatterBlob(Blob *&  blob,const double & pt2veto) {
   return 1;
 }
 
-void MI_Processes::FillScatterBlob(Blob * blob,MI_Process * proc) {
+void MI_Processes::FillScatterBlob(Blob * blob,MI_Process * proc, const bool isTrigger) {
   ///////////////////////////////////////////////////////////////////////////
   // Common blob filling for hard-scatter and trigger blobs: incoming and
   // outgoing particles, scales, type spec and PDF info.
   ///////////////////////////////////////////////////////////////////////////
   array<int,2> inflavs;
+  Weights_Map wmap;
+  MI_Parameters params;
   for (size_t i=0;i<2;i++) {
     Particle * part = proc->GetParticle(i);
     blob->AddToInParticles(part);
     inflavs[i] = (part->Flav().IsAnti() ? -1 : 1) * part->Flav().Kfcode();
   }
-  for (size_t i=2;i<4;i++) blob->AddToOutParticles(proc->GetParticle(i));
-  blob->AddData("WeightsMap",new Blob_Data<Weights_Map>({}));
+  for (size_t i=2;i<4;i++) {
+    auto p = proc->GetParticle(i);
+    blob->AddToOutParticles(p);
+  }
+  double enh = params.EFac(proc->Name());
+  if(IsZero(enh)) wmap["MPIEnhancement"] = 0.;
+  else if(!isTrigger) wmap["MPIEnhancement"] = 1./enh;
+  blob->AddData("WeightsMap",new Blob_Data<Weights_Map>(wmap));
   blob->AddData("Renormalization_Scale",new Blob_Data<double>(m_muR2));
   blob->AddData("Factorization_Scale",new Blob_Data<double>(m_muF2));
   blob->AddData("Resummation_Scale",new Blob_Data<double>(Max(m_muR2,m_muF2)));
@@ -217,17 +223,29 @@ double MI_Processes::MakeTriggerBlob(ATOOLS::Blob *& blob) {
   // Generate the process kinematics and fill the (new) blob.
   ///////////////////////////////////////////////////////////////////////////
   MI_Process * proc;
+  size_t trials = 0;
+  double maxmass, wt;
   do {
+    if(trials++>TrigSize()) return 0.;
     proc = SelectTrigger();
-  } while (proc==nullptr ||
-	   !proc->MakeKinematics(&m_integrator,p_remnants) ||
+    maxmass = 0.;
+    if(blob != nullptr){
+      for(int i = 2; i < proc->m_masses.size(); i++)
+      if(proc->Flav(i).Mass()>maxmass) maxmass = proc->Flav(i).Mass();
+      }
+    } while (proc==nullptr ||
+     !m_integrator.MakeKinematics(m_pt2, m_S, maxmass, m_integrator.GetIntegrationPoint()) ||
+	   !proc->MakeKinematics(&m_integrator,p_remnants) || 
 	   !proc->SetColours());
+  array<int,2> inflavs;
+  double fullxs = (*this)();
+  if(abs(fullxs)<1.e-12) return 0.;
+  else wt = m_triggerxs/fullxs;
   blob = new Blob();
   blob->SetType(btp::Hard_Collision);
   blob->SetStatus(blob_status::needs_showers);
   blob->SetId();
-  FillScatterBlob(blob,proc);
-  double wt = m_triggerxs/(*this)();
+  FillScatterBlob(blob,proc,true);
   return wt;
 }
 
@@ -301,6 +319,28 @@ CalcScales(const double & shat,const double & that,const double & uhat) {
   }
 }
 
+void MI_Processes::
+CalcScales(const double & pt2) {
+  ///////////////////////////////////////////////////////////////////////////
+  // Scale choices - at the moment it is only pT
+  ///////////////////////////////////////////////////////////////////////////
+  switch (m_muR_scheme) {
+  case scale_scheme::PT_with_Raps:
+    THROW(fatal_error,"Scale scheme PT_with_Raps not implemented yet!")
+  case scale_scheme::PT:
+  default:
+    m_muR2 = m_muR_fac*(pt2 + m_pt02);
+  }
+
+  switch (m_muF_scheme) {
+  case scale_scheme::PT_with_Raps:
+    THROW(fatal_error,"Scale scheme PT_with_Raps not implemented yet!")
+  case scale_scheme::PT:
+  default:
+    m_muF2 = m_muF_fac*pt2;
+  }
+}
+
 void MI_Processes::CalcPDFs(const double & x1,const double & x2) {
   ///////////////////////////////////////////////////////////////////////////
   // Calculate both sets of PDFs at the relevant x and Q^2
@@ -334,12 +374,37 @@ MI_Process * MI_Processes::SelectProcess() {
   // Sum over all cross sections of all groups and select one of the groups.
   // Then select one of the processes within the group.
   ///////////////////////////////////////////////////////////////////////////
-  double diff = m_lastxs * ran->Get();
+  double totalweighted_xs = 0;
+  MI_Parameters params;
+  bool enhanced = (params.GetEFac().size()==0)? 0 : 1;
+  for(auto group : m_groups){
+    if(enhanced){
+      for(auto process : group->Processes()){
+        totalweighted_xs += process->LastXS()*params.EFac(process->Name());
+      }
+    }
+    else{
+      totalweighted_xs += group->LastXS();
+    }
+  }
+  double diff = totalweighted_xs * ran->Get();
+  double gdiff;
   list<MI_Process_Group *>::iterator mig = m_groups.begin();
   while (mig!=m_groups.end()) {
-    diff -= (*mig)->LastXS();
-    if (diff<0.) break;
-    mig++;
+    if(enhanced){
+      gdiff = 0;
+      for(auto process : (*mig)->Processes()){
+        gdiff += process->LastXS()*params.EFac(process->Name());
+      }
+      diff -= gdiff;
+      if(diff<0.) break;
+      mig++;
+    }
+    else{
+      diff -= (*mig)->LastXS();
+      if (diff<0.) break;
+      mig++;
+    }
   }
   if (mig==m_groups.end()) mig--;
   return (*mig)->SelectProcess();
@@ -357,7 +422,7 @@ MI_Process * MI_Processes::SelectTrigger() {
     disc -= tpi->LastXS();
     if (disc<0.) return tpi;
   }
-  return (*m_triggerprocs.begin());
+  return (nullptr);
 }
 
 void MI_Processes::UpdateS(const double & s) {

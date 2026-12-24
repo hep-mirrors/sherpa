@@ -1,6 +1,7 @@
 #include "AMISIC++/Perturbative/MI_Process_Group.H"
 #include "AMISIC++/Perturbative/QCD_Processes.H"
 #include "AMISIC++/Perturbative/QED_Processes.H"
+#include "AMISIC++/Tools/MI_Parameters.H"
 #include "ATOOLS/Math/Random.H"
 #include "ATOOLS/Org/Exception.H"
 
@@ -32,51 +33,117 @@ MI_Process_Group::~MI_Process_Group() {
 }
 
 void MI_Process_Group::
-FilterTriggerProcesses(const vector<int> & triggers,list<MI_Process *> * triggerprocs) {
-  ///////////////////////////////////////////////////////////////////////////
-  // Making a list of "trigger" processes, extracted from the available
-  // inclusive 2->2 scatters, relevant for the biased min-bias.
-  // "Triggers" not contained in the MPI list would lead to a regular
-  // Underlying Event/MPI generation.
-  ///////////////////////////////////////////////////////////////////////////
+FilterTriggerProcesses(const vector<vector<int>> & triggers,
+                       list<MI_Process *> * triggerprocs) {
   for (list<MI_Process *>::iterator pit=m_processes.begin();
        pit!=m_processes.end();pit++) {
-    bool add = true;
-    for (size_t i=0;i<triggers.size();i++) {
-      Flavour test = Flavour((kf_code)(abs(triggers[i])));
-      if (triggers[i]<0) test = test.Bar();
-      bool found = false;
-      for (size_t j=2;j<4;j++) {
-	if (test==(*pit)->Flav(j)) { found = true; break; }
+    bool add = false;
+    for (size_t i=0; i<triggers.size(); i++) {
+      bool match = true;
+      for (size_t k=0; k<triggers[i].size(); k++) {
+        Flavour test = Flavour((kf_code)(abs(triggers[i][k])));
+        if (triggers[i][k]<0) test = test.Bar();
+        bool found = false;
+        for (size_t j=2; j<4; j++) {
+          if (test==(*pit)->Flav(j)) {found = true; break; }
+        }
+        if (!found) {match = false; break; }
       }
-      if (!found) { add = false; break; }
+      if (match) {add = true; break; }
     }
-    if (add) triggerprocs->push_back((*pit));
+    if (add) {
+      msg_Info()<< "Found trigger process: "<<(*pit)->Name()<<"\n";
+      triggerprocs->push_back(*pit);
+    }
   }
+}
+
+void MI_Process_Group::CalcPDFs(const double & x1,const double & x2) {
+  ///////////////////////////////////////////////////////////////////////////
+  // Calculate both sets of PDFs at the relevant x and Q^2
+  ///////////////////////////////////////////////////////////////////////////
+  p_pdf[0]->Calculate(x1,Max(m_Q2min[0],m_muF2));
+  p_pdf[1]->Calculate(x2,Max(m_Q2min[1],m_muF2));
 }
 
 
 double MI_Process_Group::
-operator()(const double & shat,const double & that,const double & uhat) {
+operator()(const double & pt2, const double & s, MI_Integrator & integrator, 
+  const std::array<double,2> & integrationPoints, const bool massiveKinematics, bool const integrated) {
   ///////////////////////////////////////////////////////////////////////////
   // This calculates dsigma/dpt^2 in units of 1/GeV^4
   // It is given by
   // pi/shat^2 * f_1(x_1) f_2(x_2) * alpha_{S,QED}^2 *
   //             |ME|^2 * [pt^2/(pt^2+pt0^2)]^2
   // where the last term regularises the t/u-channel singluarities
-  ///////////////////////////////////////////////////////////////////////////
-  m_shat = shat; m_that = that; m_uhat = uhat;
-  PreCalculate();
-  double pref = ( m_pref/sqr(m_shat) * Coupling() *
-		  SoftCorrection(m_that*m_uhat/m_shat) );
-  double tot  = 0., xs, Ehat = sqrt(m_shat);
-  for (list<MI_Process * >::iterator mit=m_processes.begin();
+  ///////////////////////////////////////////////////////////////////////////;
+  bool haveKinematics = false;
+  double lastmass = -1.;
+  double tot = 0.; double xs = 0.;
+  double Ehat, pref, mass, yvol;
+  /////////////////////////
+  // Reset all processes
+  /////////////////////////
+  for (MI_Process * proc : m_processes) proc->SetLast(0.);
+  if(!integrator.MakeKinematics(pt2, s, 0., integrationPoints)){
+    m_lastxs = 0.;
+    return m_lastxs;
+  }
+  yvol = integrator.Yvol();
+  CalcPDFs(integrator.X(0), integrator.X(1));
+  if(massiveKinematics){
+    for (list<MI_Process * >::iterator mit=m_processes.begin();
+        mit!=m_processes.end();mit++) {
+        ///////////////////////////////////////////////////////////////////////////
+        // Explicitly assume only massive outgoing particle. Approximate by the most massive
+        ///////////////////////////////////////////////////////////////////////////
+        mass = 0.;
+        for(int i = 2; i < 4; i++) {
+            if((*mit)->Flav(i).Mass() > 0.) mass = ATOOLS::Max(mass,(*mit)->Flav(i).Mass());
+          }
+        ///////////////////////////////////////////////////////////////////////////
+        // For processes with the same mass reuse kinematics
+        ///////////////////////////////////////////////////////////////////////////
+        if(!haveKinematics||(std::abs(mass - lastmass) > 1.e-5)){
+          if(!integrator.MakeKinematics(pt2, s, mass, integrationPoints)) continue;
+          m_shat = integrator.SHat(); m_that = integrator.THat(); m_uhat = integrator.UHat();
+          CalcPDFs(integrator.X(0), integrator.X(1));
+          Ehat = sqrt(m_shat);
+          PreCalculate();
+          pref = ( m_pref/sqr(m_shat) * Coupling() *
+          SoftCorrection(m_that*m_uhat/m_shat) );
+          yvol = integrator.Yvol();
+          haveKinematics = true;
+          lastmass = mass;
+        }
+        if (!(*mit)->AllowedKinematics(Ehat)) continue;
+        xs = ( ATOOLS::Max(0.,p_pdf[0]->GetXPDF((*mit)->Flav(0))) *
+        ATOOLS::Max(0.,p_pdf[1]->GetXPDF((*mit)->Flav(1))) *
+        pref * (**mit)() );
+        (*mit)->SetLast(xs);
+        if(integrated) tot += xs*yvol;
+        else tot += xs;
+      }     
+  }
+  else{
+    ///////////////////////////////////////////////////////////////////////////
+    // Only massless kinematics
+    ///////////////////////////////////////////////////////////////////////////
+    m_shat = integrator.SHat(); m_that = integrator.THat(); m_uhat = integrator.UHat();
+    PreCalculate();
+    pref = ( m_pref/sqr(m_shat) * Coupling() * SoftCorrection(m_that*m_uhat/m_shat) );
+    Ehat = sqrt(m_shat);
+    for (list<MI_Process * >::iterator mit=m_processes.begin();
        mit!=m_processes.end();mit++) {
-    if (!(*mit)->AllowedKinematics(Ehat)) continue;
-    tot += xs = ( ATOOLS::Max(0.,p_pdf[0]->GetXPDF((*mit)->Flav(0))) *
+      (*mit)->SetLast(0.);
+      if (!(*mit)->AllowedKinematics(Ehat)) continue;
+      xs = ( ATOOLS::Max(0.,p_pdf[0]->GetXPDF((*mit)->Flav(0))) *
 		  ATOOLS::Max(0.,p_pdf[1]->GetXPDF((*mit)->Flav(1))) *
 		  pref * (**mit)() );
-    (*mit)->SetLast(xs);
+      (*mit)->SetLast(xs);
+      if(integrated) tot += xs*yvol;
+      else tot += xs;
+    }
   }
   if (std::isnan(tot)) tot = 0.;
   m_lastxs = tot;
@@ -171,8 +238,6 @@ MI_Process * MI_GG_Processes::SelectProcess() {
   if(mit == m_processes.end()) mit = m_processes.begin();
   return (*mit);
 }
-
-
 
 ///////////////////////////////////////////////////////////////////////////////
 // qqbar and qbarq initiated processes
@@ -481,6 +546,190 @@ MI_Process * MI_QQ_GGamma_Processes::SelectProcess() {
     pdf -= ( p_pdf[0]->GetXPDF(mipit->Flav(0)) * p_pdf[1]->GetXPDF(mipit->Flav(1)) *
 	     sqr(mipit->Flav(0).Charge()) );
     if (pdf<=0.) return mipit;
+  }
+  return m_processes.back();
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// QUARKONIA
+///////////////////////////////////////////////////////////////////////////////
+
+MI_Quarkonium_Processes::MI_Quarkonium_Processes():
+  MI_Process_Group("MPI_quarkonium_Processes") {
+  vector<Flavour> flavs(4, Flavour(kf_gluon));
+  auto add_process = [&](XS_Base *me2) {
+    m_me2s.push_back(me2);
+    m_processes.push_back(new MI_Process(flavs));
+    m_processes.back()->SetME2(me2);
+  };
+  //Singlets
+  std::list<Flavour> onia1S0 = {kf_eta_c_1S, kf_eta_b};
+  for(auto f : onia1S0){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g1S0(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q1S0(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g1S0(flavs));
+  }}
+  Flavour gluon(kf_gluon);
+  for (size_t i=0;i<2;i++) flavs[i] = Flavour(kf_gluon);
+  std::list<Flavour> onia3S1 = {kf_J_psi_1S, kf_psi_2S, kf_Upsilon_1S, kf_Upsilon_2S, kf_Upsilon_3S};
+  for(auto f : onia3S1){
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g3S1(flavs));
+  }
+  std::list<Flavour> onia3P0 = {kf_chi_c0_1P, kf_chi_b0_1P, kf_chi_b0_2P};
+  for(auto f : onia3P0){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g3P0(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q3P0(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g3P0(flavs));
+  }}
+  std::list<Flavour> onia3P1 = {kf_chi_c1_1P, kf_chi_b1_1P, kf_chi_b1_2P};
+  for(auto f : onia3P1){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g3P1(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q3P1(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g3P1(flavs));
+  }}
+  std::list<Flavour> onia3P2 = {kf_chi_c2_1P, kf_chi_b2_1P, kf_chi_b2_2P};
+  for(auto f : onia3P2){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g3P2(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q3P2(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g3P2(flavs));
+  }}
+
+  //Octets
+  std::list<Flavour> oct1S0 = {kf_1S0_c, kf_1S0_b};
+  for(auto f : oct1S0){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g1S0_oct(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q1S0_oct(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g1S0_oct(flavs));
+  }}
+  std::list<Flavour> oct3S1 = {kf_3S1_c, kf_3S1_b};
+  for(auto f : oct3S1){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g3S1_oct(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q3S1_oct(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g3S1_oct(flavs));
+  }}
+  std::list<Flavour> oct3P0 = {kf_3P0_c, kf_3P0_b};
+  for(auto f : oct3P0){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g3P0_oct(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q3P0_oct(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g3P0_oct(flavs));
+  }}
+  std::list<Flavour> oct3P1 = {kf_3P1_c, kf_3P1_b};
+  for(auto f : oct3P1){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g3P1_oct(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q3P1_oct(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g3P1_oct(flavs));
+  }}
+  std::list<Flavour> oct3P2 = {kf_3P2_c, kf_3P2_b};
+  for(auto f : oct3P2){
+    flavs[0] = flavs[1] = Flavour(kf_gluon);
+    flavs[2] = Flavour(f); flavs[3] = Flavour(kf_gluon);
+    add_process(new XS_gg_g3P2_oct(flavs));
+    flavs[1] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[3] = flavs[0];
+      add_process(new XS_qg_q3P2_oct(flavs));
+    }
+    flavs[3] = Flavour(kf_gluon);
+    for (size_t i=1;i<6;i++) {
+      flavs[0] = Flavour(i); flavs[1] = flavs[0].Bar();
+      add_process(new XS_qqbar_g3P2_oct(flavs));
+  }}
+  msg_Debugging()<<"Finished adding quarkonium processes.\n";
+}
+
+double MI_Quarkonium_Processes::Coupling() const {
+  return pow((*p_alphaS)(Max(m_pt02,m_scale)),3);
+}
+
+MI_Process * MI_Quarkonium_Processes::SelectProcess() {
+  MI_Parameters params;
+  double tot = 0., Ehat = sqrt(m_shat);
+  for (list<MI_Process *>::iterator mipit=m_processes.begin();
+       mipit!=m_processes.end();mipit++) {
+    if (!(*mipit)->AllowedKinematics(Ehat)) continue;
+    tot += (Max(0., p_pdf[0]->GetXPDF((*mipit)->Flav(0))) *
+	    Max(0., p_pdf[1]->GetXPDF((*mipit)->Flav(1))) * (**mipit)()*params.EFac((*mipit)->Name()));
+  }
+  tot *= ran->Get();
+  for (list<MI_Process *>::iterator mipit=m_processes.begin();
+       mipit!=m_processes.end();mipit++) {
+    if (!(*mipit)->AllowedKinematics(Ehat)) continue;
+    tot -= (Max(0., p_pdf[0]->GetXPDF((*mipit)->Flav(0))) *
+	    Max(0., p_pdf[1]->GetXPDF((*mipit)->Flav(1))) * (**mipit)()*params.EFac((*mipit)->Name()));
+    if (tot<=0.) return (*mipit);
   }
   return m_processes.back();
 }
