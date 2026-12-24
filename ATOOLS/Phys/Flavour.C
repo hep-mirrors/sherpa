@@ -11,6 +11,8 @@
 
 using namespace ATOOLS;
 
+bool Flavour::s_quarkonia_shower = false;
+
 Particle_Info::Particle_Info(const Particle_Info &info):
   m_kfc(info.m_kfc), m_mass(info.m_mass), m_hmass(info.m_hmass), m_radius(info.m_radius),
   m_yuk(info.m_yuk), m_width(info.m_width),
@@ -76,6 +78,36 @@ Particle_Info::Particle_Info
   m_antitexname="\\overline{"+m_antiname+"}";
   m_content.push_back(new Flavour(*this));
 }
+
+void Particle_Info::InitHadron(const kf_code& kfc,const bool & checkinitialised,
+			       const double &mass,const double &radius,const double &width,
+			       const int & icharge,const int & spin,const bool & majorana,
+			       const bool & on,const int & stable,
+			       const std::string& idname,const std::string& texname)
+{
+  if (checkinitialised) {
+    if(s_kftable.find(kfc)!=s_kftable.end()) return;
+  }
+  s_kftable[kfc]=new Particle_Info(kfc, mass, radius, width, icharge,
+				   spin, on, stable, 
+				   idname, texname);
+}
+
+void Particle_Info::InitHadron(const kf_code& kfc,const bool & checkinitialised,
+			       const double &mass,const double &radius,const double &width,
+			       const int & icharge,const int & strong,
+			       const int & spin,const bool & majorana,
+			       const bool & massive, const bool & on,const int & stable,
+			       const std::string& idname,const std::string& antiidname,
+			       const std::string& texname,const std::string& antitexname) {
+  if (checkinitialised) {
+    if(s_kftable.find(kfc)!=s_kftable.end()) return;
+  }
+  s_kftable[kfc]=new Particle_Info(kfc, mass, radius, width, icharge,strong,
+				   spin, majorana, massive, on, stable, 
+				   idname, antiidname,texname,antitexname);
+}
+
 
 Particle_Info::~Particle_Info()
 {
@@ -363,7 +395,35 @@ bool Flavour::IsDiQuark() const
   return false;
 }
 
-bool Flavour::IsBaryon() const
+bool Flavour::IsOctetMeson() const
+{
+  switch (Kfcode()) {
+  case kf_1S0_c:
+  case kf_3S1_c:
+  case kf_3P0_c:
+  case kf_3P1_c:
+  case kf_3P2_c:
+  case kf_1S0_b:
+  case kf_3S1_b:
+  case kf_3P0_b:
+  case kf_3P1_b:
+  case kf_3P2_b:
+    return true;
+  default:
+    return false;
+  }
+}
+
+bool Flavour::IsQuarkonia() const
+{
+  const kf_code code = Kfcode();
+  // Only the registered octets count as quarkonia in the reserved ranges.
+  if (code/100000 == 99 || code/10000000 == 99) return IsOctetMeson();
+  const kf_code pair = (code/10)%100;
+  return (pair == 44 || pair == 55) && IsMeson();
+}
+
+bool Flavour::IsBaryon() const 
 {
   if (Kfcode() % 10000 < 1000) return false;
   return !IsDiQuark();

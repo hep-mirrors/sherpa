@@ -404,6 +404,19 @@
 #define      kf_Sigma_1660_plus         203222
 #define      kf_Xi_1690_minus           203312
 #define      kf_Xi_1690                 203322
+// fictitious octet mesons relevant for quarkonia production
+// logic is 99 + single digit for octet state + final state code
+#define      kf_1S0_c                9900441
+#define      kf_3S1_c                9900443
+#define      kf_3P0_c                9910441
+#define      kf_3P1_c                9920443
+#define      kf_3P2_c                9900445
+#define      kf_1S0_b                9900551
+#define      kf_3S1_b                9900553
+#define      kf_3P0_b                9910551
+#define      kf_3P1_b                9920553
+#define      kf_3P2_b                9900555
+// hadrons we do not (yet) use with dodgy naming
 // #define      kf_Sigma_c_2455            204112
 // #define      kf_Lambda_c_plus           204122
 // #define      kf_Sigma_c_2455_plus       204212

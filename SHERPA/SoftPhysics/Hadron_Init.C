@@ -35,7 +35,13 @@ void Hadron_Init::Init() {
   // ##########################################################################
   // Particle being used in SHERPA listed below
   // ##########################################################################
-  //
+  // ##########################################################################
+  // ##########################################################################
+  // Call to InitHadron(kfcode, checkinitialised,
+  //                    mass, radius, width, icharge, spin, majorana, on, stable,
+  //                    idname, texname);
+  // ##########################################################################
+  // ##########################################################################
   // ##########################################################################
   // Diquarks - not exactly particles but we need them ########################
   // ##########################################################################
@@ -312,6 +318,29 @@ void Hadron_Init::Init() {
   AddHadron(5544,11.71147,0.8783,4.0e-7,0,3,true,1,0,"Omega(bbc)*","\\Omega(bbc)*");
   AddHadron(5554,15.11061,0.8783,1.2e-12,-3,3,true,1,0,"Omega(bbb)*-","\\Omega(bbb)*^{-}");
 
+  // ##################################################################################################
+  // (Fictitious) OCTET MESON MULTIPLETS
+  //   - will assume same masses etc. as singlet counterparts
+  //             void AddHadron(const kf_code &kfc, const double &mass, const double &radius,
+  //             const double &width, const int icharge, const int strong,
+  //             const int spin, const bool majorana, const bool on,
+  //             const int stable, const bool massive, const std::string &idname,
+  //             const std::string &antiname, const std::string &texname,
+  //             const std::string &antitexname)                    
+  // ##################################################################################################
+  AddHadron(kf_1S0_c,              4.,   0.65, 0.0132, 0,0,false,1,0,  "1S0(c)8","1S0_{c}^{(8)}");
+  AddHadron(kf_3S1_c,              4.,   0.65, 0.0132, 0,2,false,1,0,  "3S1(c)8","3S1_{c}^{(8)}");
+  AddHadron(kf_3P0_c,              4.,   0.65, 0.0132, 0,0,false,1,0,  "3P0(c)8","3P0_{c}^{(8)}");
+  AddHadron(kf_3P1_c,              4.,   0.65, 0.0132, 0,2,false,1,0,  "3P1(c)8","3P1_{c}^{(8)}");
+  AddHadron(kf_3P2_c,              4.,   0.65, 0.0132, 0,4,false,1,0,  "3P2(c)8","3P2_{c}^{(8)}");
+
+  AddHadron(kf_1S0_b,              11.,   0.65, 0.0132, 0,0,false,1,0,  "1S0(b)8","1S0_{b}^{(8)}");
+  AddHadron(kf_3S1_b,              11.,   0.65, 0.0132, 0,2,false,1,0,  "3S1(b)8","3S1_{b}^{(8)}");
+  AddHadron(kf_3P0_b,              11.,   0.65, 0.0132, 0,0,false,1,0,  "3P0(b)8","3P0_{b}^{(8)}");
+  AddHadron(kf_3P1_b,              11.,   0.65, 0.0132, 0,2,false,1,0,  "3P1(b)8","3P1_{b}^{(8)}");
+  AddHadron(kf_3P2_b,              11.,   0.65, 0.0132, 0,4,false,1,0,  "3P2(b)8","3P2_{b}^{(8)}");
+  //this one is not implemented Particle_Info::InitHadron(kf_chi_b1_3P_oct,  true, 10.5134,  0.65, 0., 0,2,false,1,0, "chi(b1)8(3P)","chi_{b1}^{(8)}(3P)");
+
   // ##########################################################################
   // ##########################################################################
   // Particles NOT being used in SHERPA listed below
@@ -329,6 +358,9 @@ void Hadron_Init::Init() {
   // ##########################################################################
   // Tensors 3       ##########################################################
   // heavy ones missing - the rho(1690) could be useful for
+  // ##########################################################################
+  // ##########################################################################
+  // ##########################################################################
   // tau/D/B decays with hadrons.
   AddHadron(kf_rho_3_1690,1.691,0.65,0.16,0,6,false,1,0,"rho(3)(1690)","rho_{3}(1690)");
   AddHadron(217,1.691,0.65,0.16,3,6,true,1,0,"rho(3)(1690)+","rho_{3}^{+}(1690)");

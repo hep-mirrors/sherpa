@@ -151,6 +151,9 @@ bool EXTRAXS::Single_Process::FillIntegrator(PHASIC::Phase_Space_Handler *const 
     mc->Add(new PHASIC::NoChannel(m_nin,m_nout,(Flavour*)&Flavours().front()));
     return false;
   }
+  // The ISR integrator fixes the invariant mass for on-shell 2 -> 1
+  // production. An empty FSR channel list gives p[2] = p[0] + p[1].
+  if (m_nout==1) return false;
   size_t sintt(7);
   if (GetME()) sintt=GetME()->SIntType();
   if (sintt&1)
